@@ -1,0 +1,75 @@
+import * as T from 'three'
+import {solid} from './world'
+export const scene=new T.Scene()
+scene.background=new T.Color(0x192941)
+scene.fog=new T.FogExp2(0x203048,.036)
+scene.add(new T.HemisphereLight(0xcadfff,0x927678,1.05))
+const sun=new T.DirectionalLight(0xabcaff,.72)
+sun.position.set(6,9,3);scene.add(sun)
+let seed=932
+export function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+export function canvas(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){
+ const a=document.createElement('canvas');a.width=w;a.height=h;paint(a.getContext('2d')!)
+ const t=new T.CanvasTexture(a);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;t.minFilter=T.NearestMipmapLinearFilter;t.wrapS=t.wrapT=T.RepeatWrapping;return t
+}
+const mats=new Map<string,T.Material>()
+function material(type:string){
+ if(mats.has(type))return mats.get(type)!
+ const tex=canvas(128,128,c=>{
+ c.fillStyle='#eeeeeb';c.fillRect(0,0,128,128)
+ if(type=='tile')for(let i=0;i<128;i+=16)for(let j=0;j<128;j+=16){
+ c.fillStyle='#797775';c.fillRect(i,j,16,16);c.fillStyle='hsl(35 8% '+(83+rand()*15)+'%)';c.fillRect(i+1,j+1,15,15);c.fillStyle='#fff9';c.fillRect(i+1,j+1,15,1)}
+ for(let i=0;i<6500;i++){
+ c.fillStyle='rgba(20,12,10,'+rand()*(type=='wood'?.13:type=='road'?.32:.085)+')'
+ c.fillRect(rand()*128,rand()*128,type=='wood'?rand()*22:1,1)}
+ if(type=='glass')for(let i=0;i<15;i++){c.fillStyle='#ffffff88';c.fillRect(rand()*128,rand()*128,rand()*12,1)}
+ })
+ const m=type==='lit'?new T.MeshBasicMaterial({map:tex}):new T.MeshLambertMaterial({map:tex,transparent:type==='glass',opacity:type==='glass'?.14:1,depthWrite:type!=='glass'})
+ mats.set(type,m);return m
+}
+const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,12),ball=new T.IcosahedronGeometry(1,0)
+export const surfaces:T.Mesh[]=[]
+const batches=new Map<string,T.Mesh[]>()
+let parent:T.Group|null=null
+export function group(g:T.Group|null){parent=g;if(g)scene.add(g)}
+export function shape(geo:T.BufferGeometry,x:number,y:number,z:number,w:number,h:number,d:number,color:string,type='plain'){
+ const m=new T.Mesh(geo,material(type))
+ m.position.set(x,y,z);m.scale.set(w,h,d);m.userData.color=color
+ if(parent){m.material=m.material.clone();(m.material as T.MeshLambertMaterial).color.set(color);parent.add(m)}
+ else {if((geo===cube||geo===round)&&y<2.6&&Math.abs(x)<12&&Math.abs(z)<12&&w>.04&&d>.04)surfaces.push(m)
+ const key=geo.uuid+type;if(!batches.has(key))batches.set(key,[]);batches.get(key)!.push(m)}
+ return m
+}
+export function finish(root:T.Object3D=scene){
+ for(const a of batches.values()){
+ const m=new T.InstancedMesh(a[0].geometry,a[0].material,a.length)
+ a.forEach((v,i)=>{v.updateMatrix();m.setMatrixAt(i,v.matrix);m.setColorAt(i,new T.Color(v.userData.color))})
+ root.add(m)
+ }
+ batches.clear()
+}
+export const box=(...args:Parameters<typeof shape> extends [unknown,...infer A]?A:never)=>shape(cube,...args)
+export function cyl(x:number,y:number,z:number,r:number,h:number,c:string,type='plain'){return shape(round,x,y,z,r,h,r,c,type)}
+export function lump(x:number,y:number,z:number,r:number,h:number,d:number,c:string){return shape(ball,x,y,z,r,h,d,c)}
+export function fixture(x:number,z:number,w:number,h:number,d:number,c:string,t='plain'){
+ solid(x,z,w,d);box(x,h/2,z,w,h,d,c,t)
+ shade(x,z,w,d)
+}
+const ao=new T.MeshBasicMaterial({map:canvas(64,64,c=>{for(let i=0;i<21;i++){c.fillStyle='#180b0620';c.fillRect(i,i,64-i*2,64-i*2)}}),transparent:true,depthWrite:false})
+const plane=new T.PlaneGeometry()
+export function shade(x:number,z:number,w:number,d:number){
+ const m=new T.Mesh(plane,ao);m.rotation.x=-Math.PI/2;m.position.set(x,.009,z);m.scale.set(w+.75,d+.75,1);scene.add(m)
+}
+export function sign(x:number,y:number,z:number,w:number,h:number,lines:string[],angle=0,bg='#651e18',fg='#ffdf98'){
+ const width=Math.round(64*w/h*lines.length)
+ const map=canvas(width,64*lines.length,c=>{
+ c.fillStyle=bg;c.fillRect(0,0,width,64*lines.length);c.fillStyle=fg;c.textAlign='center';c.font='900 italic 48px Arial'
+ lines.forEach((s,i)=>c.fillText(s,width/2,49+i*64,width*.93))
+ for(let i=0;i<width;i++){c.fillStyle='#14070033';c.fillRect(rand()*width,rand()*64*lines.length,2,2)}
+ })
+ const m=new T.Mesh(plane,new T.MeshBasicMaterial({map}));m.scale.set(w,h,1);m.position.set(x,y,z);m.rotation.y=angle;(parent||scene).add(m)
+ return m
+}
+export function light(x:number,y:number,z:number,power:number,range:number,c=0xffd799){
+ const l=new T.PointLight(c,power,range,1.65);l.position.set(x,y,z);scene.add(l);return l
+}

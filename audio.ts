@@ -1,0 +1,45 @@
+let ctx:AudioContext,master:GainNode
+export function audio(){
+ if(ctx)return ctx.resume()
+ ctx=new AudioContext();master=ctx.createGain();master.connect(ctx.destination)
+ for(const [x,z,f,v] of [[3,3,63,.055],[-4,0,350,.085],[1,1,118,.016],[0,13,170,.34],[7,-6,580,.13],[-8,4,420,.15]])sound(x,z,f,v,0,f>150)
+}
+function sound(x:number,z:number,f:number,v:number,time:number,noise:boolean){
+ if(!ctx)return
+ const g=ctx.createGain(),p=ctx.createPanner(),a=ctx.currentTime
+ p.setPosition(x,1,z);p.rolloffFactor=.67;p.connect(master);g.connect(p)
+ g.gain.value=v
+ if(time)g.gain.exponentialRampToValueAtTime(.00001,a+time)
+ if(noise){
+ const s=ctx.createBufferSource(),buf=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),d=buf.getChannelData(0)
+ for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
+ s.buffer=buf;s.loop=true;const filter=ctx.createBiquadFilter();filter.frequency.value=f;s.connect(filter);filter.connect(g);s.start();if(time)s.stop(a+time)
+ }else{const s=ctx.createOscillator();s.frequency.value=f;s.connect(g);s.start();if(time)s.stop(a+time)}
+}
+export function slide(x:number,z:number,hatch:boolean){sound(x,z,hatch?2800:470,.32,.64,true);sound(x,z,hatch?590:110,.06,hatch?.12:.29,false)}
+let last=0
+export function listen(x:number,z:number,yaw:number,phase:number,volume:number){
+ if(!ctx)return
+ master.gain.value=volume
+ ctx.listener.setPosition(x,1.5,z);ctx.listener.setOrientation(-Math.sin(yaw),0,-Math.cos(yaw),0,1,0)
+ if(phase-last>Math.PI){last=phase;sound(x,z,Math.abs(x)<4.5&&Math.abs(z)<3.5?1850:700,.29,.16,true);sound(x,z,85,.09,.13,false)}
+}
+export function registerSound(){
+ sound(4.21,.4,880,.09,.18,false)
+ sound(4.21,.4,1320,.06,.36,false)
+}
+export function bellSound(){
+ sound(4.09,-.39,1780,.12,.65,false)
+ sound(4.09,-.39,2670,.045,.36,false)
+ sound(4.09,-.39,170,.08,.08,false)
+}
+export function angrySound(){
+ sound(5.3,.4,137,.16,.48,false)
+ sound(5.3,.4,151,.12,.43,false)
+ sound(5.3,.4,530,.12,.33,true)
+}
+export function transformSound(x:number,z:number){
+ sound(x,z,850,.15,.13,true)
+ sound(x,z,240,.12,.19,false)
+ sound(x,z,660,.08,.23,false)
+}

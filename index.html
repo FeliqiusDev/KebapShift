@@ -1,0 +1,55 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Kebap Shift</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111720;color:#fff0cd;font: bold 16px monospace;overflow:hidden}canvas,#fx,main{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#fx{pointer-events:none;background:radial-gradient(ellipse,transparent 42%,#14090777),repeating-linear-gradient(#0000 0 2px,#0001 3px)}
+main{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(ellipse,#100a07ad,#08091177);overflow:auto;z-index:2}
+h1{font:1000 italic min(23vw,17vh,180px)/.82 Arial;letter-spacing:-.075em;margin:0 0 7vh;padding-right:.09em;text-shadow:4px 5px #782515,0 8px 26px #150600aa;transform:rotate(-4deg);pointer-events:none}strong{color:#ffa537}
+section{display:grid;gap:10px}button{background:#1c120ddd;color:inherit;text-align:center;border:1px solid #ffd08c55;font:inherit;font-size:clamp(16px,2.6vh,24px);padding:12px 20px;cursor:pointer;width:min(78vw,280px)}#start{background:#ffb44c;color:#261613}button:hover,button:focus-visible,#start:hover,#start:focus-visible{background:#fff0cd;color:#261613;outline:2px solid #ffab41}
+aside{max-height:92vh;overflow:auto}#error{position:absolute;bottom:2vh;color:#fff}label{display:flex;justify-content:space-between;margin:16px 0;width:min(87vw,420px)}input{accent-color:#ffab41}
+#hud{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:white;width:4px;height:4px;box-shadow:0 0 3px black}span{position:absolute;top:22vh;left:50%;transform:translateX(-50%);white-space:nowrap;background:#13100ddd;padding:7px}span:empty,[hidden]{display:none}
+body.portrait main{align-items:flex-start;padding-left:8vw;background:linear-gradient(90deg,#090b10ce,transparent 58%)}
+@media(max-width:819px){body.portrait main{align-items:center;justify-content:flex-end;padding:0 0 2vh;background:none}body.portrait aside{max-height:43vh;background:#16181cf7;padding:8px}label{margin:8px 0}}
+nav{display:flex;margin-bottom:20px}nav button{width:50%;font-size:17px}nav [aria-pressed=true]{color:#241914;background:#ffb44c}select{font:bold 15px monospace;background:#2c2521;color:#ffdea3;border:1px solid #ae874d;padding:7px;width:55%}label{align-items:center}body.portrait aside{padding:10px}
+@media(min-width:820px){body.portrait main{padding-left:5vw}aside label{width:min(39vw,420px)}}
+#belt{display:flex;gap:7px;position:absolute;top:calc(50% + 50vh - 86px);left:50%;transform:translateX(-50%);pointer-events:none}
+#belt div{width:67px;height:67px;position:relative;background:#1a1412d9;border:2px solid #e6cca580;border-radius:5px;box-shadow:0 3px 6px #0005}
+#belt .on{background:#562619e8;border-color:#ffc56a;transform:translateY(-4px)}
+#belt img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+#belt small{position:absolute;top:1px;left:4px;color:#ffe8bc;text-shadow:1px 1px 2px #111}
+#hud span{top:min(22vh,calc(50vh - 130px))}
+#throwMeter{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);width:min(190px,42vw);padding:3px;height:15px;background:#282c2dd9;border:1px solid #d5d9cd80;border-radius:3px;box-shadow:0 2px 8px #0008;pointer-events:none;z-index:2}
+#throwFill{width:100%;height:100%;background:#79df55;transform:scaleX(0);transform-origin:left center;border-radius:1px}
+#emoteWheel{position:fixed;inset:0;z-index:4;background:#0e09066e;display:grid;place-items:center;pointer-events:none}
+#emoteWheel[hidden]{display:none}
+body:has(#emoteWheel:not([hidden])) #hud{visibility:hidden}
+#emoteRing{position:relative;width:min(72vmin,440px);aspect-ratio:1;border-radius:50%;filter:drop-shadow(0 6px 20px #0009)}
+#emoteCenter{position:absolute;inset:35%;border:1px solid #e6cca580;background:#17120ef5;border-radius:50%;display:grid;align-content:center;justify-items:center;gap:6px;color:#ffe4b2;text-align:center;font-size:clamp(11px,2.4vmin,17px)}
+#emoteCenter small{font-size:.68em;color:#baa990}
+.emote-slot{position:absolute;transform:translate(-50%,-50%);font-size:clamp(10px,2vmin,14px);white-space:nowrap;color:#c5b49b;text-shadow:1px 2px #1a110c}
+.emote-slot.selected{color:#fff3d3;text-shadow:1px 2px #4e2914}
+#emoteCursor{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;border:1px solid #35210f;background:#ffe1a1;box-shadow:0 0 5px #000;transform:translate(-50%,-50%);z-index:1}
+#cash{position:fixed;right:26px;bottom:25px;z-index:1;min-width:174px;background:linear-gradient(135deg,#10251fe8,#181915ef);border:1px solid #6fa68b70;border-left:3px solid #9de7aa;box-shadow:0 6px 22px #0007;padding:12px 15px;pointer-events:none}
+#cash small{display:block;color:#a6c5a9;font-size:11px;letter-spacing:.11em}
+#moneyTotal{font-size:clamp(20px,3vw,34px);color:#e3ffdc;font-variant-numeric:tabular-nums;margin:5px 0}
+#moneyPlus{position:absolute;right:0;bottom:100%;font-size:21px;color:#b1ff9d;text-shadow:0 2px 6px #000;padding:6px;white-space:nowrap}
+#moneyPlus[hidden],#cash[hidden]{display:none}
+#moneyPlus.paid{animation:cashRise 1.8s ease-out both}
+.cash-pulse{animation:cashPulse .55s ease-out}
+@keyframes cashRise{0%{opacity:0;transform:translateY(12px) scale(.8)}17%{opacity:1;transform:translateY(-8px) scale(1.13)}75%{opacity:1}100%{opacity:0;transform:translateY(-46px) scale(1)}}
+@keyframes cashPulse{0%,100%{transform:scale(1)}30%{transform:scale(1.07);border-color:#b4ff9d;box-shadow:0 0 25px #84ff9270}}
+@media(max-width:620px){#cash{right:10px;bottom:12px;min-width:110px;padding:8px}#cash small{font-size:9px}}
+#washProgress{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:#1d211bee;border:1px solid #e6d5aa80;padding:10px 14px;width:230px;text-align:center;z-index:3;font-size:13px}#washProgress[hidden]{display:none}#washTrack{height:6px;margin-top:8px;background:#584e3b}#washBar{height:100%;width:0;background:#b8e3b1}
+body>canvas{display:block;width:100vw!important;height:100vh!important;outline:none;touch-action:none}
+</style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><span></span><div id="belt"></div></div>
+<div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
+<div id="cash" hidden><div id="moneyPlus" hidden></div><small>UMSATZ</small><div id="moneyTotal">0,00 €</div><small>BESTELLUNGEN <b id="servedCount">0 / 10</b></small></div>
+<div id="washProgress" hidden>TELLER ABWASCHEN<div id="washTrack"><div id="washBar"></div></div></div>
+<div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small>F loslassen</small></div><div id="emoteCursor"></div></div></div>
+<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Start Game</button><button id="options">Settings</button><button id="return" hidden>Main Menu</button></section><aside hidden><nav><button id="gameTab">Game</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="error" role="alert"></div></main>
+<script id="local-launch">
+if(location.protocol==='file:') location.replace('./Spielen.html')
+else window.addEventListener('error',e=>{
+ if(e.target instanceof HTMLScriptElement && e.target.src.endsWith('/main.ts')) location.replace('./Spielen.html')
+},true)
+</script>
+<script type="module" src="./main.ts"></script></body></html>

@@ -1,0 +1,22 @@
+export const keys=new Set<string>()
+export function input(look:(x:number,y:number)=>void,use:()=>void,jump:()=>void,hotkey:(key:string)=>void,rightUse:()=>void){
+ const gameCanvas=document.querySelector('canvas')
+ const active=()=>document.pointerLockElement===gameCanvas&&!document.hidden&&document.hasFocus()
+ document.addEventListener('mousedown',e=>{if(!active())return;if(e.button===0)use();if(e.button===2)rightUse()})
+ document.addEventListener('contextmenu',e=>{if(active())e.preventDefault()})
+ document.addEventListener('wheel',e=>{if(active()&&e.deltaY)hotkey(e.deltaY>0?'next':'prev')})
+ document.addEventListener('keydown',e=>{
+ if(!active())return
+ e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!e.repeat)jump()
+ if(!e.repeat&&/^(Digit[123]|KeyQ|KeyF)$/.test(e.code))hotkey(e.code)
+ if(e.code==='KeyE'&&!e.repeat)use()
+ })
+ document.addEventListener('keyup',e=>{
+ keys.delete(e.code)
+ if(e.code==='KeyF'&&active())hotkey('ReleaseF')
+ if(e.code==='KeyQ'&&active())hotkey('ReleaseQ')
+ })
+ document.addEventListener('mousemove',e=>{if(active()&&Number.isFinite(e.movementX)&&Number.isFinite(e.movementY))look(e.movementX,e.movementY)})
+ window.addEventListener('blur',()=>keys.clear())
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear()})
+}

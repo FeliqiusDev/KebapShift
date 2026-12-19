@@ -1,0 +1,250 @@
+import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,washActive,cancelWash,cuttingKnife} from './cooking'
+import {aim,use,serviceFrame,resetKitchen,washUse} from './service'
+import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
+import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
+import {equipped,cancelThrow,updateThrow} from './inventory'
+import {createUsta,tones,choices,type Look} from './usta'
+import * as T from 'three'
+import {scene,canvas} from './art'
+import {build,spit,panels,targets} from './environment'
+import {player as p,jump,step,doors,interact,panel} from './world'
+import {input,keys} from './input'
+import {audio,slide,listen} from './audio'
+const $=(s:string)=>document.querySelector<HTMLElement>(s)!
+const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(80,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
+build();setup();makeOrderImages(renderer)
+const grip=new T.Group(),skinMat=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true})
+function handPart(x:number,y:number,z:number,w:number,h:number,d:number){
+ const part=new T.Mesh(new T.SphereGeometry(1,8,6),skinMat)
+ part.position.set(x,y,z);part.scale.set(w,h,d);grip.add(part)
+ return part
+}
+handPart(.066,-.047,.024,.069,.042,.084)
+handPart(.113,-.123,.12,.058,.143,.058).rotation.set(-.86,0,.4)
+for(let i=0;i<4;i++)handPart(.001,-.034,-.038+i*.031,.065,.016,.015)
+handPart(.103,-.012,.077,.022,.021,.051).rotation.y=.34
+scene.add(grip);grip.visible=false
+const look:Look={outfit:0,skin:1,hair:0,facial:0,glasses:0}
+const fields=Object.keys(choices) as (keyof Look)[]
+try{
+ const data=JSON.parse(localStorage.getItem('kebap.look.1')||'{}')
+ for(const k of fields)if(Number.isInteger(data[k])&&choices[k][data[k]])look[k]=data[k]
+}catch{}
+let usta=createUsta(look)
+const portrait=new T.Scene(),lens=new T.PerspectiveCamera(33,1,.05,12)
+portrait.background=new T.Color('#222a2e')
+portrait.add(new T.HemisphereLight(0xffefd8,0xb7afbd,1.56))
+const keyLight=new T.DirectionalLight(0xffdeb8,1.95)
+keyLight.position.set(-2,3,3);portrait.add(keyLight)
+const rim=new T.DirectionalLight(0xffab5b,2.1)
+rim.position.set(1,1,-2);portrait.add(rim)
+scene.add(usta.root)
+const opts:Record<string,number>={}
+const settings=$('aside')
+const game=$('#game'),editor=$('#editor')
+function tab(character:boolean){
+ game.hidden=character;editor.hidden=!character
+ $('#gameTab').setAttribute('aria-pressed',String(!character))
+ $('#editTab').setAttribute('aria-pressed',String(character))
+}
+$('#gameTab').onclick=()=>tab(false)
+$('#editTab').onclick=()=>tab(true)
+const captions={outfit:'Outfit',skin:'Hautton',hair:'Frisur',facial:'Bart',glasses:'Brille'}
+for(const k of fields){
+ const row=document.createElement('label'),select=document.createElement('select')
+ for(const name of choices[k])select.add(new Option(name))
+ select.selectedIndex=look[k]
+ select.onchange=()=>{
+ look[k]=select.selectedIndex
+ usta.dispose();usta=createUsta(look);portrait.add(usta.root)
+ try{localStorage.setItem('kebap.look.1',JSON.stringify(look))}catch{}
+ }
+ row.append(captions[k],select);editor.append(row)
+}
+tab(false)
+for(const [key,min,max,value] of [['Sensitivity',1,30,10],['FOV',55,105,80],['Volume',0,100,55],['Resolution',30,100,68],['High quality',0,1,1],['Head bob',0,1,1],['Retro FX',0,1,1]] as const){
+ const l=document.createElement('label'),i=document.createElement('input'),s=document.createElement('output')
+ i.type=max===1?'checkbox':'range';i.min=String(min);i.max=String(max);i.value=String(value);i.checked=true
+ l.append(key,s,i);game.append(l)
+ opts[key]=value
+ i.oninput=()=>{opts[key]=max===1?+i.checked:+i.value;s.value=max===1?'':i.value;resize()}
+ s.value=max===1?'':i.value
+}
+const back=document.createElement('button');back.textContent='← Back';settings.append(back)
+function options(show:boolean){
+ document.body.classList.toggle('portrait',show)
+ ;(show?portrait:scene).add(usta.root)
+ settings.hidden=!show;$('section').hidden=show;$('h1').hidden=show}
+back.onclick=()=>options(false);$('#options').onclick=()=>options(true)
+const lamps=scene.children.filter(x=>x instanceof T.PointLight)
+function resize(){
+ cam.aspect=innerWidth/innerHeight;cam.fov=opts.FOV;cam.updateProjectionMatrix()
+ const k=Math.min(opts.Resolution/100,(opts['High quality']?1600:900)/innerWidth)
+ renderer.setSize(innerWidth*k,innerHeight*k,false)
+ lamps.forEach((v,i)=>v.visible=!!opts['High quality']||i<9)
+ $('#fx').hidden=!opts['Retro FX']
+}
+const grain=canvas(128,128,c=>{for(let i=0;i<16384;i++){c.fillStyle=Math.random()>.5?'#ffffff06':'#00000009';c.fillRect(i%128,i>>7,1,1)}})
+$('#fx').style.backgroundImage='url('+grain.image.toDataURL()+'),'+getComputedStyle($('#fx')).backgroundImage
+resize();window.onresize=resize
+let playing=false,menu=true
+let wantsLock=false,requesting=false,lockVersion=0
+let lockTimeout=0
+function clearLockTimeout(){
+ window.clearTimeout(lockTimeout);lockTimeout=0
+}
+function showMenu(){
+ const wasPlaying=playing
+ playing=false
+ keys.clear()
+ cancelEmoteWheel();cancelAnimation();cancelWash();cancelThrow()
+ p.vx=p.vz=0
+ $('main').hidden=false;$('#hud').hidden=true;$('#cash').hidden=true
+ if(wasPlaying){$('#start').textContent='Resume';$('#return').hidden=false}
+ listen(p.x,p.z,p.yaw,p.phase,0)
+}
+function releaseMouse(){
+ wantsLock=false;requesting=false;lockVersion++;clearLockTimeout()
+ if(document.pointerLockElement===view)document.exitPointerLock()
+ showMenu()
+}
+function lockFailed(){
+ if(document.pointerLockElement===view&&playing)return
+ releaseMouse()
+ $('#error').textContent='Mausbindung fehlgeschlagen. Klicke erneut auf Start / Resume.'
+}
+function beginPlay(){
+ requesting=false;clearLockTimeout()
+ if(!wantsLock||document.hidden||!document.hasFocus()){
+ releaseMouse();return
+ }
+ playing=true;menu=false;keys.clear()
+ $('main').hidden=true;$('#hud').hidden=false;$('#cash').hidden=false;$('#return').hidden=false
+ $('#start').textContent='Resume';$('#error').textContent=''
+ audio()
+}
+view.tabIndex=-1
+document.addEventListener('pointerlockerror',()=>{
+ // A failed request is also handled by the promise or its timeout.
+ if(!requesting&&wantsLock)lockFailed()
+})
+$('#start').onclick=async()=>{
+ if(requesting||playing||document.hidden||!document.hasFocus())return
+ requesting=true;wantsLock=true
+ const version=++lockVersion
+ $('#error').textContent=''
+ view.focus({preventScroll:true})
+ lockTimeout=window.setTimeout(()=>{if(requesting&&version===lockVersion)lockFailed()},1800)
+ try{
+ // Request unaccelerated relative input where supported.
+ try{await view.requestPointerLock({unadjustedMovement:true})}
+ catch(error){
+  if(version!==lockVersion)return
+  if(!(error instanceof DOMException)||error.name!=='NotSupportedError')throw error
+  await view.requestPointerLock()
+ }
+ }catch{if(version===lockVersion)lockFailed()}
+}
+document.addEventListener('keydown',e=>{if(e.code==='Escape'&&(playing||requesting))releaseMouse()})
+window.addEventListener('blur',releaseMouse)
+window.addEventListener('pagehide',releaseMouse)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseMouse()})
+window.addEventListener('focus',()=>{
+ if(document.pointerLockElement===view&&!playing)releaseMouse()
+})
+document.addEventListener('fullscreenchange',()=>{if(playing||requesting)releaseMouse()})
+window.addEventListener('resize',()=>{if(playing||requesting)releaseMouse()})
+document.onpointerlockchange=()=>{
+ if(document.pointerLockElement===view)beginPlay()
+ else releaseMouse()
+}
+$('#return').onclick=()=>{menu=true;$('#start').textContent='Start Game';$('#return').hidden=true;$('#error').textContent=''
+ cancelAnimation();resetKitchen()
+ Object.assign(p,{x:1.55,z:2.06,yaw:1.19,pitch:-.14,y:0,vy:0,vx:0,vz:0,eye:1.65});doors.forEach(o=>{o.open=false;o.t=0})}
+document.addEventListener('emote-select',event=>{
+ if(playing&&!washActive())startEmote((event as CustomEvent<{id:number}>).detail.id)
+})
+input((x,y)=>{
+ if(emotePlaying()||washActive())return
+ if(emoteWheelOpen()){moveEmoteCursor(x,y);return}
+ p.yaw-=x*opts.Sensitivity*.0002
+ p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
+},()=>{if(!emoteWheelOpen()&&!emotePlaying()&&!washActive()){cancelThrow();use()}},()=>{
+ if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())jump()
+},key=>{
+ if(key==='ReleaseF'){closeEmoteWheel(playing&&document.pointerLockElement===view);return}
+ if(!playing||washActive()||cuttingKnife()){cancelThrow();return}
+ if(key==='KeyF'){cancelThrow();if(emoteReady())openEmoteWheel();return}
+ if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())hotkey(key,cam)
+},()=>{if(playing&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()){cancelThrow();washUse()}})
+const key=(s:string)=>emotePlaying()||emoteWheelOpen()||washActive()?0:+keys.has(s)
+let last=performance.now(),previous=''
+function draw(now:number){
+ requestAnimationFrame(draw)
+ const elapsed=Math.max(0,(now-last)/1000)
+ let dt=Math.min(.09,elapsed);last=now
+ if(playing||menu)spit.rotation.y+=dt*.68
+ if(playing){
+ tick(elapsed)
+ updateAnimation(elapsed)
+ while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA'),key('KeyS')-key('KeyW'),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
+ listen(p.x,p.z,p.yaw,p.phase,opts.Volume/100)
+ }
+ doors.forEach((o,i)=>{const a=panel(o);panels[i].rotation.y=a.angle;panels[i].position.set(a.x,o.y,a.z);panels[i].updateMatrixWorld()})
+ if(menu){cam.position.set(8.6,1.53,7.85);cam.lookAt(1.25,1.43,1.23)}
+ else{
+ cam.position.set(p.x,p.y+p.eye+opts['Head bob']*.012*Math.sin(p.phase)*Math.min(1,Math.hypot(p.vx,p.vz)),p.z)
+ cam.rotation.set(p.pitch,p.yaw,0,'YXZ');cam.updateMatrixWorld()
+ serviceFrame(cam,now)
+ if(playing){updateThrow(now);drawBelt(renderer)}
+ if(washActive()){cam.lookAt(.51,1.10,-3);cam.updateMatrixWorld()}
+ const action=emoteWheelOpen()||emotePlaying()||washActive()?'':aim(cam),hint=emoteWheelOpen()||emotePlaying()||washActive()?'':action||notice()
+ if(previous!==hint){previous=hint;$('span').textContent=action?'E / LMB   '+action:hint}
+ }
+ const held=equipped()
+ if(held)held.model.visible=!emotePlaying()&&!cuttingKnife()
+ grip.visible=!!held&&!menu&&settings.hidden&&!emotePlaying()&&!cuttingKnife()
+ if(held&&grip.visible){
+ skinMat.color.setHex(tones[look.skin])
+ grip.position.copy(held.model.position)
+ grip.quaternion.copy(cam.quaternion);grip.rotateX(.29)
+ if(held.kind==='tool'||held.kind==='meat'){grip.translateX(.059);grip.translateZ(.069)}
+ if(held.kind==='meal')grip.translateZ(.055)
+ if(washActive()){grip.position.set(.66,1.086,-2.91);grip.rotation.set(0,0,0)}
+ if(held.kind==='jar'||held.kind==='fresh'){grip.translateX(-.033);grip.translateY(.023)}
+ }
+ const {root,head,arms,legs}=usta
+ const preview=!settings.hidden
+ root.visible=preview||!menu
+ head.visible=preview
+ const stride=preview?0:Math.sin(p.phase*.5)*Math.min(1,Math.hypot(p.vx,p.vz)/3)
+ for(let i=0;i<2;i++){
+ const swing=stride*(i?1:-1)
+ arms[i].rotation.x=-.06+swing*.27
+ legs[i].rotation.x=-swing*.36
+ }
+ if(preview){
+ animateCharacter(usta)
+ root.position.set(0,0,0);root.scale.setScalar(1)
+ root.rotation.y=Math.sin(now*.00052)*.33
+ head.rotation.y=-root.rotation.y*.53
+ head.rotation.z=.045
+ lens.aspect=cam.aspect
+ const wide=innerWidth>=820
+ lens.position.set(0,1.16,wide?(editor.hidden?3.5:2.05):Math.max(7,3.8/cam.aspect))
+ lens.lookAt(0,wide&&!editor.hidden?1.29:.92,0)
+ lens.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*.225:0,wide?0:innerHeight*.23,innerWidth,innerHeight)
+ renderer.render(portrait,lens)
+ }else{
+ root.rotation.y=p.yaw+Math.PI
+ root.position.set(p.x+.269*Math.sin(p.yaw),p.y,p.z+.269*Math.cos(p.yaw))
+ root.scale.set(.86,p.eye/1.65,.86)
+ if(thirdPerson()){
+ root.position.set(p.x,p.y,p.z);root.scale.setScalar(1)
+ }
+ animateCharacter(usta)
+ if(emotePlaying())animateCamera(cam)
+ renderer.render(scene,cam)
+ }
+}
+requestAnimationFrame(draw)
