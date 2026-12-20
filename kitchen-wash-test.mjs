@@ -39,7 +39,9 @@ try{
  if(equipped()!==window.test.second||equipped().kind!=='meat')throw Error('wrong second spatula')
  cook('tool2',true)
  cook('plate',true);cook('board',true);cook('bread0',true);cook('grill0',true);cook('grill0',true);window.test.tick(31);cook('grill0',true);window.test.tick(.8);cook('grill0',true);cook('board',true)
- cook('tool',true);cook('spit',true);window.test.tick(.8);cook('board',true);cook('board',true);cook('trash',true)
+ cook('tool',true);cook('spit',true);window.test.tick(.8);cook('board',true)
+ if(equipped()?.kind!=='tool'||equipped().variant!==0)throw Error('empty spatula must stay in hand')
+ cook('tool',true);cook('board',true);cook('trash',true)
  if(equipped()?.kind!=='dirtyPlate')throw Error('dirty plate setup')
  })
  {const hint=await aim(.51,-1.85,.51,1.16,-3);assert.ok(hint.includes('Teller spülen'),hint)}

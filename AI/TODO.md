@@ -44,6 +44,7 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 | Zehn Kunden und Frauenmodelle | Zehn verschiedene Bestellungen komplett abgearbeitet. 85,00 € Gesamtumsatz, Zähler 10/10, Reset und übersprungene Bestellungen geprüft. Sechs weibliche Modelle visuell geprüft. |
 | Zangen zurück in Behälter | Alle fünf Zangen am ursprünglichen Platz, Aufnahme und Rückgabe geprüft. Wandregal mit zwei Spateln und Messer. Zehn Bestellungen erneut erfolgreich. |
 | Papier, zwei Spatel, leere Grilldeckel und automatische Tellerwäsche (20.12.2026) | Build, beide leeren Grills, Spatelablage mit Fleisch, automatisches Spülen, Bewegungsabbruch und erneutes Starten im Browser geprüft. Zehn Bestellungen erneut vollständig bis 85,00 € getestet. Neuer Test `kitchen-wash-test.mjs`. Alte Waschtests erwarten noch die manuelle Wassersteuerung. |
+| Fleischkelle bleibt beim Belegen in der Hand (20.12.2026) | Build, aktiver Slot und Kellenvariante nach Fleischübergabe geprüft. Alle zehn Bestellungen und Küchen-/Spültest erneut bestanden. |
 | AI-Dokumentation | Projektstruktur und relevante Quellen geprüft; Dokumentation hinzugefügt. Keine Gameplay-Änderung im Rahmen dieser Aufgabe. |
 
 ## Pflege nach jeder Änderung

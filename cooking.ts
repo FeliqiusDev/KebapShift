@@ -374,11 +374,6 @@ function replaceTool(it:Item|null,slot=0){
  tools[slot]=it?station(it,slot>=2?new T.Vector3(.27,.989,.48):new T.Vector3(.285+slot*.19,1.88,3.28)):null
  if(it&&slot<2){it.model.rotation.z=Math.PI/2;it.model.rotateX(Math.PI/2)}
 }
-function returnTool(it:Item){
- const slot=tools[it.variant]===null?it.variant:tools.indexOf(null)
- const empty=item('tool',it.variant)
- if(slot>=0)replaceTool(empty,slot);else give(empty)
-}
 function putKnife(it:Item|null){
  knifeHome?.model.removeFromParent();knifeHome=it?station(it,new T.Vector3(.665,1.865,3.28)):null
  if(knifeHome)knifeHome.model.rotation.z=Math.PI/2
@@ -468,7 +463,7 @@ export function useLoose(id:string,act=false){
  const i=held?.kind==='meat'&&!cut?5:held?.kind==='sliced'?held.variant:-1
  if(i>=0&&!contents.has(i)){
  if(act){
- take();if(i===5)returnTool(held!)
+ take();if(i===5)give(item('tool',held!.variant))
  contents.add(i);replaceLoose(id,buildDish(surface,true,false,contents))
  }
  return list[i]+' auflegen'
