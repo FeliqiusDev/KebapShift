@@ -1,7 +1,48 @@
 import * as T from 'three'
-import {box as b,cyl as cy,fixture as f,light,sign,shade,rand,lump,finish,group,scene,shape,canvas} from './art'
+import {box as b,cyl as cy,fixture as f,light,sign,shade,rand,lump,finish,group,scene,shape,canvas,surfaces} from './art'
 import {attachOrderBoard} from './orders'
-import {doors,solid,addPanel} from './world'
+import {doors,solid,addPanel,walls} from './world'
+import {owned,entered,type FurnitureId} from './progression'
+const furnishings=new Map<FurnitureId,T.Group[]>()
+let capture:{id:FurnitureId,objects:Set<T.Object3D>,walls:number,surfaces:number}|null=null
+function beginFurniture(id:FurnitureId){finish();capture={id,objects:new Set(scene.children),walls:walls.length,surfaces:surfaces.length}}
+function endFurniture(){
+ if(!capture)return
+ finish();const {id,objects,walls:wallStart,surfaces:surfaceStart}=capture
+ const g=new T.Group();g.name='furniture:'+id
+ for(const object of scene.children.slice())if(!objects.has(object))g.add(object)
+ scene.add(g);const groups=furnishings.get(id)??[];groups.push(g);furnishings.set(id,groups)
+ walls.slice(wallStart).forEach(w=>w.station=id)
+ surfaces.slice(surfaceStart).forEach(s=>s.userData.station=id)
+ capture=null
+}
+export function updateFurniture(){for(const [id,groups] of furnishings)groups.forEach(g=>g.visible=owned(id));entranceBoards.visible=!entered()}
+export const entranceBoards=new T.Group()
+const previews=new Map<FurnitureId,{root:T.Group,bounds:T.Box3}>()
+export function furniturePreview(id:FurnitureId){
+ let preview=previews.get(id)
+ if(preview)return preview
+ const root=new T.Group();root.name='preview:'+id
+ const bounds=new T.Box3(),material=new T.LineBasicMaterial({color:0xffdc4f,transparent:true,opacity:.94,depthTest:true})
+ const fill=new T.MeshBasicMaterial({color:0xffcf38,transparent:true,opacity:.10,depthWrite:false,polygonOffset:true,polygonOffsetFactor:1})
+ for(const source of furnishings.get(id)??[]){
+ source.updateMatrixWorld(true)
+ source.traverse(object=>{
+ if(!(object instanceof T.Mesh)||object.material instanceof T.Material&&!object.material.visible||object.userData.id||!object.visible)return
+ let parent=object.parent;while(parent&&parent!==source){if(!parent.visible)return;parent=parent.parent}
+ const geom=object.geometry as T.BufferGeometry
+ const edge=new T.EdgesGeometry(geom,24)
+ const add=(matrix:T.Matrix4)=>{const position=new T.Vector3().setFromMatrixPosition(matrix);if(position.y>3)return;const line=new T.LineSegments(edge,material);line.matrix.copy(matrix);line.matrixAutoUpdate=false;root.add(line);const ghost=new T.Mesh(geom,fill);ghost.matrix.copy(matrix);ghost.matrixAutoUpdate=false;root.add(ghost);geom.computeBoundingBox();bounds.union(geom.boundingBox!.clone().applyMatrix4(matrix))}
+ if(object instanceof T.InstancedMesh){for(let i=0;i<object.count;i++){const m=new T.Matrix4();object.getMatrixAt(i,m);add(new T.Matrix4().multiplyMatrices(object.matrixWorld,m))}}
+ else add(object.matrixWorld)
+ })
+ }
+ // Fixed furniture locations use the actual collision footprints for targeting.
+ bounds.makeEmpty();for(const wall of walls.filter(w=>w.station===id)){bounds.expandByPoint(new T.Vector3(wall.x-wall.w/2,0,wall.z-wall.d/2));bounds.expandByPoint(new T.Vector3(wall.x+wall.w/2,1.8,wall.z+wall.d/2))}
+ root.visible=false;scene.add(root);preview={root,bounds};previews.set(id,preview);return preview
+}
+export function hideFurniturePreviews(){for(const p of previews.values())p.root.visible=false}
+export function resetEntranceBoards(){entranceBoards.children.forEach((board,i)=>{board.position.set(3.28,.6+i*.48,-3.59);board.rotation.set(0,0,i%2?.13:-.13);board.visible=true})}
 const steel='#b6b9b2',red='#942c20',dark='#343630',cream='#f7eaca',wood='#a66b42',gold='#ffd27a',white='#fff9de',half=Math.PI/2
 export const panels:T.Group[]=[]
 export const targets:T.Mesh[]=[]
@@ -59,7 +100,7 @@ function building(){
  b(5.76,2.277,-1.2+i*.2,.04,.16,.199,c)
  }
  sign(5.787,2.28,0,1.54,.21,['01   •   ABHOLUNG'],half)
- sign(4.61,1.51,1.84,1.25,.78,['DÖNER     7.50','DÜRÜM     8.00','AYRAN     2.00'],half,'#18342d')
+ sign(4.61,1.51,1.84,1.25,.78,['DÖNER     $7.50','DÜRÜM     $8.00','AYRAN     $2.00'],half,'#18342d')
  for(const z of [-1.58,1.58]){cy(5.32,.35,z,.066,.7,red);cy(5.32,.56,z,.068,.13,cream);solid(5.32,z,.14,.14)}
  // Continuous front wall with clerestory glazing above the worktops
  wall(0,3.5,9,.16,1.52)
@@ -146,7 +187,9 @@ export function ayranCup(){
 export const grillCenters=[.24,.95]
 export const loaves:T.Group[][]=[[],[]]
 export const vegetables:T.Group[]=[]
+export const ingredientMarkers:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
 function kitchen(){
+ beginFurniture('grill')
  counter(-3.95,.07,.87,2.52)
  const z=-.62
  b(-4.29,1.52,z,.17,1.16,.94,dark)
@@ -210,6 +253,7 @@ function kitchen(){
  target('grill'+i,-3.93,1.37,center,.66,.78,.56)
  })
  target('spit',-3.81,1.54,-.62,.65,1.09,.69)
+ endFurniture()
  target('pass',4.45,1.13,.4,.53,.2,.54)
  // Counter bell beside the left edge of the serving plate.
  cy(4.09,1.083,-.39,.105,.032,'#343630')
@@ -223,6 +267,7 @@ function kitchen(){
  target('bell',4.09,1.157,-.39,.225,.21,.225)
  target('drinkPass',4.13,1.14,.76,.20,.21,.21)
  // Bread bench beside the press
+ beginFurniture('grill')
  counter(-4,2.14,.76,1.56)
  for(let row=0;row<2;row++){
  const z=1.79+row*.68
@@ -238,7 +283,9 @@ function kitchen(){
  finish(loaf)
  }
  }
+ endFurniture();beginFurniture('prep')
  island()
+ b(-.69,.974,.48,.78,.036,.35,wood,'wood');target('board',-.69,1.04,.48,.73,.18,.33)
  // Paper stack in front of the sauce bottles, on the right of the spatula board.
  b(.99,.967,.49,.33,.023,.31,steel)
  for(let i=0;i<12;i++){
@@ -246,9 +293,10 @@ function kitchen(){
  sheet.position.set(.99,.982+i*.004,.49);paperStack.push(sheet)
  }
  target('paper',.99,1.016,.49,.32,.115,.30)
+ endFurniture()
  indoorBin(3.96,-1.34,'trash1',-half)
  // Chilled drinks next to handover
- fridge(2.94,3,-1)
+ beginFurniture('drinks');fridge(2.94,3,-1);endFurniture()
  indoorBin(-3.26,3.09,'trash',Math.PI)
  // Inventory nook, outside the food line
  f(-1.78,3.02,2.12,.755,.765,wood,'wood')
@@ -276,6 +324,7 @@ function kitchen(){
  b(-2.39,1.209,2.844,.195,.025,.02,dark);b(-2.32,1.15,2.84,.018,.018,.02,'#94f237','lit')
  cy(-1.1,.94,3.25,.065,.21,red)
  for(let i=0;i<4;i++)cy(-1.13+i*.017,1.04,3.25,.007,.22,dark).rotation.z=i*.13
+ beginFurniture('veg')
  for(let i=0;i<3;i++)target('chop'+i,.58-i*.26,1.10,2.97,.26,.24,.49)
  // Cold prep under the strip windows
  solid(1,3,2.6,.76);shade(1,3,2.6,.76)
@@ -292,6 +341,8 @@ function kitchen(){
  for(const z of [2.76,3.24])b(x,1.12,z,.276,.07,.028,'#577b64')
  target('fresh'+j,x,1.15,3,.274,.21,.49)
  }
+ bulkSauceStation()
+ endFurniture();beginFurniture('sink')
  wash()
  // The nozzle and water share the same outlet position.
  cy(.51,1.19,-3.29,.032,.47,steel)
@@ -322,18 +373,19 @@ function kitchen(){
  b(.2,1.77,-3.29,.37,.45,.22,white);b(.2,1.47,-3.24,.23,.22,.02,cream)
  b(1.42,1.98,-3.35,1.22,.04,.06,steel)
  for(let i=0;i<5;i++){cy(.97+i*.22,1.8,-3.3,.014,.36,dark);lump(.97+i*.22,1.59,-3.3,.068,.11,.025,steel)}
- makeClock()
+ endFurniture();makeClock()
+ beginFurniture('veg')
  b(.475,2.13,3.35,.59,.075,.09,steel)
  for(let i=0;i<3;i++){
  const x=.285+i*.19
  b(x,2.09,3.29,.033,.08,.13,steel)
  target(['tool','tool2','knifeRack'][i],x,1.90,3.28,.17,.34,.18)
  }
- pantry()
- sign(-4.405,1.89,2.14,1.08,.22,['BROT  /  TOAST'],half)
- sign(-3.271,2.24,.05,1.12,.104,['DOPPELGRILL'],half)
- sign(1.02,1.315,3.396,1.17,.185,['GEMÜSE  /  SCHNITT'],Math.PI)
- sign(.89,2.31,-3.404,1.28,.2,['SPÜLE'],0,'#274c42')
+ endFurniture();pantry()
+ beginFurniture('grill');sign(-4.405,1.89,2.14,1.08,.22,['BROT  /  TOAST'],half)
+ sign(-3.271,2.24,.05,1.12,.104,['DOPPELGRILL'],half);endFurniture()
+ beginFurniture('veg');sign(1.02,1.315,3.396,1.17,.185,['GEMÜSE  /  SCHNITT'],Math.PI);endFurniture()
+ beginFurniture('sink');sign(.89,2.31,-3.404,1.28,.2,['SPÜLE'],0,'#274c42');endFurniture()
 }
 
  // Both cabinets have the same recessed chassis. Door planes face the aisle.
@@ -394,7 +446,7 @@ function fridge(x:number,z:number,front:1|-1){
  })
 }
 function pantry(){
- fridge(-3.85,-3,1)
+ beginFurniture('cold');fridge(-3.85,-3,1);endFurniture()
  // Keep the entire door arc and the cold cabinet's swing clear.
  for(let i=0;i<4;i++)target('supplyShelf'+i,-2.61,.36+i*.505,-3.15,1.20,.36,.48)
  solid(-2.61,-3.15,1.24,.49)
@@ -445,7 +497,7 @@ function ingredientMarker(x:number,index:number){
  const plaque=new T.Mesh(new T.PlaneGeometry(.112,.112),new T.MeshBasicMaterial({map}))
  plaque.position.set(x,1.073,.241)
  plaque.rotation.x=-Math.PI*.27
- scene.add(plaque)
+ scene.add(plaque);ingredientMarkers.push(plaque)
 }
 function island(){
  solid(.02,.23,2.52,.88);shade(.02,.23,2.52,.88);b(.02,.915,.23,2.55,.075,.91,steel)
@@ -497,6 +549,16 @@ function island(){
  sauceLevels.push(fill)
  sign(x,1.119,.114,.08,.039,[['KNOBI','SCHARF','KRÄUTER'][i]])
  group(null)
+
+ }
+ drawers('prep',.02,.703,2.52,4,1)
+
+ sign(.01,1.48,-.145,.84,.105,['BELEGEN  /  SAUCEN'])
+ sign(.01,1.48,-.2,.84,.105,['BELEGEN  /  SAUCEN'],Math.PI)
+}
+
+function bulkSauceStation(){
+ for(let i=0;i<3;i++){
  // Bulk sauce tubes on the wall over the vegetable station.
  const sx=.96+i*.41
  b(sx,1.82,3.35,.27,.39,.22,steel)
@@ -511,10 +573,6 @@ function island(){
  group(null);props['bulkSauce'+i].position.set(sx,1.82,3.20)
  target('sauceRefill'+i,sx,1.75,3.20,.30,.48,.32)
  }
- drawers('prep',.02,.703,2.52,4,1)
-
- sign(.01,1.48,-.145,.84,.105,['BELEGEN  /  SAUCEN'])
- sign(.01,1.48,-.2,.84,.105,['BELEGEN  /  SAUCEN'],Math.PI)
 }
 
 export const lane=[[7,12],[7,4],[7,0],[7,-6],[5,-8],[-6,-8],[-8,-6],[-8,12]]
@@ -708,8 +766,6 @@ function wash(){
  sign(1.44,1.24,-3.39,.42,.12,['SCHMUTZIG'],0,'#694137')
  target('plate',2.12,1.121,-2.93,.45,.29,.42)
  target('dirtyStack',1.44,1.121,-2.93,.45,.29,.42)
- target('board',-.69,1.04,.48,.73,.18,.33)
- b(-.69,.974,.48,.78,.036,.35,wood,'wood')
  b(2.42,1.42,-3.39,.17,.19,.049,white)
  b(2.42,1.42,-3.36,.119,.145,.022,'#b7b2a1')
  group(switchKey);b(0,0,0,.105,.134,.027,'#e9dfc8');b(0,.038,.016,.024,.013,.003,'#525b4b');group(null)
@@ -717,7 +773,10 @@ function wash(){
  target('light',2.42,1.42,-3.345,.24,.26,.12)
 }
 
-export function build(){building();kitchen();outside();finish()}
+export function build(){building();kitchen();outside();finish()
+ group(entranceBoards);for(let i=0;i<3;i++)b(3.28,.6+i*.48,-3.59,1.42,.16,.07,'#986c42','wood').rotation.z=(i%2?.13:-.13)
+ group(null);updateFurniture()
+}
 function grounds(){
  // Timber boundary and hedges around the service yard
  for(const x of [-14.5,14.5]){
@@ -731,8 +790,7 @@ function grounds(){
  b(i,.85,-14,.97,1.7,.16,'#616762','road')
  lump(i,1.38,-15.2,1.39,1+rand()*1.6,1.33,'#283f32')
  }
- // Open paved service yard where the delivery shelter stood.
- b(-6,.001,-12,6.65,.008,3.4,'#696b69','road')
+ 
  for(const x of [-12,11.8])for(const z of [-9,7]){
  f(x,z,1.8,.26,2.8,'#777878','road')
  cy(x,2.02,z,.14,3.72,wood)

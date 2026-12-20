@@ -14,12 +14,13 @@ export const orders=[
  {name:'Sophie',contents:[0,1,2,5,7],ayran:true},
  {name:'Meryem',contents:[1,3,4,5,8],ayran:false}
 ]
-const startingBalance=100000
+const startingBalance=0
+export function grantStartingFunds(){cents=150000;payment.textContent='+$1,500.00';payment.hidden=false;payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid');paymentAge=0}
 let index=0, cents=startingBalance, shown=startingBalance
 export const balance=()=>cents
 export function spend(amount:number){
  if(!Number.isSafeInteger(amount)||amount<=0||amount>cents)return false
- cents-=amount;shown=cents;money.textContent=euro(cents);return true
+ cents-=amount;shown=cents;money.textContent=moneyText(cents);return true
 }
 const cancelled=new Set<number>()
 export const orderCancelled=(i:number)=>cancelled.has(i)
@@ -35,7 +36,7 @@ const served=document.getElementById('servedCount')!
 const display=new T.MeshBasicMaterial()
 export const currentOrder=()=>orders[index]
 export const customerIndex=()=>index
-export const euro=(value:number)=>(value/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'
+export const moneyText=(value:number)=>'$'+(value/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 export const price=(order:typeof orders[number])=>750+(order.ayran?200:0)
 let last=''
 const productImages:HTMLImageElement[]=[]
@@ -56,7 +57,7 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
   c.font='bold 24px monospace';c.textAlign='left';c.fillStyle='#b9ffcf'
   c.fillText(order?'ORDER '+(index+1)+' / '+orders.length:'SCHICHT FERTIG',18,30)
   if(!order){
-   c.fillText(orders.length+' / '+orders.length+(cancelled.size?' erledigt':' abgeholt'),18,112);c.fillText('GUTHABEN '+euro(cents),18,162);return
+   c.fillText(orders.length+' / '+orders.length+(cancelled.size?' erledigt':' abgeholt'),18,112);c.fillText('GUTHABEN '+moneyText(cents),18,162);return
   }
   c.fillStyle='#fff0c1';c.font='bold 30px monospace';c.fillText('DÖNER · '+order.name,18,80)
   c.font='20px monospace';c.fillStyle='#b9ffcf'
@@ -67,7 +68,7 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
   if(order.ayran&&drinkImage?.complete&&drinkImage.naturalWidth)c.drawImage(drinkImage,285,150,84,76)
   c.font='bold 24px monospace';c.fillStyle=order.ayran?'#ffe5a0':'#b9ffcf'
   c.fillText(order.ayran?'AYRAN  + 1':'OHNE GETRÄNK',18,226)
-  c.fillStyle='#fff0c1';c.fillText(euro(price(order)),360,226)
+  c.fillStyle='#fff0c1';c.fillText(moneyText(price(order)),360,226)
   c.fillStyle='#1f392f';c.fillRect(0,242,512,78)
   c.fillStyle=hasMeal?'#b9ffcf':'#dabd82';c.font='20px monospace'
   c.fillText((hasMeal?'✓':'□')+' Döner'+(order.ayran?'     '+(hasDrink?'✓':'□')+' Ayran':''),18,269)
@@ -78,7 +79,7 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
 export function attachOrderBoard(mesh:T.Mesh){mesh.material=display;orderDisplay('BESTELLUNG OFFEN')}
 export function resetOrders(){
  index=0;cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
- money.textContent=euro(cents);served.textContent='0 / '+orders.length;payment.hidden=true
+ money.textContent=moneyText(cents);served.textContent='0 / '+orders.length;payment.hidden=true
  orderDisplay('BESTELLUNG OFFEN')
 }
 export function matches(contents:number[]|undefined,drink:boolean){
@@ -90,7 +91,7 @@ export function finishOrder(correct=true){
  if(!order)return 0
  const amount=correct?price(order):0
  cents+=amount;index++;advance()
- payment.textContent='+'+euro(amount);payment.hidden=!correct
+ payment.textContent='+'+moneyText(amount);payment.hidden=!correct
  if(correct){
  payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid')
  money.parentElement!.classList.remove('cash-pulse');void money.offsetWidth;money.parentElement!.classList.add('cash-pulse')
@@ -104,6 +105,6 @@ export function updateMoney(dt:number){
  if(paymentAge>1.8)payment.hidden=true
  if(shown<cents){
   shown=Math.min(cents,shown+Math.max(1,(cents-shown)*Math.min(1,dt*9)))
-  money.textContent=euro(Math.round(shown))
+  money.textContent=moneyText(Math.round(shown))
  }
 }

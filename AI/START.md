@@ -23,10 +23,11 @@ Hinweis zur bisherigen Entwicklungsumgebung: Eine Staging-Kopie namens `shift` i
 | WASD, Maus | Laufen, Blickrichtung |
 | Shift / Ctrl / Space | Sprinten / ducken / springen |
 | E oder Linksklick | Objekt benutzen, aufnehmen, ablegen |
+| Rechtsklick auf Koffer / Gemüsefach mit Zange | Startkapital erhalten / Zange zurücklegen; Schlüssel separat mit E/LMB aufnehmen |
 | Rechtsklick auf abgelegte Warenkiste | Öffnen/schließen; E/LMB entnimmt aus geöffneter Kiste eine Einheit |
 | E/Linksklick am Spülbecken | Dreckigen Teller automatisch in vier Sekunden spülen (auch Rechtsklick möglich), Bewegung bricht ab |
 | 1, 2, 3 / Mausrad | Hotbar wechseln, erneute Nummer wählt den Slot ab |
-| Q kurz | Gegenstand fallen lassen |
+| Q kurz | Gegenstand fallen lassen (große Möbelpakete auf dem Boden absetzen) |
 | Q halten und loslassen | Wurf mit pendelnder Stärke |
 | F halten, Maus bewegen, loslassen | Emote auswählen |
 | Escape | Pause, Maus freigeben |

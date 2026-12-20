@@ -16,10 +16,14 @@ nav{display:flex;margin-bottom:20px}nav button{width:50%;font-size:17px}nav [ari
 @media(min-width:820px){body.portrait main{padding-left:5vw}aside label{width:min(39vw,420px)}}
 #belt{display:flex;gap:7px;position:absolute;top:calc(50% + 50vh - 86px);left:50%;transform:translateX(-50%);pointer-events:none}
 #belt div{width:67px;height:67px;position:relative;background:#1a1412d9;border:2px solid #e6cca580;border-radius:5px;box-shadow:0 3px 6px #0005}
+#belt .bulk{border-color:#e2c47e;background:#3a3023cf;transform:translateY(-4px)}#belt .bulk:not(.bulk-center) img{visibility:hidden}#belt .bulk-center img{scale:1.04}
 #belt .on{background:#562619e8;border-color:#ffc56a;transform:translateY(-4px)}
 #belt img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
 #belt small{position:absolute;top:1px;left:4px;color:#ffe8bc;text-shadow:1px 1px 2px #111}
-#hud span{top:min(22vh,calc(50vh - 130px))}
+#hud span{top:min(22vh,calc(50vh - 130px));font-size:13px}
+#hud[data-action]:not([data-action='']){background:transparent;box-shadow:none}
+#interactionIcon{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:20px;height:20px;image-rendering:pixelated;filter:drop-shadow(1px 2px 0 #141414);pointer-events:none}
+#interactionIcon[hidden]{display:none}
 #throwMeter{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);width:min(190px,42vw);padding:3px;height:15px;background:#282c2dd9;border:1px solid #d5d9cd80;border-radius:3px;box-shadow:0 2px 8px #0008;pointer-events:none;z-index:2}
 #throwFill{width:100%;height:100%;background:#79df55;transform:scaleX(0);transform-origin:left center;border-radius:1px}
 #emoteWheel{position:fixed;inset:0;z-index:4;background:#0e09066e;display:grid;place-items:center;pointer-events:none}
@@ -31,6 +35,9 @@ body:has(#emoteWheel:not([hidden])) #hud{visibility:hidden}
 .emote-slot{position:absolute;transform:translate(-50%,-50%);font-size:clamp(10px,2vmin,14px);white-space:nowrap;color:#c5b49b;text-shadow:1px 2px #1a110c}
 .emote-slot.selected{color:#fff3d3;text-shadow:1px 2px #4e2914}
 #emoteCursor{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;border:1px solid #35210f;background:#ffe1a1;box-shadow:0 0 5px #000;transform:translate(-50%,-50%);z-index:1}
+body.intro-resume main{background:transparent;justify-content:flex-end;padding-bottom:12vh}body.intro-resume h1,body.intro-resume #options,body.intro-resume #return{display:none}body.intro-resume #start{font-size:15px;width:140px;padding:8px 16px;background:#1a1e19df;color:#f0e9ce}
+#introBlink{position:fixed;inset:0;background:#050505;pointer-events:none;z-index:5;opacity:0}
+#introPrompt{position:fixed;left:50%;bottom:23%;transform:translateX(-50%);color:#e9e9d9;font-size:15px;text-shadow:2px 2px #111;pointer-events:none;z-index:3}
 #cash{position:fixed;right:24px;bottom:25px;z-index:1;display:flex;align-items:center;gap:9px;padding:8px 11px;background:#171b17c9;border:1px solid #aeb9a64d;border-left:3px solid #a6c58e;box-shadow:3px 3px #0005;pointer-events:none}
 #cash small{display:none}
 .cash-icon{width:20px;height:13px;border:2px solid #a6c58e;box-shadow:2px -2px #52684b;position:relative}.cash-icon:after{content:'';position:absolute;inset:2px 6px;background:#a6c58e}
@@ -58,9 +65,10 @@ body>canvas{display:block;width:100vw!important;height:100vh!important;outline:n
 #computerUI button{position:absolute;left:4.4%;width:91.2%;height:18.85%;padding:0;opacity:0;pointer-events:auto}
 #computerHitArea>button:first-of-type{top:35%}#computerHitArea>button:last-of-type{top:58.08%}
 #computerPageTitle,#computerKeys{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-</style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><span></span><div id="belt"></div></div>
+</style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><img id="interactionIcon" alt="" hidden><span></span><div id="belt"></div></div>
+<div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
 <div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
-<div id="cash" hidden><div id="moneyPlus" hidden></div><i class="cash-icon" aria-hidden="true"></i><div id="moneyTotal">1.000,00 €</div><small><b id="servedCount">0 / 10</b></small></div>
+<div id="cash" hidden><div id="moneyPlus" hidden></div><i class="cash-icon" aria-hidden="true"></i><div id="moneyTotal">$0.00</div><small><b id="servedCount">0 / 10</b></small></div>
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small>F loslassen</small></div><div id="emoteCursor"></div></div></div>
 <div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div></div></div>

@@ -50,6 +50,6 @@ export function transformSound(x:number,z:number){
  sound(x,z,660,.08,.23,false)
 }
 export function truckHorn(){
- sound(3.28,-8.65,225,.37,.22,false)
+ sound(.2,-12.35,225,.37,.22,false)
  sound(3.28,-8.65,290,.24,.22,false)
 }

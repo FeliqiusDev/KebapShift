@@ -3,13 +3,14 @@ import {canvas} from './art'
 import {pcScreen} from './environment'
 import {keys} from './input'
 import {LocalComputerAccess,type ComputerAccess,type ComputerLease} from './computer-access'
-import {products,deliveryLimit,deliveryStatus,deliveryBusy,orderSupplies,type ProductId} from './supply'
-import {balance,euro} from './orders'
+import {products,orderFurniture,deliveryLimit,deliveryStatus,deliveryBusy,orderSupplies,type ProductId} from './supply'
+import {balance,moneyText} from './orders'
+import {furniture,owned,ordered,shopReady,entered} from './progression'
 import type {StockEntry} from './cooking'
 
-type Page='home'|'stock'|'shop'
-const pages=['stock','shop'] as const
-const labels={home:'Kebab OS',stock:'Bestand',shop:'Einkauf'}
+type Page='home'|'stock'|'categories'|'shop'|'furniture'
+const pages=['stock','categories'] as const
+const labels={home:'Kebab OS',stock:'Bestand',categories:'Einkauf',shop:'Lebensmittel',furniture:'Möbel'}
 let page:Page='home',selected=0,active=false,pending=false,version=0,busyUntil=0,escapeHeld=false
 let access:ComputerAccess=new LocalComputerAccess(),ownerId='local-player'
 let session:{access:ComputerAccess,lease:ComputerLease}|null=null
@@ -55,14 +56,14 @@ function release(grant:NonNullable<typeof session>){
  try{Promise.resolve(grant.access.release(grant.lease)).catch(()=>{})}catch{}
 }
 export async function openComputer(){
- if(active||pending)return false
+ if(active||pending||!entered())return false
  pending=true
  const attempt=++version,authority=access,user=ownerId
  try{
  const lease=await authority.acquire(user)
  if(attempt!==version){if(lease)release({access:authority,lease});return false}
  if(!lease){busyUntil=performance.now()+2200;return false}
- session={access:authority,lease};active=true;page='home';selected=0;busyUntil=0
+ session={access:authority,lease};active=true;page='home';selected=shopReady()?0:1;busyUntil=0
  keys.clear();render()
  document.dispatchEvent(new CustomEvent('computer-open'))
  return active
@@ -90,22 +91,36 @@ function render(){
  for(let i=0;i<2;i++){
  const y=182+i*120
  if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,98)}
- c.fillStyle=selected===i?'#ceffd0':'#82b78c';c.font='bold 52px monospace'
+ c.fillStyle=i===0&&!shopReady()?'#45644c':selected===i?'#ceffd0':'#82b78c';c.font='bold 52px monospace'
  if(selected===i)c.fillText('>',52,y+65)
  c.fillText(labels[pages[i]],112,y+65)
  }
  }
  stockTable.hidden=page!=='stock'
- shop.hidden=page!=='shop'
+ shop.hidden=page!=='shop'&&page!=='categories'&&page!=='furniture'
+ if(page==='categories'||page==='furniture'){
+ shop.replaceChildren()
+ const entries=page==='categories'?[{name:'Lebensmittel',disabled:!shopReady(),detail:shopReady()?'Vorräte bestellen':'Zuerst alle Möbel kaufen',action:()=>{if(shopReady()){page='shop';render()}}},{name:'Möbel',disabled:false,detail:'Laden ausstatten',action:()=>{page='furniture';render()}}]:furniture.map(f=>({name:f.name,disabled:ordered(f.id)||balance()<f.price,detail:owned(f.id)?'Installiert':ordered(f.id)?'Bestellt':moneyText(f.price),action:()=>{if(orderFurniture(f.id))render()}}))
+ entries.forEach((entry,i)=>{
+ const y=153+i*47
+ c.fillStyle=i%2?'#102921':'#173a2b';c.fillRect(30,y,708,45)
+ c.fillStyle=entry.disabled?'#62816b':'#d3efd5';c.textAlign='left';c.font='bold 25px monospace';c.fillText(entry.name,44,y+30,430)
+ c.textAlign='right';c.font='19px monospace';c.fillText(entry.detail,719,y+30,280)
+ const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%';row.style.height=(45/520*100)+'%'
+ const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',entry.name);button.disabled=entry.disabled;button.onclick=entry.action;row.append(button);shop.append(row)
+ })
+ if(page==='furniture'){c.textAlign='left';c.fillStyle='#92bd9b';c.font='18px monospace';c.fillText('Alle Bestellungen kommen gemeinsam beim Verlassen.',44,451,680)}
+ c.textAlign='left';c.fillStyle='#92efa1';c.font='bold 23px monospace';c.fillText(moneyText(balance())+'   ·   '+furniture.filter(f=>owned(f.id)).length+'/6 Möbel',44,489,680)
+ }
  if(page==='shop'){
- c.fillStyle='#92efa1';c.font='bold 25px monospace';c.textAlign='right';c.fillText(euro(balance()),724,107)
+ c.fillStyle='#92efa1';c.font='bold 25px monospace';c.textAlign='right';c.fillText(moneyText(balance()),724,107)
  shop.replaceChildren()
  products.slice(shopScroll,shopScroll+pageSize).forEach((p,i)=>{
  const y=155+i*65,count=cart.get(p.id)??0
  c.fillStyle=i%2?'#102921':'#173a2b';c.fillRect(30,y-2,708,63)
  c.fillStyle=p.color;c.fillRect(44,y+8,12,43)
  c.textAlign='left';c.fillStyle='#d3efd5';c.font='bold 26px monospace';c.fillText(p.name,68,y+27,385)
- c.font='20px monospace';c.fillStyle='#82ae8d';c.fillText(p.units+' Stk. · '+euro(p.price),68,y+52,370)
+ c.font='20px monospace';c.fillStyle='#82ae8d';c.fillText(p.units+' Stk. · '+moneyText(p.price),68,y+52,370)
  c.textAlign='center';c.font='bold 26px monospace';c.fillStyle='#92efa1';c.fillText(String(count),560,y+34);c.fillText('−',641,y+34);c.fillText('+',707,y+34)
  const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%'
  const add=document.createElement('button');add.type='button';add.setAttribute('aria-label',p.name+' hinzufügen');add.onclick=()=>addProduct(p.id,1)
@@ -113,7 +128,7 @@ function render(){
  row.append(add,remove);shop.append(row)
  })
  c.textAlign='left';c.fillStyle='#92bd9b';c.font='18px monospace';c.fillText((shopMessage||deliveryStatus())+'   ·   ↑/↓ / RAD',44,439,680)
- c.fillStyle='#badabc';c.font='bold 23px monospace';c.fillText(cartSize()+'/12 · '+euro(cartTotal()),44,484,350)
+ c.fillStyle='#badabc';c.font='bold 23px monospace';c.fillText(cartSize()+'/12 · '+moneyText(cartTotal()),44,484,350)
  c.fillStyle='#326044';c.fillRect(416,455,312,51);c.textAlign='center';c.fillStyle='#d8f6cd';c.font='bold 25px monospace';c.fillText('BESTELLEN',572,489)
  const checkoutButton=document.createElement('button');checkoutButton.id='shopCheckout';checkoutButton.type='button';checkoutButton.setAttribute('aria-label','Bestellen');checkoutButton.onclick=checkout;shop.append(checkoutButton)
  shopKey=balance()+'|'+deliveryStatus()
@@ -150,24 +165,24 @@ function render(){
  c.fillStyle='#5e8e6e';c.fillRect(44,449,680,2)
  c.font='bold 23px monospace';c.fillStyle='#92bd9b'
  const footer=page==='stock'?(stockRows.length?stockScroll+1:0)+'–'+Math.min(stockScroll+pageSize,stockRows.length)+' / '+stockRows.length+'    ↑/↓ / RAD    ESC ZURÜCK':page==='home'?'↑/↓ AUSWAHL   ENTER ÖFFNEN   ESC ENDE':'ESC ZURÜCK'
- if(page!=='shop')c.fillText(active?footer:'E / KLICK ZUM ÖFFNEN',44,489,680)
+ if(page!=='shop'&&page!=='categories'&&page!=='furniture')c.fillText(active?footer:'E / KLICK ZUM ÖFFNEN',44,489,680)
  texture.needsUpdate=true
  heading.textContent=labels[page]
  ui.setAttribute('aria-label',labels[page]+' – PC')
  ui.dataset.page=page;stockTable.dataset.offset=String(stockScroll)
  document.getElementById('computerKeys')!.textContent=page==='shop'?'Mausrad oder Pfeiltasten: Produkte scrollen. Klick: hinzufügen. Minus: entfernen. Escape: Zurück.':page==='stock'?'Pfeiltasten oder Mausrad: Bestand scrollen. Escape: Zurück.':'Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.'
  buttons.forEach((button,i)=>{
- button.hidden=page!=='home'
+ button.hidden=page!=='home';button.disabled=i===0&&!shopReady()
  button.setAttribute('aria-current',String(selected===i))
  })
 }
-function select(i:number){if(page!=='home'||selected===i)return;selected=i;render()}
+function select(i:number){if(page!=='home'||selected===i||i===0&&!shopReady())return;selected=i;render()}
 function stockSignature(rows:StockEntry[]){return rows.map(r=>r.id+'|'+r.count+'|'+r.detail+'|'+r.icon.length).join(';')}
 function scrollStock(delta:number){
  const next=Math.max(0,Math.min(stockRows.length-pageSize,stockScroll+delta))
  if(stockScroll!==next){stockScroll=next;render()}
 }
-function enter(){if(page!=='home')return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
+function enter(){if(page!=='home'||selected===0&&!shopReady())return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
 export function setupComputer(source:()=>StockEntry[]=()=>[]){
  stockSource=source
  texture=canvas(768,520,()=>{})
@@ -207,11 +222,11 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  }
  if(event.code==='ArrowUp'||event.code==='ArrowDown'){
  if(page==='home'){select((selected+1)%2);buttons[selected].focus({preventScroll:true})}
- }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='shop')checkout();else enter()}
+ }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='shop')checkout();else if(page==='categories'){page='furniture';render()}else enter()}
  else if(event.code==='Escape'&&!event.repeat){
  escapeHeld=true
  if(page==='home')closeComputer()
- else{page='home';render();buttons[selected].focus({preventScroll:true})}
+ else{page=(page==='shop'||page==='furniture')?'categories':'home';render();if(page==='home')buttons[selected].focus({preventScroll:true});else ui.focus({preventScroll:true})}
  }
  },true)
  document.addEventListener('keyup',event=>{

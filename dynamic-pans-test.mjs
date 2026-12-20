@@ -1,0 +1,73 @@
+import {chromium} from 'playwright-core'
+import {build} from 'esbuild'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
+try{
+ const page=await browser.newPage({viewport:{width:1200,height:760}})
+ const errors=[];page.on('pageerror',e=>errors.push(e.message))
+ await page.setContent(readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,''))
+ const app=await build({stdin:{contents:"import './main';import {player,deliveryGround,deliveryX,deliveryZ,step,doors} from './world';import {cook,tick,stockEntries,resetMeal,useLoose} from './cooking';import {openComputer} from './computer';import {orderSupplies,SupplyBox,openPackage} from './supply';import {balance} from './orders';import {equipped,take,give,loose,looseItems,pickup,hotkey,looseId} from './inventory';import {freshStock,ingredientMarkers} from './environment';import {scene} from './art';import {aim as aimGame} from './service';import * as T from 'three';window.test={player,deliveryGround,deliveryX,deliveryZ,step,doors,cook,tick,stockEntries,resetMeal,useLoose,openComputer,orderSupplies,SupplyBox,openPackage,balance,equipped,take,give,loose,looseItems,pickup,hotkey,looseId,freshStock,ingredientMarkers,scene,T,aimGame}",resolveDir:process.cwd()},bundle:true,write:false})
+ await page.addScriptTag({content:app.outputFiles[0].text})
+ await page.evaluate(()=>{
+ const t=window.test,check=(v,m)=>{if(!v)throw Error(m)}
+ check(t.balance()===10000,'start $100')
+ check(t.ingredientMarkers.every(x=>!x.visible),'empty labels')
+ check(t.orderSupplies(['fresh4','fresh0','bread','spit','paper']),'order')
+ t.tick(4)
+ check(t.deliveryGround(t.deliveryX,t.deliveryZ)===.72,'new truck floor')
+ Object.assign(t.player,{x:t.deliveryX+4,z:t.deliveryZ,y:0,yaw:Math.PI/2,vx:0,vz:0})
+ for(let i=0;i<120;i++)t.step(.008,0,-1,false,false)
+ check(t.player.y>.65&&t.player.x<t.deliveryX+2,'walk ramp')
+ const boxes=t.looseItems().filter(x=>x.kind==='supplyBox')
+ const get=id=>{const box=boxes.find(x=>x.productId===id);t.pickup(t.looseId(box),true);return box}
+ const cucumber=get('fresh4');t.cook('fresh0',true)
+ check(t.equipped()===cucumber&&cucumber.quantity===0,'empty package remains')
+ check(t.freshStock[0].every(p=>p.visible),'cucumber at arbitrary position')
+ check(t.freshStock[0][0].material.color.getHexString()==='518538','raw color')
+ t.cook('trash',true);check(!t.equipped(),'dispose cardboard')
+ get('fresh0');check(t.cook('fresh0',true).includes('Andere Zutat'),'mix denied')
+ check(t.equipped().quantity===6,'no loss')
+ t.cook('fresh2',true);t.cook('trash',true)
+ t.cook('fresh0',true);check(t.equipped().variant===4,'correct item from slot 0')
+ t.cook('chop',true);t.cook('knifeRack',true);t.cook('chop',true);t.tick(1.7);t.cook('knifeRack',true);t.cook('chop',true)
+ check(t.equipped()?.kind==='sliced'&&t.equipped().variant===4,'cut cucumber')
+ t.cook('food3',true)
+ check(t.ingredientMarkers[3].visible&&!t.ingredientMarkers[4].visible,'dynamic icon')
+ t.cook('food3',true);check(t.equipped().variant===4&&t.equipped().tongSlot===3,'tongs type and slot')
+ t.cook('food3',true)
+ t.cook('fresh2',true);t.cook('chop',true);t.cook('knifeRack',true);t.cook('chop',true);t.tick(1.7);t.cook('knifeRack',true);t.cook('chop',true)
+ check(t.equipped()?.variant===0,'cut tomato')
+ check(t.cook('food3',true).includes('Andere Zutat'),'no mixing prepared')
+ t.cook('food0',true)
+ check(t.ingredientMarkers[0].visible&&t.ingredientMarkers[3].visible,'two arbitrary pans')
+ const rows=t.stockEntries()
+ check(rows.find(r=>r.id==='fresh4').count===5&&rows.find(r=>r.id==='sliced4').count===2,'inventory counts by type')
+ get('bread');t.cook('bread0',true);t.cook('bread1',true);check(t.equipped().quantity===0,'bread cardboard remains');t.cook('trash',true)
+ get('spit');t.cook('spitRack1',true);check(t.equipped().quantity===0,'spit crate remains');t.cook('trash',true)
+ t.cook('spitRack1',true);t.cook('spit',true)
+ get('paper');t.cook('paper',true);t.cook('trash',true)
+ t.cook('plate',true);t.cook('board',true);t.cook('bread0',true);t.cook('grill0',true);t.cook('grill0',true);t.tick(31);t.cook('grill0',true);t.tick(.8);t.cook('grill0',true);t.cook('board',true)
+ t.cook('food3',true);t.cook('board',true);check(!t.equipped(),'tongs returned to original slot')
+ t.cook('food3',true);t.cook('food3',true);check(!t.equipped(),'put back in pan')
+ // Deplete last serving onto second meal to verify reassignment.
+ t.cook('board',true);check(t.equipped()?.recipe?.contents.includes(4),'cucumber recipe')
+ t.take()
+ t.cook('plate',true);t.cook('board',true);t.cook('bread0',true);t.cook('grill0',true);t.cook('grill0',true);t.tick(31);t.cook('grill0',true);t.tick(.8);t.cook('grill0',true);t.cook('board',true)
+ t.cook('food3',true);t.cook('board',true)
+ check(!t.ingredientMarkers[3].visible,'empty pan releases assignment')
+ })
+ await page.click('#start');await page.waitForFunction(()=>!!document.pointerLockElement);await page.waitForTimeout(1000)
+ async function aim(x,z,tx,y,tz){
+  for(let i=0;i<3;i++){await page.evaluate(([x,z,tx,y,tz])=>Object.assign(window.test.player,{x,z,y:0,yaw:Math.atan2(x-tx,z-tz),pitch:Math.atan2(y-1.65,Math.hypot(tx-x,tz-z)),vx:0,vz:0}),[x,z,tx,y,tz]);await page.waitForTimeout(250)}
+  return page.locator('#hud').getAttribute('data-action')
+ }
+ let icon='';for(let n=0;n<3&&icon!=='grab';n++)icon=await aim(2.12,-1.85,2.12,1.12,-2.93);if(icon!=='grab')console.log(await page.evaluate(()=>{const t=window.test,c=new t.T.PerspectiveCamera();c.position.set(t.player.x,1.65,t.player.z);c.rotation.set(t.player.pitch,t.player.yaw,0,'YXZ');c.updateMatrixWorld();return {p:t.player,label:t.aimGame(c)}}));assert.equal(icon,'grab')
+ assert.equal(await page.locator('#hud span').innerText(),'')
+ await page.keyboard.press('e')
+ assert.equal(await page.evaluate(()=>window.test.equipped().kind),'plate')
+ let placement='';for(let n=0;n<3&&placement!=='place';n++)placement=await aim(-.69,1.32,-.69,1.04,.48);if(placement!=='place')console.log(await page.evaluate(()=>{const t=window.test,c=new t.T.PerspectiveCamera();c.position.set(t.player.x,1.65,t.player.z);c.rotation.set(t.player.pitch,t.player.yaw,0,'YXZ');c.updateMatrixWorld();return {p:t.player,label:t.aimGame(c)}}));assert.equal(placement,'place')
+ await page.screenshot({path:'dynamic-pans.jpg'})
+ assert.deepEqual(errors,[])
+ console.log('Dollar balance, rotated ramp, empty cartons, arbitrary raw/prepared slots, typed recipes, reassignment, icon-only HUD passed')
+}finally{await browser.close()}

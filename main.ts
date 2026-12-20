@@ -1,19 +1,21 @@
+import {deliveryHint} from './supply'
 import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,washCameraPosition,washCameraTarget,washAppearance} from './cooking'
-import {aim,use,serviceFrame,resetKitchen,washUse} from './service'
+import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,lights,powerOn} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
 import {equipped,cancelThrow,updateThrow} from './inventory'
 import {createUsta,tones,choices,type Look} from './usta'
 import * as T from 'three'
 import {scene,canvas} from './art'
-import {build,spit,panels,targets} from './environment'
+import {build,spit,panels,targets,hideFurniturePreviews} from './environment'
 import {player as p,jump,step,doors,interact,panel} from './world'
 import {input,keys} from './input'
 import {audio,slide,listen} from './audio'
+import {setupIntro,introActive,introFrame,entranceFrame,entranceActive} from './intro'
 import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeComputer,computerView,computerCamera} from './computer'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
 const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(80,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
-build();setup();setupComputer(stockEntries);makeOrderImages(renderer);makeStockImages(renderer)
+build();setup();setupIntro();lights();setupComputer(stockEntries);makeOrderImages(renderer);makeStockImages(renderer)
 const grip=new T.Group(),skinMat=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true})
 function handPart(x:number,y:number,z:number,w:number,h:number,d:number){
  const part=new T.Mesh(new T.SphereGeometry(1,8,6),skinMat)
@@ -89,17 +91,20 @@ const grain=canvas(128,128,c=>{for(let i=0;i<16384;i++){c.fillStyle=Math.random(
 $('#fx').style.backgroundImage='url('+grain.image.toDataURL()+'),'+getComputedStyle($('#fx')).backgroundImage
 resize();window.onresize=resize
 let playing=false,menu=true
+let openingMovie=introActive()
+if(openingMovie){menu=false;$('main').hidden=true}
 let wantsLock=false,requesting=false,lockVersion=0,pcReturn=false
 let lockTimeout=0
 function clearLockTimeout(){
  window.clearTimeout(lockTimeout);lockTimeout=0
 }
 function showMenu(){
+ if(openingMovie)return
  const wasPlaying=playing
  playing=false
  closeComputer(false)
  keys.clear()
- cancelEmoteWheel();cancelAnimation();cancelWash();cancelThrow()
+ cancelEmoteWheel();cancelAnimation();cancelWash();cancelThrow();hideFurniturePreviews()
  p.vx=p.vz=0
  $('main').hidden=false;$('#hud').hidden=true;$('#cash').hidden=true
  if(wasPlaying){$('#start').textContent='Resume';$('#return').hidden=false}
@@ -117,6 +122,7 @@ function lockFailed(){
  $('#error').textContent='Mausbindung fehlgeschlagen. Klicke erneut auf Start / Resume.'
 }
 function beginPlay(){
+ document.body.classList.remove('intro-resume')
  requesting=false;clearLockTimeout()
  if(!wantsLock||document.hidden||!document.hasFocus()){
  releaseMouse();return
@@ -187,26 +193,37 @@ document.onpointerlockchange=()=>{
 }
 $('#return').onclick=()=>{menu=true;$('#start').textContent='Start Game';$('#return').hidden=true;$('#error').textContent=''
  cancelAnimation();resetKitchen()
- Object.assign(p,{x:1.55,z:2.06,yaw:1.19,pitch:-.14,y:0,vy:0,vx:0,vz:0,eye:1.65});doors.forEach(o=>{o.open=false;o.t=0})}
+ doors.forEach(o=>{o.open=false;o.t=0})}
 document.addEventListener('emote-select',event=>{
- if(playing&&!washActive())startEmote((event as CustomEvent<{id:number}>).detail.id)
+ if(playing&&!introActive()&&!entranceActive()&&!washActive())startEmote((event as CustomEvent<{id:number}>).detail.id)
 })
 input((x,y)=>{
- if(emotePlaying()||washActive())return
+ if(introActive()||entranceActive()||emotePlaying()||washActive())return
  if(emoteWheelOpen()){moveEmoteCursor(x,y);return}
  p.yaw-=x*opts.Sensitivity*.0002
  p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
-},()=>{if(!emoteWheelOpen()&&!emotePlaying()&&!washActive()){cancelThrow();use()}},()=>{
+},()=>{if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!washActive()){cancelThrow();use()}},()=>{
  if(washActive())cancelWash()
- else if(!emoteWheelOpen()&&!emotePlaying())jump()
+ else if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying())jump()
 },key=>{
  if(key==='ReleaseF'){closeEmoteWheel(playing&&document.pointerLockElement===view);return}
- if(!playing||washActive()||cuttingKnife()){cancelThrow();return}
+ if(!playing||introActive()||entranceActive()||washActive()||cuttingKnife()){cancelThrow();return}
  if(key==='KeyF'){cancelThrow();if(emoteReady())openEmoteWheel();return}
  if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())hotkey(key,cam)
-},()=>{if(playing&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()){cancelThrow();washUse()}},()=>!computerFocused())
-const key=(s:string)=>computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()?0:+keys.has(s)
-let last=performance.now(),previous='',washBlend=0,pcBlend=0
+},()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()){cancelThrow();washUse()}},()=>!computerFocused())
+const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()?0:+keys.has(s)
+let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0
+const iconImage=document.getElementById('interactionIcon') as HTMLImageElement
+const iconPatterns={
+ grab:['.....##.....','....#..#....','....#..#....','....#..#####','....#......#','##..#......#','#.#.#......#','#..##......#','.#.........#','..#.......#.','...#.....#..','...#######..'],
+ place:['.....##.....','.....##.....','.....##.....','..#..##..#..','..########..','...######...','....####....','.....##.....','............','##........##','############','############'],
+ use:['##..........','###.........','####........','#####.......','######......','#######.....','########....','#####.......','##.##.......','...##.......','....##......','....##......']
+}
+const icons=Object.fromEntries(Object.entries(iconPatterns).map(([name,pattern])=>{
+ const image=document.createElement('canvas');image.width=image.height=12;const c=image.getContext('2d')!;c.fillStyle='#fff'
+ pattern.forEach((row,y)=>[...row].forEach((pixel,x)=>{if(pixel==='#')c.fillRect(x,y,1,1)}))
+ return [name,image.toDataURL('image/png')]
+}))
 const computerFocused=()=>computerActive()||computerOpening()||pcReturn||pcBlend>0
 const pcView=new T.PerspectiveCamera()
 const washRotation=new T.Quaternion(),washView=new T.PerspectiveCamera()
@@ -222,9 +239,9 @@ function draw(now:number){
  if(playing||menu)spit.rotation.y+=dt*.68
  if(playing){
  if(washActive()&&moving())cancelWash()
- tick(elapsed)
+ tick(elapsed,computerActive()||computerOpening()||emotePlaying()||washActive()||entranceActive())
  updateAnimation(elapsed)
- if(!computerFocused())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA'),key('KeyS')-key('KeyW'),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
+ if(!introActive()&&!entranceActive()&&!computerFocused())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA'),key('KeyS')-key('KeyW'),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
  listen(p.x,p.z,p.yaw,p.phase,opts.Volume/100)
  }
  doors.forEach((o,i)=>{const a=panel(o);panels[i].rotation.y=a.angle;panels[i].position.set(a.x,o.y,a.z);panels[i].updateMatrixWorld()})
@@ -248,18 +265,25 @@ function draw(now:number){
  cam.position.lerp(pcView.position,pcBlend);cam.quaternion.slerp(pcView.quaternion,pcBlend)
  cam.fov=T.MathUtils.lerp(opts.FOV,pcView.fov,pcBlend);cam.updateProjectionMatrix()
  }
+ if(introActive()&&(playing||openingMovie))introFrame(elapsed,cam)
+ if(entranceActive()&&playing&&entranceFrame(elapsed,cam,tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit]))powerOn()
+ if(openingMovie&&!introActive()){openingMovie=false;menu=false;document.body.classList.add('intro-resume');$('main').hidden=false;$('#start').textContent='Weiter'}
  cam.updateMatrixWorld()
  if(washActive())washAppearance(tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit])
  serviceFrame(cam,now)
  if(playing){updateThrow(now);drawBelt(renderer)}
- const action=computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()?'':aim(cam),hint=computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()?'':action||notice()
- if(previous!==hint){previous=hint;$('span').textContent=action?'E / LMB   '+action:hint}
+ const blocked=introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()
+ if(blocked)hideFurniturePreviews()
+ const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked||action?'':notice()||deliveryHint()
+ if(previousIcon!==icon){previousIcon=icon;$('#hud').dataset.action=icon;iconImage.hidden=!icon;if(icon)iconImage.src=icons[icon]}
+ if(previous!==hint){previous=hint;$('#hud span').textContent=hint}
  }
  computerView(cam,pcBlend)
- $('#hud').hidden=!playing||computerFocused();$('#cash').hidden=!playing||computerFocused()
+ $('#hud').hidden=!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
+ $('#introBlink').hidden=!(playing||openingMovie)||!introActive();if(!playing)$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()
  if(held)held.model.visible=!computerFocused()&&!emotePlaying()&&!cuttingKnife()
- grip.visible=!!held&&!computerFocused()&&!menu&&settings.hidden&&!emotePlaying()&&!cuttingKnife()&&!washActive()
+ grip.visible=!!held&&!computerFocused()&&!menu&&settings.hidden&&!entranceActive()&&!emotePlaying()&&!cuttingKnife()&&!washActive()
  if(held&&grip.visible){
  skinMat.color.setHex(tones[look.skin])
  grip.position.copy(held.model.position)
@@ -270,7 +294,7 @@ function draw(now:number){
  }
  const {root,head,arms,legs}=usta
  const preview=!settings.hidden
- root.visible=preview||(!menu&&!washActive()&&!computerFocused())
+ root.visible=preview||(!menu&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused())
  head.visible=preview
  const stride=preview?0:Math.sin(p.phase*.5)*Math.min(1,Math.hypot(p.vx,p.vz)/3)
  for(let i=0;i<2;i++){

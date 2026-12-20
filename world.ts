@@ -1,4 +1,5 @@
-export type Rect={x:number,z:number,w:number,d:number}
+import {owned,stationAvailable,entered,type FurnitureId} from './progression'
+export type Rect={x:number,z:number,w:number,d:number,station?:FurnitureId}
 export const walls:Rect[]=[]
 export function solid(x:number,z:number,w:number,d:number){walls.push({x,z,w,d})}
 export const doors=[
@@ -26,19 +27,24 @@ export const player={x:1.55,z:2.06,y:0,yaw:1.19,pitch:-.14,vx:0,vz:0,vy:0,eye:1.
 function hit(x:number,z:number,b:Rect){
  return Math.max(0,Math.abs(x-b.x)-b.w/2)**2+Math.max(0,Math.abs(z-b.z)-b.d/2)**2<.247**2
 }
+export const deliveryX=.2,deliveryZ=-12.35
+// Local truck x/z, with the truck pointing along the rear boundary.
+export const deliveryLocal=(x:number,z:number)=>({x:deliveryZ-z,z:x-deliveryX})
 let deliveryPresent=false
 export function setDeliveryPresent(present:boolean){deliveryPresent=present}
 export function deliveryGround(x:number,z:number){
- if(!deliveryPresent||Math.abs(x-3.28)>.99||z< -10.65||z> -4.84)return 0
- return z<=-6.65?.72:.72*Math.max(0,(-4.84-z)/1.81)
+ const local=deliveryLocal(x,z)
+ if(!deliveryPresent||Math.abs(local.x)>.99||local.z< -2||local.z>3.81)return 0
+ return local.z<=2?.72:.72*Math.max(0,(3.81-local.z)/1.81)
 }
 export function blocked(x:number,z:number){
- if(deliveryPresent&&([{x:2.24,z:-8.65,w:.12,d:4},{x:4.32,z:-8.65,w:.12,d:4},{x:3.28,z:-11.35,w:2.1,d:1.55}].some(b=>hit(x,z,b))))return true
- return walls.some(b=>hit(x,z,b))||doors.some(o=>o.id!='hatch'&&touches(x,z,o))
+ const local=deliveryLocal(x,z)
+ if(deliveryPresent&&([{x:-1.04,z:0,w:.12,d:4},{x:1.04,z:0,w:.12,d:4},{x:0,z:-2.70,w:2.1,d:1.55}].some(b=>hit(local.x,local.z,b))))return true
+ return walls.some(b=>(!b.station||owned(b.station))&&hit(x,z,b))||doors.some(o=>o.id!='hatch'&&stationAvailable(o.id)&&touches(x,z,o))
 }
 export let hatchLocked=false
 export function lockHatch(lock:boolean){hatchLocked=lock}
-export function interact(id:string){if(id==='hatch'&&hatchLocked)return;const o=doors.find(d=>d.id===id);if(o)o.open=!o.open}
+export function interact(id:string){if(!stationAvailable(id)||id==='back'&&!entered()||id==='hatch'&&(!entered()||hatchLocked))return;const o=doors.find(d=>d.id===id);if(o)o.open=!o.open}
 export function jump(){
  if(player.y<=deliveryGround(player.x,player.z)+.005&&player.vy===0)player.vy=2.92
 }

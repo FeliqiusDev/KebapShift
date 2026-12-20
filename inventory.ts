@@ -1,12 +1,16 @@
 import * as T from 'three'
 import {scene,surfaces} from './art'
 import {panels} from './environment'
+import {owned,type FurnitureId} from './progression'
 import {doors,panel,deliveryGround} from './world'
 
 export class Item{
  model=new T.Group()
  radius=.14
+ bulk=false
  variant=0
+ tongSlot?:number
+ tongLoaded=false
  png=''
  home?:{position:T.Vector3,drawer:number}
  constructor(public kind:string,public label:string){}
@@ -17,6 +21,8 @@ export const equipped=()=>slots[active]??null
 export const carries=(kind:string)=>slots.some(item=>item?.kind===kind)
 const free=()=>active>=0&&!slots[active]?active:slots.indexOf(null)
 export const space=()=>free()>=0
+export const roomFor=(item:Item)=>item.bulk?slots.every(s=>!s):space()
+export const bulkHeld=()=>equipped()?.bulk===true
 const cells=slots.map((_,i)=>{
  const cell=document.createElement('div'),image=new Image(),key=document.createElement('small')
  key.textContent=String(i+1);image.hidden=true;cell.append(image,key);document.querySelector('#belt')!.append(cell)
@@ -31,17 +37,17 @@ function select(i:number){
 }
 export function give(item:Item){
  const i=free()
- if(i<0||slots.includes(item))return false
+ if(i<0||slots.includes(item)||!roomFor(item))return false
  item.model.visible=true
  item.model.removeFromParent()
  select(i)
- slots[i]=item
+ if(item.bulk){slots.fill(item);active=0;cells.forEach(({cell})=>cell.classList.add('on'))}else slots[i]=item
  scene.add(item.model)
  return true
 }
 export function take(){
  const item=equipped()
- if(item){item.model.removeFromParent();slots[active]=null}
+ if(item){item.model.removeFromParent();if(item.bulk){slots.fill(null);cells.forEach(({cell},i)=>cell.classList.toggle('on',i===active))}else slots[active]=null}
  return item
 }
 const iconScene=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,.01,8)
@@ -74,9 +80,11 @@ export function thumbnail(renderer:T.WebGLRenderer,item:Item,front=false){
  ctx.putImageData(data,0,0)
  return sheet.toDataURL('image/png')
 }
+function cellBulk(i:number,bulk:boolean){cells[i].cell.classList.toggle('bulk',bulk);cells[i].cell.classList.toggle('bulk-center',bulk&&i===1)}
 export function drawBelt(renderer:T.WebGLRenderer){
  slots.forEach((item,i)=>{
  const img=cells[i].image
+ cellBulk(i,item?.bulk===true)
  if(!item){if(!img.hidden){img.hidden=true;img.removeAttribute('src')}return}
  if(!item.png)item.png=thumbnail(renderer,item)
  if(img.getAttribute('src')!==item.png){img.src=item.png;img.alt=item.label;img.hidden=false}
@@ -99,7 +107,7 @@ export const looseItem=(id:string)=>world.get(id)?.item
 export const looseId=(item:Item)=>[...world.values()].find(o=>o.item===item)?.id
 export function removeLoose(id:string){const o=world.get(id);if(o){o.item.model.removeFromParent();world.delete(id)}return o?.item}
 export const looseItems=()=>[...world.values()].map(o=>o.item)
-export const inventoryItems=()=>[...slots.filter((it):it is Item=>!!it),...looseItems()]
+export const inventoryItems=()=>[...new Set([...slots.filter((it):it is Item=>!!it),...looseItems()])]
 export function returnToDrawer(item:Item){
  const home=item.home!
  const position=home.position.clone(),drawer=home.drawer
@@ -138,7 +146,7 @@ export function clearItems(){
 export function recallLoose(protectedIds:ReadonlySet<string>,restore:(item:Item)=>void){
  let count=0
  for(const o of [...world.values()]){
- if(o.drawer>=0||o.recalled||o.item.kind==='supplyBox'||protectedIds.has(o.id))continue
+ if(o.drawer>=0||o.recalled||(o.item.kind==='supplyBox'||o.item.bulk)||protectedIds.has(o.id))continue
  world.delete(o.id);o.item.model.removeFromParent()
  restore(o.item);count++
  }
@@ -147,7 +155,7 @@ export function recallLoose(protectedIds:ReadonlySet<string>,restore:(item:Item)
 export function pickup(id:string,act=false){
  const o=world.get(id)
  if(!o)return ''
- if(!space())return 'Hotbar voll'
+ if(!roomFor(o.item))return o.item.bulk?'Alle drei Slots leeren':'Hotbar voll'
  if(act&&give(o.item)){
  world.delete(id)
  if(o.drawer>=0)settleStack(o.drawer)
@@ -158,6 +166,7 @@ const grid=new Map<string,T.Mesh[]>()
 export function indexSurfaces(){
  grid.clear()
  for(const mesh of surfaces){
+ if(mesh.userData.station&&!owned(mesh.userData.station as FurnitureId))continue
  mesh.updateMatrixWorld()
  const {min,max}=new T.Box3().setFromObject(mesh)
  for(let x=Math.floor(min.x);x<=max.x;x++)for(let z=Math.floor(min.z);z<=max.z;z++){
@@ -339,6 +348,10 @@ function drop(cam:T.Camera,power=0,charged=false){
  o.velocity.copy(dir).multiplyScalar(T.MathUtils.lerp(1.45,maxThrowSpeed,power));o.fall=true
 }
 export function hotkey(key:string,cam:T.Camera){
+ if(bulkHeld()){
+ if(key==='KeyQ'){const item=take()!,dir=cam.getWorldDirection(new T.Vector3());dir.y=0;dir.normalize();const p=cam.position.clone().addScaledVector(dir,.90);p.y=Math.max(0,deliveryGround(p.x,p.z));const o=loose(item,p);o.fall=true}
+ return
+ }
  if(key==='KeyQ'){
  const item=equipped()
  if(item&&!charging)charging={item,start:performance.now()}

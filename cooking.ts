@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {scene,canvas,box as b,cyl as cy,lump,group} from './art'
-import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,wasteLayers,outsideBinLid,secondBinLid} from './environment'
-import {Item,equipped,carries,space,give,take,loose,clearItems,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,replaceLoose,pickup,thumbnail,inventoryItems,looseItems,removeLoose} from './inventory'
+import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,wasteLayers,outsideBinLid,secondBinLid} from './environment'
+import {Item,equipped,carries,space,give,take,loose,clearItems,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,lockHatch} from './world'
 import {customer,resetGuest,transformGuest} from './customer'
-import {currentOrder,customerIndex,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,euro,ingredients,orders,setProductImages} from './orders'
+import {currentOrder,customerIndex,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,moneyText,ingredients,orders,setProductImages} from './orders'
+import {owned,stationAvailable,shopReady} from './progression'
 import {supplyBox,product,type ProductId,setupDelivery,resetDelivery,deliveryTick} from './supply'
 import {registerSound,bellSound,recallSound,angrySound,transformSound} from './audio'
 
@@ -24,6 +25,19 @@ let papers=0
 const stockImages:Record<string,string>={}
 export type StockEntry={id:string,name:string,count:number,detail:string,icon:string}
 const freshCounts=Array<number>(5).fill(0),wasteCounts=[0,0]
+const freshTypes=Array<number>(5).fill(-1),panTypes=Array<number>(5).fill(-1)
+const preparedVisuals:(T.Group|null)[]=Array(5).fill(null)
+const displayedTypes=Array<number>(5).fill(-2)
+const tongHandles:T.Mesh[][]=[]
+const markerMaps:T.Texture[]=[]
+function accepts(types:number[],slot:number,type:number){return types[slot]===-1||types[slot]===type}
+function availableSlot(types:number[],counts:number[],type:number,amount:number,max:number){
+ const assigned=types.findIndex((value,i)=>value===type&&counts[i]+amount<=max)
+ return assigned>=0?assigned:types.indexOf(-1)
+}
+function releasePan(slot:number){if(!veg[slot]&&utensils[slot].visible)panTypes[slot]=-1}
+function fillFresh(slot:number,type:number,amount:number){freshTypes[slot]=type;freshCounts[slot]+=amount}
+function fillPan(slot:number,type:number,amount:number){panTypes[slot]=type;veg[slot]+=amount}
 let binTime=0,binIndex=0
 function showWaste(){wasteLayers.forEach((levels,i)=>levels.forEach((g,j)=>g.visible=j<wasteCounts[i]))}
 let meatRemaining=0
@@ -38,20 +52,35 @@ function showStock(){
  const ratio=bulkSauces[i]/10
  fill.visible=ratio>0;fill.scale.y=.37*Math.max(.001,ratio);fill.position.y=-.185+.185*ratio
  })
- freshStock.forEach((pieces,i)=>pieces.forEach((p,j)=>p.visible=j<freshCounts[i]))
+ freshStock.forEach((pieces,i)=>pieces.forEach((p,j)=>{
+ const type=freshTypes[i];p.visible=j<freshCounts[i]&&type>=0
+ if(type>=0){(p.material as T.MeshLambertMaterial).color.set(colors[type]);p.scale.set(type===4?.052:type===1?.079:.067,type===1?.092:.079,type===4?.115:.077);p.rotation.y=type===4?.32*(j%2?1:-1):0}
+ }))
  meatRings.forEach((ring,i)=>ring.visible=i<meatRemaining)
  sauceLevels.forEach((fill,i)=>{
  const level=sauces[i]/sauceCapacity
  fill.visible=level>0;fill.scale.y=.16*Math.max(.01,level);fill.position.y=1.016+.08*level
  })
  loaves.forEach((stack,i)=>stack.forEach((piece,j)=>piece.visible=j<stock[i]))
- vegetables.forEach((g,i)=>{
- const ratio=veg[i]/capacity
+ vegetables.forEach(g=>g.visible=false)
+ if(!markerMaps.length)ingredientMarkers.forEach(marker=>markerMaps.push(marker.material.map!))
+ panTypes.forEach((type,slot)=>{
+ const marker=ingredientMarkers[slot]
+ marker.visible=type>=0
+ if(type>=0){marker.material.map=markerMaps[type];marker.material.needsUpdate=true}
+ if(displayedTypes[slot]!==type){
+ preparedVisuals[slot]?.removeFromParent();preparedVisuals[slot]=null
+ if(type>=0){
+ const visual=vegetables[type].clone();visual.position.x=(slot-type)*.3;scene.add(visual);preparedVisuals[slot]=visual
+ }
+ tongHandles[slot].forEach(handle=>(handle.material as T.MeshLambertMaterial).color.set(type>=0?colors[type]:'#9b9d92'))
+ displayedTypes[slot]=type
+ }
+ const g=preparedVisuals[slot]
+ if(!g)return
+ const ratio=veg[slot]/capacity
  g.visible=ratio>0
- // Each serving removes the front row, leaving the other pieces in place.
- const bed=g.children[0]
- bed.scale.z=ratio
- bed.position.z=-.131*(1-ratio)
+ const bed=g.children[0];bed.scale.z=ratio;bed.position.z=-.131*(1-ratio)
  for(const mesh of g.children)if(mesh instanceof T.InstancedMesh)mesh.count=Math.round(mesh.instanceMatrix.count*ratio)
  })
 }
@@ -114,8 +143,8 @@ function timer(grill:typeof grills[number]){
  map.needsUpdate=true
  if(!clock.material.map){clock.material.map=map;clock.material.needsUpdate=true}
 }
-export function tick(dt:number){
- deliveryTick(dt)
+export function tick(dt:number,ordering=false){
+ deliveryTick(dt,ordering)
  recallTime=Math.max(0,recallTime-dt)
  props.recallButton.position.y=.874-.018*Math.sin(Math.PI*recallTime/.34)
  grills.forEach((grill,i)=>{
@@ -134,10 +163,10 @@ export function tick(dt:number){
  if(customer(dt,submitted&&pass?foodForCustomer():null,submitted?drinkPass?.model??null:null,submittedCorrect)){
  if((pass as Dish|null)?.recipe?.base==='plate')dirtyPass=station(item('dirtyPlate'),new T.Vector3(4.46,1.062,.4))
  pass?.model.removeFromParent();pass=null;carriedFood=null;drinkPass=null;submitted=false;review='';lockHatch(false)
- const amount=finishOrder(submittedCorrect);if(submittedCorrect)registerSound();blink=2;message=submittedCorrect?'Danke! · +'+euro(amount):'Kunde sauer · 0,00 €'
+ const amount=finishOrder(submittedCorrect);if(submittedCorrect)registerSound();blink=2;message=submittedCorrect?'Danke! · +'+moneyText(amount):'Kunde sauer · $0.00'
  }
  updateMoney(dt)
- const status=!currentOrder()?'SCHICHT FERTIG':submitted?(submittedCorrect?'ABHOLBEREIT':'FALSCH · KEINE BEZAHLUNG'):review||(pass?'KLINGEL DRÜCKEN':'BESTELLUNG OFFEN')
+ const status=!shopReady()?'LADEN WIRD EINGERICHTET':!currentOrder()?'SCHICHT FERTIG':submitted?(submittedCorrect?'ABHOLBEREIT':'FALSCH · KEINE BEZAHLUNG'):review||(pass?'KLINGEL DRÜCKEN':'BESTELLUNG OFFEN')
  orderDisplay(status,!!pass,!!drinkPass)
  physics(dt);updateCut(dt);tickWash(dt)
  stabTime=Math.max(0,stabTime-dt);cut=Math.max(0,cut-dt);blink=Math.max(0,blink-dt)
@@ -155,7 +184,7 @@ function foodForCustomer(){
 let pass:Item|null=null,drinkPass:Item|null=null
 const tools:(Item|null)[]=[null,null,null,null]
 let knifeHome:Item|null=null
-let cut=0,stabTime=0,blink=0,plates=6,dirtyPlates=0
+let cut=0,stabTime=0,blink=0,plates=0,dirtyPlates=0
 const cleanLimit=22
 const recovered:Item[]=[]
 const boardSlots:string[]=[]
@@ -324,7 +353,7 @@ function setupMarkers(){
 function updateMarkers(){
  const t=performance.now()/1000
  markers.forEach((g,i)=>{
- g.visible=!!currentOrder()&&(i===0?!pass&&!dirtyPass:!!currentOrder()?.ayran&&!drinkPass)
+ g.visible=shopReady()&&!!currentOrder()&&(i===0?!pass&&!dirtyPass:!!currentOrder()?.ayran&&!drinkPass)
  g.rotation.z=t*.7;g.scale.setScalar(1+.045*Math.sin(t*5))
  g.children.forEach(m=>((m as T.Mesh).material as T.MeshBasicMaterial).opacity=.54+.25*Math.sin(t*5))
  })
@@ -336,7 +365,7 @@ export function makeOrderImages(renderer:T.WebGLRenderer){
 export function makeStockImages(renderer:T.WebGLRenderer){
  const add=(id:string,it:Item)=>stockImages[id]=thumbnail(renderer,it)
  for(let i=0;i<3;i++){
- const it=item('sauceSupply',i);add('sauce'+i,it)
+ const it=item('sauceSupply',i);add('sauce'+i,it);it.model.removeFromParent()
  }
  for(const [id,kind] of [['bread','raw'],['spit','replacementSpit'],['plates','plate'],['paper','paper'],['ayran','ayran']])add(id,item(kind))
  for(let i=0;i<5;i++){add('fresh'+i,item('fresh',i));add('sliced'+i,item('sliced',i))}
@@ -352,7 +381,9 @@ export function stockEntries():StockEntry[]{
  const items=[...new Set([...inventoryItems(),...chopping.filter((it):it is Item=>!!it),...tools.filter((it):it is Item=>!!it),...spareSpits.filter((it):it is Item=>!!it),...[knifeHome,pass,drinkPass,dirtyPass].filter((it):it is Item=>!!it)])] as Portable[]
  let clean=plates,dirty=dirtyPlates,used=0,paperCount=papers,bread=stock.reduce((a,b)=>a+b,0)+grills.filter(g=>g.occupied&&g.time> -grace).length
  let ayran=ayranStock.filter(c=>c.visible).length,replacements=0
- const raw=[...freshCounts],prepared=[...veg],bulk=[...bulkSauces]
+ const raw=Array<number>(5).fill(0),prepared=Array<number>(5).fill(0),bulk=[...bulkSauces]
+ freshTypes.forEach((type,i)=>{if(type>=0)raw[type]+=freshCounts[i]})
+ panTypes.forEach((type,i)=>{if(type>=0)prepared[type]+=veg[i]})
  for(const it of items){
  const r=it.recipe
  if(it.kind==='dirtyPlate')dirty++
@@ -369,12 +400,13 @@ export function stockEntries():StockEntry[]{
  if(id==='bread')bread+=n
  else if(id==='ayran')ayran+=n
  else if(id==='paper')paperCount+=n
+ else if(id==='plates')clean+=n
  else if(id==='spit')replacements+=n
  else if(id.startsWith('fresh'))raw[Number(id.slice(5))]+=n
  else if(id.startsWith('sauce'))bulk[Number(id.slice(5))]+=n
  }
  if(it.kind==='sliced')prepared[it.variant]+=2
- if(it.kind==='tongs'&&it.variant<5)prepared[it.variant]++
+ if(it.kind==='tongs'&&it.tongLoaded&&it.variant>=0&&it.variant<5)prepared[it.variant]++
  }
  const rows:StockEntry[]=[]
  const add=(id:string,name:string,count:number,detail:string)=>rows.push({id,name,count,detail,icon:stockImages[id]??''})
@@ -465,11 +497,11 @@ function beginCut(){
 function replaceTool(it:Item|null,slot=0){
  tools[slot]?.model.removeFromParent()
  tools[slot]=it?station(it,slot>=2?new T.Vector3(.27,.989,.48):new T.Vector3(.285+slot*.19,1.88,3.28)):null
- if(it&&slot<2){it.model.rotation.z=Math.PI/2;it.model.rotateX(Math.PI/2)}
+ if(it){it.model.visible=owned(slot<2?'veg':'prep');if(slot<2){it.model.rotation.z=Math.PI/2;it.model.rotateX(Math.PI/2)}}
 }
 function putKnife(it:Item|null){
  knifeHome?.model.removeFromParent();knifeHome=it?station(it,new T.Vector3(.665,1.865,3.28)):null
- if(knifeHome)knifeHome.model.rotation.z=Math.PI/2
+ if(knifeHome){knifeHome.model.rotation.z=Math.PI/2;knifeHome.model.visible=owned('veg')}
 }
 function clearBoard(){boardSlots.length=0}
 function boardItems(){
@@ -521,7 +553,7 @@ export function useLoose(id:string,act=false){
  if(!target.opened)return pickup(id,act)+' · RMB öffnen'
  if(!target.quantity)return pickup(id,act)
  if(!space())return 'Hotbar voll'
- if(act&&give(unitItem(target.productId))){target.quantity--;target.refresh();if(!target.quantity)removeLoose(id)}
+ if(act&&give(unitItem(target.productId))){target.quantity--;target.refresh()}
  return 'Einzeln entnehmen · '+target.label+' · RMB schließen'
  }
  const r=target.recipe
@@ -633,14 +665,17 @@ function paperWrap(top:T.Group){
  return g
 }
 const utensils:T.Group[]=[]
+const tongRack=new T.Group()
 function setupUtensils(){
+ scene.add(tongRack);tongRack.visible=owned('prep')
  for(let i=0;i<list.length;i++){
  if(i>=6){utensils.push(props['sauce'+(i-6)]);continue}
  if(i===5){const unused=new T.Group();unused.visible=false;utensils.push(unused);continue}
  const g=new T.Group();group(g)
+ const handles:T.Mesh[]=[];tongHandles.push(handles)
  for(const side of [-1,1]){
  b(0,0,side*.022,.258,.012,.014,'#bbbcbc').rotation.y=side*.128
- b(.069,0,side*.015,.103,.024,.021,colors[i]).rotation.y=side*.128
+ const handle=b(.069,0,side*.015,.103,.024,.021,'#9b9d92');handle.rotation.y=side*.128;handles.push(handle)
  b(-.131,0,side*.037,.063,.029,.009,'#dcdedc')
  for(let j=0;j<4;j++)b(-.151+j*.013,-.012,side*.032,.005,.009,.009,'#dedace')
  }
@@ -650,13 +685,14 @@ function setupUtensils(){
  group(null)
  g.position.set(-1.04+i*.3-.04,1.057,.092)
  g.rotation.set(0,1.24+Math.PI,.15,'YXZ')
- utensils.push(g)
+ utensils.push(g);tongRack.add(g)
  }
 }
-function serving(i:number){
+function serving(i:number,slot=i){
  const it=new Item(i<6?'tongs':'sauce',list[i]+(i<6?' · Zange':''))
- it.variant=i
- const model=copy(utensils[i])
+ it.variant=i;it.tongSlot=i<5?slot:undefined;it.tongLoaded=i<5
+ const model=copy(utensils[slot])
+ if(i<5){for(const handle of model.children.filter(m=>m instanceof T.Mesh&&Math.abs(m.position.x-.069)<.001) as T.Mesh[]){handle.material=(handle.material as T.Material).clone();(handle.material as T.MeshLambertMaterial).color.set(colors[i])}}
  if(i<6){
  model.position.y=.024
  const portion=copy(food[i]);portion.position.set(-.128,.021,0);portion.scale.set(.32,.85,.39)
@@ -670,13 +706,16 @@ function serving(i:number){
 }
 function season(current:Item|null,parts:Set<number>,act:boolean,update:()=>void){
  if(!current||!['tongs','sauce'].includes(current.kind))return ''
+ if(current.kind==='tongs'&&!current.tongLoaded)return 'Zange zuerst befüllen'
  const i=current.variant,remove=parts.has(i)
+ if(remove)return 'Zutat bereits vorhanden'
  if(current.kind==='sauce'&&!remove&&sauces[i-6]===0)return 'Soßenflasche leer · an der Tube auffüllen'
  if(act){
- if(remove)parts.delete(i);else parts.add(i)
- if(i<5&&remove)veg[i]=Math.min(capacity,veg[i]+2)
- if(i>=6){if(!remove)sauces[i-6]--;else sauces[i-6]=Math.min(sauceCapacity,sauces[i-6]+1)}
- take();utensils[i].visible=true;showStock();update()
+ parts.add(i)
+ if(i>=6)sauces[i-6]--
+ if(i<5){current.tongLoaded=false;current.model.children[0].removeFromParent();current.label='Zange · leer';current.png=''}
+ else {showStock();const replacement=serving(i);take();give(replacement)}
+ showStock();update()
  }
  return list[i]+(remove?' entfernen':' auflegen')
 }
@@ -720,13 +759,11 @@ function recallItems(){
  if(it.kind==='plate'&&plates<cleanLimit){plates++;return}
  if(it.kind==='dirtyPlate'&&dirtyPlates<dirtyStack.length){dirtyPlates++;return}
  if(it.kind==='paper'&&papers<paperStack.length){papers++;return}
- if(it.kind==='tongs'&&it.variant<5&&!utensils[it.variant].visible&&veg[it.variant]<capacity){
- utensils[it.variant].visible=true;veg[it.variant]++;return
- }
+ if(it.kind==='tongs'&&it.tongSlot!==undefined){const slot=it.tongSlot;if(!utensils[slot].visible){if(it.tongLoaded){const dest=availableSlot(panTypes,veg,it.variant,1,capacity);if(dest<0){loose(it,new T.Vector3(-2.61,.705,-3.15));return}fillPan(dest,it.variant,1)}utensils[slot].visible=true;releasePan(slot);return}}
  if(it.kind==='sauce'&&it.variant>=6&&it.variant<=8&&!utensils[it.variant].visible){utensils[it.variant].visible=true;return}
  if(it.kind==='raw'&&stock[it.variant]<4){stock[it.variant]++;return}
- if(it.kind==='fresh'&&freshCounts[it.variant]<6){freshCounts[it.variant]++;return}
- if(it.kind==='sliced'&&veg[it.variant]+2<=capacity){veg[it.variant]+=2;return}
+ if(it.kind==='fresh'){const slot=availableSlot(freshTypes,freshCounts,it.variant,1,6);if(slot>=0){fillFresh(slot,it.variant,1);return}}
+ if(it.kind==='sliced'){const slot=availableSlot(panTypes,veg,it.variant,2,capacity);if(slot>=0&&utensils[slot].visible){fillPan(slot,it.variant,2);return}}
  if(it.kind==='ayran'){
  const cup=ayranStock.find(c=>!c.visible)
  if(cup){cup.visible=true;return}
@@ -766,18 +803,11 @@ export function resetMeal(){
  drinkPass?.model.removeFromParent();drinkPass=null
  utensils.forEach(g=>g.visible=true)
  clearItems();clearBoard();replaceTool(item('tool',0),0);replaceTool(item('tool',1),1);replaceTool(null,2);replaceTool(null,3);putKnife(item('knife'))
- freshCounts.fill(0);wasteCounts.fill(0);showWaste();binTime=0;outsideBinLid.rotation.x=secondBinLid.rotation.x=0
+ freshCounts.fill(0);freshTypes.fill(-1);panTypes.fill(-1);wasteCounts.fill(0);showWaste();binTime=0;outsideBinLid.rotation.x=secondBinLid.rotation.x=0
  pass?.model.removeFromParent();pass=null;lockHatch(false)
  chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=false
  dirtyPass?.model.removeFromParent();dirtyPass=null
- cancelWash();blink=cut=stabTime=0;plates=6;dirtyPlates=0
- doors.forEach((d,i)=>{
- if(!d.travel)return
- const y=.385-d.y,z=-d.front*.22
- if(d.id==='sink0'||d.id==='sink1'){
- for(let n=0;n<8;n++)loose(item('plate'),new T.Vector3(0,y+n*.024,z),i)
- }
- })
+ cancelWash();blink=cut=stabTime=0;plates=0;dirtyPlates=0
  grills.forEach((grill,i)=>{
  grill.occupied=grill.closed=false;grill.time=30
  props['lid'+i].rotation.z=1.36;timer(grill)
@@ -825,6 +855,7 @@ function unitItem(id:ProductId){
  if(id==='bread')return item('raw')
  if(id==='ayran')return item('ayran')
  if(id==='paper')return item('paper')
+ if(id==='plates')return item('plate')
  if(id==='spit')return item('replacementSpit')
  if(id.startsWith('fresh'))return item('fresh',Number(id.slice(5)))
  return item('sauceSupply',Number(id.slice(5)))
@@ -836,7 +867,7 @@ function stockDelivery(id:string,act:boolean){
  const index=Number(id.slice(8)),stored=spareSpits[index]
  if(held?.kind==='replacementSpit'||box?.productId==='spit'&&box.quantity>0){
  if(stored)return 'Haken belegt'
- if(act){const it=box?unitItem('spit'):held!;take();spareSpits[index]=station(it,new T.Vector3(-1.38+index*.62,1.43,-3.03))}
+ if(act){const it=box?unitItem('spit'):take()!;if(box){box.quantity--;box.opened=true;box.refresh()}spareSpits[index]=station(it,new T.Vector3(-1.38+index*.62,1.43,-3.03))}
  return 'Dönerspieß aufhängen'
  }
  if(stored){if(!space())return 'Hotbar voll';if(act&&give(stored))spareSpits[index]=null;return 'Dönerspieß nehmen'}
@@ -862,14 +893,18 @@ function stockDelivery(id:string,act:boolean){
  let transfer:()=>void=()=>{}
  if(kind==='bread'&&id.startsWith('bread')){
  const i=Number(id.slice(5));amount=Math.min(box.quantity,4-stock[i]);transfer=()=>{stock[i]+=amount}
- }else if(kind.startsWith('fresh')&&id===kind){
- const i=Number(kind.slice(5));amount=Math.min(box.quantity,6-freshCounts[i]);transfer=()=>{freshCounts[i]+=amount}
+ }else if(kind.startsWith('fresh')&&id.startsWith('fresh')){
+ const slot=Number(id.slice(5)),type=Number(kind.slice(5))
+ if(!accepts(freshTypes,slot,type))return 'Andere Zutat im Fach'
+ amount=Math.min(box.quantity,6-freshCounts[slot]);transfer=()=>fillFresh(slot,type,amount)
  }else if(kind.startsWith('sauce')&&id==='sauceRefill'+kind.slice(5)){
  const i=Number(kind.slice(5));amount=Math.min(box.quantity,10-bulkSauces[i]);transfer=()=>{bulkSauces[i]+=amount}
  }else if(kind==='ayran'&&id==='ayran'){
  const door=doors.find(d=>d.id==='drinks')!
  if(!door.open||door.t<.85)return 'Kühlschrank öffnen'
  const empty=ayranStock.filter(c=>!c.visible);amount=Math.min(box.quantity,empty.length);transfer=()=>empty.slice(0,amount).forEach(c=>c.visible=true)
+ }else if(kind==='plates'&&id==='plate'){
+ amount=Math.min(box.quantity,cleanLimit-plates);transfer=()=>{plates+=amount}
  }else if(kind==='paper'&&id==='paper'){
  amount=Math.min(box.quantity,paperStack.length-papers);transfer=()=>{papers+=amount}
  }else if(kind==='spit'&&id==='spit'){
@@ -877,10 +912,11 @@ function stockDelivery(id:string,act:boolean){
  amount=1;transfer=()=>{meatRemaining=meatRings.length}
  }else return ''
  if(!amount)return 'Vorrat voll'
- if(act){transfer();box.quantity-=amount;if(!box.quantity)take();else box.refresh();showStock()}
+ if(act){transfer();box.quantity-=amount;if(!box.quantity)box.opened=true;box.refresh();showStock()}
  return product(kind).name+' einräumen · '+amount
 }
 export function cook(id:string,act=false):string{
+ if(!stationAvailable(id)||['pass','drinkPass','bell'].includes(id)&&!shopReady())return ''
  const current=equipped() as Portable|null,held=current?.kind??''
  const receive=(label:string,make:()=>Item)=>{
  if(!space())return 'Hotbar voll'
@@ -966,10 +1002,15 @@ export function cook(id:string,act=false):string{
  }
 
  if(id.startsWith('fresh')){
- const i=Number(id.slice(5))
- if(held==='fresh'&&current!.variant===i&&freshCounts[i]<6){if(act){take();freshCounts[i]++;showStock()}return list[i]+' zurücklegen'}
- if(!freshCounts[i])return list[i]+' aufgebraucht'
- return receive(list[i]+' nehmen · '+freshCounts[i],()=>{freshCounts[i]--;showStock();return item('fresh',i)})
+ const slot=Number(id.slice(5)),type=freshTypes[slot]
+ if(held==='fresh'){
+ if(!accepts(freshTypes,slot,current!.variant))return 'Andere Zutat im Fach'
+ if(freshCounts[slot]>=6)return 'Fach voll'
+ if(act){fillFresh(slot,current!.variant,1);take();showStock()}
+ return current!.label+' zurücklegen'
+ }
+ if(!freshCounts[slot])return ''
+ return receive(list[type]+' nehmen · '+freshCounts[slot],()=>{freshCounts[slot]--;if(!freshCounts[slot])freshTypes[slot]=-1;showStock();return item('fresh',type)})
  }
  if(id==='knifeRack'){
  if(chopTime)return 'Messer wird benutzt'
@@ -1020,7 +1061,7 @@ export function cook(id:string,act=false):string{
  if(id==='trash'||id==='trash1'){
  const index=id==='trash'?0:1
  if(wasteCounts[index]>=8)return receive('Müll voll · Sack entnehmen',()=>{wasteCounts[index]=0;showWaste();return item('trashBag')})
- if(supplyBox(current)){if(current.quantity)return 'Kiste zuerst leeren';if(act)take();return 'Leere Kiste entsorgen'}
+ if(supplyBox(current)){if(current.quantity)return 'Kiste zuerst leeren';if(act){take();wasteCounts[index]++;showWaste()}return 'Leere Kiste entsorgen'}
  if(!['raw','toast','burnt','meat','meal','fresh','sliced','ayran'].includes(held))return ''
  const label=held==='meat'?'Fleisch':current!.label
  if(act){
@@ -1109,31 +1150,55 @@ export function cook(id:string,act=false):string{
  return 'Fleisch abschneiden'
  }
  if(id.startsWith('food')){
- const i=Number(id.slice(4))
- if(i===5)return ''
- if(held==='sliced'&&current!.variant===i){
- if(veg[i]>=capacity)return 'Fach voll · direkt aufs Brot legen'
- if(act){veg[i]=Math.min(capacity,veg[i]+2);take();showStock()}
- return list[i]+' auffüllen'
+ const slot=Number(id.slice(4))
+ if(slot===5)return ''
+ if(slot<5){
+ const type=panTypes[slot]
+ if(held==='sliced'){
+ if(!accepts(panTypes,slot,current!.variant))return 'Andere Zutat im Fach'
+ if(veg[slot]+2+(utensils[slot].visible?0:1)>capacity)return 'Fach voll · direkt aufs Brot legen'
+ if(act){fillPan(slot,current!.variant,2);take();showStock()}
+ return list[current!.variant]+' auffüllen'
  }
- if((held==='tongs'||held==='sauce')&&current!.variant===i){
- if(act){take();utensils[i].visible=true;if(i<5)veg[i]=Math.min(capacity,veg[i]+1);showStock()}
+ if(held==='tongs'){
+ const home=current!.tongSlot!
+ if(slot===home){
+ if(!current!.tongLoaded&&veg[slot]>0){if(act){take();veg[slot]--;give(serving(type,home));showStock()}return list[type]+' aufnehmen'}
+ if(current!.tongLoaded&&type!==current!.variant){const destination=availableSlot(panTypes,veg,current!.variant,1,capacity);if(destination<0)return 'Zange zuerst leeren';if(act){fillPan(destination,current!.variant,1);current!.tongLoaded=false}}
+
+ if(act){take();utensils[home].visible=true;if(current!.tongLoaded)veg[home]++;releasePan(home);showStock()}
+ return 'Zange zurücklegen'
+ }
+ if(type<0||!veg[slot])return ''
+ if(current!.tongLoaded){const source=availableSlot(panTypes,veg,current!.variant,1,capacity);if(source<0)return 'Zange zuerst leeren';if(act)fillPan(source,current!.variant,1)}
+ if(act){take();veg[slot]--;releasePan(slot);give(serving(type,home));showStock()}
+ return list[type]+' aufnehmen'
+ }
+ if(type<0||!utensils[slot].visible||!veg[slot])return ''
+ return receive(list[type]+' mit Zange nehmen',()=>{
+ const servingItem=serving(type,slot)
+ utensils[slot].visible=false;veg[slot]--;showStock();return servingItem
+ })
+ }
+ if(held==='sauce'&&current!.variant===slot){
+ if(act){take();utensils[slot].visible=true;showStock()}
  return current!.label+' zurücklegen'
  }
- if(!utensils[i].visible)return 'Bereits entnommen'
- if(i<5&&!veg[i])return list[i]+' leer · am Gemüsetisch schneiden'
- return receive(list[i]+(i<6?' mit Zange nehmen':' nehmen'),()=>{
- const servingItem=serving(i)
- utensils[i].visible=false;if(i<5)veg[i]--;showStock()
- return servingItem
- })
+ if(!utensils[slot].visible)return 'Bereits entnommen'
+ return receive(list[slot]+' nehmen',()=>{const servingItem=serving(slot);utensils[slot].visible=false;return servingItem})
  }
  return ''
 }
+export function returnHeldTong(){
+ const current=equipped();if(current?.kind!=='tongs'||current.tongSlot===undefined)return false
+ const home=current.tongSlot
+ if(current.tongLoaded){const dest=panTypes.findIndex((v,i)=>v===current.variant&&veg[i]<capacity-(i===home?0:utensils[i].visible?0:1));const target=dest>=0?dest:panTypes.indexOf(-1);if(target<0)return false;fillPan(target,current.variant,1)}
+ take();utensils[home].visible=true;releasePan(home);showStock();return true
+}
 export function notice(){return blink?message:equipped()?.kind==='burnt'?'Zum Abfall neben dem PC':''}
 export function mealFrame(cam:T.Camera){
- stack.forEach((g,i)=>g.visible=i<plates)
- dirtyStack.forEach((g,i)=>g.visible=i<dirtyPlates)
+ stack.forEach((g,i)=>g.visible=owned('sink')&&i<plates)
+ dirtyStack.forEach((g,i)=>g.visible=owned('sink')&&i<dirtyPlates)
  const slots=boardItems()
  slots.forEach((id,i)=>{
  const model=looseItem(id)!.model
@@ -1145,6 +1210,9 @@ export function mealFrame(cam:T.Camera){
  const z=.48+(spatulas.length===2?(i===0?-.078:.078):0)
  it.model.position.z=T.MathUtils.lerp(it.model.position.z,z,.22)
  })
+ tools.forEach((it,i)=>{if(it)it.model.visible=owned(i<2?'veg':'prep')})
+ if(knifeHome)knifeHome.model.visible=owned('veg')&&!chopTime
+ tongRack.visible=owned('prep')
  updateMarkers()
  if(washActive()){washFrame();return}
  const current=equipped()
@@ -1152,6 +1220,7 @@ export function mealFrame(cam:T.Camera){
  const m=current.model
  m.position.set(.177,-.192,-.52).applyQuaternion(cam.quaternion).add(cam.position)
  m.quaternion.copy(cam.quaternion);m.rotateX(current.kind==='meal'?.93:.29)
+ if(current.bulk){m.position.set(0,-.91,-.9).applyQuaternion(cam.quaternion).add(cam.position);m.rotation.set(0,cam.rotation.y,0)}
  if(current.kind==='replacementSpit'){m.position.set(.25,-.54,-.95).applyQuaternion(cam.quaternion).add(cam.position);m.rotation.set(0,cam.rotation.y,0)}
  if(current.kind==='knife'&&stabTime){const thrust=Math.sin(Math.PI*stabTime/.32);m.translateZ(-.32*thrust);m.rotateY(-.8*thrust)}
  if(current.kind==='meal'){m.position.set(.232,-.159,-.69).applyQuaternion(cam.quaternion).add(cam.position);m.rotateY(-.36)}

@@ -1,18 +1,22 @@
-import {cook,mealFrame,resetMeal,occupied,useLoose,canWash,startWash,washActive,cuttingKnife,strikeGuest} from './cooking'
+import {cook,mealFrame,resetMeal,occupied,useLoose,canWash,startWash,washActive,cuttingKnife,strikeGuest,returnHeldTong} from './cooking'
 import * as T from 'three'
 import {controls,targets,stream,props,switchKey,ceiling,tubes,clockHands} from './environment'
 import {doors,interact,player} from './world'
-import {trace,place,canPlace,equipped,drawerTarget,storeInDrawer,looseItem} from './inventory'
+import {trace,place,canPlace,equipped,drawerTarget,storeInDrawer,looseItem,take} from './inventory'
 import {waterFrame} from './water'
 import {guestTarget} from './customer'
 import {slide} from './audio'
-import {supplyBox,openPackage} from './supply'
+import {entered,hasKey,unlockShop,stationAvailable,installFurniture} from './progression'
+import {caseTarget,collectCase,keyTarget,collectKey,beginEntrance,entranceActive,hideIntroPrompt,resetIntro} from './intro'
+import {updateFurniture,furniturePreview,hideFurniturePreviews} from './environment'
+import {indexSurfaces} from './inventory'
+import {supplyBox,openPackage,FurniturePackage} from './supply'
 import {openComputer,computerHint,resetShop} from './computer'
 
 const ray=new T.Raycaster()
 ray.far=2.16
 const center=new T.Vector2()
-let focus='',lit=true
+let focus='',lit=false
 const names:Record<string,string>={tap:'Spülbecken',light:'Licht'}
 function reachableGuest(){
  if(equipped()?.kind!=='knife')return null
@@ -29,11 +33,37 @@ function reachableGuest(){
  }
  return hit
 }
+export type InteractionIcon='grab'|'place'|'use'|''
+export function interactionIcon(label:string):InteractionIcon{
+ if(!label||!focus)return ''
+ if(focus==='introCase')return 'use'
+ if(focus==='introKey')return 'grab'
+ if(doors.some(door=>door.id===focus))return 'use'
+ if(focus.startsWith('outdoorTrash')&&equipped()?.kind!=='trashBag')return ''
+ if(focus.startsWith('loose')&&supplyBox(looseItem(focus))&&label.includes('Hotbar voll'))return 'use'
+ if(/Alle drei Slots leeren|Zutat bereits vorhanden|Zange zuerst|Hotbar voll|Fach voll|Vorrat voll|behälter leer|aufgebraucht|Bereits entnommen|Spieß leer|Spieß noch nicht leer|Schicht fertig|Platz belegt|Haken belegt|Andere Zutat|wird abgeholt|wird benutzt|zuerst|erst schneiden|Tür öffnen|Kühlschrank öffnen|Regalplatz belegt|Flasche voll|Messer wird|voll ·|belegt|leer ·|Papier aufgebraucht/i.test(label)&&!label.includes('Sack entnehmen'))return ''
+ if(/nehmen|entnehmen|aufnehmen|holen/.test(label)&&focus!=='recall')return 'grab'
+ if(focus==='place'||focus==='putAway'||/ablegen|abstellen|einräumen|zurücklegen|zurückstellen|auflegen|aufhängen|aufs Brett|tauschen|auffüllen|ins Regal|auf Teller|einwerfen/.test(label))return 'place'
+ return 'use'
+}
 export function aim(cam:T.PerspectiveCamera){
  ray.setFromCamera(center,cam)
+ hideFurniturePreviews()
+ const held=equipped()
+ if(held instanceof FurniturePackage){
+ focus=''
+ const preview=furniturePreview(held.furnitureId);preview.root.visible=true
+ const point=ray.ray.intersectBox(preview.bounds,new T.Vector3())
+ if(entered()&&point&&point.distanceTo(ray.ray.origin)<3.0&&player.x>-4.5&&player.x<4.5&&player.z>-3.5&&player.z<3.5){
+ const near=preview.bounds.clone().expandByScalar(.20);if(!near.containsPoint(new T.Vector3(player.x,.9,player.z))){focus='installFurniture';return 'Möbel ablegen'}
+ }
+ return ''
+ }
  const object=trace(ray)
  const hits=ray.intersectObjects([...targets,...controls],false)
  focus=''
+ if(keyTarget(ray.ray)){focus='introKey';return 'Schlüssel nehmen'}
+ if(caseTarget(ray.ray)){focus='introCase';return 'Koffer öffnen'}
  const guest=reachableGuest()
  if(guest&&(!object.id||guest.distance<object.distance)){
  const label=strikeGuest(guest.index)
@@ -47,6 +77,9 @@ export function aim(cam:T.PerspectiveCamera){
  }
  for(const hit of hits){
  const id=hit.object.userData.id
+ if(!stationAvailable(id))continue
+ if(!entered()&&id!=='back')continue
+ if(id==='back'&&!entered()){if(hasKey()){focus=id;return 'Aufschließen'}continue}
  const o=doors.find(d=>d.id===id)
  if(o?.travel&&(player.z-o.z)*o.front<0)continue
  if((id==='light'||id==='tap'||id==='plate'||id.startsWith('sink'))&&player.z< -3.4)continue
@@ -75,17 +108,22 @@ export function aim(cam:T.PerspectiveCamera){
  if(canPlace()){focus='place';return equipped()!.label+' ablegen'}
  return ''
 }
-function lights(){
- ceiling.forEach(l=>{if(!l.userData.power)l.userData.power=l.intensity;l.intensity=lit?l.userData.power:0})
+export function powerOn(){lit=true;lights();switchKey.rotation.x=.22}
+export function lights(){
+ ceiling.forEach(l=>{if(l.userData.power===undefined)l.userData.power=l.intensity;l.intensity=lit?l.userData.power:0})
  tubes.forEach(t=>(t.material as T.MeshBasicMaterial).color.set(lit?'#fff9de':'#535355'))
 
 }
-export function washUse(){if(focus.startsWith('loose')&&supplyBox(looseItem(focus))){openPackage(focus);return}if(focus==='tap'&&canWash()){player.vx=player.vz=0;startWash()}}
+export function washUse(){if(focus==='introCase'){collectCase();return}if(focus.startsWith('food')&&equipped()?.kind==='tongs'){returnHeldTong();return}if(focus.startsWith('loose')&&supplyBox(looseItem(focus))){openPackage(focus);return}if(focus==='tap'&&canWash()){player.vx=player.vz=0;startWash()}}
 export function use(){
- if(washActive()||cuttingKnife())return
+ if(washActive()||cuttingKnife()||entranceActive())return
  const id=focus
  if(!id)return
  focus=''
+ if(id==='introCase')return
+ if(id==='introKey'){collectKey();return}
+ if(id==='installFurniture'){const it=equipped();if(it instanceof FurniturePackage&&ray.ray.intersectBox(furniturePreview(it.furnitureId).bounds,new T.Vector3())&&installFurniture(it.furnitureId)){take();hideFurniturePreviews();updateFurniture();indexSurfaces()}return}
+ if(id==='back'&&!entered()){beginEntrance();return}
  if(id.startsWith('guest')){const guest=reachableGuest();if(guest&&id==='guest'+guest.index)strikeGuest(guest.index,true);return}
  if(id==='place'){place();return}
  if(id.startsWith('loose')){useLoose(id,true);return}
@@ -111,5 +149,5 @@ export function serviceFrame(cam:T.Camera,now:number){
  mealFrame(cam)
 }
 export function resetKitchen(){
- lit=true;lights();switchKey.rotation.x=.22;stream.visible=false;focus='';resetShop();resetMeal()
+ resetIntro();hideFurniturePreviews();lit=false;lights();switchKey.rotation.x=-.22;stream.visible=false;focus='';resetShop();resetMeal();updateFurniture();indexSurfaces()
 }

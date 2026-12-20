@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {scene} from './art'
 import {createUsta,type Look} from './usta'
+import {shopReady} from './progression'
 import {customerIndex,orderCancelled} from './orders'
 
 const looks:(Look&{female?:number})[]=[
@@ -47,13 +48,14 @@ export function resetGuest(){
  guests.forEach((g,i)=>{
   g.meal?.removeFromParent();g.drink?.removeFromParent();g.meal=g.drink=null
   g.elapsed=g.leaving=0
-  g.root.visible=true;g.root.position.set(5.32,0,.39-i*.88);g.root.rotation.y=i?0:-Math.PI/2
+  g.root.visible=shopReady();g.root.position.set(5.32,0,.39-i*.88);g.root.rotation.y=i?0:-Math.PI/2
   g.head.rotation.set(0,0,0)
   for(const part of [...g.legs,...g.arms,...g.elbows,...g.knees])part.rotation.set(0,0,0)
  })
 }
 resetGuest()
 export function customer(dt:number,meal:T.Group|null,drink:T.Group|null,correct=true){
+ if(!shopReady()){guests.forEach(g=>g.root.visible=false);return false}
  const step=Math.min(.12,dt),index=customerIndex()
  let ready=false
  guests.forEach((g,i)=>{
@@ -74,6 +76,7 @@ export function customer(dt:number,meal:T.Group|null,drink:T.Group|null,correct=
    return
   }
   if(i<index||orderCancelled(i)){root.visible=false;return}
+ root.visible=true
   const advancing=guests.some(g=>g.meal&&g.leaving<1.38)?1:0
   let ahead=0
   for(let j=index;j<i;j++)if(!orderCancelled(j))ahead++
