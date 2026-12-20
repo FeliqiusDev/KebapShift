@@ -237,10 +237,10 @@ function kitchen(){
  }
  }
  island()
- // Paper is kept directly beside the preparation board.
- b(-1.40,.955,.49,.30,.045,.34,steel)
- for(let i=0;i<6;i++)b(-1.40,.984+i*.004,.49,.25,.004,.26,white)
- target('paper',-1.40,1.015,.49,.27,.12,.27)
+ // Paper stack in front of the sauce bottles, on the right of the spatula board.
+ b(.99,.967,.49,.33,.023,.31,steel)
+ for(let i=0;i<6;i++)b(.99,.982+i*.004,.49,.282,.004,.268,white)
+ target('paper',.99,1.016,.49,.32,.115,.30)
  indoorBin(3.96,-1.34,'trash1',-half)
  // Chilled drinks next to handover
  fridge(2.94,3,-1)
@@ -291,7 +291,19 @@ function kitchen(){
  cy(.51,1.005,-3.29,.073,.028,steel)
  b(.51,1.019,-3.24,.037,.026,.13,steel)
  cy(.51,1.027,-3.184,.017,.007,'#648ab0')
- for(let i=0;i<4;i++){bottle(1.33+i*.15,.96,-3.17,['#368890',gold][i%2]);b(1.33+i*.15,1.25,-3.17,.09,.04,.035,red)}
+ // One soap pump, a dish brush and a drying towel are stored beside the basin.
+ group(props.washSoap=new T.Group())
+ b(0,.084,0,.098,.168,.085,'#4c9b83');b(0,.084,.044,.063,.078,.006,cream)
+ cy(0,.177,0,.033,.026,steel);cy(0,.204,0,.013,.043,white)
+ b(.025,.229,0,.077,.019,.027,white);b(.058,.218,0,.014,.025,.02,white)
+ group(null);props.washSoap.position.set(1.11,.954,-3.25)
+ group(props.washBrush=new T.Group())
+ b(0,.026,0,.036,.035,.16,'#57816c');lump(0,.026,-.09,.046,.035,.062,cream)
+ for(let x=-1;x<=1;x++)for(let z=-2;z<=2;z++)b(x*.011,.006,-.09+z*.011,.008,.025,.008,'#d0bb83')
+ group(null);props.washBrush.position.set(1.10,.954,-2.98)
+ group(props.washTowel=new T.Group())
+ b(0,.012,0,.14,.024,.10,'#eee8d8');for(let i=0;i<3;i++)b(0,.006+i*.007,.052,.13,.003,.004,'#d3cbbb')
+ group(null);props.washTowel.position.set(1.31,.954,-3.24)
  b(.2,1.77,-3.29,.37,.45,.22,white);b(.2,1.47,-3.24,.23,.22,.02,cream)
  b(1.42,1.98,-3.35,1.22,.04,.06,steel)
  for(let i=0;i<5;i++){cy(.97+i*.22,1.8,-3.3,.014,.36,dark);lump(.97+i*.22,1.59,-3.3,.068,.11,.025,steel)}
@@ -435,7 +447,7 @@ function island(){
  if(i<5){finish(vegetables[i]);ingredientMarker(x,i)}
  })
  b(.27,.973,.48,.69,.031,.29,'#e1ba7e','wood')
- target('toolBoard',.27,1.017,.48,.51,.077,.24)
+ target('toolBoard',.27,1.035,.48,.69,.13,.29)
  group(props.tool=new T.Group())
  b(-.092,0,0,.21,.012,.122,steel);b(.048,0,0,.091,.012,.038,steel)
  b(.148,0,0,.155,.032,.048,dark)

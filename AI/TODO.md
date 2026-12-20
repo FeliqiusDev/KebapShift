@@ -1,6 +1,6 @@
 # Aufgaben und Entwicklungsprotokoll
 
-Stand 19.12.2026.
+Stand 20.12.2026.
 
 ## Offene Vorhaben aus bisherigen Wünschen
 
@@ -42,7 +42,8 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 | Q-Wurf | Kurzer und langer Tastendruck, Halten, Loslassen, volle/halbe/minimale Stärke, erneute Ladephase, Slotwechsel und Escape geprüft. |
 | Kunden-Transformation und Spießwechsel | Geschlossenes/offenes Fenster, Kunden-Drop aufnehmen, voller/leerer Spieß, ausfallende Bestellungen, Reset getestet. |
 | Zehn Kunden und Frauenmodelle | Zehn verschiedene Bestellungen komplett abgearbeitet. 85,00 € Gesamtumsatz, Zähler 10/10, Reset und übersprungene Bestellungen geprüft. Sechs weibliche Modelle visuell geprüft. |
-| Zangen zurück in Behälter (letzte Gameplay-Änderung) | Alle fünf Zangen am ursprünglichen Platz, Aufnahme und Rückgabe geprüft. Wandregal mit zwei Spateln und Messer. Zehn Bestellungen erneut erfolgreich. |
+| Zangen zurück in Behälter | Alle fünf Zangen am ursprünglichen Platz, Aufnahme und Rückgabe geprüft. Wandregal mit zwei Spateln und Messer. Zehn Bestellungen erneut erfolgreich. |
+| Papier, zwei Spatel, leere Grilldeckel und automatische Tellerwäsche (20.12.2026) | Build, beide leeren Grills, Spatelablage mit Fleisch, automatisches Spülen, Bewegungsabbruch und erneutes Starten im Browser geprüft. Zehn Bestellungen erneut vollständig bis 85,00 € getestet. Neuer Test `kitchen-wash-test.mjs`. Alte Waschtests erwarten noch die manuelle Wassersteuerung. |
 | AI-Dokumentation | Projektstruktur und relevante Quellen geprüft; Dokumentation hinzugefügt. Keine Gameplay-Änderung im Rahmen dieser Aufgabe. |
 
 ## Pflege nach jeder Änderung

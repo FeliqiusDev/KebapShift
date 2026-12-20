@@ -1,4 +1,4 @@
-import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,washActive,cancelWash,cuttingKnife} from './cooking'
+import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,washActive,cancelWash,cuttingKnife,washCameraPosition,washCameraTarget,washAppearance} from './cooking'
 import {aim,use,serviceFrame,resetKitchen,washUse} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
@@ -170,7 +170,8 @@ input((x,y)=>{
  p.yaw-=x*opts.Sensitivity*.0002
  p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
 },()=>{if(!emoteWheelOpen()&&!emotePlaying()&&!washActive()){cancelThrow();use()}},()=>{
- if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())jump()
+ if(washActive())cancelWash()
+ else if(!emoteWheelOpen()&&!emotePlaying())jump()
 },key=>{
  if(key==='ReleaseF'){closeEmoteWheel(playing&&document.pointerLockElement===view);return}
  if(!playing||washActive()||cuttingKnife()){cancelThrow();return}
@@ -178,44 +179,58 @@ input((x,y)=>{
  if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())hotkey(key,cam)
 },()=>{if(playing&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()){cancelThrow();washUse()}})
 const key=(s:string)=>emotePlaying()||emoteWheelOpen()||washActive()?0:+keys.has(s)
-let last=performance.now(),previous=''
+let last=performance.now(),previous='',washBlend=0
+const washRotation=new T.Quaternion(),washView=new T.PerspectiveCamera()
+const movementKeys=['KeyW','KeyA','KeyS','KeyD','Space','ControlLeft']
+const moving=()=>movementKeys.some(code=>keys.has(code))
+document.addEventListener('keydown',e=>{
+ if(playing&&washActive()&&movementKeys.includes(e.code))cancelWash()
+})
 function draw(now:number){
  requestAnimationFrame(draw)
  const elapsed=Math.max(0,(now-last)/1000)
  let dt=Math.min(.09,elapsed);last=now
  if(playing||menu)spit.rotation.y+=dt*.68
  if(playing){
+ if(washActive()&&moving())cancelWash()
  tick(elapsed)
  updateAnimation(elapsed)
  while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA'),key('KeyS')-key('KeyW'),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
  listen(p.x,p.z,p.yaw,p.phase,opts.Volume/100)
  }
  doors.forEach((o,i)=>{const a=panel(o);panels[i].rotation.y=a.angle;panels[i].position.set(a.x,o.y,a.z);panels[i].updateMatrixWorld()})
- if(menu){cam.position.set(8.6,1.53,7.85);cam.lookAt(1.25,1.43,1.23)}
+ washBlend=T.MathUtils.lerp(washBlend,washActive()?1:0,1-Math.exp(-Math.min(.1,elapsed)*15))
+ if(washBlend<.001)washBlend=0
+ if(washBlend>.999)washBlend=1
+ if(menu){washBlend=0;cam.position.set(8.6,1.53,7.85);cam.lookAt(1.25,1.43,1.23)}
  else{
  cam.position.set(p.x,p.y+p.eye+opts['Head bob']*.012*Math.sin(p.phase)*Math.min(1,Math.hypot(p.vx,p.vz)),p.z)
- cam.rotation.set(p.pitch,p.yaw,0,'YXZ');cam.updateMatrixWorld()
+ cam.rotation.set(p.pitch,p.yaw,0,'YXZ')
+ if(washBlend){
+ washView.position.copy(washCameraPosition);washView.lookAt(washCameraTarget);washRotation.copy(washView.quaternion)
+ cam.position.lerp(washCameraPosition,washBlend);cam.quaternion.slerp(washRotation,washBlend)
+ }
+ cam.updateMatrixWorld()
+ if(washActive())washAppearance(tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit])
  serviceFrame(cam,now)
  if(playing){updateThrow(now);drawBelt(renderer)}
- if(washActive()){cam.lookAt(.51,1.10,-3);cam.updateMatrixWorld()}
  const action=emoteWheelOpen()||emotePlaying()||washActive()?'':aim(cam),hint=emoteWheelOpen()||emotePlaying()||washActive()?'':action||notice()
  if(previous!==hint){previous=hint;$('span').textContent=action?'E / LMB   '+action:hint}
  }
  const held=equipped()
  if(held)held.model.visible=!emotePlaying()&&!cuttingKnife()
- grip.visible=!!held&&!menu&&settings.hidden&&!emotePlaying()&&!cuttingKnife()
+ grip.visible=!!held&&!menu&&settings.hidden&&!emotePlaying()&&!cuttingKnife()&&!washActive()
  if(held&&grip.visible){
  skinMat.color.setHex(tones[look.skin])
  grip.position.copy(held.model.position)
  grip.quaternion.copy(cam.quaternion);grip.rotateX(.29)
  if(held.kind==='tool'||held.kind==='meat'){grip.translateX(.059);grip.translateZ(.069)}
  if(held.kind==='meal')grip.translateZ(.055)
- if(washActive()){grip.position.set(.66,1.086,-2.91);grip.rotation.set(0,0,0)}
  if(held.kind==='jar'||held.kind==='fresh'){grip.translateX(-.033);grip.translateY(.023)}
  }
  const {root,head,arms,legs}=usta
  const preview=!settings.hidden
- root.visible=preview||!menu
+ root.visible=preview||(!menu&&!washActive())
  head.visible=preview
  const stride=preview?0:Math.sin(p.phase*.5)*Math.min(1,Math.hypot(p.vx,p.vz)/3)
  for(let i=0;i<2;i++){

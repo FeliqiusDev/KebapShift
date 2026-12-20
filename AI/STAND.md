@@ -1,6 +1,6 @@
 # Aktueller Funktionsstand
 
-Stand 19.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bisherigen Änderungen. Prüfe bei einem späteren Konflikt den tatsächlichen Code.
+Stand 20.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bisherigen Änderungen. Prüfe bei einem späteren Konflikt den tatsächlichen Code.
 
 ## Karte & Darstellung
 
@@ -12,13 +12,13 @@ Stand 19.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Küche und Vorräte
 
-- [x] Zwei Brotkisten mit je vier Stück. Brote verschwinden bei Entnahme; Lagerstation füllt beide Kisten auf. Zwei Grills mit Deckel, 30 Sekunden Toastzeit, Progress-Anzeige, Röstspuren und Verbrennen nach weiterer Zeit.
+- [x] Zwei Brotkisten mit je vier Stück. Brote verschwinden bei Entnahme; Lagerstation füllt beide Kisten auf. Zwei Grills mit auch im Leerzustand bedienbaren Deckeln, 30 Sekunden Toastzeit, Progress-Anzeige, Röstspuren und Verbrennen nach weiterer Zeit.
 - [x] Fünf frische Gemüsesorten, je sechs Stück. Rohgemüse auf Brett ablegen, Messer nehmen, schneiden (~1,6 s). Bereits geschnittenes Gemüse gegen neues Rohgemüse tauschen; automatischer Schneidevorgang beim Tausch mit verfügbarem Messer. Geschnittenes Gemüse in zugehöriges Fach füllen.
 - [x] Zutatenfächer und drei Soßen starten leer. Soßenflaschen an Wandtuben auffüllen. Fleisch nur frisch vom Spieß; ein Ring pro Portion weniger (58 Ringe).
-- [x] **Neuester Stand der Werkzeuge:** Alle fünf Gemüsezangen liegen diagonal in ihren zugehörigen Fächern, Griff am Rand, neben den Zutaten-Icons. Sie verschwinden bei Benutzung und kehren in das Fach zurück. Nur zwei Fleischspatel und das Messer hängen am Wandregal. Die Spatelablage auf dem Belegtisch bleibt nutzbar.
+- [x] **Neuester Stand der Werkzeuge:** Alle fünf Gemüsezangen liegen diagonal in ihren zugehörigen Fächern, Griff am Rand, neben den Zutaten-Icons. Sie verschwinden bei Benutzung und kehren in das Fach zurück. Nur zwei Fleischspatel und das Messer hängen am Wandregal. Auf dem Spatelbrett können beide Spatel mit oder ohne Fleisch liegen. Einer liegt mittig, zwei rücken animiert nebeneinander. Papierstapel rechts davon unter den Soßen.
 - [x] Mehrere Teller und Döner gleichzeitig. Belegbrett zentriert einen Teller oder verteilt zwei auf die Hälften. Auch frei platzierte Teller können Brot und Zutaten aufnehmen. Zutatenwahl, Reihenfolge und Rezept pro Teller.
 - [x] Eingewickelter Döner mit bedrucktem, anliegendem Papier oben, unten und an der Seite. Teller bleibt erhalten. Das Papiermodell und sein Druck sind bewusst abgestimmt.
-- [x] Wasserstrahl mit Partikeln; rechts saubere Teller, links dreckige Teller. Mit gehaltenem Schmutzteller, laufendem Wasser und Rechtsklick ca. fünf Sekunden spülen. Schwamm, Handbewegung, Dreck-Fade und Partikel.
+- [x] Wasserstrahl mit Partikeln; rechts saubere Teller, links dreckige Teller. Mit gehaltenem Schmutzteller E/LMB am Becken: feste Kameraposition, automatischer viersekündiger Ablauf (Abspülen, Seife, Bürste, Klarspülen, Abtrocknen), zusammenhängende Arme, Dreck-Fade und Partikel. Wasser läuft in den Spülphasen automatisch. Bewegung bricht den Vorgang ab und der Teller bleibt dreckig.
 - [x] Zwei Innenmülltonnen mit je acht sichtbaren Füllschichten. Volle Tonne per E/LMB leeren, Müllsack aufnehmen und in eine der zwei grünen Außenmülltonnen werfen. Beim Entsorgen von Fleisch bleibt der Spatel in der Hand, ein entsorgter Döner auf Teller hinterlässt einen dreckigen Teller.
 
 ## Inventar & Kontrolle
@@ -38,7 +38,7 @@ Stand 19.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 - [x] Retro-Avatar mit getrennten Körpergelenken, editierbaren Outfits, Haut, Haar, Bart und Brille. Avatar-Auswahl im lokalen Browser gespeichert (`kebap.look.1`). Schürze mit Kebap-Shift-Logo.
 - [x] F-Emote-Rad mit Winken, Handshake, Breakdance, Armwelle, Backflip, Rauchen, Hand am Mund, Twerk. Third-Person-Kamera bei Emotes 3–8, Ablauf und Cooldown schützen vor Spam.
-- [x] Kein roter T-Shirt-Sonderskin mehr. Keine generelle Rechtsklick-Geste. Rechtsklick am Wasserhahn bleibt für Tellerwäsche vorgesehen.
+- [x] Kein roter T-Shirt-Sonderskin mehr. Keine generelle Rechtsklick-Geste. Rechtsklick am Becken kann ebenfalls die automatische Tellerwäsche starten.
 
 ## Entwicklungsstand
 

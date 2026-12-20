@@ -11,7 +11,7 @@ const ray=new T.Raycaster()
 ray.far=2.16
 const center=new T.Vector2()
 let focus='',lit=true
-const names:Record<string,string>={tap:'Wasser',light:'Licht'}
+const names:Record<string,string>={tap:'Spülbecken',light:'Licht'}
 function reachableGuest(){
  if(equipped()?.kind!=='knife')return null
  const hit=guestTarget(ray.ray)
@@ -54,13 +54,18 @@ export function aim(cam:T.PerspectiveCamera){
  if(id==='hatch'&&occupied()){focus='';return 'Zuerst Döner abholen'}
  if(!o&&!names[id]){
  if(id.startsWith('outdoorTrash')?(player.z> -3.57):(player.x>4.47||player.z>3.5||player.z< -3.5||player.x< -4.5))continue
- const label=cook(id)
+ let station=id
+ if(id==='toolBoard'){
+ const z=ray.ray.direction.y<-.01?ray.ray.origin.z+(1.035-ray.ray.origin.y)/ray.ray.direction.y*ray.ray.direction.z:hit.point.z
+ if(z<.48)station='toolBoardFar'
+ }
+ const label=cook(station)
  if(!label)continue
- focus=id;return label
+ focus=station;return label
  }
  focus=id
- if(id==='tap'&&canWash())return 'RMB · Teller abwaschen / E · Wasser aus'
- if(names[id])return names[id]+((id==='light'?lit:stream.visible)?' ausschalten':' einschalten')
+ if(id==='tap'){if(canWash())return 'Teller spülen';focus='';continue}
+ if(names[id])return names[id]+(lit?' ausschalten':' einschalten')
  if(o)return o.label+(o.open?' schließen':' öffnen')
  }
  if(canPlace()){focus='place';return equipped()!.label+' ablegen'}
@@ -85,7 +90,7 @@ export function use(){
  const o=doors.find(d=>d.id===id)
  if(o){interact(id);slide(o.x,o.z,!o.hinge);return}
  if(id==='light'){lit=!lit;lights()}
- else if(id==='tap')stream.visible=!stream.visible
+ else if(id==='tap'){if(canWash()){player.vx=player.vz=0;startWash()}}
  else cook(id,true)
  focus=''
 }

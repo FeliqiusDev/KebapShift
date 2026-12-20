@@ -45,12 +45,12 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 | IDs | Funktion |
 |---|---|
 | back, store, hatch, drinks, cold, sink*, prep*, veg* | Türen, Kühlschränke und Schubladen |
-| tap, light | Wasserhahn, Licht |
+| tap, light | Automatische Tellerwäsche, Licht |
 | plate, dirtyStack, paper, board | Teller, Schmutzteller, Verpackung, Belegbrett |
 | bread0/1, grill0/1, refillBread | Brot, Grill, Brotvorrat im Lager |
 | fresh0..4, chop, knifeRack | Frisches Gemüse, Schneidbrett, Messer |
 | food0..4, food6..8, sauceRefill0..2 | Zangen und Soßen |
-| tool, tool2, toolBoard, spit | Fleischspatel, temporäre Spatelablage, Dönerspieß |
+| tool, tool2, toolBoard, toolBoardFar, spit | Fleischspatel, zwei Plätze auf der Spatelablage, Dönerspieß |
 | pass, drinkPass, bell, ayran | Ausgabeflächen, Klingel, Getränk |
 | trash, trash1, outdoorTrash, outdoorTrash2 | Müllentsorgung |
 | loose*, guest* | Dynamische Items und Kunden |
@@ -63,4 +63,4 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 - `showStock()` synchronisiert sichtbare Vorratsobjekte mit den Zahlenwerten. `resetMeal()` stellt Vorräte, Tools, lose Items, Bestellungen und Teller zurück.
 - Ausgabe: Teller + Döner auf pass, Ayran auf drinkPass. Klingel validiert Rezept und Getränk. `submitted` schützt während der Abholung gegen erneute Eingabe. Geld erst beim Abschluss. Falsche Bestellung wird trotzdem abgeholt und bringt 0 €. Der Teller bleibt als dirtyPlate. Hatch gesperrt, solange Ausgabe belegt ist.
 - Kundenliste und Bestellungen synchron erweitern. `cancelOrder()` muss übersprungene Einträge berücksichtigen; bei Transformation keine Bezahlung.
-- Eingabesperren (Pause, Pointer Lock, Waschvorgang, Emotes, Schneiden) berücksichtigen. Q-Wurf abbrechen, wenn Slot/Fokus/Mausbindung wechseln.
+- Eingabesperren (Pause, Pointer Lock, Waschvorgang, Emotes, Schneiden) berücksichtigen. Tellerwäsche startet in service.use(), führt die Zeitphasen in cooking.tickWash() aus und nutzt die Kamera-Interpolation in main.draw(). Bewegung, Pause oder Itemwechsel brechen ab, Schmutz bleibt erhalten. Q-Wurf abbrechen, wenn Slot/Fokus/Mausbindung wechseln.

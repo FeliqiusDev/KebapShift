@@ -1,6 +1,6 @@
 # Einstieg für die nächste KI
 
-Stand: 19.12.2026. Projektordner auf Felix' PC: `C:\Users\Feliqius\KebapShift`.
+Stand: 20.12.2026. Projektordner auf Felix' PC: `C:\Users\Feliqius\KebapShift`.
 
 ## Was ist Kebap Shift?
 
@@ -23,7 +23,7 @@ Hinweis zur bisherigen Entwicklungsumgebung: Eine Staging-Kopie namens `shift` i
 | WASD, Maus | Laufen, Blickrichtung |
 | Shift / Ctrl / Space | Sprinten / ducken / springen |
 | E oder Linksklick | Objekt benutzen, aufnehmen, ablegen |
-| Rechtsklick | Dreckigen Teller am laufenden Wasser reinigen |
+| E/Linksklick am Spülbecken | Dreckigen Teller automatisch in vier Sekunden spülen (auch Rechtsklick möglich), Bewegung bricht ab |
 | 1, 2, 3 / Mausrad | Hotbar wechseln, erneute Nummer wählt den Slot ab |
 | Q kurz | Gegenstand fallen lassen |
 | Q halten und loslassen | Wurf mit pendelnder Stärke |

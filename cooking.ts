@@ -138,7 +138,7 @@ function foodForCustomer(){
  return carriedFood
 }
 let pass:Item|null=null,drinkPass:Item|null=null
-const tools:(Item|null)[]=[null,null,null]
+const tools:(Item|null)[]=[null,null,null,null]
 let knifeHome:Item|null=null
 let cut=0,stabTime=0,blink=0,plates=6,dirtyPlates=0
 const cleanLimit=22
@@ -147,7 +147,15 @@ const dirtyStack:T.Group[]=[]
 let dirtyPass:Item|null=null
 const stack:T.Group[]=[]
 const paper=new T.Group(),plate=new T.Group(),knife=new T.Group(),stains=new T.Group()
-const washRig=new T.Group(),washSponge=new T.Group(),washHand=new T.Group()
+const washRig=new T.Group(),washHands=[new T.Group(),new T.Group()]
+const washArms:T.Mesh<T.CylinderGeometry,T.MeshLambertMaterial>[][]=[]
+const washSkin=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true})
+const washSleeve=new T.MeshLambertMaterial({color:0x952429,flatShading:true})
+const washDuration=4
+export const washCameraPosition=new T.Vector3(.51,1.67,-2.17)
+export const washCameraTarget=new T.Vector3(.59,1.09,-3.05)
+const washToolSpots=[new T.Vector3(1.11,.954,-3.25),new T.Vector3(1.10,.954,-2.98),new T.Vector3(1.31,.954,-3.24)]
+let washedItem:Item|null=null
 let washing=0
 let washStain:T.MeshLambertMaterial|null=null
 const washParticles=new T.Group()
@@ -155,22 +163,27 @@ const washDots:T.Mesh<T.IcosahedronGeometry,T.MeshBasicMaterial>[]=[]
 const washPoint=new T.Vector3(.51,1.10,-3)
 const washProgress=document.getElementById('washProgress')!
 const washBar=document.getElementById('washBar')!
+const washLabel=document.getElementById('washLabel')!
 export const washActive=()=>washing>0
 export const cuttingKnife=()=>chopTime>0&&equipped()?.kind==='knife'
-export function canWash(){return equipped()?.kind==='dirtyPlate'&&stream.visible}
+export function canWash(){return equipped()?.kind==='dirtyPlate'}
 export function startWash(){
  if(washActive()||!canWash())return false
  const overlay=equipped()!.model.children[1]?.children[0] as T.Mesh<T.PlaneGeometry,T.MeshLambertMaterial>|undefined
  if(!overlay)return false
  // Each plate keeps its own opacity during washing.
- overlay.material=overlay.material.clone();washStain=overlay.material
+ if(overlay.material===(stains.children[0] as T.Mesh).material)overlay.material=overlay.material.clone()
+ washStain=overlay.material
  washStain.opacity=1;washStain.alphaTest=0
- washing=5;washBar.style.width='0%';washRig.visible=true;washProgress.hidden=false
+ washedItem=equipped();washing=washDuration;stream.visible=true;washLabel.textContent='ABSPÜLEN';washBar.style.width='0%';washRig.visible=true;washProgress.hidden=false
  return true
 }
 export function cancelWash(){
- if(washStain){washStain.opacity=1;washStain=null}
- washing=0;washRig.visible=false;washProgress.hidden=true
+ if(washStain){washStain.opacity=1;washStain.alphaTest=.03;washStain=null}
+ washing=0;washedItem=null;stream.visible=false;washRig.visible=false;washProgress.hidden=true
+ for(const [i,name] of ['washSoap','washBrush','washTowel'].entries()){
+ props[name].position.copy(washToolSpots[i]);props[name].rotation.set(0,0,0)
+ }
 }
 function setupStains(){
  const map=canvas(128,128,c=>{
@@ -185,11 +198,18 @@ function setupStains(){
 }
 function setupWashRig(){
  scene.add(washRig);washRig.visible=false
- group(washSponge);b(0,.01,0,.09,.024,.062,'#e1ba54');b(0,.022,0,.09,.011,.062,'#538249');group(null)
- washRig.add(washSponge)
- group(washHand);lump(0,0,0,.049,.028,.064,'#c58a68');lump(-.073,-.015,.026,.097,.04,.043,'#c58a68').rotation.y=.3
- for(let i=0;i<4;i++)lump(.029,-.016,-.025+i*.015,.028,.012,.008,'#c58a68')
- group(null);washRig.add(washHand)
+ for(const hand of washHands){
+ group(hand);lump(0,0,0,.065,.038,.071,'#c58a68')
+ for(let i=0;i<4;i++)lump(-.022+i*.015,-.004,-.046,.016,.022,.045,'#c58a68')
+ lump(.036,-.006,.002,.025,.02,.042,'#c58a68')
+ group(null);washRig.add(hand)
+ hand.traverse(obj=>{if(obj instanceof T.Mesh)obj.material=washSkin})
+ const segments=[washSleeve,washSkin,washSkin].map((material,i)=>{
+ const segment=new T.Mesh(new T.CylinderGeometry(i===0?.077:i===1?.061:.042,i===0?.087:i===1?.072:.061,1,8),material)
+ washRig.add(segment);return segment
+ })
+ washArms.push(segments)
+ }
  const geo=new T.IcosahedronGeometry(1,0)
  for(let i=0;i<32;i++){
  const dot=new T.Mesh(geo,new T.MeshBasicMaterial({color:i%3===0?0xc0e5eb:0xf2f7e9,transparent:true,depthWrite:false,opacity:0}))
@@ -199,30 +219,80 @@ function setupWashRig(){
 }
 function tickWash(dt:number){
  if(!washActive())return
- if(!canWash()){cancelWash();return}
+ if(equipped()!==washedItem||!canWash()){cancelWash();return}
  washing=Math.max(0,washing-dt)
- if(washStain)washStain.opacity=washing/5
- washBar.style.width=(100*(1-washing/5))+'%'
- const held=equipped()!
+ const t=washDuration-washing
+ stream.visible=t<.72||(t>=2.38&&t<3.12)
+ washLabel.textContent=t<.72?'ABSPÜLEN':t<1.25?'SEIFE':t<2.38?'SCHRUBBEN':t<3.12?'KLARSPÜLEN':'ABTROCKNEN'
+ if(washStain)washStain.opacity=1-Math.min(1,Math.max(0,(t-.72)/2.40))*.96
+ washBar.style.width=(100*t/washDuration)+'%'
  if(washing===0){take();give(item('plate'));cancelWash();blink=1.6;message='Teller sauber'}
 }
+const lerpPath=(from:T.Vector3,to:T.Vector3,t:number)=>from.clone().lerp(to,T.MathUtils.smoothstep(t,0,1))
 function washFrame(){
  const held=equipped()!
+ const t=washDuration-washing
  held.model.position.copy(washPoint);held.model.rotation.set(.08,0,0)
- const t=5-washing
- const x=.51+.105*Math.sin(t*9),z=-3+.072*Math.cos(t*7)
- washSponge.position.set(x,1.146,z);washSponge.rotation.y=.25*Math.sin(t*7)
- washHand.position.set(x-.032,1.178,z+.014);washHand.rotation.y=.24*Math.sin(t*7)
- washDots.forEach((dot,i)=>{
- const phase=(t*1.6+i*.173)%1
- const a=i*2.399+t*.8
- const radius=.025+.084*phase
- const foam=i%3!==0
- dot.position.set(.51+Math.cos(a)*radius,1.128+(foam?.006*Math.sin(phase*Math.PI):.055*Math.sin(phase*Math.PI)),-3+Math.sin(a)*radius)
- const size=(foam?.007:.004)*(1-.55*phase)
- dot.scale.setScalar(size)
- dot.material.opacity=Math.min(1,t*3,washing*1.4)*(.65-.42*phase)
+ const right=new T.Vector3(.657,1.118,-2.99)
+ const idle=new T.Vector3(.25,1.19,-2.80)
+ const center=new T.Vector3(.50,1.16,-3.0)
+ const soap=props.washSoap,brush=props.washBrush,towel=props.washTowel
+ const left=idle.clone()
+ brush.position.copy(washToolSpots[1]);brush.rotation.set(0,0,0)
+ towel.position.copy(washToolSpots[2]);towel.rotation.set(0,0,0)
+ soap.position.copy(washToolSpots[0]);soap.rotation.set(0,0,0)
+ if(t<.72){left.copy(center);left.x-=.10;left.z+=.04*Math.sin(t*12)}
+ else if(t<1.25){
+ const f=(t-.72)/.53
+ // The bottle is picked up and tipped so the soap falls onto the plate.
+ const pump=washToolSpots[0].clone().add(new T.Vector3(.025,.245,.02))
+ const overPlate=new T.Vector3(.49,1.27,-3)
+ const lift=Math.min(1,f*4,(1-f)*4)
+ const carry=lerpPath(washToolSpots[0],overPlate,lift)
+ soap.position.copy(carry);soap.rotation.z=-lift*1.65
+ left.copy(lerpPath(idle,pump,Math.min(1,f*6))).lerp(carry.clone().add(new T.Vector3(.025,.055,.02)),lift)
+ }
+ else if(t<2.38){
+ const f=(t-1.25)/1.13
+ const scrub=new T.Vector3(.51+.075*Math.sin(f*22),1.132,-2.92+.045*Math.cos(f*18))
+ const blend=Math.min(1,f*7,(1-f)*7)
+ brush.position.copy(lerpPath(washToolSpots[1],scrub,blend));brush.rotation.y=.23*Math.sin(f*17)*blend
+ left.copy(brush.position).add(new T.Vector3(0,.045,.025))
+ }
+ else if(t<3.12){left.copy(center);left.x-=.10;left.z+=.035*Math.sin(t*15)}
+ else{
+ const f=(t-3.12)/.88,blend=Math.min(1,f*8,(1-f)*8)
+ const dry=new T.Vector3(.51+.08*Math.sin(f*16),1.128,-3+.055*Math.cos(f*13))
+ towel.position.copy(lerpPath(washToolSpots[2],dry,blend))
+ towel.rotation.y=.32*Math.sin(f*14)*blend
+ left.copy(towel.position).add(new T.Vector3(-.043,.044,.035))
+ }
+ const endpoints=[left,right]
+ washHands.forEach((hand,i)=>{
+ const side=i===0?-1:1,tip=endpoints[i]
+ hand.position.copy(tip);hand.rotation.y=i===0?.15:-.9
+ const shoulder=new T.Vector3(.51+side*.37,1.47,-2.04)
+ const elbow=new T.Vector3(.51+side*.29,1.20,-2.51)
+ elbow.x+=.22*(tip.x-elbow.x)
+ const wrist=tip.clone().add(new T.Vector3(0,.012,.05))
+ const cuff=shoulder.clone().lerp(elbow,.65)
+ const points=[shoulder,cuff,elbow,wrist]
+ washArms[i].forEach((segment,j)=>{
+ const a=points[j],b=points[j+1],dir=b.clone().sub(a)
+ segment.position.copy(a).lerp(b,.5);segment.scale.y=dir.length()+.018
+ segment.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
  })
+ })
+ const foam=t>=.95&&t<3.12?Math.min(1,(t-.95)*3,(3.12-t)*3):0
+ washDots.forEach((dot,i)=>{
+ const phase=(t*1.6+i*.173)%1,a=i*2.399+t*.8,r=.025+.105*phase
+ dot.position.set(.51+Math.cos(a)*r,1.13+(i%3===0?.04*Math.sin(phase*Math.PI):.005),-3+Math.sin(a)*r)
+ dot.scale.setScalar((i%3===0?.005:.009)*(1-.5*phase))
+ dot.material.opacity=foam*(.85-.40*phase)
+ })
+}
+export function washAppearance(skin:number,sleeve:number){
+ washSkin.color.setHex(skin);washSleeve.color.setHex(sleeve)
 }
 const markers:T.Group[]=[]
 function setupMarkers(){
@@ -301,8 +371,8 @@ function station(it:Item,p:T.Vector3){
 const chopSpot=new T.Vector3(.29,1.005,2.97)
 function replaceTool(it:Item|null,slot=0){
  tools[slot]?.model.removeFromParent()
- tools[slot]=it?station(it,slot===2?new T.Vector3(.27,.989,.48):new T.Vector3(.285+slot*.19,1.88,3.28)):null
- if(it&&slot!==2){it.model.rotation.z=Math.PI/2;it.model.rotateX(Math.PI/2)}
+ tools[slot]=it?station(it,slot>=2?new T.Vector3(.27,.989,.48):new T.Vector3(.285+slot*.19,1.88,3.28)):null
+ if(it&&slot<2){it.model.rotation.z=Math.PI/2;it.model.rotateX(Math.PI/2)}
 }
 function returnTool(it:Item){
  const slot=tools[it.variant]===null?it.variant:tools.indexOf(null)
@@ -543,7 +613,7 @@ export function resetMeal(){
  resetOrders();resetGuest();ayranStock.forEach(cup=>cup.visible=true)
  drinkPass?.model.removeFromParent();drinkPass=null
  utensils.forEach(g=>g.visible=true)
- clearItems();clearBoard();replaceTool(item('tool',0),0);replaceTool(item('tool',1),1);replaceTool(null,2);putKnife(item('knife'))
+ clearItems();clearBoard();replaceTool(item('tool',0),0);replaceTool(item('tool',1),1);replaceTool(null,2);replaceTool(null,3);putKnife(item('knife'))
  freshCounts.fill(6);wasteCounts.fill(0);showWaste();binTime=0;outsideBinLid.rotation.x=secondBinLid.rotation.x=0
  pass?.model.removeFromParent();pass=null;lockHatch(false)
  chopping?.model.removeFromParent();chopping=null;chopTime=0;knife.visible=false
@@ -752,12 +822,13 @@ export function cook(id:string,act=false):string{
  }
  if(id.startsWith('grill')){
  const i=Number(id.slice(5)),g=grills[i]
+ if(g.closed){if(act)g.closed=false;return 'Grill öffnen'}
  if(!g.occupied){
- if(held!=='raw'&&held!=='toast')return ''
+ if(held!=='raw'&&held!=='toast'){if(act)g.closed=true;return 'Grill schließen'}
+ if(props['lid'+i].rotation.z<1.3)return ''
  if(act){g.time=held==='raw'?30:0;g.occupied=true;take();timer(g)}
  return 'Brot auflegen'
  }
- if(g.closed){if(act)g.closed=false;return 'Grill öffnen'}
  if(g.time<=0){
  if(props['lid'+i].rotation.z<1.3)return ''
  const burnt=g.time<=-grace
@@ -768,8 +839,13 @@ export function cook(id:string,act=false):string{
  if(act)g.closed=true
  return 'Grill schließen'
  }
- if(id==='tool'||id==='tool2'||id==='toolBoard'){
- const slot=id==='tool'?0:id==='tool2'?1:2
+ if(id==='tool'||id==='tool2'||id.startsWith('toolBoard')){
+ const board=id.startsWith('toolBoard')
+ let slot=id==='tool'?0:id==='tool2'?1:id==='toolBoardFar'?2:3
+ if(board){
+ if(held==='tool'||held==='meat')slot=tools[2]?3:2
+ else if(!tools[slot])slot=slot===2?3:2
+ }
  const tool=tools[slot]
  if(held==='tool'||held==='meat'){
  if(cut)return ''
@@ -821,6 +897,11 @@ export function mealFrame(cam:T.Camera){
  const model=looseItem(id)!.model
  model.position.x=T.MathUtils.lerp(model.position.x,dish.x+(slots.length===2?(i?1:-1)*.18:0),.20)
  model.position.y=dish.y;model.position.z=dish.z
+ })
+ const spatulas=tools.slice(2).filter((it):it is Item=>!!it)
+ spatulas.forEach((it,i)=>{
+ const z=.48+(spatulas.length===2?(i===0?-.078:.078):0)
+ it.model.position.z=T.MathUtils.lerp(it.model.position.z,z,.22)
  })
  updateMarkers()
  if(washActive()){washFrame();return}
