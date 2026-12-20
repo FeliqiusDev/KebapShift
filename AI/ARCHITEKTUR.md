@@ -9,6 +9,7 @@ Die Dateien liegen flach im Projektordner. Die Geometrie und Texturen werden üb
 | input.ts | Browser-Events, gedrückte Tasten, Mausbewegung, Q/F-Release, Fokusprüfung. |
 | computer.ts | Kebab-OS-Textur auf dem echten Monitor, Navigation, Klickflächen, Kameraziel und Sitzungslebenszyklus. setupComputer(), openComputer(), closeComputer(), computerCamera(), computerView(), setComputerAccess(). |
 | Bestands-Schnittstelle | cooking.stockEntries(): reine StockEntry[]-Momentaufnahme; makeStockImages(renderer): einmalige PNGs über inventory.thumbnail(). main.ts übergibt stockEntries an setupComputer(). computer.ts zeichnet vier Zeilen, scrollt und prüft Änderungen alle 100 ms. |
+| supply.ts | Produktkatalog mit Centpreisen, SupplyBox (Produkt, Restmenge, Deckel), orderSupplies(), deliveryTick(), setupDelivery(), resetDelivery(). LKW-Modell, Rampe, Ladung und Abholung. |
 | computer-access.ts | ComputerAccess/ComputerLease als Transport-Schnittstelle; LocalComputerAccess erlaubt atomar nur einen Besitzer im aktuellen Spielprozess und prüft Besitzer sowie Sitzungstoken bei Freigabe. |
 | world.ts | player, walls, solid(), doors, panel(), blocked(), swing(), step(), jump(), lockHatch(). Spielerphysik und bewegliche Tür-/Schubladen-Hitboxen. |
 | art.ts | scene, box(), cyl(), lump(), group(), finish(), sign(), canvas(), light(), surfaces. Prozedurale Materialien und Instancing. |
@@ -16,7 +17,7 @@ Die Dateien liegen flach im Projektordner. Die Geometrie und Texturen werden üb
 | service.ts | aim(), use(), washUse(), serviceFrame(), resetKitchen(). Raycast, Interaktionsprioritäten, Licht, Uhr, Zugang zum Kunden. |
 | inventory.ts | Item, give(), take(), equipped(), space(), pickup(), loose(), replaceLoose(), trace(), place(), hotkey(), updateThrow(), physics(). Drei Slots, PNGs, freie Ablage, Wurf- und Schubladenphysik. |
 | cooking.ts | setup(), tick(), cook(), item(), useLoose(), buildDish(), paperWrap(), setupUtensils(), showStock(), mealFrame(), resetMeal(). Gesamter Küchenablauf, Müll, Übergabe, Spießwechsel. |
-| orders.ts | ingredients, orders, currentOrder(), customerIndex(), matches(), finishOrder(), cancelOrder(), orderDisplay(), updateMoney(). Bestellungen, Verkaufspreise in Cent, Fortschritt, Tablet. |
+| orders.ts | ingredients, orders, currentOrder(), customerIndex(), matches(), finishOrder(), cancelOrder(), orderDisplay(), updateMoney(). Bestellungen, Verkaufspreise in Cent, Guthaben (balance/spend), Fortschritt, Tablet. |
 | customer.ts | looks, guests, resetGuest(), customer(), guestTarget(), transformGuest(). Modelle, Warteschlange, Abholung und Transformation. Modelle und orders sind indexgleich. |
 | usta.ts | createUsta(look, guest, female), choices, portraitMap(). Charaktermeshes, Gesichts-Texturen, Gelenkhierarchie sowie weibliche Gäste. |
 | water.ts | waterFrame(). Wasserstrahl und Partikel. |
@@ -48,9 +49,10 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 | IDs | Funktion |
 |---|---|
 | back, store, hatch, drinks, cold, sink*, prep*, veg* | Türen, Kühlschränke und Schubladen |
+| supplyShelf0..3, coldShelf0..3, spitRack0..1 | Ausgerichtete Paketplätze im Trockenlager/Kühlschrank, Ersatzspießhaken |
 | tap, light | Automatische Tellerwäsche, Licht |
 | plate, dirtyStack, paper, board | Teller, Schmutzteller, Verpackung, Belegbrett |
-| bread0/1, grill0/1, refillBread | Brot, Grill, Brotvorrat im Lager |
+| bread0/1, grill0/1 | Brotausgabe/Einräumen, Grill |
 | fresh0..4, chop0..2, knifeRack | Frisches Gemüse, drei einzelne Schneidbrettplätze (von links nach rechts), Messer. chop bleibt als allgemeiner Programmaufruf erhalten. |
 | food0..4, food6..8, sauceRefill0..2 | Zangen und Soßen |
 | tool, tool2, toolBoard, toolBoardFar, spit | Fleischspatel, zwei Plätze auf der Spatelablage, Dönerspieß |
@@ -74,5 +76,5 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 - Bestand: `inventoryItems()` umfasst alle Hotbar-/Welt-Items, `looseItems()` nur die Welt. `stockEntries()` ergänzt Stations-Items per Set und explizite Vorratszähler ohne Modellduplikate. Zugeordnete Zutaten in fertigen Gerichten zählen nicht erneut als freie Vorräte; Teller zählen auch belegt/schmutzig. Geschnittenes Gemüse in Schubladen/Hand/Brett zählt je Item als zwei Portionen, Zangen je eine Portion, rohe Stücke separat. Kühlschrankbelegung wird aus Weltpositionen loser Items im Lagerkühlschrank ermittelt. PNG-Prototypen und reine Renderkopien zählen nie mit.
 - Soßen/Papier: `bulkSauces[0..2]` startet bei 10, `sauces` bei 0, Flaschenkapazität 8. Anzeige = Tankladungen * 8 + Flaschenportionen. Nur `act=true` und nicht volle Flasche/leerer Tank verändern einen Tank. `bulkSauceLevels` sind einzeln skalierbare Flüssigkeits-Meshes mit fixem Boden; `paperStack` stellt den endlichen Hauptstapel (Start 6, Rückgabekapazität 12) dar, weitere sechs echte Papier-Items liegen in Schubladen. Rückholen muss Papier zum Zähler addieren bzw. zur ursprünglichen Schublade zurücklegen.
 - Ausgabe: Teller + Döner auf pass, Ayran auf drinkPass. Klingel validiert Rezept und Getränk. `submitted` schützt während der Abholung gegen erneute Eingabe. Geld erst beim Abschluss. Falsche Bestellung wird trotzdem abgeholt und bringt 0 €. Der Teller bleibt als dirtyPlate. Hatch gesperrt, solange Ausgabe belegt ist.
-- Kundenliste und Bestellungen synchron erweitern. `cancelOrder()` muss übersprungene Einträge berücksichtigen; bei Transformation keine Bezahlung.
+- Warenpakete sind SupplyBox-Items in inventory.ts. cooking.stockDelivery() überträgt maximal freie Kapazität und erhält Restmengen, useLoose() entnimmt bei offenem Paket einzelne Einheiten. world.deliveryGround() bestimmt die Rampen-/Ladeflächenhöhe für Spieler und lose Items. Login-/Serverzugriffe sind für den lokalen PC aktuell nicht erforderlich. Kundenliste und Bestellungen synchron erweitern. `cancelOrder()` muss übersprungene Einträge berücksichtigen; bei Transformation keine Bezahlung.
 - Eingabesperren (Pause, Pointer Lock, Waschvorgang, Emotes, Schneiden) berücksichtigen. Tellerwäsche startet in service.use(), führt die Zeitphasen in cooking.tickWash() aus und nutzt die Kamera-Interpolation in main.draw(). Bewegung, Pause oder Itemwechsel brechen ab, Schmutz bleibt erhalten. Q-Wurf abbrechen, wenn Slot/Fokus/Mausbindung wechseln.

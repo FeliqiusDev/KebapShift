@@ -14,7 +14,13 @@ export const orders=[
  {name:'Sophie',contents:[0,1,2,5,7],ayran:true},
  {name:'Meryem',contents:[1,3,4,5,8],ayran:false}
 ]
-let index=0, cents=0, shown=0
+const startingBalance=100000
+let index=0, cents=startingBalance, shown=startingBalance
+export const balance=()=>cents
+export function spend(amount:number){
+ if(!Number.isSafeInteger(amount)||amount<=0||amount>cents)return false
+ cents-=amount;shown=cents;money.textContent=euro(cents);return true
+}
 const cancelled=new Set<number>()
 export const orderCancelled=(i:number)=>cancelled.has(i)
 function advance(){while(cancelled.has(index))index++}
@@ -50,7 +56,7 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
   c.font='bold 24px monospace';c.textAlign='left';c.fillStyle='#b9ffcf'
   c.fillText(order?'ORDER '+(index+1)+' / '+orders.length:'SCHICHT FERTIG',18,30)
   if(!order){
-   c.fillText(orders.length+' / '+orders.length+(cancelled.size?' erledigt':' abgeholt'),18,112);c.fillText('UMSATZ '+euro(cents),18,162);return
+   c.fillText(orders.length+' / '+orders.length+(cancelled.size?' erledigt':' abgeholt'),18,112);c.fillText('GUTHABEN '+euro(cents),18,162);return
   }
   c.fillStyle='#fff0c1';c.font='bold 30px monospace';c.fillText('DÖNER · '+order.name,18,80)
   c.font='20px monospace';c.fillStyle='#b9ffcf'
@@ -71,8 +77,8 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
 }
 export function attachOrderBoard(mesh:T.Mesh){mesh.material=display;orderDisplay('BESTELLUNG OFFEN')}
 export function resetOrders(){
- index=cents=shown=0;cancelled.clear();paymentAge=2;last=''
- money.textContent=euro(0);served.textContent='0 / '+orders.length;payment.hidden=true
+ index=0;cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
+ money.textContent=euro(cents);served.textContent='0 / '+orders.length;payment.hidden=true
  orderDisplay('BESTELLUNG OFFEN')
 }
 export function matches(contents:number[]|undefined,drink:boolean){

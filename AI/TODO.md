@@ -7,9 +7,9 @@ Stand 20.12.2026.
 Diese Punkte sind für spätere Entwicklung vorgesehen. Reihenfolge und konkreter Umfang werden mit Felix' zukünftigen Anweisungen bestimmt.
 
 - [ ] Tutorial neu aufsetzen. Das alte geführte Tutorial und Papier-Inspect wurden ausdrücklich entfernt. Spielfreiheit bei einzelnen Arbeitsschritten bewahren.
-- [ ] PC-Einkauf mit Nachbestellen füllen. Kebab OS und die Bestandsliste zeigen bereits echte Mengen/PNG-Vorschauen und aktualisieren sich live. Einkauf ist weiterhin leer. Für späteren Multiplayer `ComputerAccess` an eine atomare serverseitige Besitzersperre mit Ablaufzeit anschließen; aktuell gibt es nur die lokale Sperre.
+- [ ] Für späteren Multiplayer `ComputerAccess` an eine atomare serverseitige Besitzersperre mit Ablaufzeit anschließen; aktuell gibt es nur die lokale Sperre.
 - [ ] Weitere Kundenvarianten und eventuell Drive-through-Autos samt Bestell-/Fahrlogik. Fußgänger bedienen die Ausgabe bereits; aktuell keine fahrenden Bestellfahrzeuge.
-- [ ] Mögliche spätere Lager-/Nachfüllmechanik für frisches Gemüse und weitere Verbrauchsgüter. Aktuell endliche Rohgemüsevorräte, Brotnachfüllstation und Soßentuben. Leerer Lagerkühlschrank und Regale sind gewollt.
+- [ ] Spätere Mehrspieler-Synchronisierung der Warenkörbe, Guthaben und Lieferung, sofern Felix Multiplayer einführt.
 
 ## Technische Prüfaufgaben
 
@@ -59,6 +59,7 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 | Zangen zurück in Behälter | Alle fünf Zangen am ursprünglichen Platz, Aufnahme und Rückgabe geprüft. Wandregal mit zwei Spateln und Messer. Zehn Bestellungen erneut erfolgreich. |
 | Papier, zwei Spatel, leere Grilldeckel und automatische Tellerwäsche (20.12.2026) | Build, beide leeren Grills, Spatelablage mit Fleisch, automatisches Spülen, Bewegungsabbruch und erneutes Starten im Browser geprüft. Zehn Bestellungen erneut vollständig bis 85,00 € getestet. Neuer Test `kitchen-wash-test.mjs`. Alte Waschtests erwarten noch die manuelle Wassersteuerung. |
 | Fleischkelle bleibt beim Belegen in der Hand (20.12.2026) | Build, aktiver Slot und Kellenvariante nach Fleischübergabe geprüft. Alle zehn Bestellungen und Küchen-/Spültest erneut bestanden. |
+| Einkauf, Startguthaben, LKW und Pakete (20.12.2026) | `supply-test.mjs`: leere Startvorräte, Warenkorb inkl. Entfernen, Abbuchung, Lieferung, begehbare Rampe, reale Paketaufnahme/Öffnen/Entnahme, Restmengen, Kühlschrank/Regal, Ersatzspieß und bezahlter Döner aus gekauften Zutaten geprüft. Build erfolgreich. Alte Tests mit gefüllten Startvorräten müssen bei Bedarf angepasst werden. |
 | AI-Dokumentation | Projektstruktur und relevante Quellen geprüft; Dokumentation hinzugefügt. Keine Gameplay-Änderung im Rahmen dieser Aufgabe. |
 | Roter Rückholknopf am PC (20.12.2026) | environment.ts, cooking.ts, inventory.ts, audio.ts: lose/fliegende Items zurückholen, alle Inventarplätze und Stationen schützen, Rezepte/Schmutz erhalten, Überlauf ins Lager, Schubladen ohne Stapelüberschneidung. TypeScript + Build, recall-test.mjs (inkl. E/LMB, Positionssound, Druckhub, wiederholte Rückgabe, Start/Pause der gebauten Spielen.html) und kitchen-wash-test.mjs bestanden. |
 

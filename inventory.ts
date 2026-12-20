@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {scene,surfaces} from './art'
 import {panels} from './environment'
-import {doors,panel} from './world'
+import {doors,panel,deliveryGround} from './world'
 
 export class Item{
  model=new T.Group()
@@ -96,6 +96,8 @@ export function loose(item:Item,p:T.Vector3,drawer=-1){
  return world.get(id)!
 }
 export const looseItem=(id:string)=>world.get(id)?.item
+export const looseId=(item:Item)=>[...world.values()].find(o=>o.item===item)?.id
+export function removeLoose(id:string){const o=world.get(id);if(o){o.item.model.removeFromParent();world.delete(id)}return o?.item}
 export const looseItems=()=>[...world.values()].map(o=>o.item)
 export const inventoryItems=()=>[...slots.filter((it):it is Item=>!!it),...looseItems()]
 export function returnToDrawer(item:Item){
@@ -136,7 +138,7 @@ export function clearItems(){
 export function recallLoose(protectedIds:ReadonlySet<string>,restore:(item:Item)=>void){
  let count=0
  for(const o of [...world.values()]){
- if(o.drawer>=0||o.recalled||protectedIds.has(o.id))continue
+ if(o.drawer>=0||o.recalled||o.item.kind==='supplyBox'||protectedIds.has(o.id))continue
  world.delete(o.id);o.item.model.removeFromParent()
  restore(o.item);count++
  }
@@ -184,6 +186,10 @@ export function trace(ray:T.Raycaster){
  const m=o.item.model
  m.getWorldPosition(point)
  if(point.distanceToSquared(ray.ray.origin)>6.25)continue
+ if(Math.abs(point.x+3.85)<.40&&Math.abs(point.z+3)<.32&&point.y>.26&&point.y<1.94){
+ const cold=doors.find(d=>d.id==='cold')!
+ if(!cold.open||cold.t<.85)continue
+ }
  bounds.setFromObject(m).expandByScalar(.012)
  if(!ray.ray.intersectBox(bounds,point))continue
  const d=point.distanceTo(ray.ray.origin)
@@ -208,6 +214,12 @@ export function trace(ray:T.Raycaster){
  if(hit.distance+.035<distance)id=''
  if(up(hit)&&!(hit.point.x>4.17&&hit.point.x<4.73&&Math.abs(hit.point.z)<.95))placeAt=hit.point
  }
+ if(equipped()&&ray.ray.direction.y<-.01){
+ for(let t=.05;t<=ray.far;t+=.035){
+ const p=ray.ray.at(t,new T.Vector3()),floor=deliveryGround(p.x,p.z)
+ if(floor>0&&p.y<=floor){if(!hit||t<hit.distance){p.y=floor;placeAt=p}break}
+ }
+ }
  return {id,distance}
 }
 export const canPlace=()=>!!placeAt&&!!equipped()
@@ -219,7 +231,7 @@ export function place(){
  const r=item.radius*.8
  for(const [x,z] of [[r,0],[-r,0],[0,r],[0,-r]]){
  const q=p.clone().add(new T.Vector3(x,0,z))
- if((support(q)?.point.y??-10)<p.y-.03){
+ if(Math.max(support(q)?.point.y??-10,deliveryGround(q.x,q.z))<p.y-.03){
  o.velocity.set(x*10,.14,z*10);o.fall=true;break
  }
  }
@@ -437,7 +449,7 @@ export function physics(dt:number){
  }
  collideDrawers(o,step)
  p.x+=v.x*step;p.z+=v.z*step
- const floor=support(p)?.point.y??0
+ const floor=Math.max(support(p)?.point.y??0,deliveryGround(p.x,p.z))
  const prev=p.y
  v.y-=9.81*step;p.y+=v.y*step
  m.rotation.z+=step*v.x*3;m.rotation.x-=step*v.z*3

@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {scene,canvas,box as b,cyl as cy,lump,group} from './art'
 import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,wasteLayers,outsideBinLid,secondBinLid} from './environment'
-import {Item,equipped,carries,space,give,take,loose,clearItems,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
+import {Item,equipped,carries,space,give,take,loose,clearItems,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,replaceLoose,pickup,thumbnail,inventoryItems,looseItems,removeLoose} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,lockHatch} from './world'
 import {customer,resetGuest,transformGuest} from './customer'
 import {currentOrder,customerIndex,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,euro,ingredients,orders,setProductImages} from './orders'
+import {supplyBox,product,type ProductId,setupDelivery,resetDelivery,deliveryTick} from './supply'
 import {registerSound,bellSound,recallSound,angrySound,transformSound} from './audio'
 
 const list=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße']
@@ -16,16 +17,17 @@ const lower=new T.Group()
 const pita=new T.Group(),food:T.Group[]=[],marks=new T.Group()
 let message=''
 const grace=10,capacity=6
-const stock=grillCenters.map(()=>4),veg=Array<number>(5).fill(0)
+const stock=grillCenters.map(()=>0),veg=Array<number>(5).fill(0)
 const sauces=[0,0,0],sauceCapacity=8
-const bulkSauces=[10,10,10]
-let papers=6
+const bulkSauces=[0,0,0]
+let papers=0
 const stockImages:Record<string,string>={}
 export type StockEntry={id:string,name:string,count:number,detail:string,icon:string}
-const freshCounts=Array<number>(5).fill(6),wasteCounts=[0,0]
+const freshCounts=Array<number>(5).fill(0),wasteCounts=[0,0]
 let binTime=0,binIndex=0
 function showWaste(){wasteLayers.forEach((levels,i)=>levels.forEach((g,j)=>g.visible=j<wasteCounts[i]))}
-let meatRemaining=58
+let meatRemaining=0
+const spareSpits:(Item|null)[]=[null,null]
 const grills=grillCenters.map(z=>({
  z,occupied:false,closed:false,time:30,last:'',
  clock:new T.Sprite(new T.SpriteMaterial()),bread:new T.Group(),lines:new T.Group()
@@ -58,6 +60,7 @@ function toastColor(g:T.Group,time:number){
  mat.color.set('#e1ac68').lerp(new T.Color('#a15a24'),1-Math.max(0,time)/30).lerp(new T.Color('#241811'),Math.max(0,-time/grace))
 }
 export function setup(){
+ setupDelivery()
  group(pita)
  cy(0,0,0,.148,.055,'#e1ac68')
  for(let i=0;i<32;i++)lump(Math.cos(i*13)*.116,.028,Math.sin(i*17)*.075,.008,.003,.004,'#ffde99')
@@ -112,6 +115,7 @@ function timer(grill:typeof grills[number]){
  if(!clock.material.map){clock.material.map=map;clock.material.needsUpdate=true}
 }
 export function tick(dt:number){
+ deliveryTick(dt)
  recallTime=Math.max(0,recallTime-dt)
  props.recallButton.position.y=.874-.018*Math.sin(Math.PI*recallTime/.34)
  grills.forEach((grill,i)=>{
@@ -332,7 +336,7 @@ export function makeOrderImages(renderer:T.WebGLRenderer){
 export function makeStockImages(renderer:T.WebGLRenderer){
  const add=(id:string,it:Item)=>stockImages[id]=thumbnail(renderer,it)
  for(let i=0;i<3;i++){
- const it=new Item('bulkSauce',list[i+6]);it.model.add(copy(props['bulkSauce'+i]));add('sauce'+i,it)
+ const it=item('sauceSupply',i);add('sauce'+i,it)
  }
  for(const [id,kind] of [['bread','raw'],['spit','replacementSpit'],['plates','plate'],['paper','paper'],['ayran','ayran']])add(id,item(kind))
  for(let i=0;i<5;i++){add('fresh'+i,item('fresh',i));add('sliced'+i,item('sliced',i))}
@@ -345,10 +349,10 @@ export function makeStockImages(renderer:T.WebGLRenderer){
 export function stockEntries():StockEntry[]{
  // Include each physical Item once, wherever it is. Station counters are
  // separate; board items already belong to inventoryItems' loose world.
- const items=[...new Set([...inventoryItems(),...chopping.filter((it):it is Item=>!!it),...tools.filter((it):it is Item=>!!it),...[knifeHome,pass,drinkPass,dirtyPass].filter((it):it is Item=>!!it)])] as Portable[]
+ const items=[...new Set([...inventoryItems(),...chopping.filter((it):it is Item=>!!it),...tools.filter((it):it is Item=>!!it),...spareSpits.filter((it):it is Item=>!!it),...[knifeHome,pass,drinkPass,dirtyPass].filter((it):it is Item=>!!it)])] as Portable[]
  let clean=plates,dirty=dirtyPlates,used=0,paperCount=papers,bread=stock.reduce((a,b)=>a+b,0)+grills.filter(g=>g.occupied&&g.time> -grace).length
  let ayran=ayranStock.filter(c=>c.visible).length,replacements=0
- const raw=[...freshCounts],prepared=[...veg]
+ const raw=[...freshCounts],prepared=[...veg],bulk=[...bulkSauces]
  for(const it of items){
  const r=it.recipe
  if(it.kind==='dirtyPlate')dirty++
@@ -359,12 +363,22 @@ export function stockEntries():StockEntry[]{
  if(it.kind==='ayran')ayran++
  if(it.kind==='replacementSpit')replacements++
  if(it.kind==='fresh')raw[it.variant]++
+ if(it.kind==='sauceSupply')bulk[it.variant]++
+ if(supplyBox(it)){
+ const id=it.productId,n=it.quantity
+ if(id==='bread')bread+=n
+ else if(id==='ayran')ayran+=n
+ else if(id==='paper')paperCount+=n
+ else if(id==='spit')replacements+=n
+ else if(id.startsWith('fresh'))raw[Number(id.slice(5))]+=n
+ else if(id.startsWith('sauce'))bulk[Number(id.slice(5))]+=n
+ }
  if(it.kind==='sliced')prepared[it.variant]+=2
  if(it.kind==='tongs'&&it.variant<5)prepared[it.variant]++
  }
  const rows:StockEntry[]=[]
  const add=(id:string,name:string,count:number,detail:string)=>rows.push({id,name,count,detail,icon:stockImages[id]??''})
- for(let i=0;i<3;i++)add('sauce'+i,list[i+6],bulkSauces[i]*sauceCapacity+sauces[i],'Tank '+bulkSauces[i]+'/10 · Flasche '+sauces[i]+' Portionen')
+ for(let i=0;i<3;i++)add('sauce'+i,list[i+6],bulk[i]*sauceCapacity+sauces[i],'Tank '+bulkSauces[i]+'/10 · Flasche '+sauces[i]+' Portionen')
  add('bread','Fladenbrot',bread,'Stück verfügbar')
  add('spit','Dönerspieße',(meatRemaining>0?1:0)+replacements,meatRemaining+' Portionen am Grill')
  const position=new T.Vector3()
@@ -407,6 +421,9 @@ function item(kind:string,i=0){
  toastColor(g,kind==='burnt'?-grace:0)
  const stripes=copy(marks);stripes.position.y=.028;m.add(stripes)
  }
+ }
+ if(kind==='sauceSupply'){
+ it.label=list[i+6]+' · Nachfüllpack';group(m);b(0,.085,0,.115,.17,.085,colors[i+6]);cy(0,.181,0,.028,.025,'#e9dfc4');group(null);it.radius=.08
  }
  if(kind==='knife'){m.add(copy(knife));it.radius=.15}
  if(kind==='replacementSpit'){
@@ -500,6 +517,13 @@ type Portable=Dish&{rawBread?:Item}
 export function useLoose(id:string,act=false){
  const target=looseItem(id) as Portable|undefined
  if(!target)return ''
+ if(supplyBox(target)){
+ if(!target.opened)return pickup(id,act)+' · RMB öffnen'
+ if(!target.quantity)return pickup(id,act)
+ if(!space())return 'Hotbar voll'
+ if(act&&give(unitItem(target.productId))){target.quantity--;target.refresh();if(!target.quantity)removeLoose(id)}
+ return 'Einzeln entnehmen · '+target.label+' · RMB schließen'
+ }
  const r=target.recipe
  if(boardItems().includes(id)&&equipped()?.kind==='plate'&&!(equipped() as Portable).recipe?.onPlate&&!(equipped() as Portable).rawBread)return addBoard(act)
  if(target.kind!=='plate'&&target.kind!=='paper'&&!r)return pickup(id,act)
@@ -737,11 +761,12 @@ function recallItems(){
 }
 export function resetMeal(){
  submitted=false;bellTime=recallTime=0;props.recallButton.position.y=.874;review='';carriedFood=null;recovered.length=0
- resetOrders();resetGuest();ayranStock.forEach(cup=>cup.visible=true)
+ resetOrders();resetGuest();resetDelivery();ayranStock.forEach(cup=>cup.visible=false)
+ spareSpits.forEach(it=>it?.model.removeFromParent());spareSpits.fill(null)
  drinkPass?.model.removeFromParent();drinkPass=null
  utensils.forEach(g=>g.visible=true)
  clearItems();clearBoard();replaceTool(item('tool',0),0);replaceTool(item('tool',1),1);replaceTool(null,2);replaceTool(null,3);putKnife(item('knife'))
- freshCounts.fill(6);wasteCounts.fill(0);showWaste();binTime=0;outsideBinLid.rotation.x=secondBinLid.rotation.x=0
+ freshCounts.fill(0);wasteCounts.fill(0);showWaste();binTime=0;outsideBinLid.rotation.x=secondBinLid.rotation.x=0
  pass?.model.removeFromParent();pass=null;lockHatch(false)
  chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=false
  dirtyPass?.model.removeFromParent();dirtyPass=null
@@ -751,13 +776,13 @@ export function resetMeal(){
  const y=.385-d.y,z=-d.front*.22
  if(d.id==='sink0'||d.id==='sink1'){
  for(let n=0;n<8;n++)loose(item('plate'),new T.Vector3(0,y+n*.024,z),i)
- }else if(d.id.endsWith('2'))for(let n=0;n<2;n++)loose(item('paper'),new T.Vector3(0,y+n*.01,z),i)
+ }
  })
  grills.forEach((grill,i)=>{
  grill.occupied=grill.closed=false;grill.time=30
  props['lid'+i].rotation.z=1.36;timer(grill)
  })
- stock.fill(4);veg.fill(0);sauces.fill(0);bulkSauces.fill(10);papers=6;meatRemaining=meatRings.length;showStock()
+ stock.fill(0);veg.fill(0);sauces.fill(0);bulkSauces.fill(0);papers=0;meatRemaining=0;showStock()
 }
 function updateCut(dt:number){
  if(!chopTime)return
@@ -796,6 +821,65 @@ export function strikeGuest(index:number,act=false){
  }
  return 'Zustechen'
 }
+function unitItem(id:ProductId){
+ if(id==='bread')return item('raw')
+ if(id==='ayran')return item('ayran')
+ if(id==='paper')return item('paper')
+ if(id==='spit')return item('replacementSpit')
+ if(id.startsWith('fresh'))return item('fresh',Number(id.slice(5)))
+ return item('sauceSupply',Number(id.slice(5)))
+}
+function stockDelivery(id:string,act:boolean){
+ const held=equipped()
+ const box=supplyBox(held)?held:null
+ if(id.startsWith('spitRack')){
+ const index=Number(id.slice(8)),stored=spareSpits[index]
+ if(held?.kind==='replacementSpit'||box?.productId==='spit'&&box.quantity>0){
+ if(stored)return 'Haken belegt'
+ if(act){const it=box?unitItem('spit'):held!;take();spareSpits[index]=station(it,new T.Vector3(-1.38+index*.62,1.43,-3.03))}
+ return 'Dönerspieß aufhängen'
+ }
+ if(stored){if(!space())return 'Hotbar voll';if(act&&give(stored))spareSpits[index]=null;return 'Dönerspieß nehmen'}
+ return ''
+ }
+ if(!box)return ''
+ if(id.startsWith('supplyShelf')||id.startsWith('coldShelf')){
+ if(id.startsWith('coldShelf')&&(!doors.find(d=>d.id==='cold')!.open||doors.find(d=>d.id==='cold')!.t<.85))return ''
+ const cold=id.startsWith('coldShelf'),level=Number(id.slice(cold?9:11))
+ const y=(cold?.32+level*.37:.18+level*.505)+.023
+ const z=cold?-3:-3.15
+ const spots=cold?[-3.85]:[-2.90,-2.36]
+ const occupied=looseItems()
+ const position=new T.Vector3()
+ const x=spots.find(x=>!occupied.some(it=>{it.model.getWorldPosition(position);return Math.abs(position.x-x)<.36&&Math.abs(position.y-y)<.27&&Math.abs(position.z-z)<.31}))
+ if(x===undefined)return 'Regalplatz belegt'
+ if(act){box.opened=false;box.refresh();loose(take()!,new T.Vector3(x,y,z))}
+ return 'Kiste ins Regal stellen'
+ }
+ if(!box.quantity)return ''
+ const kind=box.productId
+ let amount=0
+ let transfer:()=>void=()=>{}
+ if(kind==='bread'&&id.startsWith('bread')){
+ const i=Number(id.slice(5));amount=Math.min(box.quantity,4-stock[i]);transfer=()=>{stock[i]+=amount}
+ }else if(kind.startsWith('fresh')&&id===kind){
+ const i=Number(kind.slice(5));amount=Math.min(box.quantity,6-freshCounts[i]);transfer=()=>{freshCounts[i]+=amount}
+ }else if(kind.startsWith('sauce')&&id==='sauceRefill'+kind.slice(5)){
+ const i=Number(kind.slice(5));amount=Math.min(box.quantity,10-bulkSauces[i]);transfer=()=>{bulkSauces[i]+=amount}
+ }else if(kind==='ayran'&&id==='ayran'){
+ const door=doors.find(d=>d.id==='drinks')!
+ if(!door.open||door.t<.85)return 'Kühlschrank öffnen'
+ const empty=ayranStock.filter(c=>!c.visible);amount=Math.min(box.quantity,empty.length);transfer=()=>empty.slice(0,amount).forEach(c=>c.visible=true)
+ }else if(kind==='paper'&&id==='paper'){
+ amount=Math.min(box.quantity,paperStack.length-papers);transfer=()=>{papers+=amount}
+ }else if(kind==='spit'&&id==='spit'){
+ if(meatRemaining)return 'Spieß noch nicht leer'
+ amount=1;transfer=()=>{meatRemaining=meatRings.length}
+ }else return ''
+ if(!amount)return 'Vorrat voll'
+ if(act){transfer();box.quantity-=amount;if(!box.quantity)take();else box.refresh();showStock()}
+ return product(kind).name+' einräumen · '+amount
+}
 export function cook(id:string,act=false):string{
  const current=equipped() as Portable|null,held=current?.kind??''
  const receive=(label:string,make:()=>Item)=>{
@@ -803,11 +887,15 @@ export function cook(id:string,act=false):string{
  if(act)give(make())
  return label
  }
+ const supplyAction=stockDelivery(id,act)
+ if(supplyAction)return supplyAction
  if(id==='recall'){
  if(act&&recallTime===0){recallTime=.34;recallSound();recallItems()}
  return 'Lose Gegenstände zurückholen'
  }
  if(id.startsWith('sauceRefill')){
+ const tank=Number(id.slice(11))
+ if(held==='sauceSupply'&&current!.variant===tank){if(bulkSauces[tank]>=10)return 'Behälter voll';if(act){take();bulkSauces[tank]++;showStock()}return 'Hauptbehälter auffüllen'}
  const i=Number(id.slice(11))
  if(held!=='sauce'||current!.variant!==i+6)return list[i+6]+' · passende Flasche nehmen'
  if(sauces[i]>=sauceCapacity)return 'Flasche voll'
@@ -876,10 +964,7 @@ export function cook(id:string,act=false):string{
  }
  return 'Döner auf Ausgabefläche stellen'
  }
- if(id==='refillBread'&&stock.some(n=>n<4)){
- if(act){stock.fill(4);showStock()}
- return 'Brotkisten auffüllen'
- }
+
  if(id.startsWith('fresh')){
  const i=Number(id.slice(5))
  if(held==='fresh'&&current!.variant===i&&freshCounts[i]<6){if(act){take();freshCounts[i]++;showStock()}return list[i]+' zurücklegen'}
@@ -935,6 +1020,7 @@ export function cook(id:string,act=false):string{
  if(id==='trash'||id==='trash1'){
  const index=id==='trash'?0:1
  if(wasteCounts[index]>=8)return receive('Müll voll · Sack entnehmen',()=>{wasteCounts[index]=0;showWaste();return item('trashBag')})
+ if(supplyBox(current)){if(current.quantity)return 'Kiste zuerst leeren';if(act)take();return 'Leere Kiste entsorgen'}
  if(!['raw','toast','burnt','meat','meal','fresh','sliced','ayran'].includes(held))return ''
  const label=held==='meat'?'Fleisch':current!.label
  if(act){
@@ -947,7 +1033,7 @@ export function cook(id:string,act=false):string{
  return label+' entsorgen'
  }
  if(id==='plate'||id==='paper'){
- if(id==='plate'&&held==='dirtyPlate')return 'Erst abwaschen · Rechtsklick an der Spüle'
+ if(id==='plate'&&held==='dirtyPlate')return 'Erst abwaschen · Spülbecken benutzen'
  if(id==='plate'&&!plates&&(held!=='plate'||current?.recipe?.onPlate||current?.rawBread))return 'Teller in den Schubladen'
  if(id==='paper'&&!papers&&(held!=='paper'||current?.recipe?.onPlate||current?.rawBread)){
  const remaining=inventoryItems().some(it=>it.kind==='paper'&&!(it as Portable).recipe?.onPlate&&!(it as Portable).rawBread)
@@ -973,7 +1059,7 @@ export function cook(id:string,act=false):string{
  if(act){stock[i]++;take();showStock()}
  return 'Brot zurücklegen'
  }
- if(!stock[i])return 'Leer · PITA im Lager nachfüllen'
+ if(!stock[i])return 'Leer · Brot einkaufen'
  return receive('Fladenbrot nehmen · '+stock[i],()=>{stock[i]--;showStock();return item('raw',i)})
  }
  if(id.startsWith('grill')){

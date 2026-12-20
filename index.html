@@ -31,9 +31,10 @@ body:has(#emoteWheel:not([hidden])) #hud{visibility:hidden}
 .emote-slot{position:absolute;transform:translate(-50%,-50%);font-size:clamp(10px,2vmin,14px);white-space:nowrap;color:#c5b49b;text-shadow:1px 2px #1a110c}
 .emote-slot.selected{color:#fff3d3;text-shadow:1px 2px #4e2914}
 #emoteCursor{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;border:1px solid #35210f;background:#ffe1a1;box-shadow:0 0 5px #000;transform:translate(-50%,-50%);z-index:1}
-#cash{position:fixed;right:26px;bottom:25px;z-index:1;min-width:174px;background:linear-gradient(135deg,#10251fe8,#181915ef);border:1px solid #6fa68b70;border-left:3px solid #9de7aa;box-shadow:0 6px 22px #0007;padding:12px 15px;pointer-events:none}
-#cash small{display:block;color:#a6c5a9;font-size:11px;letter-spacing:.11em}
-#moneyTotal{font-size:clamp(20px,3vw,34px);color:#e3ffdc;font-variant-numeric:tabular-nums;margin:5px 0}
+#cash{position:fixed;right:24px;bottom:25px;z-index:1;display:flex;align-items:center;gap:9px;padding:8px 11px;background:#171b17c9;border:1px solid #aeb9a64d;border-left:3px solid #a6c58e;box-shadow:3px 3px #0005;pointer-events:none}
+#cash small{display:none}
+.cash-icon{width:20px;height:13px;border:2px solid #a6c58e;box-shadow:2px -2px #52684b;position:relative}.cash-icon:after{content:'';position:absolute;inset:2px 6px;background:#a6c58e}
+#moneyTotal{font-size:clamp(16px,2.1vw,24px);color:#e4efcf;font-variant-numeric:tabular-nums;letter-spacing:-.04em;text-shadow:2px 2px #111}
 #moneyPlus{position:absolute;right:0;bottom:100%;font-size:21px;color:#b1ff9d;text-shadow:0 2px 6px #000;padding:6px;white-space:nowrap}
 #moneyPlus[hidden],#cash[hidden]{display:none}
 #moneyPlus.paid{animation:cashRise 1.8s ease-out both}
@@ -48,15 +49,21 @@ body>canvas{display:block;width:100vw!important;height:100vh!important;outline:n
 #computerHitArea{position:absolute}
 #computerStock{position:absolute;inset:0;opacity:0;overflow:hidden;pointer-events:auto}
 #computerStock[hidden]{display:none}
+#computerShop{position:absolute;inset:0;pointer-events:auto;opacity:0}
+#computerShop[hidden]{display:none}
+#computerUI #computerShop button{position:absolute;width:100%;height:100%;inset:0}
+#computerShop .shop-row{position:absolute;left:4%;width:92%;height:12.3%}
+#computerUI #computerShop .shop-remove{position:absolute;left:81%;width:9%;height:100%;top:0}
+#computerUI #computerShop #shopCheckout{position:absolute;left:54%;top:87%;width:42%;height:11%}
 #computerUI button{position:absolute;left:4.4%;width:91.2%;height:18.85%;padding:0;opacity:0;pointer-events:auto}
-#computerUI button:first-of-type{top:35%}#computerUI button:last-of-type{top:58.08%}
+#computerHitArea>button:first-of-type{top:35%}#computerHitArea>button:last-of-type{top:58.08%}
 #computerPageTitle,#computerKeys{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><span></span><div id="belt"></div></div>
 <div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
-<div id="cash" hidden><div id="moneyPlus" hidden></div><small>UMSATZ</small><div id="moneyTotal">0,00 €</div><small>BESTELLUNGEN <b id="servedCount">0 / 10</b></small></div>
+<div id="cash" hidden><div id="moneyPlus" hidden></div><i class="cash-icon" aria-hidden="true"></i><div id="moneyTotal">1.000,00 €</div><small><b id="servedCount">0 / 10</b></small></div>
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small>F loslassen</small></div><div id="emoteCursor"></div></div></div>
-<div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><div id="computerStock" role="table" aria-label="Bestand" hidden></div></div></div>
+<div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div></div></div>
 <main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Start Game</button><button id="options">Settings</button><button id="return" hidden>Main Menu</button></section><aside hidden><nav><button id="gameTab">Game</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="error" role="alert"></div></main>
 <script id="local-launch">
 if(location.protocol==='file:') location.replace('./Spielen.html')

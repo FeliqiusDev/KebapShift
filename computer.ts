@@ -3,6 +3,8 @@ import {canvas} from './art'
 import {pcScreen} from './environment'
 import {keys} from './input'
 import {LocalComputerAccess,type ComputerAccess,type ComputerLease} from './computer-access'
+import {products,deliveryLimit,deliveryStatus,deliveryBusy,orderSupplies,type ProductId} from './supply'
+import {balance,euro} from './orders'
 import type {StockEntry} from './cooking'
 
 type Page='home'|'stock'|'shop'
@@ -15,7 +17,26 @@ let texture:T.CanvasTexture
 const ui=document.getElementById('computerUI')!
 const hitArea=document.getElementById('computerHitArea')!
 const heading=document.getElementById('computerPageTitle')!
-const buttons=Array.from(ui.querySelectorAll<HTMLButtonElement>('button'))
+const buttons=Array.from(hitArea.querySelectorAll<HTMLButtonElement>(':scope > button'))
+const shop=document.getElementById('computerShop')!
+const cart=new Map<ProductId,number>()
+let shopScroll=0,shopMessage='',shopKey=''
+const cartSize=()=>[...cart.values()].reduce((a,b)=>a+b,0)
+const cartTotal=()=>products.reduce((sum,p)=>sum+p.price*(cart.get(p.id)??0),0)
+function addProduct(id:ProductId,delta:number){
+ const count=cart.get(id)??0
+ if(delta>0&&cartSize()>=deliveryLimit){shopMessage='LKW voll · maximal 12 Pakete';render();return}
+ if(delta>0&&cartTotal()+products.find(p=>p.id===id)!.price>balance()){shopMessage='Guthaben reicht nicht';render();return}
+ if(count+delta>0)cart.set(id,count+delta);else cart.delete(id)
+ shopMessage='';render()
+}
+function checkout(){
+ const ids=products.flatMap(p=>Array<ProductId>(cart.get(p.id)??0).fill(p.id))
+ if(orderSupplies(ids)){cart.clear();shopMessage='Bestellt · LKW kommt hinten an'}else shopMessage=deliveryBusy()?'Erst die aktuelle Lieferung abholen':'Warenkorb leer oder Guthaben zu gering'
+ render()
+}
+export function resetShop(){cart.clear();shopScroll=0;shopMessage=''}
+function scrollShop(delta:number){shopScroll=Math.max(0,Math.min(products.length-pageSize,shopScroll+delta));render()}
 const stockTable=document.getElementById('computerStock')!
 const pageSize=4
 let stockSource:()=>StockEntry[]=()=>[],stockRows:StockEntry[]=[],stockScroll=0,stockKey='',stockCheck=0,lastWheel=0
@@ -75,6 +96,28 @@ function render(){
  }
  }
  stockTable.hidden=page!=='stock'
+ shop.hidden=page!=='shop'
+ if(page==='shop'){
+ c.fillStyle='#92efa1';c.font='bold 25px monospace';c.textAlign='right';c.fillText(euro(balance()),724,107)
+ shop.replaceChildren()
+ products.slice(shopScroll,shopScroll+pageSize).forEach((p,i)=>{
+ const y=155+i*65,count=cart.get(p.id)??0
+ c.fillStyle=i%2?'#102921':'#173a2b';c.fillRect(30,y-2,708,63)
+ c.fillStyle=p.color;c.fillRect(44,y+8,12,43)
+ c.textAlign='left';c.fillStyle='#d3efd5';c.font='bold 26px monospace';c.fillText(p.name,68,y+27,385)
+ c.font='20px monospace';c.fillStyle='#82ae8d';c.fillText(p.units+' Stk. · '+euro(p.price),68,y+52,370)
+ c.textAlign='center';c.font='bold 26px monospace';c.fillStyle='#92efa1';c.fillText(String(count),560,y+34);c.fillText('−',641,y+34);c.fillText('+',707,y+34)
+ const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%'
+ const add=document.createElement('button');add.type='button';add.setAttribute('aria-label',p.name+' hinzufügen');add.onclick=()=>addProduct(p.id,1)
+ const remove=document.createElement('button');remove.type='button';remove.className='shop-remove';remove.setAttribute('aria-label',p.name+' entfernen');remove.onclick=()=>addProduct(p.id,-1)
+ row.append(add,remove);shop.append(row)
+ })
+ c.textAlign='left';c.fillStyle='#92bd9b';c.font='18px monospace';c.fillText((shopMessage||deliveryStatus())+'   ·   ↑/↓ / RAD',44,439,680)
+ c.fillStyle='#badabc';c.font='bold 23px monospace';c.fillText(cartSize()+'/12 · '+euro(cartTotal()),44,484,350)
+ c.fillStyle='#326044';c.fillRect(416,455,312,51);c.textAlign='center';c.fillStyle='#d8f6cd';c.font='bold 25px monospace';c.fillText('BESTELLEN',572,489)
+ const checkoutButton=document.createElement('button');checkoutButton.id='shopCheckout';checkoutButton.type='button';checkoutButton.setAttribute('aria-label','Bestellen');checkoutButton.onclick=checkout;shop.append(checkoutButton)
+ shopKey=balance()+'|'+deliveryStatus()
+ }
  if(page==='stock'){
  stockRows=stockSource();stockKey=stockSignature(stockRows)
  stockScroll=Math.min(stockScroll,Math.max(0,stockRows.length-pageSize))
@@ -107,12 +150,12 @@ function render(){
  c.fillStyle='#5e8e6e';c.fillRect(44,449,680,2)
  c.font='bold 23px monospace';c.fillStyle='#92bd9b'
  const footer=page==='stock'?(stockRows.length?stockScroll+1:0)+'–'+Math.min(stockScroll+pageSize,stockRows.length)+' / '+stockRows.length+'    ↑/↓ / RAD    ESC ZURÜCK':page==='home'?'↑/↓ AUSWAHL   ENTER ÖFFNEN   ESC ENDE':'ESC ZURÜCK'
- c.fillText(active?footer:'E / KLICK ZUM ÖFFNEN',44,489,680)
+ if(page!=='shop')c.fillText(active?footer:'E / KLICK ZUM ÖFFNEN',44,489,680)
  texture.needsUpdate=true
  heading.textContent=labels[page]
  ui.setAttribute('aria-label',labels[page]+' – PC')
  ui.dataset.page=page;stockTable.dataset.offset=String(stockScroll)
- document.getElementById('computerKeys')!.textContent=page==='stock'?'Pfeiltasten oder Mausrad: Bestand scrollen. Escape: Zurück.':'Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.'
+ document.getElementById('computerKeys')!.textContent=page==='shop'?'Mausrad oder Pfeiltasten: Produkte scrollen. Klick: hinzufügen. Minus: entfernen. Escape: Zurück.':page==='stock'?'Pfeiltasten oder Mausrad: Bestand scrollen. Escape: Zurück.':'Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.'
  buttons.forEach((button,i)=>{
  button.hidden=page!=='home'
  button.setAttribute('aria-current',String(selected===i))
@@ -124,7 +167,7 @@ function scrollStock(delta:number){
  const next=Math.max(0,Math.min(stockRows.length-pageSize,stockScroll+delta))
  if(stockScroll!==next){stockScroll=next;render()}
 }
-function enter(){if(page!=='home')return;page=pages[selected];stockScroll=0;render();ui.focus({preventScroll:true})}
+function enter(){if(page!=='home')return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
 export function setupComputer(source:()=>StockEntry[]=()=>[]){
  stockSource=source
  texture=canvas(768,520,()=>{})
@@ -142,11 +185,18 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  const now=performance.now();if(now-lastWheel<65)return
  lastWheel=now;scrollStock(Math.sign(event.deltaY))
  },{passive:false})
+ shop.addEventListener('wheel',event=>{if(active&&page==='shop'&&event.deltaY){event.preventDefault();scrollShop(Math.sign(event.deltaY))}},{passive:false})
  document.addEventListener('keydown',event=>{
  // The PC owns the entire Escape press, including repeats after it closes.
  if(event.code==='Escape'&&escapeHeld){event.preventDefault();event.stopImmediatePropagation();return}
  if(!active)return
  event.preventDefault();event.stopImmediatePropagation()
+ if(page==='shop'){
+ if(event.code==='ArrowUp'){scrollShop(-1);return}
+ if(event.code==='ArrowDown'){scrollShop(1);return}
+ if(event.code==='PageUp'){scrollShop(-pageSize);return}
+ if(event.code==='PageDown'){scrollShop(pageSize);return}
+ }
  if(page==='stock'){
  if(event.code==='ArrowUp'){scrollStock(-1);return}
  if(event.code==='ArrowDown'){scrollStock(1);return}
@@ -157,7 +207,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  }
  if(event.code==='ArrowUp'||event.code==='ArrowDown'){
  if(page==='home'){select((selected+1)%2);buttons[selected].focus({preventScroll:true})}
- }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat)enter()
+ }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='shop')checkout();else enter()}
  else if(event.code==='Escape'&&!event.repeat){
  escapeHeld=true
  if(page==='home')closeComputer()
@@ -176,6 +226,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
 const topLeft=new T.Vector3(),bottomRight=new T.Vector3()
 export function computerView(camera:T.PerspectiveCamera,blend:number){
  if(!active){ui.hidden=true;return}
+ if(page==='shop'&&shopKey!==balance()+'|'+deliveryStatus()){if(shopMessage.startsWith('Bestellt'))shopMessage='';render()}
  if(page==='stock'&&performance.now()-stockCheck>=100){
  stockCheck=performance.now()
  if(stockSignature(stockSource())!==stockKey)render()

@@ -360,7 +360,7 @@ function fridge(x:number,z:number,front:1|-1){
  const cup=ayranCup()
  cup.position.set(x-.325+j*.13,y+.014,z-.17+row*.19);cup.rotation.y=Math.PI
  scene.add(cup);ayranStock.push(cup)
- }else bottle(x-.327+j*.13,y+.012,z-.19+row*.16,[red,'#42764d','#dc892a','#356795',red][i])
+ }
  }
  if(i===2||i===3)target('ayran',x,y+.10,z-.17,.78,.18,.27)
  b(x,y+.045,z-.28,.78,.024,.02,cream)
@@ -371,6 +371,7 @@ function fridge(x:number,z:number,front:1|-1){
  for(let i=0;i<4;i++){
  const y=.32+i*.37
  b(x,y,z,.795,.025,.62,steel)
+ target('coldShelf'+i,x,y+.17,z,.76,.32,.55)
 
  }
  }
@@ -395,7 +396,7 @@ function fridge(x:number,z:number,front:1|-1){
 function pantry(){
  fridge(-3.85,-3,1)
  // Keep the entire door arc and the cold cabinet's swing clear.
- target('refillBread',-2.61,.89,-3.14,1.16,.44,.47)
+ for(let i=0;i<4;i++)target('supplyShelf'+i,-2.61,.36+i*.505,-3.15,1.20,.36,.48)
  solid(-2.61,-3.15,1.24,.49)
  for(const x of [-3.21,-2.01])for(const z of [-3.37,-2.93])b(x,1.09,z,.039,2.18,.039,'#436259')
  for(let i=0;i<4;i++){
@@ -405,6 +406,14 @@ function pantry(){
  }
  sign(-2.61,2.16,-3.407,1.22,.195,['TROCKENLAGER'],0,'#294a40')
  sign(-2.61,.91,-3.407,.91,.12,['RÜCKHOLABLAGE'],0,'#294a40')
+ // Hanging hooks on the right of the dry rack, with room for two spits.
+ b(-1.04,2.38,-3.36,1.17,.08,.11,steel)
+ for(let i=0;i<2;i++){
+ const x=-1.38+i*.62
+ b(x,2.29,-3.17,.055,.18,.38,steel);cy(x,2.15,-3.03,.026,.13,steel)
+ target('spitRack'+i,x,1.63,-3.03,.52,1.08,.48)
+ }
+ sign(-1.04,2.53,-3.405,1.06,.15,['SPIESSE'],0,'#294a40')
 }
 
 function ingredientMarker(x:number,index:number){

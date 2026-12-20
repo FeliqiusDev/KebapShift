@@ -26,14 +26,21 @@ export const player={x:1.55,z:2.06,y:0,yaw:1.19,pitch:-.14,vx:0,vz:0,vy:0,eye:1.
 function hit(x:number,z:number,b:Rect){
  return Math.max(0,Math.abs(x-b.x)-b.w/2)**2+Math.max(0,Math.abs(z-b.z)-b.d/2)**2<.247**2
 }
+let deliveryPresent=false
+export function setDeliveryPresent(present:boolean){deliveryPresent=present}
+export function deliveryGround(x:number,z:number){
+ if(!deliveryPresent||Math.abs(x-3.28)>.99||z< -10.65||z> -4.84)return 0
+ return z<=-6.65?.72:.72*Math.max(0,(-4.84-z)/1.81)
+}
 export function blocked(x:number,z:number){
+ if(deliveryPresent&&([{x:2.24,z:-8.65,w:.12,d:4},{x:4.32,z:-8.65,w:.12,d:4},{x:3.28,z:-11.35,w:2.1,d:1.55}].some(b=>hit(x,z,b))))return true
  return walls.some(b=>hit(x,z,b))||doors.some(o=>o.id!='hatch'&&touches(x,z,o))
 }
 export let hatchLocked=false
 export function lockHatch(lock:boolean){hatchLocked=lock}
 export function interact(id:string){if(id==='hatch'&&hatchLocked)return;const o=doors.find(d=>d.id===id);if(o)o.open=!o.open}
 export function jump(){
- if(player.y===0&&player.vy===0)player.vy=2.92
+ if(player.y<=deliveryGround(player.x,player.z)+.005&&player.vy===0)player.vy=2.92
 }
 // Resolve each small swept step on the leading side of the leaf.
 // Try tangential offsets too, so the player slides along nearby walls.
@@ -76,7 +83,8 @@ export function step(dt:number,x:number,z:number,sprint:boolean,crouch:boolean){
  const before=[p.x,p.z]
  if(!blocked(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
  if(!blocked(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
- p.vy-=9.81*dt;p.y=Math.max(0,p.y+p.vy*dt);if(!p.y)p.vy=0
+ const floor=deliveryGround(p.x,p.z)
+ p.vy-=9.81*dt;p.y=Math.max(floor,p.y+p.vy*dt);if(p.y===floor)p.vy=0
  p.eye+=((crouch?1.03:1.65)-p.eye)*k
- if(!p.y)p.phase+=Math.hypot(before[0]-p.x,before[1]-p.z)*4
+ if(p.y===floor)p.phase+=Math.hypot(before[0]-p.x,before[1]-p.z)*4
 }

@@ -2,11 +2,12 @@ import {cook,mealFrame,resetMeal,occupied,useLoose,canWash,startWash,washActive,
 import * as T from 'three'
 import {controls,targets,stream,props,switchKey,ceiling,tubes,clockHands} from './environment'
 import {doors,interact,player} from './world'
-import {trace,place,canPlace,equipped,drawerTarget,storeInDrawer} from './inventory'
+import {trace,place,canPlace,equipped,drawerTarget,storeInDrawer,looseItem} from './inventory'
 import {waterFrame} from './water'
 import {guestTarget} from './customer'
 import {slide} from './audio'
-import {openComputer,computerHint} from './computer'
+import {supplyBox,openPackage} from './supply'
+import {openComputer,computerHint,resetShop} from './computer'
 
 const ray=new T.Raycaster()
 ray.far=2.16
@@ -50,10 +51,11 @@ export function aim(cam:T.PerspectiveCamera){
  if(o?.travel&&(player.z-o.z)*o.front<0)continue
  if((id==='light'||id==='tap'||id==='plate'||id.startsWith('sink'))&&player.z< -3.4)continue
  if((id==='cold'||id==='drinks')&&(player.z-o!.z)*o!.front<0)continue
- if(id==='cold'&&player.z> -1.35)continue
+ if((id==='cold'||id.startsWith('coldShelf')||id.startsWith('spitRack')||id.startsWith('supplyShelf'))&&player.z> -1.35)continue
  if((id==='paper'||id==='drinks')&&player.x>4.4)continue
  if(id==='hatch'&&occupied()){focus='';return 'Zuerst Döner abholen'}
  if(id==='computer'){focus=id;return computerHint()}
+ if(id==='drinks'&&supplyBox(equipped())&&o?.open)continue
  if(!o&&!names[id]){
  if(id.startsWith('outdoorTrash')?(player.z> -3.57):(player.x>4.47||player.z>3.5||player.z< -3.5||player.x< -4.5))continue
  let station=id
@@ -78,7 +80,7 @@ function lights(){
  tubes.forEach(t=>(t.material as T.MeshBasicMaterial).color.set(lit?'#fff9de':'#535355'))
 
 }
-export function washUse(){if(focus==='tap'&&canWash()){player.vx=player.vz=0;startWash()}}
+export function washUse(){if(focus.startsWith('loose')&&supplyBox(looseItem(focus))){openPackage(focus);return}if(focus==='tap'&&canWash()){player.vx=player.vz=0;startWash()}}
 export function use(){
  if(washActive()||cuttingKnife())return
  const id=focus
@@ -109,5 +111,5 @@ export function serviceFrame(cam:T.Camera,now:number){
  mealFrame(cam)
 }
 export function resetKitchen(){
- lit=true;lights();switchKey.rotation.x=.22;stream.visible=false;focus='';resetMeal()
+ lit=true;lights();switchKey.rotation.x=.22;stream.visible=false;focus='';resetShop();resetMeal()
 }
