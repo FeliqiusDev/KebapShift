@@ -7,7 +7,7 @@ Stand 20.12.2026.
 Diese Punkte sind für spätere Entwicklung vorgesehen. Reihenfolge und konkreter Umfang werden mit Felix' zukünftigen Anweisungen bestimmt.
 
 - [ ] Tutorial neu aufsetzen. Das alte geführte Tutorial und Papier-Inspect wurden ausdrücklich entfernt. Spielfreiheit bei einzelnen Arbeitsschritten bewahren.
-- [ ] PC als Einkaufsstation. Kamerafahrt beim Interagieren, anklickbare Bestell-UI und echtes Nachbestellen/Lagerbestand. Der PC ist momentan nur ein Modell mit Bildschirm.
+- [ ] PC-Einkauf mit Nachbestellen füllen. Kebab OS und die Bestandsliste zeigen bereits echte Mengen/PNG-Vorschauen und aktualisieren sich live. Einkauf ist weiterhin leer. Für späteren Multiplayer `ComputerAccess` an eine atomare serverseitige Besitzersperre mit Ablaufzeit anschließen; aktuell gibt es nur die lokale Sperre.
 - [ ] Weitere Kundenvarianten und eventuell Drive-through-Autos samt Bestell-/Fahrlogik. Fußgänger bedienen die Ausgabe bereits; aktuell keine fahrenden Bestellfahrzeuge.
 - [ ] Mögliche spätere Lager-/Nachfüllmechanik für frisches Gemüse und weitere Verbrauchsgüter. Aktuell endliche Rohgemüsevorräte, Brotnachfüllstation und Soßentuben. Leerer Lagerkühlschrank und Regale sind gewollt.
 
@@ -19,6 +19,7 @@ Keine der folgenden Aufgaben ist ein bestätigter aktueller Gameplay-Bug. Bei Ä
 - [ ] Neuere Regressionstests aus dem bisherigen Staging bei Bedarf in eine dauerhafte Testsammlung übernehmen. Dateien `throw-test.mjs`, `guest-spit-test.mjs`, `ten-guests-test.mjs`, `tong-position-test.mjs` und `tweaks-test.mjs` wurden dort ausgeführt, liegen zum Zeitpunkt dieser Dokumentation aber nicht im echten Projektordner. Einige ältere Erwartungen passen deshalb nicht mehr; den aktuellen Code als Maßstab verwenden.
 - [ ] Bei künftigen Physik- oder Mapänderungen auf Kollisionen bei schnellen Würfen, beweglichen Schubladen, offenen Türen und Kühlschränken prüfen.
 - [ ] Bei Änderungen der Rendering-Pipeline die Standalone-Version kontrollieren, inklusive Menü, Pointer Lock, Hotbar-Bildern und Einstellungen. Eine Vite-Warnung zum JS-Bundle über 500 kB ist bei den bisherigen erfolgreichen Builds aufgetreten.
+- [ ] `kitchen-wash-test.mjs` nutzt feste Wartezeiten für Blick-/HUD-Wechsel. Bei der PC-Erweiterung schlug ein Lauf mit veraltetem Hinweis „Döner entsorgt“ statt „Teller spülen“ fehl; der unveränderte Test bestand beim anschließenden Einzellauf. Bei weiterer Testpflege auf Zustandsbedingungen statt feste Verzögerungen umstellen.
 
 ## Test-Einstieg
 
@@ -30,11 +31,24 @@ Die vorhandenen `*-test.mjs` sind eigenständige Browser-Skripte. Häufig bauen 
 | Inventar & Zubereitung | inventory-test.mjs, meal-test.mjs, prep-test.mjs |
 | Kunden & Kasse | orders-test.mjs |
 | Spüle | dishwash-test.mjs, water-test.mjs |
+| Rückholknopf | recall-test.mjs (vorher npm run build für den Standalone-Test) |
+| PC/Kebab OS | computer-test.mjs: E/LMB, Kamera/Klickflächen, Pfeiltasten/Enter, Escape, Eingabesperren, Fenstergrößen, Fokusverlust, Besitzerkonflikte und abgebrochene Belegungen |
+| Schneidebrett | chopping-test.mjs: drei Plätze, links nach rechts, einzelne Entnahme, belegte/volle Plätze, gemischte Warteschlange, große Zeitschritte, Tausch, Reset und reale E/LMB-Interaktion |
+| Bestand/Soßenvorrat | stock-test.mjs: Anfangsmengen, PNGs, Zählung beim Umlegen, Kühlschrank, Roh-/Schnittgemüse, 10 Auffüllungen/80 Portionen, volles/leeres Reservoir, 12 Papierblätter, Kundenabgabe, Tellerwäsche, Live-PC-Liste und Scrollen |
 | Animation | emote-test.mjs, dance-test.mjs |
 
 Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustände, reale E/LMB/Key-Eingabe im Browser, Reset und visuelle Kontrolle falls nötig. Testfälle mit vollen Slots, fehlender Zutat oder bereits belegten Stationen berücksichtigen, wo relevant.
 
 ## Zuletzt abgeschlossen
+
+- 20.12.2026: Bestand mit 19 Live-Zeilen/PNG-Icons im Kebab OS, Scrollen und echten Vorratsdaten. `cooking.ts`, `inventory.ts`, `environment.ts`, `computer.ts`, `main.ts`, `index.html`: zehn Ladungen pro Soßentank mit sinkender Flüssigkeit, endliches Papier (6+6), konsistente Zählung über Hotbar/Station/Welt. Build, `stock-test.mjs`, `computer-test.mjs`, `recall-test.mjs`, `chopping-test.mjs` und `kitchen-wash-test.mjs` bestanden. Komplette Bestellung mit Ayran geprüft: Getränk verbraucht, Teller bleibt schmutzig, keine doppelten Zutaten. Gebaute Spielen.html direkt ohne Testzugriffe durchgespielt und Bestandszahlen/Scrollen/PC-Escape geprüft; Liste per Screenshots kontrolliert.
+
+- 20.12.2026: `computer.ts`/`main.ts` – Fehler beim Verlassen des PCs mit gehaltenem Escape reproduziert und behoben. PC verarbeitet Tastendruck bis Keyup; erst danach Mausbindung, `pcReturn` bleibt bis zur Bestätigung aktiv. `computer-test.mjs` prüft Wiederholungen auf Unterseiten und beim Schließen, kein Aufblitzen des Spielmenüs, danach normalen Escape-Pauseaufruf. Build, PC-Test und bestehender Pointer-Lock-Test bestanden; gebaute Spielen.html zusätzlich direkt durchgespielt und PC-Escape geprüft.
+
+- 20.12.2026: `cooking.ts`/`environment.ts` – Schneidebrett auf drei Plätze erweitert; Messer wandert von links nach rechts und verarbeitet nur rohe Zutaten nacheinander, fertige Portionen bleiben einzeln entnehmbar. `recall-test.mjs` auf die neue erste Brettposition angepasst. TypeScript + Build, `chopping-test.mjs`, `recall-test.mjs` (inkl. gebauter Spielen.html) und `kitchen-wash-test.mjs` bestanden; rohe/belegte und fertig geschnittene Plätze sowie Messeranimation per Screenshots geprüft.
+
+- 20.12.2026: `index.html` – dezente, gleichmäßige Wippbewegung des Hauptmenü-Titels per CSS; reduzierte Bewegung berücksichtigt. Build sowie Standalone-Menü, Animation, Start/Pause und Settings im Browser geprüft.
+- 20.12.2026: PC-Navigation in `computer.ts`/`computer-access.ts`, Monitor/Interaktionsziele in `environment.ts`, Integration in `main.ts`, `input.ts`, `service.ts`, Klickflächen in `index.html`. TypeScript + Build, `computer-test.mjs`, `recall-test.mjs`, `pointer-test.mjs` und `kitchen-wash-test.mjs` bestanden. Zusätzlich die gebaute `Spielen.html` direkt ohne Quellcode-Testzugriffe geprüft: zum PC laufen, öffnen, beide Seiten, Tastatur/Klick und Escape zurück ins Spiel. Keine Bestands-/Kauflogik hinzugefügt.
 
 | Änderung | Verifizierter Stand aus vorherigen Arbeiten |
 |---|---|
@@ -46,6 +60,7 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 | Papier, zwei Spatel, leere Grilldeckel und automatische Tellerwäsche (20.12.2026) | Build, beide leeren Grills, Spatelablage mit Fleisch, automatisches Spülen, Bewegungsabbruch und erneutes Starten im Browser geprüft. Zehn Bestellungen erneut vollständig bis 85,00 € getestet. Neuer Test `kitchen-wash-test.mjs`. Alte Waschtests erwarten noch die manuelle Wassersteuerung. |
 | Fleischkelle bleibt beim Belegen in der Hand (20.12.2026) | Build, aktiver Slot und Kellenvariante nach Fleischübergabe geprüft. Alle zehn Bestellungen und Küchen-/Spültest erneut bestanden. |
 | AI-Dokumentation | Projektstruktur und relevante Quellen geprüft; Dokumentation hinzugefügt. Keine Gameplay-Änderung im Rahmen dieser Aufgabe. |
+| Roter Rückholknopf am PC (20.12.2026) | environment.ts, cooking.ts, inventory.ts, audio.ts: lose/fliegende Items zurückholen, alle Inventarplätze und Stationen schützen, Rezepte/Schmutz erhalten, Überlauf ins Lager, Schubladen ohne Stapelüberschneidung. TypeScript + Build, recall-test.mjs (inkl. E/LMB, Positionssound, Druckhub, wiederholte Rückgabe, Start/Pause der gebauten Spielen.html) und kitchen-wash-test.mjs bestanden. |
 
 ## Pflege nach jeder Änderung
 

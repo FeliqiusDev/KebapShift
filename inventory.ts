@@ -8,6 +8,7 @@ export class Item{
  radius=.14
  variant=0
  png=''
+ home?:{position:T.Vector3,drawer:number}
  constructor(public kind:string,public label:string){}
 }
 const slots:(Item|null)[]=[null,null,null]
@@ -82,18 +83,35 @@ export function drawBelt(renderer:T.WebGLRenderer){
  })
 }
 
-type Loose={id:string,item:Item,velocity:T.Vector3,fall:boolean,drawer:number}
+type Loose={id:string,item:Item,velocity:T.Vector3,fall:boolean,drawer:number,recalled?:boolean}
 const world=new Map<string,Loose>()
 let next=0
 export function loose(item:Item,p:T.Vector3,drawer=-1){
  const id='loose'+next++
  const m=item.model
+ if(drawer>=0&&!item.home)item.home={position:p.clone(),drawer}
  m.position.copy(p);m.rotation.set(0,0,0)
  ;(drawer<0?scene:panels[drawer]).add(m)
  world.set(id,{id,item,velocity:new T.Vector3(),fall:false,drawer})
  return world.get(id)!
 }
 export const looseItem=(id:string)=>world.get(id)?.item
+export const looseItems=()=>[...world.values()].map(o=>o.item)
+export const inventoryItems=()=>[...slots.filter((it):it is Item=>!!it),...looseItems()]
+export function returnToDrawer(item:Item){
+ const home=item.home!
+ const position=home.position.clone(),drawer=home.drawer
+ // The rest of a stack may have settled after this item was taken out.
+ // Restore above its current neighbours instead of intersecting them.
+ item.model.position.set(0,0,0);item.model.rotation.set(0,0,0)
+ const bottom=new T.Box3().setFromObject(item.model).min.y
+ for(const o of world.values()){
+ if(o.drawer!==drawer||Math.hypot(o.item.model.position.x-position.x,o.item.model.position.z-position.z)>=o.item.radius+item.radius)continue
+ const top=new T.Box3().setFromObject(o.item.model).max.y-doors[drawer].y
+ position.y=Math.max(position.y,top-bottom+.002)
+ }
+ const o=loose(item,position,drawer);o.fall=true
+}
 export function replaceLoose(id:string,item:Item){
  const o=world.get(id)
  if(!o||o.item===item)return
@@ -103,6 +121,7 @@ export function replaceLoose(id:string,item:Item){
  item.model.quaternion.copy(old.quaternion)
  old.parent?.add(item.model)
  old.removeFromParent()
+ item.home??=o.item.home
  o.item=item
  if(o.drawer>=0)settleStack(o.drawer)
 }
@@ -111,6 +130,17 @@ export function clearItems(){
  for(const o of world.values())o.item.model.removeFromParent()
  world.clear();for(const item of slots)item?.model.removeFromParent()
  slots.fill(null);select(0)
+}
+// Station items never enter this map. Keep board slots and intentionally stored
+// drawer contents in place, and never touch any of the player's hotbar slots.
+export function recallLoose(protectedIds:ReadonlySet<string>,restore:(item:Item)=>void){
+ let count=0
+ for(const o of [...world.values()]){
+ if(o.drawer>=0||o.recalled||protectedIds.has(o.id))continue
+ world.delete(o.id);o.item.model.removeFromParent()
+ restore(o.item);count++
+ }
+ return count
 }
 export function pickup(id:string,act=false){
  const o=world.get(id)

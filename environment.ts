@@ -19,6 +19,8 @@ export const clockHands:T.Group[]=[]
 export const outsideBinLid=new T.Group()
 export const secondBinLid=new T.Group()
 export const sauceLevels:T.Mesh[]=[]
+export const bulkSauceLevels:T.Mesh[]=[]
+export const paperStack:T.Group[]=[]
 function building(){
  for(let i=-3;i<=3;i++)for(let j=-2;j<=2;j++)b(i*1.32,-.045,j*1.44,1.32,.09,1.44,(i+j)%2?'#ab674b':'#a76148','tile')
  b(0,2.9,0,9.45,.2,7.44,'#aea293')
@@ -239,7 +241,10 @@ function kitchen(){
  island()
  // Paper stack in front of the sauce bottles, on the right of the spatula board.
  b(.99,.967,.49,.33,.023,.31,steel)
- for(let i=0;i<6;i++)b(.99,.982+i*.004,.49,.282,.004,.268,white)
+ for(let i=0;i<12;i++){
+ const sheet=new T.Group();group(sheet);b(0,0,0,.282,.004,.268,white);group(null)
+ sheet.position.set(.99,.982+i*.004,.49);paperStack.push(sheet)
+ }
  target('paper',.99,1.016,.49,.32,.115,.30)
  indoorBin(3.96,-1.34,'trash1',-half)
  // Chilled drinks next to handover
@@ -252,16 +257,26 @@ function kitchen(){
  b(-1.58,.86,3.11,.48,.1,.38,dark)
  b(-1.58,1.15,3.13,.584,.487,.426,beige)
  b(-1.58,1.15,2.904,.51,.406,.054,dark)
- sign(-1.58,1.168,2.872,.466,.316,['SHIFT  /  LAGER','----------------','> BESTAND','  EINKAUF','_'],Math.PI,'#102921','#92efa1')
+ pcScreen=sign(-1.58,1.168,2.872,.466,.316,['Kebab OS','----------','> Bestand','  Einkauf'],Math.PI,'#102921','#92efa1')
+ target('computer',-1.58,1.15,2.86,.58,.48,.10)
+ target('computer',-2.39,1.066,2.84,.27,.50,.12)
  b(-1.58,.838,2.757,.5,.049,.174,beige)
  for(let i=0;i<13;i++)for(let j=0;j<4;j++)b(-1.795+i*.036,.87,2.7+j*.037,.031,.018,.03,j===3?steel:cream)
  lump(-1.96,.852,2.76,.045,.036,.067,beige)
+ // Left of the monitor when facing the desk, clear of the mouse and keyboard.
+ b(-1.04,.832,2.80,.265,.039,.235,dark)
+ cy(-1.04,.861,2.80,.097,.025,steel)
+ group(props.recallButton=new T.Group())
+ cy(0,.020,0,.079,.040,'#c92b20')
+ cy(0,.043,0,.068,.008,'#ff5942')
+ group(null);props.recallButton.position.set(-1.04,.874,2.80)
+ target('recall',-1.04,.896,2.80,.25,.18,.24)
  b(-2.39,1.066,3.09,.254,.498,.479,beige)
  for(let i=0;i<6;i++)b(-2.39,.91+i*.023,2.845,.19,.01,.012,dark)
  b(-2.39,1.209,2.844,.195,.025,.02,dark);b(-2.32,1.15,2.84,.018,.018,.02,'#94f237','lit')
  cy(-1.1,.94,3.25,.065,.21,red)
  for(let i=0;i<4;i++)cy(-1.13+i*.017,1.04,3.25,.007,.22,dark).rotation.z=i*.13
- target('chop',.32,1.09,2.97,.78,.22,.49)
+ for(let i=0;i<3;i++)target('chop'+i,.58-i*.26,1.10,2.97,.26,.24,.49)
  // Cold prep under the strip windows
  solid(1,3,2.6,.76);shade(1,3,2.6,.76)
  b(1,.93,3,2.64,.067,.79,steel)
@@ -389,6 +404,7 @@ function pantry(){
 
  }
  sign(-2.61,2.16,-3.407,1.22,.195,['TROCKENLAGER'],0,'#294a40')
+ sign(-2.61,.91,-3.407,.91,.12,['RÜCKHOLABLAGE'],0,'#294a40')
 }
 
 function ingredientMarker(x:number,index:number){
@@ -476,9 +492,14 @@ function island(){
  const sx=.96+i*.41
  b(sx,1.82,3.35,.27,.39,.22,steel)
  b(sx,1.82,3.436,.35,.035,.095,steel)
- cy(sx,1.82,3.20,.119,.37,[cream,'#d0441c','#93a75a'][i])
- cy(sx,1.59,3.20,.038,.09,steel)
- sign(sx,1.84,3.075,.20,.10,[['KNOBI','SCHARF','KRÄUTER'][i]],Math.PI,'#25463b')
+ group(props['bulkSauce'+i]=new T.Group())
+ const tank=new T.Mesh(new T.CylinderGeometry(.126,.126,.39,12),new T.MeshLambertMaterial({color:0xd9e4dc,transparent:true,opacity:.23,depthWrite:false}))
+ props['bulkSauce'+i].add(tank)
+ const bulk=cy(0,0,0,.119,.37,[cream,'#d0441c','#93a75a'][i]);bulkSauceLevels.push(bulk)
+ cy(0,.20,0,.128,.024,steel);cy(0,-.20,0,.128,.024,steel)
+ cy(0,-.23,0,.038,.09,steel)
+ sign(0,.02,-.125,.20,.10,[['KNOBI','SCHARF','KRÄUTER'][i]],Math.PI,'#25463b')
+ group(null);props['bulkSauce'+i].position.set(sx,1.82,3.20)
  target('sauceRefill'+i,sx,1.75,3.20,.30,.48,.32)
  }
  drawers('prep',.02,.703,2.52,4,1)
@@ -618,6 +639,7 @@ export const tubes:T.Mesh[]=[]
 export const ceiling:T.PointLight[]=[]
 export const stream=new T.Group(),switchKey=new T.Group()
 export const props:Record<string,T.Group>={}
+export let pcScreen:T.Mesh
 function target(id:string,x:number,y:number,z:number,w:number,h:number,d:number){
  const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({visible:false}))
  m.position.set(x,y,z);m.userData.id=id;scene.add(m);controls.push(m)

@@ -6,6 +6,7 @@ import {trace,place,canPlace,equipped,drawerTarget,storeInDrawer} from './invent
 import {waterFrame} from './water'
 import {guestTarget} from './customer'
 import {slide} from './audio'
+import {openComputer,computerHint} from './computer'
 
 const ray=new T.Raycaster()
 ray.far=2.16
@@ -52,6 +53,7 @@ export function aim(cam:T.PerspectiveCamera){
  if(id==='cold'&&player.z> -1.35)continue
  if((id==='paper'||id==='drinks')&&player.x>4.4)continue
  if(id==='hatch'&&occupied()){focus='';return 'Zuerst Döner abholen'}
+ if(id==='computer'){focus=id;return computerHint()}
  if(!o&&!names[id]){
  if(id.startsWith('outdoorTrash')?(player.z> -3.57):(player.x>4.47||player.z>3.5||player.z< -3.5||player.x< -4.5))continue
  let station=id
@@ -87,6 +89,7 @@ export function use(){
  if(id.startsWith('loose')){useLoose(id,true);return}
  if(id==='putAway'){storeInDrawer(ray);return}
  if(id==='hatch'&&occupied())return
+ if(id==='computer'){void openComputer();return}
  const o=doors.find(d=>d.id===id)
  if(o){interact(id);slide(o.x,o.z,!o.hinge);return}
  if(id==='light'){lit=!lit;lights()}

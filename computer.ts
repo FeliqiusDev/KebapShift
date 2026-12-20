@@ -1,0 +1,196 @@
+import * as T from 'three'
+import {canvas} from './art'
+import {pcScreen} from './environment'
+import {keys} from './input'
+import {LocalComputerAccess,type ComputerAccess,type ComputerLease} from './computer-access'
+import type {StockEntry} from './cooking'
+
+type Page='home'|'stock'|'shop'
+const pages=['stock','shop'] as const
+const labels={home:'Kebab OS',stock:'Bestand',shop:'Einkauf'}
+let page:Page='home',selected=0,active=false,pending=false,version=0,busyUntil=0,escapeHeld=false
+let access:ComputerAccess=new LocalComputerAccess(),ownerId='local-player'
+let session:{access:ComputerAccess,lease:ComputerLease}|null=null
+let texture:T.CanvasTexture
+const ui=document.getElementById('computerUI')!
+const hitArea=document.getElementById('computerHitArea')!
+const heading=document.getElementById('computerPageTitle')!
+const buttons=Array.from(ui.querySelectorAll<HTMLButtonElement>('button'))
+const stockTable=document.getElementById('computerStock')!
+const pageSize=4
+let stockSource:()=>StockEntry[]=()=>[],stockRows:StockEntry[]=[],stockScroll=0,stockKey='',stockCheck=0,lastWheel=0
+const stockIcons=new Map<string,HTMLImageElement>()
+export const computerActive=()=>active
+export const computerOpening=()=>pending
+export const computerEscapeHeld=()=>escapeHeld
+export const computerHint=()=>pending?'PC wird geöffnet …':performance.now()<busyUntil?'PC wird bereits benutzt':'PC benutzen'
+
+export function setComputerAccess(next:ComputerAccess,playerId:string){
+ if(active||pending)throw Error('PC-Zugriff nur bei geschlossener Sitzung wechseln')
+ access=next;ownerId=playerId
+}
+function release(grant:NonNullable<typeof session>){
+ // Network implementations must also expire abandoned leases on the server.
+ try{Promise.resolve(grant.access.release(grant.lease)).catch(()=>{})}catch{}
+}
+export async function openComputer(){
+ if(active||pending)return false
+ pending=true
+ const attempt=++version,authority=access,user=ownerId
+ try{
+ const lease=await authority.acquire(user)
+ if(attempt!==version){if(lease)release({access:authority,lease});return false}
+ if(!lease){busyUntil=performance.now()+2200;return false}
+ session={access:authority,lease};active=true;page='home';selected=0;busyUntil=0
+ keys.clear();render()
+ document.dispatchEvent(new CustomEvent('computer-open'))
+ return active
+ }catch{
+ if(attempt===version)busyUntil=performance.now()+2200
+ return false
+ }finally{if(attempt===version)pending=false}
+}
+export function closeComputer(resume=true){
+ const wasActive=active
+ if(!resume)escapeHeld=false
+ ++version;pending=false;active=false;ui.hidden=true;keys.clear()
+ if(session){release(session);session=null}
+ page='home'
+ if(texture)render()
+ if(wasActive)document.dispatchEvent(new CustomEvent('computer-close',{detail:{resume}}))
+}
+function render(){
+ const c=(texture.image as HTMLCanvasElement).getContext('2d')!
+ c.fillStyle='#102921';c.fillRect(0,0,768,520)
+ c.fillStyle='#92efa1';c.textAlign='left';c.textBaseline='alphabetic'
+ c.font='bold 64px monospace';c.fillText(labels[page],44,105,680)
+ c.fillStyle='#426b4c';c.fillRect(44,139,680,3)
+ if(page==='home'){
+ for(let i=0;i<2;i++){
+ const y=182+i*120
+ if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,98)}
+ c.fillStyle=selected===i?'#ceffd0':'#82b78c';c.font='bold 52px monospace'
+ if(selected===i)c.fillText('>',52,y+65)
+ c.fillText(labels[pages[i]],112,y+65)
+ }
+ }
+ stockTable.hidden=page!=='stock'
+ if(page==='stock'){
+ stockRows=stockSource();stockKey=stockSignature(stockRows)
+ stockScroll=Math.min(stockScroll,Math.max(0,stockRows.length-pageSize))
+ stockTable.replaceChildren(...stockRows.map(row=>{
+ const element=document.createElement('div');element.setAttribute('role','row');element.dataset.stockId=row.id;element.dataset.count=String(row.count)
+ for(const text of [row.name,String(row.count),row.detail]){const cell=document.createElement('div');cell.setAttribute('role','cell');cell.textContent=text;element.append(cell)}
+ return element
+ }))
+ stockRows.slice(stockScroll,stockScroll+pageSize).forEach((row,i)=>{
+ const y=164+i*70
+ if(i%2===0){c.fillStyle='#153326';c.fillRect(30,y-2,692,68)}
+ c.fillStyle='#b8ebbf';c.font='bold 32px monospace';c.textAlign='left';c.fillText(row.name,44,y+29,515)
+ c.fillStyle=row.count?'#ceffd0':'#60876b';c.textAlign='right';c.font='bold 34px monospace';c.fillText(String(row.count),630,y+29,68)
+ c.textAlign='left';c.font='18px monospace';c.fillStyle='#82ae8d';c.fillText(row.detail,44,y+55,585)
+ if(row.icon){
+ let image=stockIcons.get(row.id)
+ if(!image||image.src!==row.icon){
+ image=new Image();stockIcons.set(row.id,image)
+ image.onload=()=>{if(active&&page==='stock')render()};image.src=row.icon
+ }
+ if(image.complete&&image.naturalWidth){c.imageSmoothingEnabled=false;c.drawImage(image,660,y+4,58,58)}
+ }
+ })
+ if(stockRows.length>pageSize){
+ c.fillStyle='#284d36';c.fillRect(737,164,5,280)
+ const height=280*pageSize/stockRows.length
+ c.fillStyle='#92efa1';c.fillRect(737,164+stockScroll/(stockRows.length-pageSize)*(280-height),5,height)
+ }
+ }
+ c.fillStyle='#5e8e6e';c.fillRect(44,449,680,2)
+ c.font='bold 23px monospace';c.fillStyle='#92bd9b'
+ const footer=page==='stock'?(stockRows.length?stockScroll+1:0)+'–'+Math.min(stockScroll+pageSize,stockRows.length)+' / '+stockRows.length+'    ↑/↓ / RAD    ESC ZURÜCK':page==='home'?'↑/↓ AUSWAHL   ENTER ÖFFNEN   ESC ENDE':'ESC ZURÜCK'
+ c.fillText(active?footer:'E / KLICK ZUM ÖFFNEN',44,489,680)
+ texture.needsUpdate=true
+ heading.textContent=labels[page]
+ ui.setAttribute('aria-label',labels[page]+' – PC')
+ ui.dataset.page=page;stockTable.dataset.offset=String(stockScroll)
+ document.getElementById('computerKeys')!.textContent=page==='stock'?'Pfeiltasten oder Mausrad: Bestand scrollen. Escape: Zurück.':'Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.'
+ buttons.forEach((button,i)=>{
+ button.hidden=page!=='home'
+ button.setAttribute('aria-current',String(selected===i))
+ })
+}
+function select(i:number){if(page!=='home'||selected===i)return;selected=i;render()}
+function stockSignature(rows:StockEntry[]){return rows.map(r=>r.id+'|'+r.count+'|'+r.detail+'|'+r.icon.length).join(';')}
+function scrollStock(delta:number){
+ const next=Math.max(0,Math.min(stockRows.length-pageSize,stockScroll+delta))
+ if(stockScroll!==next){stockScroll=next;render()}
+}
+function enter(){if(page!=='home')return;page=pages[selected];stockScroll=0;render();ui.focus({preventScroll:true})}
+export function setupComputer(source:()=>StockEntry[]=()=>[]){
+ stockSource=source
+ texture=canvas(768,520,()=>{})
+ const material=pcScreen.material as T.MeshBasicMaterial
+ material.map?.dispose();material.map=texture;material.needsUpdate=true
+ render()
+ buttons.forEach((button,i)=>{
+ button.addEventListener('pointermove',()=>{if(active)select(i)})
+ button.addEventListener('focus',()=>{if(active)select(i)})
+ button.addEventListener('click',()=>{if(active){select(i);enter()}})
+ })
+ stockTable.addEventListener('wheel',event=>{
+ if(!active||page!=='stock'||!event.deltaY)return
+ event.preventDefault();event.stopPropagation()
+ const now=performance.now();if(now-lastWheel<65)return
+ lastWheel=now;scrollStock(Math.sign(event.deltaY))
+ },{passive:false})
+ document.addEventListener('keydown',event=>{
+ // The PC owns the entire Escape press, including repeats after it closes.
+ if(event.code==='Escape'&&escapeHeld){event.preventDefault();event.stopImmediatePropagation();return}
+ if(!active)return
+ event.preventDefault();event.stopImmediatePropagation()
+ if(page==='stock'){
+ if(event.code==='ArrowUp'){scrollStock(-1);return}
+ if(event.code==='ArrowDown'){scrollStock(1);return}
+ if(event.code==='PageUp'){scrollStock(-pageSize);return}
+ if(event.code==='PageDown'){scrollStock(pageSize);return}
+ if(event.code==='Home'){scrollStock(-stockRows.length);return}
+ if(event.code==='End'){scrollStock(stockRows.length);return}
+ }
+ if(event.code==='ArrowUp'||event.code==='ArrowDown'){
+ if(page==='home'){select((selected+1)%2);buttons[selected].focus({preventScroll:true})}
+ }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat)enter()
+ else if(event.code==='Escape'&&!event.repeat){
+ escapeHeld=true
+ if(page==='home')closeComputer()
+ else{page='home';render();buttons[selected].focus({preventScroll:true})}
+ }
+ },true)
+ document.addEventListener('keyup',event=>{
+ if(event.code!=='Escape'||!escapeHeld)return
+ event.preventDefault();event.stopImmediatePropagation();escapeHeld=false
+ document.dispatchEvent(new CustomEvent('computer-escape-release'))
+ },true)
+ window.addEventListener('blur',()=>{escapeHeld=false})
+ window.addEventListener('pagehide',()=>{escapeHeld=false})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)escapeHeld=false})
+}
+const topLeft=new T.Vector3(),bottomRight=new T.Vector3()
+export function computerView(camera:T.PerspectiveCamera,blend:number){
+ if(!active){ui.hidden=true;return}
+ if(page==='stock'&&performance.now()-stockCheck>=100){
+ stockCheck=performance.now()
+ if(stockSignature(stockSource())!==stockKey)render()
+ }
+ pcScreen.updateWorldMatrix(true,false)
+ topLeft.set(-.5,.5,0).applyMatrix4(pcScreen.matrixWorld).project(camera)
+ bottomRight.set(.5,-.5,0).applyMatrix4(pcScreen.matrixWorld).project(camera)
+ const left=(topLeft.x+1)*innerWidth/2,top=(1-topLeft.y)*innerHeight/2
+ Object.assign(hitArea.style,{left:left+'px',top:top+'px',width:(bottomRight.x-topLeft.x)*innerWidth/2+'px',height:(topLeft.y-bottomRight.y)*innerHeight/2+'px'})
+ ui.hidden=blend<.995
+ if(!ui.hidden&&document.activeElement===document.querySelector('canvas'))ui.focus({preventScroll:true})
+}
+export function computerCamera(camera:T.PerspectiveCamera){
+ const fov=36,tan=Math.tan(T.MathUtils.degToRad(fov/2))
+ const distance=Math.max(.316/(2*tan*.53),.466/(2*tan*camera.aspect*.76))
+ camera.fov=fov;camera.position.set(-1.58,1.168,2.872-distance)
+ camera.lookAt(-1.58,1.168,2.872);camera.updateProjectionMatrix()
+}

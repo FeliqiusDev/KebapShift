@@ -4,6 +4,9 @@
 #fx{pointer-events:none;background:radial-gradient(ellipse,transparent 42%,#14090777),repeating-linear-gradient(#0000 0 2px,#0001 3px)}
 main{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(ellipse,#100a07ad,#08091177);overflow:auto;z-index:2}
 h1{font:1000 italic min(23vw,17vh,180px)/.82 Arial;letter-spacing:-.075em;margin:0 0 7vh;padding-right:.09em;text-shadow:4px 5px #782515,0 8px 26px #150600aa;transform:rotate(-4deg);pointer-events:none}strong{color:#ffa537}
+h1{transform-origin:50% 55%;animation:titleSway 2.8s ease-in-out infinite alternate}
+@keyframes titleSway{from{transform:translate(-3px,1px) rotate(-5.5deg)}to{transform:translate(3px,-3px) rotate(-2.5deg)}}
+@media(prefers-reduced-motion:reduce){h1{animation:none}}
 section{display:grid;gap:10px}button{background:#1c120ddd;color:inherit;text-align:center;border:1px solid #ffd08c55;font:inherit;font-size:clamp(16px,2.6vh,24px);padding:12px 20px;cursor:pointer;width:min(78vw,280px)}#start{background:#ffb44c;color:#261613}button:hover,button:focus-visible,#start:hover,#start:focus-visible{background:#fff0cd;color:#261613;outline:2px solid #ffab41}
 aside{max-height:92vh;overflow:auto}#error{position:absolute;bottom:2vh;color:#fff}label{display:flex;justify-content:space-between;margin:16px 0;width:min(87vw,420px)}input{accent-color:#ffab41}
 #hud{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:white;width:4px;height:4px;box-shadow:0 0 3px black}span{position:absolute;top:22vh;left:50%;transform:translateX(-50%);white-space:nowrap;background:#13100ddd;padding:7px}span:empty,[hidden]{display:none}
@@ -40,11 +43,20 @@ body:has(#emoteWheel:not([hidden])) #hud{visibility:hidden}
 @media(max-width:620px){#cash{right:10px;bottom:12px;min-width:110px;padding:8px}#cash small{font-size:9px}}
 #washProgress{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:#1d211bee;border:1px solid #e6d5aa80;padding:10px 14px;width:230px;text-align:center;z-index:3;font-size:13px}#washProgress[hidden]{display:none}#washTrack{height:6px;margin-top:8px;background:#584e3b}#washBar{height:100%;width:0;background:#b8e3b1}
 body>canvas{display:block;width:100vw!important;height:100vh!important;outline:none;touch-action:none}
+#computerUI{position:fixed;inset:0;z-index:3;pointer-events:none;outline:none}
+#computerUI[hidden],#computerUI button[hidden]{display:none}
+#computerHitArea{position:absolute}
+#computerStock{position:absolute;inset:0;opacity:0;overflow:hidden;pointer-events:auto}
+#computerStock[hidden]{display:none}
+#computerUI button{position:absolute;left:4.4%;width:91.2%;height:18.85%;padding:0;opacity:0;pointer-events:auto}
+#computerUI button:first-of-type{top:35%}#computerUI button:last-of-type{top:58.08%}
+#computerPageTitle,#computerKeys{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><span></span><div id="belt"></div></div>
 <div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
 <div id="cash" hidden><div id="moneyPlus" hidden></div><small>UMSATZ</small><div id="moneyTotal">0,00 €</div><small>BESTELLUNGEN <b id="servedCount">0 / 10</b></small></div>
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small>F loslassen</small></div><div id="emoteCursor"></div></div></div>
+<div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><div id="computerStock" role="table" aria-label="Bestand" hidden></div></div></div>
 <main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Start Game</button><button id="options">Settings</button><button id="return" hidden>Main Menu</button></section><aside hidden><nav><button id="gameTab">Game</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="error" role="alert"></div></main>
 <script id="local-launch">
 if(location.protocol==='file:') location.replace('./Spielen.html')

@@ -29,6 +29,10 @@ Hinweis zur bisherigen Entwicklungsumgebung: Eine Staging-Kopie namens `shift` i
 | Q halten und loslassen | Wurf mit pendelnder Stärke |
 | F halten, Maus bewegen, loslassen | Emote auswählen |
 | Escape | Pause, Maus freigeben |
+| E/Linksklick am Monitor oder PC | Kebab OS öffnen, Kamera fährt zum Bildschirm |
+| Pfeil hoch/runter, Enter oder Linksklick im PC | Bestand/Einkauf auswählen und öffnen |
+| Escape im PC | Eine Seite zurück; im PC-Hauptmenü schließen und ins Spiel zurückkehren |
+| Pfeile/Mausrad, PageUp/PageDown, Home/End auf Bestand | Durch die Bestandsliste scrollen |
 
 ## Arbeitsablauf
 

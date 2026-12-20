@@ -33,6 +33,12 @@ export function bellSound(){
  sound(4.09,-.39,2670,.045,.36,false)
  sound(4.09,-.39,170,.08,.08,false)
 }
+export function recallSound(){
+ sound(-1.04,2.80,155,.10,.08,false)
+ sound(-1.04,2.80,2100,.07,.07,true)
+ sound(-1.04,2.80,740,.065,.22,false)
+ sound(-1.04,2.80,1110,.045,.30,false)
+}
 export function angrySound(){
  sound(5.3,.4,137,.16,.48,false)
  sound(5.3,.4,151,.12,.43,false)
