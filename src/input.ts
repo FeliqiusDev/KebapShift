@@ -1,8 +1,9 @@
 export const keys=new Set<string>()
-export function input(look:(x:number,y:number)=>void,use:()=>void,jump:()=>void,hotkey:(key:string)=>void,rightUse:()=>void,enabled:()=>boolean=()=>true){
+export function input(look:(x:number,y:number)=>void,use:()=>void,jump:()=>void,hotkey:(key:string)=>void,rightUse:()=>void,enabled:()=>boolean=()=>true,leftPress:()=>void=use,leftRelease:()=>void=()=>{}){
  const gameCanvas=document.querySelector('canvas')
  const active=()=>enabled()&&document.pointerLockElement===gameCanvas&&!document.hidden&&document.hasFocus()
- document.addEventListener('mousedown',e=>{if(!active())return;if(e.button===0)use();if(e.button===2)rightUse()})
+ document.addEventListener('mousedown',e=>{if(!active())return;if(e.button===0)leftPress();if(e.button===2)rightUse()})
+ document.addEventListener('mouseup',e=>{if(e.button===0&&active())leftRelease()})
  document.addEventListener('contextmenu',e=>{if(active())e.preventDefault()})
  document.addEventListener('wheel',e=>{if(active()&&e.deltaY)hotkey(e.deltaY>0?'next':'prev')})
  document.addEventListener('keydown',e=>{

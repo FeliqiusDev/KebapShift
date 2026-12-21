@@ -3,6 +3,7 @@ import {scene,group,box as b,cyl as cy,sign,canvas} from './art'
 import {Item,loose,looseItems,space,give,looseItem} from './inventory'
 import {balance,spend} from './orders'
 import {shopReady,entered,furniture,buyFurniture,type FurnitureId} from './progression'
+import {tutorialActive,tutorialPurchased,tutorialPurchase} from './tutorial-state'
 import {truckHorn} from './audio'
 import {setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
 
@@ -51,7 +52,9 @@ function packageIcon(id:ProductId|FurnitureId){
  packageIcons.set(id,map)
  return new T.Mesh(new T.PlaneGeometry(.14,.14),new T.MeshBasicMaterial({map}))
 }
-export const deliveryLimit=12
+export const deliveryLimit=13
+export const starterProducts=products.filter(p=>p.id!=='emptyBox')
+export const deliveryVisible=()=>truck.visible
 const truck=new T.Group(),ramp=new T.Group()
 let initialized=false,secondHorn=0,departing=0
 let manifest:ProductId[]=[]
@@ -148,9 +151,11 @@ export function openPackage(id:string){
 }
 export function orderSupplies(ids:readonly ProductId[]){
  if(!shopReady()||deliveryBusy()||!ids.length||ids.length>deliveryLimit||ids.some(id=>!products.some(p=>p.id===id)))return false
+ if(tutorialActive()&&!tutorialPurchased()&&(ids.length!==starterProducts.length||starterProducts.some(p=>!ids.includes(p.id))||new Set(ids).size!==ids.length))return false
+ if(tutorialActive()&&tutorialPurchased())return false
  const cost=ids.reduce((sum,id)=>sum+product(id).price,0)
  if(cost>balance()||!spend(cost))return false
- manifest=[...ids];return true
+ manifest=[...ids];if(tutorialActive())tutorialPurchase();return true
 }
 export function setupDelivery(){
  if(initialized)return
@@ -212,8 +217,8 @@ const aboard=(x:number,z:number)=>{
  const p=deliveryLocal(x,z)
  return Math.abs(p.x)<1.1&&p.z>=-2&&p.z<=2
 }
-function addCargo(item:Item,x:number,z:number){
- loose(item,new T.Vector3(deliveryX+z,.72,deliveryZ-x))
+function addCargo(item:Item,x:number,z:number,y=.72){
+ loose(item,new T.Vector3(deliveryX+z,y,deliveryZ-x))
  item.model.rotation.y=Math.PI/2
  cargo.add(item)
 }
@@ -236,7 +241,11 @@ export function deliveryTick(dt:number,ordering=false){
  if(pending()&&safe&&!ordering){
  if(!truck.visible){
  truck.visible=true;setDeliveryPresent(true);ramp.rotation.x=Math.asin(.70/1.81)
- manifest.forEach((id,i)=>addCargo(new SupplyBox(id),(i%3-1)*.57,-1.42+Math.floor(i/3)*.65))
+ manifest.forEach((id,i)=>{
+ const slot=i%12,x=(slot%3-1)*.57,z=-1.42+Math.floor(slot/3)*.65
+ const box=new SupplyBox(id)
+ addCargo(box,x,z,i===12?1.02:.72)
+ })
  manifest=[]
  loadFurniture()
  truckHorn();secondHorn=.30;departing=0
@@ -251,6 +260,11 @@ export function deliveryTick(dt:number,ordering=false){
  for(const it of cargo)if(!looseSet.has(it)||!aboard(it.model.position.x,it.model.position.z))cargo.delete(it)
  const p=deliveryLocal(player.x,player.z),near=Math.abs(p.x)<1.5&&p.z>-3.7&&p.z<4.1
  const onTruck=[...looseSet].some(it=>aboard(it.model.position.x,it.model.position.z))
+ for(const it of cargo){
+ if(it.model.position.y<=.721||it.kind!=='supplyBox')continue
+ const pos=it.model.position
+ if(![...looseSet].some(other=>other!==it&&other.kind==='supplyBox'&&Math.abs(other.model.position.x-pos.x)<.12&&Math.abs(other.model.position.z-pos.z)<.12&&other.model.position.y<pos.y-.2))pos.y=Math.max(.72,pos.y-dt*1.6)
+ }
  if(!cargo.size&&!near&&!onTruck){
  departing+=dt
  if(departing>=2){truck.visible=false;setDeliveryPresent(false);departing=0}

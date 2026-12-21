@@ -1,3 +1,4 @@
+import {resetTutorial} from './tutorial-state'
 import {cook,mealFrame,resetMeal,occupied,useLoose,canWash,startWash,washActive,cuttingKnife,strikeGuest,returnHeldTong} from './cooking'
 import * as T from 'three'
 import {controls,targets,stream,props,switchKey,ceiling,tubes,clockHands} from './environment'
@@ -41,7 +42,7 @@ export function interactionIcon(label:string):InteractionIcon{
  if(doors.some(door=>door.id===focus))return 'use'
  if(focus.startsWith('outdoorTrash')&&equipped()?.kind!=='trashBag')return ''
  if(focus.startsWith('loose')&&supplyBox(looseItem(focus))&&label.includes('Hotbar voll'))return 'use'
- if(/Alle drei Slots leeren|Zutat bereits vorhanden|Zange zuerst|Hotbar voll|Fach voll|Vorrat voll|behälter leer|aufgebraucht|Bereits entnommen|Spieß leer|Spieß noch nicht leer|Schicht fertig|Platz belegt|Haken belegt|Andere Zutat|wird abgeholt|wird benutzt|zuerst|erst schneiden|Tür öffnen|Kühlschrank öffnen|Regalplatz belegt|Flasche voll|Messer wird|voll ·|belegt|leer ·|Papier aufgebraucht/i.test(label)&&!label.includes('Sack entnehmen'))return ''
+ if(/Alle drei Slots leeren|Zutat bereits vorhanden|Zange zuerst|Hotbar voll|Fach voll|Vorrat voll|behälter leer|aufgebraucht|Bereits entnommen|Spieß leer|Spieß noch nicht leer|Schicht fertig|Platz belegt|Haken belegt|Andere Zutat|nicht bestellt|wird abgeholt|wird benutzt|zuerst|erst schneiden|Tür öffnen|Kühlschrank öffnen|Regalplatz belegt|Flasche voll|Messer wird|voll ·|belegt|leer ·|Papier aufgebraucht/i.test(label)&&!label.includes('Sack entnehmen'))return ''
  if(/nehmen|entnehmen|aufnehmen|holen/.test(label)&&focus!=='recall')return 'grab'
  if(focus==='place'||focus==='putAway'||/ablegen|abstellen|einräumen|zurücklegen|zurückstellen|auflegen|aufhängen|aufs Brett|tauschen|auffüllen|ins Regal|auf Teller|einwerfen/.test(label))return 'place'
  return 'use'
@@ -153,5 +154,5 @@ export function serviceFrame(cam:T.Camera,now:number){
  mealFrame(cam)
 }
 export function resetKitchen(){
- resetIntro();hideFurniturePreviews();lit=false;lights();switchKey.rotation.x=-.22;stream.visible=false;focus='';resetShop();resetMeal();updateFurniture();indexSurfaces()
+ resetTutorial();resetIntro();hideFurniturePreviews();lit=false;lights();switchKey.rotation.x=-.22;stream.visible=false;focus='';resetShop();resetMeal();updateFurniture();indexSurfaces()
 }

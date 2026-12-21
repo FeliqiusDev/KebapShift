@@ -37,17 +37,17 @@ body:has(#emoteWheel:not([hidden])) #hud{visibility:hidden}
 #emoteCursor{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;border:1px solid #35210f;background:#ffe1a1;box-shadow:0 0 5px #000;transform:translate(-50%,-50%);z-index:1}
 #introBlink{position:fixed;inset:0;background:#050505;pointer-events:none;z-index:5;opacity:0}
 #introPrompt{position:fixed;left:50%;bottom:23%;transform:translateX(-50%);color:#e9e9d9;font-size:15px;text-shadow:2px 2px #111;pointer-events:none;z-index:3}
-#cash{position:fixed;right:24px;bottom:25px;z-index:1;display:flex;align-items:center;gap:9px;padding:8px 11px;background:#171b17c9;border:1px solid #aeb9a64d;border-left:3px solid #a6c58e;box-shadow:3px 3px #0005;pointer-events:none}
+#cash{position:fixed;right:24px;top:24px;z-index:1;display:flex;align-items:center;gap:9px;padding:8px 11px;background:#171b17c9;border:1px solid #aeb9a64d;border-left:3px solid #a6c58e;box-shadow:3px 3px #0005;pointer-events:none}
 #cash small{display:none}
 .cash-icon{width:20px;height:13px;border:2px solid #a6c58e;box-shadow:2px -2px #52684b;position:relative}.cash-icon:after{content:'';position:absolute;inset:2px 6px;background:#a6c58e}
 #moneyTotal{font-size:clamp(16px,2.1vw,24px);color:#e4efcf;font-variant-numeric:tabular-nums;letter-spacing:-.04em;text-shadow:2px 2px #111}
-#moneyPlus{position:absolute;right:0;bottom:100%;font-size:21px;color:#b1ff9d;text-shadow:0 2px 6px #000;padding:6px;white-space:nowrap}
+#moneyPlus{position:absolute;right:0;top:100%;font-size:21px;color:#b1ff9d;text-shadow:0 2px 6px #000;padding:6px;white-space:nowrap}
 #moneyPlus[hidden],#cash[hidden]{display:none}
 #moneyPlus.paid{animation:cashRise 1.8s ease-out both}
 .cash-pulse{animation:cashPulse .55s ease-out}
-@keyframes cashRise{0%{opacity:0;transform:translateY(12px) scale(.8)}17%{opacity:1;transform:translateY(-8px) scale(1.13)}75%{opacity:1}100%{opacity:0;transform:translateY(-46px) scale(1)}}
+@keyframes cashRise{0%{opacity:0;transform:translateY(-8px) scale(.8)}17%{opacity:1;transform:translateY(8px) scale(1.13)}75%{opacity:1}100%{opacity:0;transform:translateY(46px) scale(1)}}
 @keyframes cashPulse{0%,100%{transform:scale(1)}30%{transform:scale(1.07);border-color:#b4ff9d;box-shadow:0 0 25px #84ff9270}}
-@media(max-width:620px){#cash{right:10px;bottom:12px;min-width:110px;padding:8px}#cash small{font-size:9px}}
+@media(max-width:620px){#cash{right:10px;top:10px;min-width:110px;padding:8px}#cash small{font-size:9px}}
 #washProgress{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:#1d211bee;border:1px solid #e6d5aa80;padding:10px 14px;width:230px;text-align:center;z-index:3;font-size:13px}#washProgress[hidden]{display:none}#washTrack{height:6px;margin-top:8px;background:#584e3b}#washBar{height:100%;width:0;background:#b8e3b1}
 body>canvas{display:block;width:100vw!important;height:100vh!important;outline:none;touch-action:none}
 #computerUI{position:fixed;inset:0;z-index:3;pointer-events:none;outline:none}
@@ -65,9 +65,11 @@ body>canvas{display:block;width:100vw!important;height:100vh!important;outline:n
 #computerHitArea>button:first-of-type{top:35%}#computerHitArea>button:last-of-type{top:58.08%}
 #computerPageTitle,#computerKeys{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 section button{font-family:monospace;text-transform:uppercase;letter-spacing:.04em;border:2px solid #ad7948;box-shadow:4px 4px #0e0908}section button:hover{translate:0 -1px}#savePanel{display:grid;gap:12px;width:min(88vw,340px);padding:22px;background:#1a1714ea;border:2px solid #ad7948;box-shadow:5px 5px #0e0908}#savePanel[hidden]{display:none}#savePanel h2{margin:0 0 6px;font-size:23px}#savePanel input{background:#30271e;color:#ffe2ae;border:1px solid #cba16b;text-align:center;padding:12px;font:bold 29px monospace;letter-spacing:.21em;width:100%}#savePanel button{width:100%;font-size:17px}#saveMessage{font-size:13px;font-weight:normal;margin:0;line-height:1.4}
+#tutorial{position:fixed;top:24px;left:24px;z-index:1;width:min(330px,44vw);background:#201c16df;border:1px solid #e8c6806e;border-left:3px solid #e7bd53;box-shadow:3px 3px #0005;padding:12px 14px;pointer-events:none;color:#f5e8c8}#tutorial[hidden]{display:none}#tutorial header{display:flex;justify-content:space-between;font-size:11px;color:#e5b64e;letter-spacing:.08em}#tutorialTitle{font-size:16px;line-height:1.28;margin:8px 0 0}@media(max-width:620px){#tutorial{top:10px;left:10px;padding:8px;width:51vw}#tutorialTitle{font-size:13px}}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><img id="interactionIcon" alt="" hidden><span></span><div id="belt"></div></div>
 <div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
 <div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
+<div id="tutorial" hidden><header><b>EINFÜHRUNG</b></header><h2 id="tutorialTitle"></h2></div>
 <div id="cash" hidden><div id="moneyPlus" hidden></div><i class="cash-icon" aria-hidden="true"></i><div id="moneyTotal">$0.00</div><small><b id="servedCount">0 / 10</b></small></div>
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small>F loslassen</small></div><div id="emoteCursor"></div></div></div>

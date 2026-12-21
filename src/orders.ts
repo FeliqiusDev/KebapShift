@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {canvas} from './art'
+import {tutorialActive,tutorialStage} from './tutorial-state'
 import {shopReady} from './progression'
 
 export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße']
-export const orders=[
- {name:'Murat',contents:[0,1,5,6],ayran:true},
+const originalOrders=[
+ {name:'Murat',contents:[0,1,5,6],ayran:false},
  {name:'Lisa',contents:[0,2,3,4,5,7],ayran:false},
  {name:'Emre',contents:[1,2,4,5,8],ayran:true},
  {name:'Nina',contents:[0,1,3,4,8],ayran:false},
@@ -15,6 +16,22 @@ export const orders=[
  {name:'Sophie',contents:[0,1,2,5,7],ayran:true},
  {name:'Meryem',contents:[1,3,4,5,8],ayran:false}
 ]
+export const orders=originalOrders.map(order=>({...order,contents:[...order.contents]}))
+function randomizeOrders(){
+ const seen=new Set([orders[0].contents.join(',')+'|false'])
+ for(let i=1;i<orders.length;i++){
+ let contents:number[],ayran:boolean,key:string
+ do{
+ const vegetables=[0,1,2,3,4]
+ for(let j=vegetables.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[vegetables[j],vegetables[k]]=[vegetables[k],vegetables[j]]}
+ contents=vegetables.slice(0,1+Math.floor(Math.random()*5)).sort((a,b)=>a-b)
+ if(Math.random()<.8)contents.push(5)
+ if(Math.random()<.85)contents.push(6+Math.floor(Math.random()*3))
+ ayran=Math.random()<.5;key=contents.join(',')+'|'+ayran
+ }while(seen.has(key))
+ seen.add(key);orders[i]={name:originalOrders[i].name,contents,ayran}
+ }
+}
 const startingBalance=0
 export function grantStartingFunds(){cents=150000;payment.textContent='+$1,500.00';payment.hidden=false;payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid');paymentAge=0}
 let index=0, cents=startingBalance, shown=startingBalance
@@ -42,17 +59,27 @@ export const customerIndex=()=>index
 export const moneyText=(value:number)=>'$'+(value/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 export const price=(order:typeof orders[number])=>750+(order.ayran?200:0)
 let last=''
-const productImages:HTMLImageElement[]=[]
+const productImages=new Map<string,HTMLImageElement>()
+let renderMeal:((contents:number[])=>string)|undefined
 let drinkImage:HTMLImageElement|null=null
-export function setProductImages(meals:string[],drink:string){
- meals.forEach((src,i)=>{const img=new Image();img.onload=()=>{last=''};img.src=src;productImages[i]=img})
+export function setProductImages(meal:(contents:number[])=>string,drink:string){
+ renderMeal=meal;productImages.clear()
  drinkImage=new Image();drinkImage.onload=()=>{last=''};drinkImage.src=drink
+}
+function mealImage(contents:number[]){
+ const key=contents.join(',')
+ let img=productImages.get(key)
+ if(!img&&renderMeal){img=new Image();img.onload=()=>{last=''};img.src=renderMeal(contents);productImages.set(key,img)}
+ return img
 }
 export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
  const powered=shopReady()
  if(orderBoard)orderBoard.material=powered?display:displayOff
  const order=currentOrder()
- const key=powered?[index,status,hasMeal,hasDrink].join('|'):'off'
+ const learning=tutorialActive()&&index===0
+ const stage=tutorialStage(),emphasize=learning&&['roast','bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell'].includes(stage)
+ const flash=emphasize&&Math.floor(performance.now()/450)%2===0
+ const key=powered?[index,status,hasMeal,hasDrink,emphasize,flash].join('|'):'off'
  if(last===key)return
  last=key
  display.map?.dispose()
@@ -66,11 +93,11 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
   if(!order){
    c.fillText(orders.length+' / '+orders.length+(cancelled.size?' erledigt':' abgeholt'),18,112);c.fillText('GUTHABEN '+moneyText(cents),18,162);return
   }
-  c.fillStyle='#fff0c1';c.font='bold 30px monospace';c.fillText('DÖNER · '+order.name,18,80)
-  c.font='20px monospace';c.fillStyle='#b9ffcf'
+  c.fillStyle=flash?'#ffde49':'#fff0c1';c.font='bold 30px monospace';c.fillText('DÖNER · '+order.name,18,80)
+  c.font='20px monospace';c.fillStyle=flash?'#ffde49':'#b9ffcf'
   const names=order.contents.map(i=>ingredients[i])
   for(let i=0;i<names.length;i+=2)c.fillText(names.slice(i,i+2).join(' + '),18,116+i*15,322)
-  const img=productImages[index]
+  const img=mealImage(order.contents)
   if(img?.complete&&img.naturalWidth)c.drawImage(img,342,58,158,142)
   if(order.ayran&&drinkImage?.complete&&drinkImage.naturalWidth)c.drawImage(drinkImage,285,150,84,76)
   c.font='bold 24px monospace';c.fillStyle=order.ayran?'#ffe5a0':'#b9ffcf'
@@ -85,12 +112,16 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
 }
 export function attachOrderBoard(mesh:T.Mesh){mesh.name='orderBoard';orderBoard=mesh;orderDisplay('BESTELLUNG OFFEN')}
 export function resetOrders(){
+ randomizeOrders();productImages.clear()
  index=0;cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
  money.textContent=moneyText(cents);served.textContent='0 / '+orders.length;payment.hidden=true
  orderDisplay('BESTELLUNG OFFEN')
 }
-export function orderSnapshot(){return {index,cents,cancelled:[...cancelled]}}
+export function orderSnapshot(){return {index,cents,cancelled:[...cancelled],recipes:orders.map(({contents,ayran})=>({contents:[...contents],ayran}))}}
 export function restoreOrders(state:ReturnType<typeof orderSnapshot>){
+ const recipes=state.recipes??originalOrders
+ if(recipes.length!==orders.length||recipes.some(r=>!Array.isArray(r.contents)||!r.contents.length||r.contents.some(i=>!Number.isInteger(i)||i<0||i>8)||new Set(r.contents).size!==r.contents.length||typeof r.ayran!=='boolean'))throw Error('Ungültige Bestellungen')
+ orders.forEach((order,i)=>{order.contents=[...recipes[i].contents];order.ayran=recipes[i].ayran});productImages.clear()
  index=state.index;cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
  money.textContent=moneyText(cents);served.textContent=index+' / '+orders.length;payment.hidden=true
  orderDisplay('BESTELLUNG OFFEN')

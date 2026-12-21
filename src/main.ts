@@ -1,10 +1,11 @@
+import {tutorialFrame} from './tutorial'
 import {saveGame,loadGame} from './save'
 import {deliveryHint} from './supply'
 import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,washCameraPosition,washCameraTarget,washAppearance} from './cooking'
 import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,lights,powerOn} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
-import {equipped,cancelThrow,updateThrow} from './inventory'
+import {equipped,cancelThrow,updateThrow,beginThrow,finishThrow} from './inventory'
 import {createUsta,tones,choices,type Look} from './usta'
 import * as T from 'three'
 import {scene,canvas} from './art'
@@ -243,7 +244,13 @@ input((x,y)=>{
  if(!playing||introActive()||entranceActive()||washActive()||cuttingKnife()){cancelThrow();return}
  if(key==='KeyF'){cancelThrow();if(emoteReady())openEmoteWheel();return}
  if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())hotkey(key,cam)
-},()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()){cancelThrow();washUse()}},()=>!computerFocused())
+},()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()){cancelThrow();washUse()}},()=>!computerFocused(),()=>{
+ if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife())return
+ if(equipped())beginThrow('mouse');else use()
+},()=>{
+ if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife()){cancelThrow();return}
+ finishThrow('mouse',cam,()=>{aim(cam);use()})
+})
 const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()?0:+keys.has(s)
 let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0
 const iconImage=document.getElementById('interactionIcon') as HTMLImageElement
@@ -310,6 +317,7 @@ function draw(now:number){
  if(previousIcon!==icon){previousIcon=icon;$('#hud').dataset.action=icon;iconImage.hidden=!icon;if(icon)iconImage.src=icons[icon]}
  if(previous!==hint){previous=hint;$('#hud span').textContent=hint}
  }
+ tutorialFrame(now,playing&&!introActive()&&!entranceActive())
  computerView(cam,pcBlend)
  $('#hud').hidden=!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
  $('#introBlink').hidden=!playing||!introActive();if(!playing)$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'

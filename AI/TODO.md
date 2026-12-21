@@ -6,7 +6,7 @@ Stand 20.12.2026.
 
 Diese Punkte sind für spätere Entwicklung vorgesehen. Reihenfolge und konkreter Umfang werden mit Felix' zukünftigen Anweisungen bestimmt.
 
-- [ ] Tutorial neu aufsetzen. Das alte geführte Tutorial und Papier-Inspect wurden ausdrücklich entfernt. Spielfreiheit bei einzelnen Arbeitsschritten bewahren.
+- [x] Neues Tutorial mit 18 Aufgaben, kontextsensitiven gelben Markierungen, Warenlogistik und erster korrekter Bestellung.
 - [ ] Für späteren Multiplayer `ComputerAccess` an eine atomare serverseitige Besitzersperre mit Ablaufzeit anschließen; aktuell gibt es nur die lokale Sperre.
 - [ ] Weitere Kundenvarianten und eventuell Drive-through-Autos samt Bestell-/Fahrlogik. Fußgänger bedienen die Ausgabe bereits; aktuell keine fahrenden Bestellfahrzeuge.
 - [ ] Spätere Mehrspieler-Synchronisierung der Warenkörbe, Guthaben und Lieferung, sofern Felix Multiplayer einführt.
@@ -74,6 +74,12 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 | 21.12.2026 – Koffer, Schlüssel und Ausgabedisplay | TypeScript + Build und startup-test.mjs bestanden: Linksklick-Koffer, einmalige Auszahlung, Schlüssel samt PNG im Slot, sichtbare Türsperre, Rechtsklick mit aktivem Schlüssel, Slotfreigabe nach Aufschließen, dunkles/aktives Bestelldisplay und anschließender vollständiger Möbel-/Vorratsablauf. Rote Dose am Monitor visuell entfernt. |
 
 | 21.12.2026 – Menü, Speichercodes, Türen und Pages-Struktur | TypeScript + Pages-Build + lokale Spielen.html, tests/startup-test.mjs und tests/pointer-test.mjs bestanden. Neues Spiel ohne Weiter-Klick, beide Türöffnungsrichtungen, E am geschlossenen Eingang mit Möbelpaket, Möbel-/Vorratsablauf und Speichern/Laden über sechsstelligen Code mit Geld-, Bestands-, Werkzeug- und Slotvergleich. Pause, Fokusverlust und erneute Mausbindung geprüft. Spätere serverseitige D1-Speicherung ist offen. |
+
+| 21.12.2026 – Wurf per Linksklick und Express-Aufbau | TypeScript + Build und aktualisierter tests/startup-test.mjs bestanden: Möbelkiste via geladenem Linksklick werfen, Spüle baut sich am Ziel auf, große Pakete/Türen und normaler Aufbau weiter funktionsfähig. Messerwurf auf Kunden erzeugt genau den vorhandenen Spieß-Drop und erhält Messer als Weltitem. Speichern/Laden erneut geprüft. Kollision mit noch nicht installierten Schubladen korrigiert. |
+
+| 21.12.2026 – Tutorial und HUD | TypeScript + Build und aktualisierter tests/startup-test.mjs: Einführung vom Einstieg über Möbel/LKW und 13 unterschiedliche Warenpakete, Einräumen, Fleisch/Brot, Teller, zwei benötigte Gemüsearten, drei Soßen, Belegen, Verpacken, Klingel bis zur ersten korrekten Bestellung ohne Ayran. Doppelte und unvollständige Starterbestellung blockiert. Tutorial-Spielstand mitten im Ablauf und nach Abschluss geladen, Pointer-Lock-Test ebenfalls bestanden. |
+
+| 21.12.2026 – Tutorial vereinfacht, Tellerwäsche und Zufallsbestellungen | Kurze Titel ohne Fortschrittsanzeige, zielabhängige Paketmarkierungen, 15 Sekunden Brot, Tomate/Salat einzeln schneiden und einräumen, nur Knoblauchsoße, Tellerwäsche nach Abholung. Neun unterschiedliche zufällige Bestellungen bleiben beim Speichern/Laden erhalten. TypeScript, Pages-Build und vollständiger startup-test.mjs bestanden (inkl. Waschabbruch und Neustart, erst danach Tutorialabschluss, neue Zufallsrezepte und Laden der gespeicherten Rezepte). |
 
 ## Pflege nach jeder Änderung
 

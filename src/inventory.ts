@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {scene,surfaces} from './art'
-import {panels} from './environment'
-import {owned,type FurnitureId} from './progression'
+import {panels,targets} from './environment'
+import {owned,stationAvailable,type FurnitureId} from './progression'
 import {doors,panel,deliveryGround} from './world'
 
 export class Item{
@@ -91,7 +91,7 @@ export function drawBelt(renderer:T.WebGLRenderer){
  })
 }
 
-type Loose={id:string,item:Item,velocity:T.Vector3,fall:boolean,drawer:number,recalled?:boolean}
+type Loose={id:string,item:Item,velocity:T.Vector3,fall:boolean,drawer:number,recalled?:boolean,projectile?:boolean}
 const world=new Map<string,Loose>()
 let next=0
 export function loose(item:Item,p:T.Vector3,drawer=-1){
@@ -108,11 +108,11 @@ export const looseId=(item:Item)=>[...world.values()].find(o=>o.item===item)?.id
 export function removeLoose(id:string){const o=world.get(id);if(o){o.item.model.removeFromParent();world.delete(id)}return o?.item}
 export const looseItems=()=>[...world.values()].map(o=>o.item)
 export type SavedPosition=[number,number,number]
-type SavedLoose<S>={id:string,item:S,p:SavedPosition,r:SavedPosition,v:SavedPosition,drawer:number,fall:boolean,recalled?:boolean}
+type SavedLoose<S>={id:string,item:S,p:SavedPosition,r:SavedPosition,v:SavedPosition,drawer:number,fall:boolean,recalled?:boolean,projectile?:boolean}
 export type InventorySnapshot<S>={active:number,slots:(S|null)[],world:SavedLoose<S>[]}
 export function inventorySnapshot<S>(encode:(item:Item)=>S):InventorySnapshot<S>{
  return {active,slots:slots.map((it,i)=>it&&(!it.bulk||i===0)?encode(it):null),
- world:[...world.values()].map(o=>({id:o.id,item:encode(o.item),p:o.item.model.position.toArray(),r:[o.item.model.rotation.x,o.item.model.rotation.y,o.item.model.rotation.z],v:o.velocity.toArray(),drawer:o.drawer,fall:o.fall,recalled:o.recalled}))}
+ world:[...world.values()].map(o=>({id:o.id,item:encode(o.item),p:o.item.model.position.toArray(),r:[o.item.model.rotation.x,o.item.model.rotation.y,o.item.model.rotation.z],v:o.velocity.toArray(),drawer:o.drawer,fall:o.fall,recalled:o.recalled,projectile:o.projectile}))}
 }
 export function restoreInventory<S>(state:InventorySnapshot<S>,decode:(item:S)=>Item){
  clearItems()
@@ -126,7 +126,7 @@ export function restoreInventory<S>(state:InventorySnapshot<S>,decode:(item:S)=>
  const ids=new Map<string,string>()
  for(const saved of state.world){
  const it=decode(saved.item),o=loose(it,new T.Vector3(...saved.p),saved.drawer)
- it.model.rotation.set(...saved.r);o.velocity.set(...saved.v);o.fall=saved.fall;o.recalled=saved.recalled
+ it.model.rotation.set(...saved.r);o.velocity.set(...saved.v);o.fall=saved.fall;o.recalled=saved.recalled;o.projectile=saved.projectile
  ids.set(saved.id,o.id)
  }
  return ids
@@ -269,7 +269,7 @@ export function place(){
  }
  }
 }
-const drawers=()=>doors.flatMap((d,i)=>d.travel&&d.t>.1?[{d,i}]:[])
+const drawers=()=>doors.flatMap((d,i)=>d.travel&&stationAvailable(d.id)&&d.t>.1?[{d,i}]:[])
 const shelf=.383
 function compartment(i:number,p:T.Vector3,margin=0){
  const d=doors[i],depth=(panel(d).z-p.z)*d.front
@@ -306,7 +306,7 @@ export function storeInDrawer(ray:T.Raycaster){
 function capture(o:Loose,i:number){
  const d=doors[i],p=o.item.model.position
  p.x-=d.x;p.y-=d.y;p.z-=panel(d).z
- panels[i].add(o.item.model);o.drawer=i
+ panels[i].add(o.item.model);o.drawer=i;o.projectile=false
  const long=['tool','meat'].includes(o.item.kind)
  if(long)o.item.model.rotation.y=Math.PI/2
  const r=long?.069:Math.min(o.item.radius,d.w/2-.052)
@@ -342,7 +342,7 @@ function drawerFloor(o:Loose){
 const throwMeter=document.getElementById('throwMeter')!
 const throwFill=document.getElementById('throwFill')!
 const holdDelay=160,chargeTime=720,maxThrowSpeed=9.5
-let charging:{item:Item,start:number}|null=null
+let charging:{item:Item,start:number,source:'q'|'mouse'}|null=null
 const strength=(elapsed:number)=>{
  const phase=Math.max(0,elapsed-holdDelay)/chargeTime%2
  return phase<=1?phase:2-phase
@@ -364,30 +364,31 @@ function drop(cam:T.Camera,power=0,charged=false){
  const item=take()
  if(!item)return
  const dir=cam.getWorldDirection(new T.Vector3())
+ if(item.bulk&&!charged){dir.y=0;dir.normalize();const p=cam.position.clone().addScaledVector(dir,.90);p.y=Math.max(0,deliveryGround(p.x,p.z));loose(item,p).fall=true;return}
  const hit=charged?null:drawerAt(new T.Ray(cam.position,dir))
  if(hit){sendToDrawer(item,hit);return}
- const start=cam.position.clone().addScaledVector(dir,.18)
+ const start=cam.position.clone().addScaledVector(dir,item.bulk?.42:.18)
+ if(item.bulk)start.y-=.40
  if(start.x>4.33&&cam.position.x<4.33&&Math.abs(start.z)<.94)start.x=4.32
  const o=loose(item,start)
- o.velocity.copy(dir).multiplyScalar(T.MathUtils.lerp(1.45,maxThrowSpeed,power));o.fall=true
+ o.velocity.copy(dir).multiplyScalar(T.MathUtils.lerp(1.45,item.bulk?7:maxThrowSpeed,power));o.fall=true;o.projectile=charged
 }
-export function hotkey(key:string,cam:T.Camera){
- if(bulkHeld()){
- if(key==='KeyQ'){const item=take()!,dir=cam.getWorldDirection(new T.Vector3());dir.y=0;dir.normalize();const p=cam.position.clone().addScaledVector(dir,.90);p.y=Math.max(0,deliveryGround(p.x,p.z));const o=loose(item,p);o.fall=true}
- return
- }
- if(key==='KeyQ'){
+export function beginThrow(source:'q'|'mouse'){
  const item=equipped()
- if(item&&!charging)charging={item,start:performance.now()}
- return
- }
- if(key==='ReleaseQ'){
- if(!charging)return
+ if(item&&!charging)charging={item,start:performance.now(),source}
+}
+export function finishThrow(source:'q'|'mouse',cam:T.Camera,onClick?:()=>void){
+ if(!charging||charging.source!==source)return
  const {item,start}=charging,elapsed=performance.now()-start
  cancelThrow()
- if(equipped()===item)drop(cam,strength(elapsed),elapsed>=holdDelay)
- return
- }
+ if(equipped()!==item)return
+ if(elapsed<holdDelay&&onClick){onClick();return}
+ drop(cam,strength(elapsed),elapsed>=holdDelay)
+}
+export function hotkey(key:string,cam:T.Camera){
+ if(key==='KeyQ'){beginThrow('q');return}
+ if(key==='ReleaseQ'){finishThrow('q',cam);return}
+ if(bulkHeld())return
  cancelThrow()
  if(key.startsWith('Digit')){
  const i=Number(key.slice(-1))-1
@@ -410,7 +411,7 @@ function land(o:Loose,floor:number){
  m.rotation.x*=.6;m.rotation.z*=.6
  return
  }
- v.set(0,0,0);m.rotation.set(0,o.drawer>=0?m.rotation.y:0,0);o.fall=false
+ v.set(0,0,0);m.rotation.set(0,o.drawer>=0?m.rotation.y:0,0);o.fall=false;o.projectile=false
 }
 // The front, sides, back and bottom move together. Expand each wall by
 // the item's footprint before sweeping its origin through a physics step.
@@ -437,7 +438,7 @@ function collideDrawers(o:Loose,step:number){
  if(pos.y>1.02)return
  for(let i=0;i<doors.length;i++){
  const d=doors[i]
- if(!d.travel||Math.abs(pos.x-d.x)>d.w/2+rx+.04)continue
+ if(!d.travel||!stationAvailable(d.id)||Math.abs(pos.x-d.x)>d.w/2+rx+.04)continue
  const z=panel(d).z
  if(Math.abs(pos.z-z)>.64+rz)continue
  for(const box of wallsOf(i)){
@@ -460,7 +461,16 @@ function collideDrawers(o:Loose,step:number){
  }
  }
 }
-export function physics(dt:number){
+type ProjectileImpact=(item:Item,id:string,from:T.Vector3,to:T.Vector3,landing:boolean)=>boolean
+const projectileRay=new T.Raycaster()
+const projectileFrom=new T.Vector3(),projectileTo=new T.Vector3()
+function hitsDoor(from:T.Vector3,to:T.Vector3){
+ const direction=projectileRay.ray.direction.copy(to).sub(from)
+ projectileRay.far=direction.length();if(!projectileRay.far)return false
+ direction.normalize();projectileRay.ray.origin.copy(from)
+ return projectileRay.intersectObjects(targets.filter(target=>['back','store','hatch'].includes(target.userData.id)),false).length>0
+}
+export function physics(dt:number,impact?:ProjectileImpact){
  for(const o of world.values()){
  if(!o.fall&&o.drawer<0)collideDrawers(o,0)
  if(!o.fall)continue
@@ -475,28 +485,39 @@ export function physics(dt:number){
  if(p.y<=floor&&v.y<0)land(o,floor)
  continue
  }
+ if(o.projectile)projectileFrom.copy(p)
  const ahead=point.copy(p).addScaledVector(v,step)
  for(const mesh of grid.get(Math.floor(ahead.x)+','+Math.floor(ahead.z))??[]){
  if(mesh.geometry.type!=='BoxGeometry')continue
  bounds.setFromObject(mesh)
  if(ahead.y>bounds.min.y&&ahead.y<bounds.max.y&&bounds.containsPoint(ahead)&&!bounds.containsPoint(p)){
  if(p.y>=bounds.max.y-.001)continue
+ if(o.projectile&&o.item.kind==='knife')o.projectile=false
  v.x*=-.23;v.z*=-.23;break
  }
+ }
+ if(o.projectile&&(o.item.bulk||o.item.kind==='knife')){
+ projectileTo.copy(p).addScaledVector(v,step)
+ if(hitsDoor(projectileFrom,projectileTo)){v.x*=-.23;v.z*=-.23;if(o.item.kind==='knife')o.projectile=false}
  }
  collideDrawers(o,step)
  p.x+=v.x*step;p.z+=v.z*step
  const floor=Math.max(support(p)?.point.y??0,deliveryGround(p.x,p.z))
  const prev=p.y
  v.y-=9.81*step;p.y+=v.y*step
- m.rotation.z+=step*v.x*3;m.rotation.x-=step*v.z*3
+ if(o.item.bulk){m.rotation.z+=step*v.x*.5;m.rotation.x-=step*v.z*.5}else{m.rotation.z+=step*v.x*3;m.rotation.x-=step*v.z*3}
+ if(o.projectile&&o.item.kind==='knife'&&impact?.(o.item,o.id,projectileFrom,p,false)){o.projectile=false;v.set(0,.12,0)}
  for(const {d,i} of drawers()){
  const top=d.y+d.h/2
  if(prev>=top&&p.y<=top&&compartment(i,p)&&d.t>.55&&(p.z-d.z)*d.front>.025){
  capture(o,i);break
  }
  }
- if(o.drawer<0&&p.y<=floor&&v.y<0)land(o,floor)
+ if(o.drawer<0&&p.y<=floor&&v.y<0){
+ if(o.projectile&&o.item.bulk&&impact?.(o.item,o.id,projectileFrom,p,true))break
+ if(o.item.kind==='knife')o.projectile=false
+ land(o,floor)
+ }
  }
  }
 }

@@ -1,3 +1,4 @@
+import {tutorialSnapshot,restoreTutorial} from './tutorial-state'
 import {player,doors} from './world'
 import {progressionSnapshot,restoreProgression} from './progression'
 import {introSnapshot,restoreIntro} from './intro'
@@ -13,13 +14,14 @@ import {resetGuest} from './customer'
 function snapshot(){
  return {version:1,player:{...player,vx:0,vz:0},doors:doors.map(({id,open,t,swingSide})=>({id,open,t,swingSide})),
  progression:progressionSnapshot(),intro:introSnapshot(),orders:orderSnapshot(),
- kitchen:kitchenSnapshot(),delivery:deliverySnapshot(),light:lightSnapshot()}
+ kitchen:kitchenSnapshot(),delivery:deliverySnapshot(),light:lightSnapshot(),tutorial:tutorialSnapshot()}
 }
 type GameSave=ReturnType<typeof snapshot>
 const prefix='kebap.save.1.'
 const validCode=(code:string)=>/^\d{6}$/.test(code)
 function apply(state:GameSave){
  resetKitchen()
+ restoreTutorial(state.tutorial)
  restoreProgression(state.progression);updateFurniture();indexSurfaces()
  restoreIntro(state.intro);restoreOrders(state.orders);resetGuest()
  Object.assign(player,state.player,{vx:0,vz:0})

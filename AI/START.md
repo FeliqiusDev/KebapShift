@@ -32,7 +32,7 @@ Hinweis zur bisherigen Entwicklungsumgebung: Eine Staging-Kopie namens `shift` i
 | E/Linksklick am Spülbecken | Dreckigen Teller automatisch in vier Sekunden spülen (auch Rechtsklick möglich), Bewegung bricht ab |
 | 1, 2, 3 / Mausrad | Hotbar wechseln, erneute Nummer wählt den Slot ab |
 | Q kurz | Gegenstand fallen lassen (große Möbelpakete auf dem Boden absetzen) |
-| Q halten und loslassen | Wurf mit pendelnder Stärke |
+| Q oder Linksklick halten und loslassen | Wurf mit pendelnder Stärke, auch große Möbelkartons; kurzer Linksklick interagiert wie gewohnt |
 | F halten, Maus bewegen, loslassen | Emote auswählen |
 | Escape | Pause, Maus freigeben |
 | E/Linksklick am Monitor oder PC | Kebab OS öffnen, Kamera fährt zum Bildschirm |

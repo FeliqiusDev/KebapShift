@@ -1,0 +1,205 @@
+import * as T from 'three'
+import {scene} from './art'
+import {controls,targets,furniturePreview} from './environment'
+import {entered,furniture,ordered,shopReady} from './progression'
+import {introSnapshot} from './intro'
+import {equipped,looseItems} from './inventory'
+import {FurniturePackage,supplyBox,starterProducts,deliveryVisible} from './supply'
+import {currentOrder,customerIndex,matches} from './orders'
+import {player,deliveryX,deliveryZ,doors} from './world'
+import {tutorialKitchen} from './cooking'
+import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked,tutorialRoast} from './tutorial-state'
+
+const panel=document.getElementById('tutorial')!
+const title=document.getElementById('tutorialTitle')!
+const outlines:T.Box3Helper[]=[]
+const yellow=new T.LineBasicMaterial({color:0xffdf3e,transparent:true,opacity:.8,depthTest:true})
+const fillMaterial=new T.MeshBasicMaterial({color:0xffd52a,transparent:true,opacity:.07,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+const fillGeometry=new T.BoxGeometry()
+let used=0,last=0,previous=''
+function highlight(bounds:T.Box3){
+ if(bounds.isEmpty())return
+ let helper=outlines[used]
+ if(!helper){
+ helper=new T.Box3Helper(new T.Box3(),0xffdf3e);helper.material=yellow
+ const fill=new T.Mesh(fillGeometry,fillMaterial);fill.scale.setScalar(2);helper.add(fill)
+ scene.add(helper);outlines.push(helper)
+ }
+ helper.box.copy(bounds).expandByScalar(.012);helper.visible=true;used++
+}
+function model(object:T.Object3D){if(object.visible){object.updateWorldMatrix(true,true);highlight(new T.Box3().setFromObject(object))}}
+function mark(...ids:string[]){
+ for(const target of [...controls,...targets])if(ids.includes(target.userData.id))model(target)
+}
+function spot(x:number,y:number,z:number,w:number,h:number,d:number){
+ highlight(new T.Box3(new T.Vector3(x-w/2,y-h/2,z-d/2),new T.Vector3(x+w/2,y+h/2,z+d/2)))
+}
+function hud(name:string){
+ const stage=tutorialStage(),value=stage+'|'+name
+ if(previous!==value){previous=value;title.textContent=name;panel.dataset.stage=stage}
+}
+const supplies=()=>starterProducts.filter(p=>!tutorialStocked(p.id))
+function truckMarker(){spot(deliveryX,.75,deliveryZ,4,.12,2.1)}
+function advance(){advanceTutorial()}
+export function tutorialFrame(now:number,visible:boolean){
+ panel.hidden=!visible||!tutorialActive()
+ if(panel.hidden){outlines.slice(0,used).forEach(o=>o.visible=false);last=0;used=0;return}
+ const pulse=.5+.5*Math.sin(now*.006)
+ yellow.opacity=.45+.55*pulse;fillMaterial.opacity=.035+.10*pulse
+ if(last&&now-last<100){outlines.slice(0,used).forEach(o=>o.visible=true);return}
+ const dt=last?Math.min(.5,(now-last)/1000):0;last=now;used=0
+ const k=tutorialKitchen(),held=equipped(),kind=held?.kind,stage=tutorialStage()
+ const contents=k.dish?.recipe?.contents??[]
+ const wanted=currentOrder()?.contents??[]
+ const plateReady=k.board.some(it=>it.kind==='plate'||it.recipe?.base==='plate')
+ const preparedTypes=k.prepared.map((n,i)=>n>0||contents.includes(i))
+ const rawSlot=(type:number)=>k.freshTypes.indexOf(type)
+ const panSlot=(type:number)=>k.panTypes.indexOf(type)
+ const destination=(type:number)=>'food'+(panSlot(type)>=0?panSlot(type):k.panTypes.indexOf(-1))
+ const has=(name:string)=>k.items.some(it=>it.kind===name)
+ const itemMarks=(name:string,variant?:number)=>{for(const it of k.items)if(it.kind===name&&(variant===undefined||it.variant===variant)&&it!==held)model(it.model)}
+ const boardSlot=(type:number)=>k.chopping.findIndex(it=>it?.variant===type)
+ if(customerIndex()>0&&stage!=='wash')tutorialServed()
+ switch(tutorialStage()){
+ case 'enter':{
+ const intro=introSnapshot()
+ hud('Finde einen Weg in den Dönerladen')
+ if(!intro.collected)spot(-10.56,.16,-10.92,.46,.32,.35)
+ else if(!entered()&&!has('shopKey'))spot(-10.68,.06,-10.855,.2,.13,.13)
+ else if(!entered()&&kind!=='shopKey')itemMarks('shopKey')
+ if(intro.collected&&(has('shopKey')||entered()))mark('back')
+ if(entered()&&Math.abs(player.x)<4.4&&Math.abs(player.z)<3.4&&intro.collected)advance()
+ break}
+ case 'furniture':
+ hud('Kaufe alle Möbel');mark('computer')
+ if(furniture.every(f=>ordered(f.id)))advance()
+ break
+ case 'install':{
+ hud('Baue die bestellten Möbel auf')
+ if(held instanceof FurniturePackage)highlight(furniturePreview(held.furnitureId).bounds)
+ else{
+ for(const box of looseItems())if(box instanceof FurniturePackage)model(box.model)
+ if(deliveryVisible())truckMarker()
+ }
+ if(shopReady())advance()
+ break}
+ case 'supplies':
+ hud('Kaufe die benötigten Lebensmittel');mark('computer')
+ if(tutorialPurchased())advance()
+ break
+ case 'stock':{
+ hud('Räume die Lieferung ein')
+ for(const p of starterProducts)if(k.stocked[p.id]&&!k.items.some(it=>supplyBox(it)&&it.productId===p.id&&it.quantity))tutorialMarkStocked(p.id)
+ const pending=supplies()
+ if(supplyBox(held)){
+ if(!held.quantity){mark('trash','trash1');break}
+ const id=held.productId
+ if(id==='bread')mark(...k.stock.flatMap((n,i)=>n<4?['bread'+i]:[]))
+ else if(id==='spit')mark('spit')
+ else if(id==='plates')mark('plate')
+ else if(id==='paper')mark('paper')
+ else if(id==='ayran')mark((doors.find(d=>d.id==='drinks')?.t??0)>.85?'ayran':'drinks')
+ else if(id.startsWith('sauce'))mark('sauceRefill'+id.slice(5))
+ else if(id.startsWith('fresh')){const type=Number(id.slice(5)),slot=rawSlot(type);mark('fresh'+(slot>=0?slot:k.freshTypes.indexOf(-1)))}
+ break
+ }
+ if(!pending.length){advance();break}
+ for(const box of looseItems())if(supplyBox(box)&&box.quantity&&pending.some(p=>p.id===box.productId))model(box.model)
+ if(deliveryVisible())truckMarker()
+ break}
+ case 'roast':
+ hud('Brate das Dönerfleisch');mark('spit')
+ if(k.meatRemaining&&tutorialRoast(dt)>=5)advance()
+ break
+ case 'bread':{
+ hud('Röste ein Dönerbrot')
+ if(k.dish||has('toast')){advance();break}
+ const grill=k.grills.findIndex(g=>g.occupied)
+ if(grill>=0)mark('grill'+grill)
+ else if(kind==='raw')mark(...k.grills.flatMap((g,i)=>!g.occupied?['grill'+i]:[]))
+ else {mark(...k.stock.flatMap((n,i)=>n?['bread'+i]:[]));itemMarks('raw');if(kind==='burnt')mark('trash','trash1')}
+ break}
+ case 'plate':
+ hud('Hole einen Teller');mark('plate')
+ if(has('plate')||plateReady||k.dish)advance()
+ break
+ case 'placePlate':
+ hud('Lege den Teller auf die Belegstation');mark('board')
+ if(plateReady||k.dish)advance()
+ break
+ case 'placeBread':
+ hud('Lege das Brot auf den Teller')
+ if(k.dish)advance()
+ else if(kind==='toast')mark('board')
+ else if(has('toast'))itemMarks('toast')
+ else if(kind==='raw')mark('grill0','grill1')
+ else mark('bread0','bread1','grill0','grill1')
+ break
+ case 'meat':
+ hud('Hole dir Fleisch')
+ if(kind==='tool')mark('spit')
+ else{for(const tool of k.tools)if(tool?.kind==='tool')model(tool.model);itemMarks('tool')}
+ if(has('meat')||k.tools.some(it=>it?.kind==='meat')||contents.includes(5))advance()
+ break
+ case 'cut':{
+ hud('Schneide Tomate und Salat')
+ const type=wanted.filter(i=>i<5).find(i=>!preparedTypes[i])
+ if(type===undefined){advance();break}
+ const boardIndex=boardSlot(type),onBoard=k.chopping[boardIndex]
+ if(kind==='sliced'&&held!.variant===type)mark(destination(type))
+ else if(onBoard?.kind==='sliced')model(onBoard.model)
+ else if(k.items.some(it=>it.kind==='sliced'&&it.variant===type))itemMarks('sliced',type)
+ else if(onBoard?.kind==='fresh'){
+ if(kind==='knife')mark('chop'+boardIndex)
+ else if(k.knifeHome)model(k.knifeHome.model)
+ else itemMarks('knife')
+ }else if(kind==='fresh'&&held!.variant===type){
+ const free=k.chopping.findIndex(it=>!it)
+ if(free>=0)mark('chop'+free)
+ else for(const it of k.chopping)if(it?.kind==='sliced')model(it.model)
+ }else if(k.items.some(it=>it.kind==='fresh'&&it.variant===type))itemMarks('fresh',type)
+ else mark('fresh'+rawSlot(type))
+ break}
+ case 'sauce':{
+ hud('Fülle die Knoblauchsoße auf')
+ if(k.sauces[0]>0||contents.includes(6)){advance();break}
+ if(kind==='sauce'&&held!.variant===6)mark('sauceRefill0')
+ else if(k.utensils[6].visible)model(k.utensils[6])
+ else itemMarks('sauce',6)
+ break}
+ case 'top':{
+ hud('Belege den Döner nach Kundenwunsch')
+ if(k.dish&&matches(contents,false)){advance();break}
+ const missing=wanted.filter(i=>!contents.includes(i))
+ if(kind==='tool'&&missing.includes(5))mark('spit')
+ else if(kind==='meat'&&missing.includes(5)||kind==='tongs'&&held?.tongLoaded&&missing.includes(held.variant)||kind==='sauce'&&missing.includes(held!.variant))mark('board')
+ else for(const i of missing){
+ if(i===5){if(k.tools.some(it=>it?.kind==='meat'))k.tools.filter(it=>it?.kind==='meat').forEach(it=>model(it!.model));else{itemMarks('meat');itemMarks('tool');mark('tool','tool2','toolBoard','spit')}}
+ else if(i<5){const slot=panSlot(i);if(slot>=0&&k.utensils[slot].visible)model(k.utensils[slot]);else{itemMarks('tongs',i);if(slot>=0)mark('food'+slot)}}
+ else if(k.utensils[i].visible)model(k.utensils[i]);else itemMarks('sauce',i)
+ }
+ break}
+ case 'wrap':
+ hud('Wickle den Döner ein');mark(kind==='paper'?'board':'paper')
+ if(k.dish?.recipe?.wrapped)advance()
+ break
+ case 'serve':
+ hud('Bringe den Döner zur Ausgabe')
+ if(!doors.find(d=>d.id==='hatch')?.open)mark('hatch');else if(kind==='meal')mark('pass');else{mark('board');itemMarks('meal')}
+ if(k.pass)advance()
+ break
+ case 'bell':
+ hud('Drücke die Klingel');mark(k.pass?'bell':'pass')
+ if(!k.pass)mark('board')
+ break
+ case 'wash':
+ hud('Spüle den dreckigen Teller')
+ if(kind==='dirtyPlate')mark('tap')
+ else if(k.dirtyPass)model(k.dirtyPass.model)
+ else if(k.dirtyPlates)mark('dirtyStack')
+ else itemMarks('dirtyPlate')
+ break
+ }
+ outlines.slice(used).forEach(o=>o.visible=false)
+}
+
