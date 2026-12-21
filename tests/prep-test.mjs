@@ -6,7 +6,7 @@ const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swi
 try{
  const page=await browser.newPage({viewport:{width:960,height:620}})
  await page.setContent(readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,''))
- const app=await build({stdin:{contents:"import './main';import {player} from './world';import {meatRings,sauceLevels,vegetables} from './environment';import {cook,tick} from './cooking';import {equipped} from './inventory';window.test={player,meatRings,sauceLevels,vegetables,cook,tick,equipped}",resolveDir:process.cwd()},bundle:true,write:false})
+ const app=await build({stdin:{contents:"import './main';import {player} from './world';import {meatRings,sauceLevels,vegetables} from './environment';import {cook,tick} from './cooking';import {equipped} from './inventory';window.test={player,meatRings,sauceLevels,vegetables,cook,tick,equipped}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.click('#start');await page.waitForFunction(()=>!!document.pointerLockElement)
  assert.equal(await page.locator('#recipe,#resumeGame').count(),0)

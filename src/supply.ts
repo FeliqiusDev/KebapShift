@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {scene,group,box as b,cyl as cy,sign} from './art'
+import {scene,group,box as b,cyl as cy,sign,canvas} from './art'
 import {Item,loose,looseItems,space,give,looseItem} from './inventory'
 import {balance,spend} from './orders'
 import {shopReady,entered,furniture,buyFurniture,type FurnitureId} from './progression'
 import {truckHorn} from './audio'
-import {setDeliveryPresent,player,doors,deliveryX,deliveryZ,deliveryLocal} from './world'
+import {setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
 
 export const products=[
  {id:'bread',name:'Fladenbrot',units:8,price:480,color:'#dba05d'},
@@ -19,10 +19,38 @@ export const products=[
  {id:'ayran',name:'Ayran',units:12,price:720,color:'#b9e2e8'},
  {id:'spit',name:'Dönerspieß',units:1,price:3900,color:'#ac6636'},
  {id:'paper',name:'Dönerpapier',units:12,price:120,color:'#f2e7cb'},
- {id:'plates',name:'Teller',units:6,price:600,color:'#e6e1d3'}
+ {id:'plates',name:'Teller',units:6,price:600,color:'#e6e1d3'},
+ {id:'emptyBox',name:'Leerer Karton',units:0,price:100,color:'#b38b55'}
 ] as const
 export type ProductId=typeof products[number]['id']
 export const product=(id:ProductId)=>products.find(p=>p.id===id)!
+const packageIcons=new Map<string,T.Texture>()
+function packageIcon(id:ProductId|FurnitureId){
+ let map=packageIcons.get(id)
+ if(map)return new T.Mesh(new T.PlaneGeometry(.14,.14),new T.MeshBasicMaterial({map}))
+ map=canvas(48,48,c=>{
+ const rect=(x:number,y:number,w:number,h:number,color:string)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+ const oval=(x:number,y:number,rx:number,ry:number,color:string)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill()}
+ rect(0,0,48,48,'#ede2c5');rect(2,2,44,44,'#423c32');rect(4,4,40,40,'#e4d7b4')
+ const p=products.find(p=>p.id===id)
+ if(id==='emptyBox'){rect(12,17,24,18,'#b18d55');rect(10,12,28,6,'#916843');rect(22,12,4,22,'#d7bc83')}
+ else if(id==='fresh0'){oval(24,27,15,12,'#c33f2a');rect(21,12,6,9,'#467339');rect(16,18,16,4,'#467339')}
+ else if(id==='fresh1'||id==='fresh3'){for(let i=0;i<6;i++)oval(24+Math.cos(i)*8,24+Math.sin(i)*8,9,10,i%2?p!.color:id==='fresh1'?'#477842':'#623351');oval(24,24,7,8,p!.color)}
+ else if(id==='fresh2'){oval(24,26,13,14,'#916779');oval(24,26,10,11,'#ebd7ca');oval(24,26,5,7,'#cda5b3')}
+ else if(id==='fresh4'){c.save();c.translate(24,24);c.rotate(-.64);oval(0,0,9,18,'#4b8449');oval(0,9,8,6,'#b6d79a');c.restore()}
+ else if(id.startsWith('sauce')||id==='ayran'){rect(15,14,18,23,p!.color);rect(19,8,10,6,'#6a7067');rect(15,22,18,5,'#fff5df')}
+ else if(id==='bread'){oval(24,25,17,12,'#bc7a3a');oval(24,21,15,9,'#dba05d');for(let i=0;i<5;i++)rect(13+i*5,18+(i%2)*5,3,2,'#f3d9a2')}
+ else if(id==='plates'){oval(24,26,17,12,'#a5a79a');oval(24,23,17,12,'#f5f0d9');oval(24,23,12,8,'#ded9c8')}
+ else if(id==='paper'){rect(12,10,24,30,'#ae966d');rect(9,8,24,30,'#fff0cf');for(let i=0;i<4;i++)rect(13,15+i*5,15,2,'#c37f66')}
+ else if(id==='spit'){rect(22,7,4,35,'#757773');for(let i=0;i<6;i++)rect(12+i,10+i*4,24-i*2,4,i%2?'#a96735':'#c48c4e')}
+ else if(id==='sink'){rect(10,18,28,18,'#939d99');rect(14,21,20,11,'#3b4544');rect(23,9,4,14,'#697c79');rect(23,9,10,4,'#697c79')}
+ else if(id==='drinks'||id==='cold'){rect(13,7,22,33,'#697d7a');rect(16,10,16,12,'#b5c8be');rect(16,25,16,12,'#a4b8af');rect(28,16,3,5,'#43524f')}
+ else if(id==='grill'){rect(9,16,30,20,'#67736c');rect(11,10,26,9,'#aeb6a7');for(let i=0;i<5;i++)rect(13+i*5,22,3,10,'#343c37')}
+ else {rect(8,15,32,8,'#a4a9a0');rect(11,23,26,15,'#92663f');for(let i=0;i<3;i++)rect(13+i*8,26,5,2,'#e3d8bd');if(id==='veg')rect(15,11,18,5,'#689352')}
+ })
+ packageIcons.set(id,map)
+ return new T.Mesh(new T.PlaneGeometry(.14,.14),new T.MeshBasicMaterial({map}))
+}
 export const deliveryLimit=12
 const truck=new T.Group(),ramp=new T.Group()
 let initialized=false,secondHorn=0,departing=0
@@ -33,6 +61,7 @@ export class FurniturePackage extends Item{
  b(0,.35,0,.79,.70,.70,'#ad8550','wood');b(0,.704,0,.11,.015,.71,'#e1c99a')
  for(const x of [-.25,.25])b(x,.35,.358,.055,.70,.02,'#dfc99e')
  sign(0,.40,.366,.63,.24,[this.label.toUpperCase(),'MÖBEL'],0,'#e8dbc1','#342d25');group(null)
+ const icon=packageIcon(furnitureId);icon.position.set(.19,.708,0);icon.rotation.x=-Math.PI/2;icon.scale.setScalar(1.65);this.model.add(icon)
  }
 }
 export function orderFurniture(id:FurnitureId){
@@ -45,13 +74,6 @@ const pending=()=>manifest.length>0||furnitureQueue.length>0
 export const deliveryBusy=()=>pending()||truck.visible
 function deliveryBlock(){
  if(!entered()||Math.abs(player.x)>=4.4||Math.abs(player.z)>=3.4)return 'Für die Lieferung in den Laden gehen'
- const back=doors.find(d=>d.id==='back')!
- if(back.open||back.t>.001)return 'Für die Lieferung die Personaltür schließen'
- const dx=deliveryX-player.x,dz=deliveryZ-player.z
- const distance=Math.hypot(dx,dz)
- if(distance<6)return 'Abstand zum Lieferwagen halten'
- const facing=(-Math.sin(player.yaw)*dx-Math.cos(player.yaw)*dz)/distance
- if(facing>.15)return 'Für die Lieferung vom Hof wegschauen'
  return ''
 }
 export function deliveryHint(){return pending()?deliveryBlock():''}
@@ -64,6 +86,9 @@ export class SupplyBox extends Item{
  opened=false
  readonly lid=new T.Group()
  readonly contents=new T.Group()
+ readonly labelPanel=new T.Group()
+ private topIcon:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>|undefined
+ private displayedProduct:ProductId|undefined
  constructor(public productId:ProductId,public quantity:number=product(productId).units){
  super('supplyBox','')
  this.radius=.22
@@ -74,20 +99,30 @@ export class SupplyBox extends Item{
  b(side*.202,.14,0,.026,.26,.36,'#a67e48','wood')
  b(0,.14,side*.17,.38,.26,.022,'#b38b55','wood')
  }
- b(0,.142,.184,.32,.11,.005,'#e4d7b4')
- sign(0,.14,.188,.31,.095,[product(productId).name.toUpperCase()],0,'#e4d7b4','#392d22')
- b(0,.035,.184,.30,.015,.006,product(productId).color)
  group(this.lid)
  b(0,0,.18,.43,.024,.36,'#bd935b','wood')
  b(0,.015,.18,.055,.006,.36,'#dfc99e')
- group(null);g.add(this.lid,this.contents);this.lid.position.set(0,.275,-.18)
+ group(null);g.add(this.lid,this.contents,this.labelPanel);this.lid.position.set(0,.275,-.18)
  this.refresh()
  }
  refresh(){
+ if(!this.quantity)this.productId='emptyBox'
  this.label=this.quantity?product(this.productId).name+' · '+this.quantity+' Stück':'Leerer Karton'
  this.png=''
  this.lid.rotation.x=this.opened?-1.42:0
- if(!this.contents.children.length&&this.quantity>0){
+ if(this.displayedProduct!==this.productId){
+ this.displayedProduct=this.productId
+ if(this.topIcon){this.topIcon.removeFromParent();this.topIcon.material.dispose();this.topIcon.geometry.dispose()}
+ this.topIcon=packageIcon(this.productId);this.topIcon.position.set(.11,.020,.18);this.topIcon.rotation.x=-Math.PI/2;this.lid.add(this.topIcon)
+ this.labelPanel.traverse(mesh=>{if(mesh instanceof T.Mesh){if(mesh.material instanceof T.MeshBasicMaterial)mesh.material.map?.dispose();mesh.material.dispose()}})
+ this.contents.traverse(mesh=>{if(mesh instanceof T.Mesh)mesh.material.dispose()})
+ this.labelPanel.clear();this.contents.clear()
+ if(this.quantity>0){
+ group(this.labelPanel)
+ b(0,.142,.184,.32,.11,.005,'#e4d7b4')
+ sign(0,.14,.188,.31,.095,[product(this.productId).name.toUpperCase()],0,'#e4d7b4','#392d22')
+ b(0,.035,.184,.30,.015,.006,product(this.productId).color)
+ group(null);this.model.add(this.labelPanel)
  for(let i=0;i<Math.min(6,product(this.productId).units);i++){
  const x=(i%3-1)*.119,z=(Math.floor(i/3)-.5)*.135
  const unit=new T.Group();group(unit)
@@ -100,6 +135,7 @@ export class SupplyBox extends Item{
  this.contents.add(unit)
  }
  group(null);this.model.add(this.contents)
+ }
  }
  this.contents.children.forEach((mesh,i)=>mesh.visible=i<Math.ceil(this.quantity/product(this.productId).units*this.contents.children.length))
  }
@@ -165,6 +201,12 @@ export function setupDelivery(){
 export function resetDelivery(){
  manifest=[];furnitureQueue=[];cargo.clear();secondHorn=departing=0
  truck.visible=false;setDeliveryPresent(false)
+}
+export function deliverySnapshot(){return {manifest:[...manifest],furnitureQueue:[...furnitureQueue],visible:truck.visible,departing}}
+export function restoreDelivery(state:ReturnType<typeof deliverySnapshot>){
+ resetDelivery();manifest=[...state.manifest];furnitureQueue=[...state.furnitureQueue]
+ truck.visible=state.visible;setDeliveryPresent(state.visible);departing=state.departing
+ if(truck.visible)for(const it of looseItems())if(aboard(it.model.position.x,it.model.position.z)&&(it.kind==='furniturePackage'||it.kind==='supplyBox'))cargo.add(it)
 }
 const aboard=(x:number,z:number)=>{
  const p=deliveryLocal(x,z)

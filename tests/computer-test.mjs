@@ -12,7 +12,7 @@ try{
  import * as T from 'three';import {player} from './world';import {cook} from './cooking';import {equipped} from './inventory';
  import {pcScreen} from './environment';import {openComputer,closeComputer,computerActive,computerOpening,setComputerAccess} from './computer';
  import {LocalComputerAccess} from './computer-access';
- window.test={T,player,cook,equipped,pcScreen,openComputer,closeComputer,computerActive,computerOpening,setComputerAccess,LocalComputerAccess};`,resolveDir:process.cwd()},bundle:true,write:false})
+ window.test={T,player,cook,equipped,pcScreen,openComputer,closeComputer,computerActive,computerOpening,setComputerAccess,LocalComputerAccess};`,resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.evaluate(async()=>{
   const {LocalComputerAccess}=window.test

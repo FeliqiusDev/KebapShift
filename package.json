@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node standalone.mjs"
+    "build": "npm run build:pages && node scripts/standalone.mjs",
+    "build:pages": "tsc --noEmit && vite build",
+    "test:startup": "node tests/startup-test.mjs"
   },
   "dependencies": {
     "three": "^0.180.0"

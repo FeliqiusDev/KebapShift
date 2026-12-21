@@ -8,7 +8,7 @@ try{
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.setContent(readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,''))
- const app=await build({stdin:{contents:"import './main';import {player} from './world';import {stream} from './environment';window.test={player,stream}",resolveDir:process.cwd()},bundle:true,write:false})
+ const app=await build({stdin:{contents:"import './main';import {player} from './world';import {stream} from './environment';window.test={player,stream}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.click('#start')
  await page.waitForFunction(()=>!!document.pointerLockElement)

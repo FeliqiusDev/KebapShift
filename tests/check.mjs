@@ -84,13 +84,13 @@ for(const d of doors.slice(3)){
  test(d.t===0,d.id+' close')
 }
 window.checked=seen.size
-`,resolveDir:process.cwd()},bundle:true,write:false})
+`,resolveDir:process.cwd()+'/src'},bundle:true,write:false})
 await page.addScriptTag({content:result.outputFiles[0].text})
 if(!await page.evaluate(()=>window.checked))throw Error('routes');console.log('reachable',await page.evaluate(()=>window.checked))
 await page.goto('about:blank')
 const html=(await import('node:fs')).readFileSync('index.html','utf8')
 await page.setContent(html.replace(/<script.*<\/script>/,''))
-const app=await build({stdin:{contents:"import './main';import {spit} from './environment';import {player,doors} from './world';window.test={player,doors,spit}",resolveDir:process.cwd()},bundle:true,write:false})
+const app=await build({stdin:{contents:"import './main';import {spit} from './environment';import {player,doors} from './world';window.test={player,doors,spit}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
 await page.addScriptTag({content:app.outputFiles[0].text})
 await page.click('#start')
 await page.keyboard.press('Space')

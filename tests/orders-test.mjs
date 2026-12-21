@@ -8,7 +8,7 @@ try{
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.setContent(readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,''))
- const app=await build({stdin:{contents:"import './main';import {player,doors} from './world';import {tick,cook,occupied} from './cooking';import {scene} from './art';import {currentOrder,customerIndex,matches} from './orders';import {ayranStock} from './environment';import {equipped} from './inventory';window.test={player,doors,tick,cook,occupied,scene,currentOrder,customerIndex,matches,ayranStock,equipped}",resolveDir:process.cwd()},bundle:true,write:false})
+ const app=await build({stdin:{contents:"import './main';import {player,doors} from './world';import {tick,cook,occupied} from './cooking';import {scene} from './art';import {currentOrder,customerIndex,matches} from './orders';import {ayranStock} from './environment';import {equipped} from './inventory';window.test={player,doors,tick,cook,occupied,scene,currentOrder,customerIndex,matches,ayranStock,equipped}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.click('#start')
  await page.waitForFunction(()=>!!document.pointerLockElement)

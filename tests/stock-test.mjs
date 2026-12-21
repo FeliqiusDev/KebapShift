@@ -12,7 +12,7 @@ try{
  import {cook,tick,resetMeal,stockEntries,startWash} from './cooking';import {equipped,take,loose,pickup,trace,looseItems} from './inventory';
  import {player,doors,panel} from './world';import {bulkSauceLevels,paperStack,panels,meatRings} from './environment';
  import {customerIndex} from './orders';
- window.test={T,scene,cook,tick,resetMeal,stockEntries,startWash,equipped,take,loose,pickup,trace,looseItems,player,doors,panel,panels,bulkSauceLevels,paperStack,meatRings,customerIndex};`,resolveDir:process.cwd()},bundle:true,write:false})
+ window.test={T,scene,cook,tick,resetMeal,stockEntries,startWash,equipped,take,loose,pickup,trace,looseItems,player,doors,panel,panels,bulkSauceLevels,paperStack,meatRings,customerIndex};`,resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.evaluate(()=>{
   const t=window.test,{T,cook,tick,resetMeal,stockEntries,equipped,take,loose}=t

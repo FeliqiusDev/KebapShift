@@ -23,6 +23,13 @@ export function buyFurniture(id:FurnitureId,spend:(amount:number)=>boolean){
  bought.add(id);return true
 }
 export function resetProgression(){bought.clear();installed.clear();key=unlocked=false}
+export function progressionSnapshot(){return {bought:[...bought],installed:[...installed],key,unlocked}}
+export function restoreProgression(state:ReturnType<typeof progressionSnapshot>){
+ resetProgression()
+ for(const id of state.bought)bought.add(id)
+ for(const id of state.installed)installed.add(id)
+ key=state.key;unlocked=state.unlocked
+}
 export function stationFor(id:string):FurnitureId|undefined{
  if(/^(sink|tap$|plate$|dirtyStack$)/.test(id))return 'sink'
  if(/^(prep|food|board$|paper$|toolBoard)/.test(id))return 'prep'

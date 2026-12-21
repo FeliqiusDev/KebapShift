@@ -9,8 +9,8 @@ Dieses Projekt ist Felix' eigenständiger Browser-Dönersimulator. Lies vor Änd
 
 Danach lies gezielt die betroffenen Quellcodefunktionen. Der aktuelle Code und die neueste Anweisung von Felix haben Vorrang.
 
-- Änderungen in den TypeScript-Quelldateien und gegebenenfalls in `index.html` vornehmen. `Spielen.html` ist die generierte, direkt im Browser startbare Spielversion.
-- Nach Codeänderungen `npm run build` ausführen und die betroffenen Spielabläufe prüfen. Die neue `Spielen.html` gehört zur Auslieferung.
+- Änderungen in den TypeScript-Quelldateien unter `src/` und gegebenenfalls in `index.html` vornehmen. `Spielen.html` ist die generierte, direkt im Browser startbare Spielversion.
+- Nach Codeänderungen `npm run build` ausführen und die betroffenen Spielabläufe prüfen. Die neue `Spielen.html` gehört zur Auslieferung. Für Cloudflare Pages `npm run build:pages`, Ausgabe `dist/`. Tests liegen in `tests/`.
 - Retro-Low-Poly-Stil, Performance und vorhandene Spielmechaniken bewahren. Keine unnötigen Umbauten.
 - Keine destruktiven Aktionen, keine kostenpflichtigen Dienste und keine Git-Historienumschreibung ohne ausdrückliche Zustimmung.
 - Keine Geheimnisse im Frontend. Bei späteren Serverfunktionen Zugriffe, Eingaben, Preise und Berechtigungen serverseitig kontrollieren.

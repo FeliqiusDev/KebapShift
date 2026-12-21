@@ -69,6 +69,12 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 | Gemeinsame Möbellieferung und sichere Spawn-Bedingungen | TypeScript + Build und aktualisierter startup-test.mjs bestanden: sechs gemeinsam gelieferte Möbelkartons ohne Überlappung, kein Spawn während PC-Besuch, draußen, mit offener/schließender Tür oder Blick zum Hof; anschließend Aufbau, Lebensmittelkauf, Teller und Zubereitung geprüft. Wand-Soßentanks gehören zur Gemüsestation. |
 
+| 21.12.2026 – Schlüssel, LKW und wiederverwendbare Kartons | TypeScript + Build und startup-test.mjs bestanden. Schlüssel an der tatsächlichen Schlossposition auf der Außenseite visuell geprüft. Lieferung bei offener Tür/Blick zum Hof, Außenbereich-Sperre, fünf statt sechs Salatstücke in leerem Karton, erneutes Einräumen, passendes Rohgemüse-Icon, fünf Einzelentnahmen und leeres Label geprüft. |
+
+| 21.12.2026 – Koffer, Schlüssel und Ausgabedisplay | TypeScript + Build und startup-test.mjs bestanden: Linksklick-Koffer, einmalige Auszahlung, Schlüssel samt PNG im Slot, sichtbare Türsperre, Rechtsklick mit aktivem Schlüssel, Slotfreigabe nach Aufschließen, dunkles/aktives Bestelldisplay und anschließender vollständiger Möbel-/Vorratsablauf. Rote Dose am Monitor visuell entfernt. |
+
+| 21.12.2026 – Menü, Speichercodes, Türen und Pages-Struktur | TypeScript + Pages-Build + lokale Spielen.html, tests/startup-test.mjs und tests/pointer-test.mjs bestanden. Neues Spiel ohne Weiter-Klick, beide Türöffnungsrichtungen, E am geschlossenen Eingang mit Möbelpaket, Möbel-/Vorratsablauf und Speichern/Laden über sechsstelligen Code mit Geld-, Bestands-, Werkzeug- und Slotvergleich. Pause, Fokusverlust und erneute Mausbindung geprüft. Spätere serverseitige D1-Speicherung ist offen. |
+
 ## Pflege nach jeder Änderung
 
 Ergänze hier kurz das Datum, die geänderten Module, Verhalten, konkrete Tests/Ergebnisse und gegebenenfalls offene Punkte. Aktualisiere STAND.md und ARCHITEKTUR.md, wenn sich Verhalten oder Schnittstellen ändern. Vermeide doppelte Beschreibungen; von den nächsten KI-Assistenten soll nur die jeweils relevante Information gelesen werden müssen.

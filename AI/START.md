@@ -1,6 +1,6 @@
 # Einstieg für die nächste KI
 
-Stand: 20.12.2026. Projektordner auf Felix' PC: `C:\Users\Feliqius\KebapShift`.
+Stand: 21.12.2026. Projektordner auf Felix' PC: `C:\Users\Feliqius\KebapShift`.
 
 ## Was ist Kebap Shift?
 
@@ -10,11 +10,14 @@ Ein eigenständiger First-Person-3D-Dönersimulator mit grober Retro-Texturierun
 
 - Für Felix: `Spielen.html` direkt im Browser öffnen. `index.html` leitet beim Öffnen als lokale Datei auf `Spielen.html` weiter.
 - Für Entwicklung: im Projektordner `npm ci` (wenn Abhängigkeiten fehlen), dann `npm run dev`.
-- Für die finale Version: `npm run build`. Das Skript führt TypeScript-Prüfung, Vite-Build und `node standalone.mjs` aus. `standalone.mjs` bettet das erzeugte JS aus `dist/` in die HTML-Datei ein. `Spielen.html` nie direkt von Hand bearbeiten.
+- Für die finale Version: `npm run build`. Das Skript führt TypeScript-Prüfung, Vite-Build und `node standalone.mjs` aus. `scripts/standalone.mjs` bettet das erzeugte JS aus `dist/` in die HTML-Datei ein. `Spielen.html` nie direkt von Hand bearbeiten.
 - Versionen stehen in `package.json` und `package-lock.json`. Aktuell Three.js 0.180, TypeScript 5.9, Vite 7.
-- Für Browsertests werden Playwright Core und Edge genutzt. Die Testskripte im Projektordner starten Edge und bündeln die Quellen mit esbuild, meist als lokale Testseite. Beispiel: `node pointer-test.mjs`. Prüfe vor Ausführung, ob der jeweilige Test noch zur aktuellen Spiellogik passt.
+- Für Browsertests werden Playwright Core und Edge genutzt. Die Testskripte im Projektordner starten Edge und bündeln die Quellen mit esbuild, meist als lokale Testseite. Beispiel: `node tests/pointer-test.mjs`. Prüfe vor Ausführung, ob der jeweilige Test noch zur aktuellen Spiellogik passt.
 
 Hinweis zur bisherigen Entwicklungsumgebung: Eine Staging-Kopie namens `shift` im ChatGPT-Projekt wurde verwendet, weil der eigentliche Projektordner außerhalb des beschreibbaren Bereichs lag. Falls du ebenfalls so arbeitest, prüfe vor Änderungen die Übereinstimmung mit Felix' echten Dateien. Kopiere nach dem Build gezielt die geänderten Dateien und die generierte HTML zurück. Der echte Projektordner ist maßgeblich.
+
+- Cloudflare Pages: Repository-Wurzel, `npm run build:pages`, Ausgabe `dist`, Node 22. Details in README.md.
+- Quellmodule liegen in `src/`, Tests in `tests/`, Buildskripte in `scripts/`, statische Pages-Dateien in `public/`.
 
 ## Steuerung
 
@@ -23,7 +26,8 @@ Hinweis zur bisherigen Entwicklungsumgebung: Eine Staging-Kopie namens `shift` i
 | WASD, Maus | Laufen, Blickrichtung |
 | Shift / Ctrl / Space | Sprinten / ducken / springen |
 | E oder Linksklick | Objekt benutzen, aufnehmen, ablegen |
-| Rechtsklick auf Koffer / Gemüsefach mit Zange | Startkapital erhalten / Zange zurücklegen; Schlüssel separat mit E/LMB aufnehmen |
+| Linksklick auf Koffer / Schlüssel | Startkapital erhalten / Schlüssel in Hotbar aufnehmen |
+| Rechtsklick auf Personaltür / Gemüsefach mit Zange | Mit ausgerüstetem Schlüssel einmalig aufschließen / Zange zurücklegen |
 | Rechtsklick auf abgelegte Warenkiste | Öffnen/schließen; E/LMB entnimmt aus geöffneter Kiste eine Einheit |
 | E/Linksklick am Spülbecken | Dreckigen Teller automatisch in vier Sekunden spülen (auch Rechtsklick möglich), Bewegung bricht ab |
 | 1, 2, 3 / Mausrad | Hotbar wechseln, erneute Nummer wählt den Slot ab |

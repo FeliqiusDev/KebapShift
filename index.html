@@ -35,7 +35,6 @@ body:has(#emoteWheel:not([hidden])) #hud{visibility:hidden}
 .emote-slot{position:absolute;transform:translate(-50%,-50%);font-size:clamp(10px,2vmin,14px);white-space:nowrap;color:#c5b49b;text-shadow:1px 2px #1a110c}
 .emote-slot.selected{color:#fff3d3;text-shadow:1px 2px #4e2914}
 #emoteCursor{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;border:1px solid #35210f;background:#ffe1a1;box-shadow:0 0 5px #000;transform:translate(-50%,-50%);z-index:1}
-body.intro-resume main{background:transparent;justify-content:flex-end;padding-bottom:12vh}body.intro-resume h1,body.intro-resume #options,body.intro-resume #return{display:none}body.intro-resume #start{font-size:15px;width:140px;padding:8px 16px;background:#1a1e19df;color:#f0e9ce}
 #introBlink{position:fixed;inset:0;background:#050505;pointer-events:none;z-index:5;opacity:0}
 #introPrompt{position:fixed;left:50%;bottom:23%;transform:translateX(-50%);color:#e9e9d9;font-size:15px;text-shadow:2px 2px #111;pointer-events:none;z-index:3}
 #cash{position:fixed;right:24px;bottom:25px;z-index:1;display:flex;align-items:center;gap:9px;padding:8px 11px;background:#171b17c9;border:1px solid #aeb9a64d;border-left:3px solid #a6c58e;box-shadow:3px 3px #0005;pointer-events:none}
@@ -65,6 +64,7 @@ body>canvas{display:block;width:100vw!important;height:100vh!important;outline:n
 #computerUI button{position:absolute;left:4.4%;width:91.2%;height:18.85%;padding:0;opacity:0;pointer-events:auto}
 #computerHitArea>button:first-of-type{top:35%}#computerHitArea>button:last-of-type{top:58.08%}
 #computerPageTitle,#computerKeys{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+section button{font-family:monospace;text-transform:uppercase;letter-spacing:.04em;border:2px solid #ad7948;box-shadow:4px 4px #0e0908}section button:hover{translate:0 -1px}#savePanel{display:grid;gap:12px;width:min(88vw,340px);padding:22px;background:#1a1714ea;border:2px solid #ad7948;box-shadow:5px 5px #0e0908}#savePanel[hidden]{display:none}#savePanel h2{margin:0 0 6px;font-size:23px}#savePanel input{background:#30271e;color:#ffe2ae;border:1px solid #cba16b;text-align:center;padding:12px;font:bold 29px monospace;letter-spacing:.21em;width:100%}#savePanel button{width:100%;font-size:17px}#saveMessage{font-size:13px;font-weight:normal;margin:0;line-height:1.4}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><img id="interactionIcon" alt="" hidden><span></span><div id="belt"></div></div>
 <div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
 <div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
@@ -72,11 +72,8 @@ body>canvas{display:block;width:100vw!important;height:100vh!important;outline:n
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small>F loslassen</small></div><div id="emoteCursor"></div></div></div>
 <div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div></div></div>
-<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Start Game</button><button id="options">Settings</button><button id="return" hidden>Main Menu</button></section><aside hidden><nav><button id="gameTab">Game</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="error" role="alert"></div></main>
+<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="numeric" maxlength="6" aria-label="Sechsstelliger Spielstandcode" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div></main>
 <script id="local-launch">
 if(location.protocol==='file:') location.replace('./Spielen.html')
-else window.addEventListener('error',e=>{
- if(e.target instanceof HTMLScriptElement && e.target.src.endsWith('/main.ts')) location.replace('./Spielen.html')
-},true)
 </script>
-<script type="module" src="./main.ts"></script></body></html>
+<script type="module" src="./src/main.ts"></script></body></html>

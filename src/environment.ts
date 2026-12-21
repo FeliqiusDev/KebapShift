@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {box as b,cyl as cy,fixture as f,light,sign,shade,rand,lump,finish,group,scene,shape,canvas,surfaces} from './art'
 import {attachOrderBoard} from './orders'
-import {doors,solid,addPanel,walls} from './world'
+import {doors,solid,addPanel,walls,doorLockX,doorLockY,doorLockDepth} from './world'
 import {owned,entered,type FurnitureId} from './progression'
 const furnishings=new Map<FurnitureId,T.Group[]>()
 let capture:{id:FurnitureId,objects:Set<T.Object3D>,walls:number,surfaces:number}|null=null
@@ -124,11 +124,13 @@ function building(){
  if(o.hinge){
  b(0,0,0,w,h,.066,'#577971','wood')
  for(const side of [-1,1]){
- const u=-o.hinge*(w/2-.14)
+ const u=doorLockX(o)
  b(0,-.86,side*.037,w-.06,.34,.014,steel)
  b(0,.37,side*.04,.75,.26,.018,dark)
  sign(0,.37,side*.055,.7,.21,[o.label.toUpperCase()],side<0?Math.PI:0)
  b(u,-.11,side*.044,.09,.24,.028,steel)
+ cy(u,doorLockY,side*(doorLockDepth-.004),.025,.014,'#adada0').rotation.x=Math.PI/2
+ b(u,doorLockY,side*doorLockDepth,.008,.024,.004,'#343731')
  b(u,-.055,side*.085,.042,.042,.11,dark)
  b(u+o.hinge*.075,-.055,side*.134,.19,.038,.038,steel)
  for(let i=0;i<5;i++)b(0,-.43-i*.049,side*.043,.53,.024,.021,dark)
@@ -188,6 +190,7 @@ export const grillCenters=[.24,.95]
 export const loaves:T.Group[][]=[[],[]]
 export const vegetables:T.Group[]=[]
 export const ingredientMarkers:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
+export const freshMarkers:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
 function kitchen(){
  beginFurniture('grill')
  counter(-3.95,.07,.87,2.52)
@@ -322,8 +325,6 @@ function kitchen(){
  b(-2.39,1.066,3.09,.254,.498,.479,beige)
  for(let i=0;i<6;i++)b(-2.39,.91+i*.023,2.845,.19,.01,.012,dark)
  b(-2.39,1.209,2.844,.195,.025,.02,dark);b(-2.32,1.15,2.84,.018,.018,.02,'#94f237','lit')
- cy(-1.1,.94,3.25,.065,.21,red)
- for(let i=0;i<4;i++)cy(-1.13+i*.017,1.04,3.25,.007,.22,dark).rotation.z=i*.13
  beginFurniture('veg')
  for(let i=0;i<3;i++)target('chop'+i,.58-i*.26,1.10,2.97,.26,.24,.49)
  // Cold prep under the strip windows
@@ -339,6 +340,7 @@ function kitchen(){
  for(let n=0;n<6;n++)pieces.push(lump(x+(n%2-.5)*.121,1.12,2.855+Math.floor(n/2)*.14,.067,.079,.077,['#bd3621','#95b052','#ebe1cb','#73325e','#4c7e37'][j]))
  group(null)
  for(const z of [2.76,3.24])b(x,1.12,z,.276,.07,.028,'#577b64')
+ ingredientMarker(x,j,true)
  target('fresh'+j,x,1.15,3,.274,.21,.49)
  }
  bulkSauceStation()
@@ -468,7 +470,7 @@ function pantry(){
  sign(-1.04,2.53,-3.405,1.06,.15,['SPIESSE'],0,'#294a40')
 }
 
-function ingredientMarker(x:number,index:number){
+function ingredientMarker(x:number,index:number,raw=false){
  const map=canvas(64,64,c=>{
  c.fillStyle='#efe5ca';c.fillRect(0,0,64,64)
  c.strokeStyle='#4d534b';c.lineWidth=3;c.strokeRect(1.5,1.5,61,61)
@@ -495,9 +497,9 @@ function ingredientMarker(x:number,index:number){
  }
  })
  const plaque=new T.Mesh(new T.PlaneGeometry(.112,.112),new T.MeshBasicMaterial({map}))
- plaque.position.set(x,1.073,.241)
- plaque.rotation.x=-Math.PI*.27
- scene.add(plaque);ingredientMarkers.push(plaque)
+ if(raw){plaque.position.set(x,1.151,2.733);plaque.rotation.set(Math.PI*.27,Math.PI,0);freshMarkers.push(plaque)}
+ else{plaque.position.set(x,1.073,.241);plaque.rotation.x=-Math.PI*.27;ingredientMarkers.push(plaque)}
+ scene.add(plaque)
 }
 function island(){
  solid(.02,.23,2.52,.88);shade(.02,.23,2.52,.88);b(.02,.915,.23,2.55,.075,.91,steel)

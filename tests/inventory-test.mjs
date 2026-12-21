@@ -8,7 +8,7 @@ try{
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.setContent(readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,''))
- const app=await build({stdin:{contents:"import './main';import {cook,tick,resetMeal,useLoose} from './cooking';import {Item,equipped,give,take,hotkey,loose,looseItem} from './inventory';import * as T from 'three';import {doors} from './world';window.test={cook,tick,resetMeal,useLoose,Item,equipped,give,take,hotkey,loose,looseItem,doors,T}",resolveDir:process.cwd()},bundle:true,write:false})
+ const app=await build({stdin:{contents:"import './main';import {cook,tick,resetMeal,useLoose} from './cooking';import {Item,equipped,give,take,hotkey,loose,looseItem} from './inventory';import * as T from 'three';import {doors} from './world';window.test={cook,tick,resetMeal,useLoose,Item,equipped,give,take,hotkey,loose,looseItem,doors,T}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  const result=await page.evaluate(()=>{
   const {cook,tick,resetMeal,useLoose,Item,equipped,give,take,hotkey,doors}=window.test

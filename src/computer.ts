@@ -120,7 +120,7 @@ function render(){
  c.fillStyle=i%2?'#102921':'#173a2b';c.fillRect(30,y-2,708,63)
  c.fillStyle=p.color;c.fillRect(44,y+8,12,43)
  c.textAlign='left';c.fillStyle='#d3efd5';c.font='bold 26px monospace';c.fillText(p.name,68,y+27,385)
- c.font='20px monospace';c.fillStyle='#82ae8d';c.fillText(p.units+' Stk. · '+moneyText(p.price),68,y+52,370)
+ c.font='20px monospace';c.fillStyle='#82ae8d';c.fillText((p.units?p.units+' Stk.':'1 Karton')+' · '+moneyText(p.price),68,y+52,370)
  c.textAlign='center';c.font='bold 26px monospace';c.fillStyle='#92efa1';c.fillText(String(count),560,y+34);c.fillText('−',641,y+34);c.fillText('+',707,y+34)
  const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%'
  const add=document.createElement('button');add.type='button';add.setAttribute('aria-label',p.name+' hinzufügen');add.onclick=()=>addProduct(p.id,1)

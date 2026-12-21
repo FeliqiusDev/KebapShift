@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {canvas} from './art'
+import {shopReady} from './progression'
 
 export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße']
 export const orders=[
@@ -34,6 +35,8 @@ const money=document.getElementById('moneyTotal')!
 const payment=document.getElementById('moneyPlus')!
 const served=document.getElementById('servedCount')!
 const display=new T.MeshBasicMaterial()
+const displayOff=new T.MeshLambertMaterial({color:'#111918'})
+let orderBoard:T.Mesh|undefined
 export const currentOrder=()=>orders[index]
 export const customerIndex=()=>index
 export const moneyText=(value:number)=>'$'+(value/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -46,11 +49,15 @@ export function setProductImages(meals:string[],drink:string){
  drinkImage=new Image();drinkImage.onload=()=>{last=''};drinkImage.src=drink
 }
 export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
+ const powered=shopReady()
+ if(orderBoard)orderBoard.material=powered?display:displayOff
  const order=currentOrder()
- const key=[index,status,hasMeal,hasDrink].join('|')
+ const key=powered?[index,status,hasMeal,hasDrink].join('|'):'off'
  if(last===key)return
  last=key
  display.map?.dispose()
+ display.map=null
+ if(!powered)return
  display.map=canvas(512,320,c=>{
   c.fillStyle='#132b25';c.fillRect(0,0,512,320)
   c.fillStyle='#213c33';c.fillRect(0,0,512,44)
@@ -76,10 +83,16 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
  })
  display.needsUpdate=true
 }
-export function attachOrderBoard(mesh:T.Mesh){mesh.material=display;orderDisplay('BESTELLUNG OFFEN')}
+export function attachOrderBoard(mesh:T.Mesh){mesh.name='orderBoard';orderBoard=mesh;orderDisplay('BESTELLUNG OFFEN')}
 export function resetOrders(){
  index=0;cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
  money.textContent=moneyText(cents);served.textContent='0 / '+orders.length;payment.hidden=true
+ orderDisplay('BESTELLUNG OFFEN')
+}
+export function orderSnapshot(){return {index,cents,cancelled:[...cancelled]}}
+export function restoreOrders(state:ReturnType<typeof orderSnapshot>){
+ index=state.index;cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
+ money.textContent=moneyText(cents);served.textContent=index+' / '+orders.length;payment.hidden=true
  orderDisplay('BESTELLUNG OFFEN')
 }
 export function matches(contents:number[]|undefined,drink:boolean){

@@ -7,7 +7,7 @@ try{
  const page=await browser.newPage({viewport:{width:1100,height:720}})
  const errors=[];page.on('pageerror',e=>errors.push(e.message))
  await page.setContent(readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,''))
- const app=await build({stdin:{contents:"import './main';import {player} from './world';import {cook,tick,resetMeal,washActive,startWash,cancelWash} from './cooking';import {scene} from './art';import {equipped,take,Item,give} from './inventory';import {stream,props,targets} from './environment';window.test={player,cook,tick,resetMeal,washActive,startWash,cancelWash,scene,equipped,take,Item,give,stream,props,targets}",resolveDir:process.cwd()},bundle:true,write:false})
+ const app=await build({stdin:{contents:"import './main';import {player} from './world';import {cook,tick,resetMeal,washActive,startWash,cancelWash} from './cooking';import {scene} from './art';import {equipped,take,Item,give} from './inventory';import {stream,props,targets} from './environment';window.test={player,cook,tick,resetMeal,washActive,startWash,cancelWash,scene,equipped,take,Item,give,stream,props,targets}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.evaluate(()=>{
  const {cook,tick,resetMeal,equipped,props,take}=window.test

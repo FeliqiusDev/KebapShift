@@ -107,6 +107,30 @@ export const looseItem=(id:string)=>world.get(id)?.item
 export const looseId=(item:Item)=>[...world.values()].find(o=>o.item===item)?.id
 export function removeLoose(id:string){const o=world.get(id);if(o){o.item.model.removeFromParent();world.delete(id)}return o?.item}
 export const looseItems=()=>[...world.values()].map(o=>o.item)
+export type SavedPosition=[number,number,number]
+type SavedLoose<S>={id:string,item:S,p:SavedPosition,r:SavedPosition,v:SavedPosition,drawer:number,fall:boolean,recalled?:boolean}
+export type InventorySnapshot<S>={active:number,slots:(S|null)[],world:SavedLoose<S>[]}
+export function inventorySnapshot<S>(encode:(item:Item)=>S):InventorySnapshot<S>{
+ return {active,slots:slots.map((it,i)=>it&&(!it.bulk||i===0)?encode(it):null),
+ world:[...world.values()].map(o=>({id:o.id,item:encode(o.item),p:o.item.model.position.toArray(),r:[o.item.model.rotation.x,o.item.model.rotation.y,o.item.model.rotation.z],v:o.velocity.toArray(),drawer:o.drawer,fall:o.fall,recalled:o.recalled}))}
+}
+export function restoreInventory<S>(state:InventorySnapshot<S>,decode:(item:S)=>Item){
+ clearItems()
+ state.slots.forEach((value,i)=>{
+ if(!value)return
+ const it=decode(value)
+ it.model.removeFromParent()
+ if(it.bulk)slots.fill(it);else slots[i]=it
+ })
+ select(state.active)
+ const ids=new Map<string,string>()
+ for(const saved of state.world){
+ const it=decode(saved.item),o=loose(it,new T.Vector3(...saved.p),saved.drawer)
+ it.model.rotation.set(...saved.r);o.velocity.set(...saved.v);o.fall=saved.fall;o.recalled=saved.recalled
+ ids.set(saved.id,o.id)
+ }
+ return ids
+}
 export const inventoryItems=()=>[...new Set([...slots.filter((it):it is Item=>!!it),...looseItems()])]
 export function returnToDrawer(item:Item){
  const home=item.home!

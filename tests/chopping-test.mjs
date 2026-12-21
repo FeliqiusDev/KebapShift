@@ -11,7 +11,7 @@ try{
  const app=await build({stdin:{contents:`import './main';import * as T from 'three';import {scene} from './art';
  import {cook,tick,resetMeal,cuttingKnife} from './cooking';import {equipped,take,hotkey} from './inventory';
  import {player} from './world';import {controls,freshStock} from './environment';
- window.test={T,scene,cook,tick,resetMeal,cuttingKnife,equipped,take,hotkey,player,controls,freshStock};`,resolveDir:process.cwd()},bundle:true,write:false})
+ window.test={T,scene,cook,tick,resetMeal,cuttingKnife,equipped,take,hotkey,player,controls,freshStock};`,resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.evaluate(()=>{
   const t=window.test,{T,cook,tick,resetMeal,equipped,take,scene,hotkey}=t

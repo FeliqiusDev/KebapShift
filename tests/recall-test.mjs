@@ -22,7 +22,7 @@ try{
  import {equipped,take,loose,looseItem,replaceLoose,hotkey,pickup,trace,give} from './inventory';
  import {player,doors,panel} from './world';import {props,controls,panels,meatRings,ayranStock,freshStock,vegetables} from './environment';
  import {currentOrder,customerIndex} from './orders';
- window.test={T,scene,cook,tick,resetMeal,mealFrame,useLoose,equipped,take,loose,looseItem,replaceLoose,hotkey,pickup,trace,give,player,doors,panel,props,controls,panels,meatRings,ayranStock,freshStock,vegetables,currentOrder,customerIndex};`,resolveDir:process.cwd()},bundle:true,write:false})
+ window.test={T,scene,cook,tick,resetMeal,mealFrame,useLoose,equipped,take,loose,looseItem,replaceLoose,hotkey,pickup,trace,give,player,doors,panel,props,controls,panels,meatRings,ayranStock,freshStock,vegetables,currentOrder,customerIndex};`,resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
 
  await page.evaluate(()=>{

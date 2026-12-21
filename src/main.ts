@@ -1,3 +1,4 @@
+import {saveGame,loadGame} from './save'
 import {deliveryHint} from './supply'
 import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,washCameraPosition,washCameraTarget,washAppearance} from './cooking'
 import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,lights,powerOn} from './service'
@@ -68,12 +69,12 @@ tab(false)
 for(const [key,min,max,value] of [['Sensitivity',1,30,10],['FOV',55,105,80],['Volume',0,100,55],['Resolution',30,100,68],['High quality',0,1,1],['Head bob',0,1,1],['Retro FX',0,1,1]] as const){
  const l=document.createElement('label'),i=document.createElement('input'),s=document.createElement('output')
  i.type=max===1?'checkbox':'range';i.min=String(min);i.max=String(max);i.value=String(value);i.checked=true
- l.append(key,s,i);game.append(l)
+ l.append(({Sensitivity:'Empfindlichkeit',FOV:'Sichtfeld',Volume:'Lautstärke',Resolution:'Auflösung','High quality':'Hohe Qualität','Head bob':'Kopfbewegung','Retro FX':'Retro-Effekte'})[key],s,i);game.append(l)
  opts[key]=value
  i.oninput=()=>{opts[key]=max===1?+i.checked:+i.value;s.value=max===1?'':i.value;resize()}
  s.value=max===1?'':i.value
 }
-const back=document.createElement('button');back.textContent='← Back';settings.append(back)
+const back=document.createElement('button');back.textContent='← Zurück';settings.append(back)
 function options(show:boolean){
  document.body.classList.toggle('portrait',show)
  ;(show?portrait:scene).add(usta.root)
@@ -91,23 +92,25 @@ const grain=canvas(128,128,c=>{for(let i=0;i<16384;i++){c.fillStyle=Math.random(
 $('#fx').style.backgroundImage='url('+grain.image.toDataURL()+'),'+getComputedStyle($('#fx')).backgroundImage
 resize();window.onresize=resize
 let playing=false,menu=true
-let openingMovie=introActive()
-if(openingMovie){menu=false;$('main').hidden=true}
+let sessionStarted=false
+function menuButtons(){
+ $('#start').textContent=sessionStarted?'Fortsetzen':'Neues Spiel'
+ $('#load').hidden=sessionStarted;$('#save').hidden=!sessionStarted;$('#return').hidden=!sessionStarted
+}
+menuButtons()
 let wantsLock=false,requesting=false,lockVersion=0,pcReturn=false
 let lockTimeout=0
 function clearLockTimeout(){
  window.clearTimeout(lockTimeout);lockTimeout=0
 }
 function showMenu(){
- if(openingMovie)return
- const wasPlaying=playing
  playing=false
  closeComputer(false)
  keys.clear()
  cancelEmoteWheel();cancelAnimation();cancelWash();cancelThrow();hideFurniturePreviews()
  p.vx=p.vz=0
  $('main').hidden=false;$('#hud').hidden=true;$('#cash').hidden=true
- if(wasPlaying){$('#start').textContent='Resume';$('#return').hidden=false}
+ menuButtons()
  listen(p.x,p.z,p.yaw,p.phase,0)
 }
 function releaseMouse(){
@@ -119,17 +122,16 @@ function releaseMouse(){
 function lockFailed(){
  if(document.pointerLockElement===view&&playing)return
  releaseMouse()
- $('#error').textContent='Mausbindung fehlgeschlagen. Klicke erneut auf Start / Resume.'
+ $('#error').textContent='Mausbindung fehlgeschlagen. Klicke erneut auf Fortsetzen.'
 }
 function beginPlay(){
- document.body.classList.remove('intro-resume')
  requesting=false;clearLockTimeout()
  if(!wantsLock||document.hidden||!document.hasFocus()){
  releaseMouse();return
  }
- pcReturn=false;playing=true;menu=false;keys.clear()
+ pcReturn=false;playing=true;menu=false;sessionStarted=true;keys.clear()
  $('main').hidden=true;$('#hud').hidden=false;$('#cash').hidden=false;$('#return').hidden=false
- $('#start').textContent='Resume';$('#error').textContent=''
+ menuButtons();$('#error').textContent=''
  audio()
 }
 view.tabIndex=-1
@@ -154,7 +156,38 @@ async function requestPlay(){
  }
  }catch{if(version===lockVersion)lockFailed()}
 }
-$('#start').onclick=requestPlay
+$('#start').onclick=()=>{
+ if(!sessionStarted){resetKitchen();doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})}
+ void requestPlay()
+}
+const savePanel=$('#savePanel'),saveCode=$('#saveCode') as HTMLInputElement
+let saveMode:'save'|'load'='load'
+function closeSavePanel(){savePanel.hidden=true;$('section').hidden=false;$('#saveMessage').textContent='';menuButtons()}
+$('#saveBack').onclick=closeSavePanel
+function showSavePanel(mode:'save'|'load'){
+ saveMode=mode;savePanel.hidden=false;$('section').hidden=true;$('#error').textContent=''
+ $('#saveTitle').textContent=mode==='save'?'Spiel gespeichert':'Spiel laden'
+ $('#saveAction').textContent=mode==='save'?'Code kopieren':'Spiel laden'
+ saveCode.readOnly=mode==='save';saveCode.value='';$('#saveMessage').textContent='Nur in diesem Browser verfügbar.'
+ if(mode==='save'){
+ try{saveCode.value=saveGame()}catch(e){$('#saveTitle').textContent='Speichern fehlgeschlagen';$('#saveMessage').textContent=e instanceof Error?e.message:'Speichern fehlgeschlagen.'}
+ }
+ saveCode.focus();if(mode==='save')saveCode.select()
+}
+$('#save').onclick=()=>showSavePanel('save')
+$('#load').onclick=()=>showSavePanel('load')
+$('#saveAction').onclick=()=>{
+ if(saveMode==='save'){
+ if(!saveCode.value)return
+ saveCode.select()
+ if(navigator.clipboard)navigator.clipboard.writeText(saveCode.value).then(()=>$('#saveMessage').textContent='Code kopiert.').catch(()=>$('#saveMessage').textContent='Code markiert. Mit Strg+C kopieren.')
+ else $('#saveMessage').textContent=document.execCommand('copy')?'Code kopiert.':'Code markiert. Mit Strg+C kopieren.'
+ return
+ }
+ try{loadGame(saveCode.value.trim());sessionStarted=true;closeSavePanel();void requestPlay()}
+ catch(e){$('#saveMessage').textContent=e instanceof Error?e.message:'Laden fehlgeschlagen.'}
+}
+saveCode.addEventListener('keydown',e=>{if(e.key==='Enter')$('#saveAction').click()})
 document.addEventListener('computer-open',()=>{
  if(!playing){closeComputer(false);return}
  pcReturn=false;wantsLock=false;requesting=false;lockVersion++;clearLockTimeout()
@@ -191,9 +224,9 @@ document.onpointerlockchange=()=>{
  if(document.pointerLockElement===view)beginPlay()
  else releaseMouse()
 }
-$('#return').onclick=()=>{menu=true;$('#start').textContent='Start Game';$('#return').hidden=true;$('#error').textContent=''
+$('#return').onclick=()=>{menu=true;sessionStarted=false;$('#error').textContent='';closeSavePanel()
  cancelAnimation();resetKitchen()
- doors.forEach(o=>{o.open=false;o.t=0})}
+ doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1});menuButtons()}
 document.addEventListener('emote-select',event=>{
  if(playing&&!introActive()&&!entranceActive()&&!washActive())startEmote((event as CustomEvent<{id:number}>).detail.id)
 })
@@ -239,7 +272,7 @@ function draw(now:number){
  if(playing||menu)spit.rotation.y+=dt*.68
  if(playing){
  if(washActive()&&moving())cancelWash()
- tick(elapsed,computerActive()||computerOpening()||emotePlaying()||washActive()||entranceActive())
+ tick(elapsed,computerActive()||computerOpening())
  updateAnimation(elapsed)
  if(!introActive()&&!entranceActive()&&!computerFocused())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA'),key('KeyS')-key('KeyW'),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
  listen(p.x,p.z,p.yaw,p.phase,opts.Volume/100)
@@ -265,22 +298,21 @@ function draw(now:number){
  cam.position.lerp(pcView.position,pcBlend);cam.quaternion.slerp(pcView.quaternion,pcBlend)
  cam.fov=T.MathUtils.lerp(opts.FOV,pcView.fov,pcBlend);cam.updateProjectionMatrix()
  }
- if(introActive()&&(playing||openingMovie))introFrame(elapsed,cam)
+ if(introActive()&&playing)introFrame(elapsed,cam)
  if(entranceActive()&&playing&&entranceFrame(elapsed,cam,tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit]))powerOn()
- if(openingMovie&&!introActive()){openingMovie=false;menu=false;document.body.classList.add('intro-resume');$('main').hidden=false;$('#start').textContent='Weiter'}
  cam.updateMatrixWorld()
  if(washActive())washAppearance(tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit])
  serviceFrame(cam,now)
  if(playing){updateThrow(now);drawBelt(renderer)}
  const blocked=introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()
  if(blocked)hideFurniturePreviews()
- const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked||action?'':notice()||deliveryHint()
+ const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked?'':action==='Abgeschlossen'||action==='Rechtsklick · Aufschließen'?action:action?'':notice()||deliveryHint()
  if(previousIcon!==icon){previousIcon=icon;$('#hud').dataset.action=icon;iconImage.hidden=!icon;if(icon)iconImage.src=icons[icon]}
  if(previous!==hint){previous=hint;$('#hud span').textContent=hint}
  }
  computerView(cam,pcBlend)
  $('#hud').hidden=!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
- $('#introBlink').hidden=!(playing||openingMovie)||!introActive();if(!playing)$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
+ $('#introBlink').hidden=!playing||!introActive();if(!playing)$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()
  if(held)held.model.visible=!computerFocused()&&!emotePlaying()&&!cuttingKnife()
  grip.visible=!!held&&!computerFocused()&&!menu&&settings.hidden&&!entranceActive()&&!emotePlaying()&&!cuttingKnife()&&!washActive()

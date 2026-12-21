@@ -6,7 +6,7 @@ const b=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshad
 try{
  const page=await b.newPage({viewport:{width:960,height:620}})
  await page.setContent(readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,''))
- const app=await build({stdin:{contents:"import './main';import {player as p} from './world';import {scene} from './art';import {emotePlaying,thirdPerson,startEmote} from './emote-animation';window.test={p,root:scene.getObjectByName('Hasan Usta'),emotePlaying,thirdPerson,startEmote}",resolveDir:process.cwd()},bundle:true,write:false})
+ const app=await build({stdin:{contents:"import './main';import {player as p} from './world';import {scene} from './art';import {emotePlaying,thirdPerson,startEmote} from './emote-animation';window.test={p,root:scene.getObjectByName('Hasan Usta'),emotePlaying,thirdPerson,startEmote}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.click('#start')
  await page.waitForFunction(()=>!!document.pointerLockElement)

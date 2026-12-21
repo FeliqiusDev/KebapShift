@@ -6,15 +6,17 @@ export const doors=[
  {id:'store',label:'Lager',x:-1.55,z:-1.34,w:1.34,d:.09,y:1.1,h:2.2,hinge:1},
  {id:'back',label:'Personal',x:3.28,z:-3.5,w:1.32,d:.09,y:1.1,h:2.2,hinge:1},
  {id:'hatch',label:'Ausgabe',x:4.47,z:.4,w:.07,d:.81,y:1.46,h:.92,hinge:0}
-].map(o=>({...o,t:0,open:false,travel:0,front:1}))
+].map(o=>({...o,t:0,open:false,travel:0,front:1,swingSide:-1}))
 export type Door=typeof doors[number]
+export const doorLockY=-.17,doorLockDepth=.067
+export const doorLockX=(door:Door)=>-door.hinge*(door.w/2-.14)
 export function addPanel(id:string,label:string,x:number,z:number,w:number,y:number,h:number,front:number,travel=0){
- const o={id,label,x,z,w,y,h,d:.06,front,travel,hinge:travel?0:-1,t:0,open:false}
+ const o={id,label,x,z,w,y,h,d:.06,front,travel,hinge:travel?0:-1,t:0,open:false,swingSide:-1}
  doors.push(o)
  return o
 }
 export function panel(o:Door,t=o.t){
- const u=t*t*(3-2*t),angle=o.hinge===-1?-o.front*u*Math.PI/2:-o.hinge*u*Math.PI/2
+ const u=t*t*(3-2*t),angle=o.id==='back'?o.swingSide*u*Math.PI/2:o.hinge===-1?-o.front*u*Math.PI/2:-o.hinge*u*Math.PI/2
  const arm=o.w*o.hinge/2
  return {x:o.x+arm*(1-Math.cos(angle)),z:o.z+arm*Math.sin(angle)+(o.travel?o.front*o.travel*u:o.hinge?0:-.79*u),angle}
 }
@@ -44,7 +46,7 @@ export function blocked(x:number,z:number){
 }
 export let hatchLocked=false
 export function lockHatch(lock:boolean){hatchLocked=lock}
-export function interact(id:string){if(!stationAvailable(id)||id==='back'&&!entered()||id==='hatch'&&(!entered()||hatchLocked))return;const o=doors.find(d=>d.id===id);if(o)o.open=!o.open}
+export function interact(id:string){if(!stationAvailable(id)||id==='back'&&!entered()||id==='hatch'&&(!entered()||hatchLocked))return;const o=doors.find(d=>d.id===id);if(o){if(o.id==='back'&&!o.open&&o.t===0)o.swingSide=player.z<o.z?1:-1;o.open=!o.open}}
 export function jump(){
  if(player.y<=deliveryGround(player.x,player.z)+.005&&player.vy===0)player.vy=2.92
 }
