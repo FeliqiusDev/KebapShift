@@ -7,7 +7,7 @@ import {introSnapshot} from './intro'
 import {equipped,looseItems} from './inventory'
 import {FurniturePackage,supplyBox,starterProducts,deliveryVisible} from './supply'
 import {currentOrder,customerIndex,matches} from './orders'
-import {player,deliveryX,deliveryZ,doors} from './world'
+import {player,deliveryX,deliveryZ,doors,insideShop} from './world'
 import {tutorialKitchen} from './cooking'
 import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked,tutorialRoast} from './tutorial-state'
 
@@ -65,11 +65,11 @@ export function tutorialFrame(now:number,visible:boolean){
  case 'enter':{
  const intro=introSnapshot()
  hud('Finde einen Weg in den Dönerladen')
- if(!intro.collected)spot(-10.56,.16,-10.92,.46,.32,.35)
- else if(!entered()&&!has('shopKey'))spot(-10.68,.06,-10.855,.2,.13,.13)
+ if(!intro.collected)spot(-4.01,.16,11.11,.46,.32,.35)
+ else if(!entered()&&!has('shopKey'))spot(-4.13,.06,11.175,.2,.13,.13)
  else if(!entered()&&kind!=='shopKey')itemMarks('shopKey')
  if(intro.collected&&(has('shopKey')||entered()))mark('back')
- if(entered()&&Math.abs(player.x)<4.4&&Math.abs(player.z)<3.4&&intro.collected)advance()
+ if(entered()&&insideShop(player.x,player.z)&&intro.collected)advance()
  break}
  case 'furniture':
  hud('Kaufe alle Möbel');mark('computer')
@@ -171,10 +171,10 @@ export function tutorialFrame(now:number,visible:boolean){
  if(k.dish&&matches(contents,false)){advance();break}
  const missing=wanted.filter(i=>!contents.includes(i))
  if(kind==='tool'&&missing.includes(5))mark('spit')
- else if(kind==='meat'&&missing.includes(5)||kind==='tongs'&&held?.tongLoaded&&missing.includes(held.variant)||kind==='sauce'&&missing.includes(held!.variant))mark('board')
+ else if(kind==='meat'&&missing.includes(5)||kind==='sauce'&&missing.includes(held!.variant))mark('board')
  else for(const i of missing){
  if(i===5){if(k.tools.some(it=>it?.kind==='meat'))k.tools.filter(it=>it?.kind==='meat').forEach(it=>model(it!.model));else{itemMarks('meat');itemMarks('tool');mark('tool','tool2','toolBoard','spit')}}
- else if(i<5){const slot=panSlot(i);if(slot>=0&&k.utensils[slot].visible)model(k.utensils[slot]);else{itemMarks('tongs',i);if(slot>=0)mark('food'+slot)}}
+ else if(i<5){const slot=panSlot(i);if(slot>=0)model(k.utensils[slot])}
  else if(k.utensils[i].visible)model(k.utensils[i]);else itemMarks('sauce',i)
  }
  break}
@@ -184,7 +184,7 @@ export function tutorialFrame(now:number,visible:boolean){
  break
  case 'serve':
  hud('Bringe den Döner zur Ausgabe')
- if(!doors.find(d=>d.id==='hatch')?.open)mark('hatch');else if(kind==='meal')mark('pass');else{mark('board');itemMarks('meal')}
+ if(kind==='meal')mark('pass');else{mark('board');itemMarks('meal')}
  if(k.pass)advance()
  break
  case 'bell':
@@ -192,7 +192,8 @@ export function tutorialFrame(now:number,visible:boolean){
  if(!k.pass)mark('board')
  break
  case 'wash':
- hud('Spüle den dreckigen Teller')
+ if(k.eating){hud('Warte, bis der Gast fertig ist');break}
+ hud(kind==='dirtyPlate'||k.dirtyPlates?'Spüle den dreckigen Teller':'Hole den dreckigen Teller vom Tisch')
  if(kind==='dirtyPlate')mark('tap')
  else if(k.dirtyPass)model(k.dirtyPass.model)
  else if(k.dirtyPlates)mark('dirtyStack')

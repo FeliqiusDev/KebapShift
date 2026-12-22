@@ -3,9 +3,7 @@ export type Rect={x:number,z:number,w:number,d:number,station?:FurnitureId}
 export const walls:Rect[]=[]
 export function solid(x:number,z:number,w:number,d:number){walls.push({x,z,w,d})}
 export const doors=[
- {id:'store',label:'Lager',x:-1.55,z:-1.34,w:1.34,d:.09,y:1.1,h:2.2,hinge:1},
- {id:'back',label:'Personal',x:3.28,z:-3.5,w:1.32,d:.09,y:1.1,h:2.2,hinge:1},
- {id:'hatch',label:'Ausgabe',x:4.47,z:.4,w:.07,d:.81,y:1.46,h:.92,hinge:0}
+ {id:'back',label:'Personal',x:-4.3,z:7.6,w:1.42,d:.09,y:1.1,h:2.2,hinge:1}
 ].map(o=>({...o,t:0,open:false,travel:0,front:1,swingSide:-1}))
 export type Door=typeof doors[number]
 export const doorLockY=-.17,doorLockDepth=.067
@@ -29,7 +27,7 @@ export const player={x:1.55,z:2.06,y:0,yaw:1.19,pitch:-.14,vx:0,vz:0,vy:0,eye:1.
 function hit(x:number,z:number,b:Rect){
  return Math.max(0,Math.abs(x-b.x)-b.w/2)**2+Math.max(0,Math.abs(z-b.z)-b.d/2)**2<.247**2
 }
-export const deliveryX=.2,deliveryZ=-12.35
+export const deliveryX=.2,deliveryZ=13.1
 // Local truck x/z, with the truck pointing along the rear boundary.
 export const deliveryLocal=(x:number,z:number)=>({x:deliveryZ-z,z:x-deliveryX})
 let deliveryPresent=false
@@ -42,11 +40,10 @@ export function deliveryGround(x:number,z:number){
 export function blocked(x:number,z:number){
  const local=deliveryLocal(x,z)
  if(deliveryPresent&&([{x:-1.04,z:0,w:.12,d:4},{x:1.04,z:0,w:.12,d:4},{x:0,z:-2.70,w:2.1,d:1.55}].some(b=>hit(local.x,local.z,b))))return true
- return walls.some(b=>(!b.station||owned(b.station))&&hit(x,z,b))||doors.some(o=>o.id!='hatch'&&stationAvailable(o.id)&&touches(x,z,o))
+ return walls.some(b=>(!b.station||owned(b.station))&&hit(x,z,b))||doors.some(o=>stationAvailable(o.id)&&touches(x,z,o))
 }
-export let hatchLocked=false
-export function lockHatch(lock:boolean){hatchLocked=lock}
-export function interact(id:string){if(!stationAvailable(id)||id==='back'&&!entered()||id==='hatch'&&(!entered()||hatchLocked))return;const o=doors.find(d=>d.id===id);if(o){if(o.id==='back'&&!o.open&&o.t===0)o.swingSide=player.z<o.z?1:-1;o.open=!o.open}}
+export const insideShop=(x:number,z:number)=>Math.abs(x)<5.92&&z>-7.92&&z<7.52
+export function interact(id:string){if(!stationAvailable(id)||id==='back'&&!entered())return;const o=doors.find(d=>d.id===id);if(o){if(o.id==='back'&&!o.open&&o.t===0)o.swingSide=player.z<o.z?1:-1;o.open=!o.open}}
 export function jump(){
  if(player.y<=deliveryGround(player.x,player.z)+.005&&player.vy===0)player.vy=2.92
 }
@@ -57,7 +54,7 @@ function swing(o:Door,t:number){
  if(o.t===t)return
  const prev=o.t
  o.t=t
- if(o.id==="hatch"||!touches(p.x,p.z,o))return
+ if(!touches(p.x,p.z,o))return
  if(o.travel){const z=panel(o).z+o.front*.28;if(!blocked(p.x,z)){p.z=z;p.vz=0}else o.t=prev;return}
  const a=panel(o),side=Math.sign(prev-t)
  const c=Math.cos(a.angle),s=Math.sin(a.angle)

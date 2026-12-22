@@ -5,7 +5,7 @@ import {balance,spend} from './orders'
 import {shopReady,entered,furniture,buyFurniture,type FurnitureId} from './progression'
 import {tutorialActive,tutorialPurchased,tutorialPurchase} from './tutorial-state'
 import {truckHorn} from './audio'
-import {setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
+import {insideShop,setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
 
 import {recordAction} from './server-game'
 import {products,product,validSupplyOrder,type ProductId} from './rules'
@@ -23,6 +23,7 @@ function packageIcon(id:ProductId|FurnitureId){
  else if(id==='fresh0'){oval(24,27,15,12,'#c33f2a');rect(21,12,6,9,'#467339');rect(16,18,16,4,'#467339')}
  else if(id==='fresh1'||id==='fresh3'){for(let i=0;i<6;i++)oval(24+Math.cos(i)*8,24+Math.sin(i)*8,9,10,i%2?p!.color:id==='fresh1'?'#477842':'#623351');oval(24,24,7,8,p!.color)}
  else if(id==='fresh2'){oval(24,26,13,14,'#916779');oval(24,26,10,11,'#ebd7ca');oval(24,26,5,7,'#cda5b3')}
+ else if(id==='fresh5'){for(const x of [16,32,24])oval(x,26,8,13,x===24?'#ffd643':'#eca022');rect(22,9,5,9,'#457640')}
  else if(id==='fresh4'){c.save();c.translate(24,24);c.rotate(-.64);oval(0,0,9,18,'#4b8449');oval(0,9,8,6,'#b6d79a');c.restore()}
  else if(id.startsWith('sauce')||id==='ayran'){rect(15,14,18,23,p!.color);rect(19,8,10,6,'#6a7067');rect(15,22,18,5,'#fff5df')}
  else if(id==='bread'){oval(24,25,17,12,'#bc7a3a');oval(24,21,15,9,'#dba05d');for(let i=0;i<5;i++)rect(13+i*5,18+(i%2)*5,3,2,'#f3d9a2')}
@@ -59,7 +60,7 @@ const cargo=new Set<Item>()
 const pending=()=>manifest.length>0||furnitureQueue.length>0
 export const deliveryBusy=()=>pending()||truck.visible
 function deliveryBlock(){
- if(!entered()||Math.abs(player.x)>=4.4||Math.abs(player.z)>=3.4)return 'Für die Lieferung in den Laden gehen'
+ if(!entered()||!insideShop(player.x,player.z))return 'Für die Lieferung in den Laden gehen'
  return ''
 }
 export function deliveryHint(){return pending()?deliveryBlock():''}
@@ -226,7 +227,7 @@ export function deliveryTick(dt:number,ordering=false){
  manifest.forEach((id,i)=>{
  const slot=i%12,x=(slot%3-1)*.57,z=-1.42+Math.floor(slot/3)*.65
  const box=new SupplyBox(id)
- addCargo(box,x,z,i===12?1.02:.72)
+ addCargo(box,x,z,i>=12?1.02:.72)
  })
  manifest=[]
  loadFurniture()

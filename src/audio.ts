@@ -1,3 +1,4 @@
+import {insideShop} from './world'
 let ctx:AudioContext,master:GainNode
 export function audio(){
  if(ctx)return ctx.resume()
@@ -22,27 +23,30 @@ export function listen(x:number,z:number,yaw:number,phase:number,volume:number){
  if(!ctx)return
  master.gain.value=volume
  ctx.listener.setPosition(x,1.5,z);ctx.listener.setOrientation(-Math.sin(yaw),0,-Math.cos(yaw),0,1,0)
- if(phase-last>Math.PI){last=phase;sound(x,z,Math.abs(x)<4.5&&Math.abs(z)<3.5?1850:700,.29,.16,true);sound(x,z,85,.09,.13,false)}
+ if(phase-last>Math.PI){last=phase;sound(x,z,insideShop(x,z)?1850:700,.29,.16,true);sound(x,z,85,.09,.13,false)}
 }
 export function registerSound(){
- sound(4.21,.4,880,.09,.18,false)
- sound(4.21,.4,1320,.06,.36,false)
+ sound(5.15,.18,880,.09,.18,false)
+ sound(5.15,.18,1320,.06,.36,false)
+}
+export function entryChime(){
+ sound(4.75,-8,1175,.48,.52,false);sound(4.75,-8,1568,.24,.8,false)
 }
 export function bellSound(){
- sound(4.09,-.39,1780,.12,.65,false)
- sound(4.09,-.39,2670,.045,.36,false)
- sound(4.09,-.39,170,.08,.08,false)
+ sound(4.34,.35,1780,.12,.65,false)
+ sound(4.34,.35,2670,.045,.36,false)
+ sound(4.34,.35,170,.08,.08,false)
 }
 export function recallSound(){
- sound(-1.04,2.80,155,.10,.08,false)
- sound(-1.04,2.80,2100,.07,.07,true)
- sound(-1.04,2.80,740,.065,.22,false)
- sound(-1.04,2.80,1110,.045,.30,false)
+ sound(5.41,6.85,155,.10,.08,false)
+ sound(5.41,6.85,2100,.07,.07,true)
+ sound(5.41,6.85,740,.065,.22,false)
+ sound(5.41,6.85,1110,.045,.30,false)
 }
 export function angrySound(){
- sound(5.3,.4,137,.16,.48,false)
- sound(5.3,.4,151,.12,.43,false)
- sound(5.3,.4,530,.12,.33,true)
+ sound(3.55,-.79,137,.16,.48,false)
+ sound(3.55,-.79,151,.12,.43,false)
+ sound(3.55,-.79,530,.12,.33,true)
 }
 export function transformSound(x:number,z:number){
  sound(x,z,850,.15,.13,true)
@@ -50,6 +54,6 @@ export function transformSound(x:number,z:number){
  sound(x,z,660,.08,.23,false)
 }
 export function truckHorn(){
- sound(.2,-12.35,225,.37,.22,false)
- sound(3.28,-8.65,290,.24,.22,false)
+ sound(.2,13.1,225,.37,.22,false)
+ sound(-4,9,290,.24,.22,false)
 }

@@ -70,7 +70,7 @@ async function rate(db:Database,operation:string,identity:string){
 function newLedger(){return {cents:0,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(),purchased:false,washed:false,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
 type Ledger=ReturnType<typeof newLedger>
-const ingredientProduct=(i:number)=>i===5?'spit':i<5?'fresh'+i:'sauce'+(i-6)
+const ingredientProduct=(i:number)=>i===9?'fresh5':i===5?'spit':i<5?'fresh'+i:'sauce'+(i-6)
 const portions=(id:string)=>id==='spit'?58:id.startsWith('fresh')?2:id.startsWith('sauce')?8:1
 function spend(l:Ledger,cost:number){assert(cost>0&&l.cents>=cost);l.cents-=cost}
 function use(l:Ledger,id:string,amount=1){assert(l.stock[id]>=amount);l.stock[id]-=amount}
@@ -89,12 +89,12 @@ function replay(l:Ledger,actions:unknown){
    case 'install': assert(l.bought.includes(a.id)&&!l.installed.includes(a.id));l.installed.push(a.id);break
    case 'supplies':{
     assert(l.installed.length===furniture.length&&Array.isArray(a.ids)&&validSupplyOrder(a.ids,!l.washed,l.purchased))
-    for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);spend(l,p!.price);l.stock[id]+=p!.units*portions(id)}
+    for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);spend(l,p!.price);l.stock[id]??=0;l.stock[id]+=p!.units*portions(id)}
     l.purchased=true;break
    }
    case 'cancel': assert(l.washed&&integer(a.index,l.index,l.recipes.length-1)&&!l.cancelled.includes(a.index));l.cancelled.push(a.index);l.stock.spit+=58;advance(l);break
    case 'serve':{
-    assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&l.index<l.recipes.length&&Array.isArray(a.contents)&&a.contents.length<=9&&a.contents.every((i:unknown)=>integer(i,0,8))&&new Set(a.contents).size===a.contents.length&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
+    assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&l.index<l.recipes.length&&Array.isArray(a.contents)&&a.contents.length<=10&&a.contents.every((i:unknown)=>integer(i,0,9))&&new Set(a.contents).size===a.contents.length&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
     assert(l.stock.plates>0);if(!l.washed)assert(a.wrapped);use(l,'bread');if(a.wrapped)use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
     if(a.ayran)use(l,'ayran')
@@ -118,17 +118,36 @@ function validateState(s:Json,l:Ledger){
  assert(step===0||l.unlocked);assert(step<2||l.bought.length===furniture.length)
  assert(step<3||l.installed.length===furniture.length);assert(step<4||l.purchased);assert(step<17||l.index>=1)
  for(const field of ['x','y','z','yaw','pitch','eye','vx','vy','vz','phase'])assert(typeof s.player[field]==='number'&&Number.isFinite(s.player[field])&&Math.abs(s.player[field])<100000)
+ if(s.lighting!==undefined){
+  assert(object(s.lighting))
+  const {power,positions,breakers,brightness,warmth}=s.lighting
+  if(breakers!==undefined)assert(Array.isArray(breakers)&&breakers.length===4&&breakers.every(v=>typeof v==='boolean')&&integer(brightness,10,160)&&integer(warmth,0,100))
+  assert(Array.isArray(power)&&power.length===3&&power.every(v=>typeof v==='boolean')&&power[0]===s.light)
+  assert(Array.isArray(positions)&&positions.length===4&&positions.every(v=>typeof v==='boolean'))
+ }
  assert(s.doors.length<=100&&s.doors.every((d:Json)=>object(d)&&typeof d.id==='string'&&typeof d.open==='boolean'&&typeof d.t==='number'&&d.t>=0&&d.t<=1&&[-1,1].includes(d.swingSide)))
  assert(typeof s.intro.active==='boolean'&&typeof s.intro.openingDoor==='boolean'&&Number.isFinite(s.intro.elapsed)&&Number.isFinite(s.intro.doorTime))
- assert(Array.isArray(t.stocked)&&t.stocked.length<=13&&t.stocked.every((id:unknown)=>products.some(p=>p.id===id))&&Number.isFinite(t.roastSeconds)&&t.roastSeconds>=0&&t.roastSeconds<=5)
+ assert(Array.isArray(t.stocked)&&t.stocked.length<=14&&t.stocked.every((id:unknown)=>products.some(p=>p.id===id))&&Number.isFinite(t.roastSeconds)&&t.roastSeconds>=0&&t.roastSeconds<=5)
  const count:Record<string,number>=Object.fromEntries(products.map(p=>[p.id,0]))
  const add=(id:string,n:number)=>{assert(Object.hasOwn(count,id)&&integer(n,0,100000));count[id]+=n}
+ if(k.diners!==undefined){
+  assert(Array.isArray(k.diners)&&k.diners.length<=8)
+  const seats=new Set(),guests=new Set()
+  for(const d of k.diners){
+   assert(object(d)&&integer(d.index,0,l.index-1)&&!l.cancelled.includes(d.index)&&!guests.has(d.index)&&integer(d.seat,0,7)&&!seats.has(d.seat))
+   seats.add(d.seat);guests.add(d.index)
+   const r=d.recipe
+   assert(Number.isFinite(d.remaining)&&d.remaining>=0&&d.remaining<=30&&object(r)&&typeof r.wrapped==='boolean'&&typeof r.ayran==='boolean'&&Array.isArray(r.contents)&&r.contents.length<=10&&new Set(r.contents).size===r.contents.length&&r.contents.every((i:unknown)=>integer(i,0,9)))
+  }
+  add('plates',k.diners.length)
+ }
  const array=(value:unknown,length:number,min=0,max=10000):number[]=>{
   assert(Array.isArray(value)&&value.length===length&&value.every(n=>integer(n,min,max)));return value as number[]
  }
  array(k.stock,2,0,4).forEach(n=>add('bread',n))
  array(k.wasteCounts,2,0,8)
- const raw=array(k.freshCounts,5,0,6),veg=array(k.veg,5,0,6),fresh=array(k.freshTypes,5,-1,4),pans=array(k.panTypes,5,-1,4)
+ const size=k.freshCounts?.length===5?5:6
+ const raw=array(k.freshCounts,size,0,6),veg=array(k.veg,size,0,6),fresh=array(k.freshTypes,size,-1,size-1),pans=array(k.panTypes,size,-1,size-1)
  raw.forEach((n,i)=>{if(n)add('fresh'+fresh[i],n*2)})
  veg.forEach((n,i)=>{if(n)add('fresh'+pans[i],n)})
  const bulk=array(k.bulkSauces,3,0,10),sauce=array(k.sauces,3,0,8)
@@ -166,7 +185,7 @@ function validateState(s:Json,l:Ledger){
    default: invalid()
   }
   if(v.recipe){
-   const r=v.recipe;assert(object(r)&&['plate','paper'].includes(r.base)&&Array.isArray(r.contents)&&r.contents.length<=9&&new Set(r.contents).size===r.contents.length&&r.contents.every((i:unknown)=>integer(i,0,8)))
+   const r=v.recipe;assert(object(r)&&['plate','paper'].includes(r.base)&&Array.isArray(r.contents)&&r.contents.length<=10&&new Set(r.contents).size===r.contents.length&&r.contents.every((i:unknown)=>integer(i,0,9)))
    assert(typeof r.onPlate==='boolean'&&typeof r.wrapped==='boolean')
    if(r.onPlate)add('bread',1)
    if(v.kind==='meal')add(r.base==='plate'?'plates':'paper',1)
@@ -184,10 +203,10 @@ function validateState(s:Json,l:Ledger){
  assert(Array.isArray(k.boardSlots)&&k.boardSlots.length<=2&&k.boardSlots.every((id:string)=>ids.has(id)))
  assert(Array.isArray(k.chopQueue)&&k.chopQueue.length<=3&&k.chopQueue.every((i:unknown)=>integer(i,0,2))&&Number.isFinite(k.chopTime)&&Number.isFinite(k.chopFromX))
  for(const v of [k.knifeHome,k.pass,k.drinkPass,k.dirtyPass])item(v)
- assert(Array.isArray(s.delivery.manifest)&&s.delivery.manifest.length<=13&&Array.isArray(s.delivery.furnitureQueue)&&typeof s.delivery.visible==='boolean'&&Number.isFinite(s.delivery.departing))
+ assert(Array.isArray(s.delivery.manifest)&&s.delivery.manifest.length<=14&&Array.isArray(s.delivery.furnitureQueue)&&typeof s.delivery.visible==='boolean'&&Number.isFinite(s.delivery.departing))
  for(const id of s.delivery.manifest){const p=products.find(p=>p.id===id);assert(p);add(id,p!.units*portions(id))}
  for(const id of s.delivery.furnitureQueue){assert(l.bought.includes(id)&&!l.installed.includes(id)&&!seenFurniture.has(id));seenFurniture.add(id)}
- for(const [id,n] of Object.entries(count))assert(n<=l.stock[id])
+ for(const [id,n] of Object.entries(count))assert(n<=(l.stock[id]??0))
  // Never reload a client-provided payment verdict.
  assert(typeof k.submitted==='boolean'&&typeof k.submittedCorrect==='boolean'&&typeof k.review==='string')
  if(k.submitted){

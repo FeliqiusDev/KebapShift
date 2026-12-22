@@ -1,0 +1,10 @@
+// Looking from the staff door towards the street, X increases to the right.
+export const tables=[-3.52,.62]
+export const seats=tables.flatMap((x,table)=>[-1,1].flatMap(side=>[-6.33,-5.27].map(z=>({
+ table,side,z,x:x+side*1.04,approach:z<-5.8?-7.39:-4.03,plateX:x+side*.37
+}))))
+export const panX=(i:number)=>-2.295+i*.75
+export const sauceX=(i:number)=>-3.87+i*.4
+export const entranceX=4.75
+export const counterX=3.55
+export const passX=counterX-.3,drinkX=counterX+.3

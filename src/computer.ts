@@ -1,3 +1,4 @@
+import {electrical} from './electricity'
 import {tr,currentLanguage} from './i18n'
 import {touchMode} from './mobile'
 import * as T from 'three'
@@ -12,9 +13,9 @@ import {furniture,owned,ordered,shopReady,entered} from './progression'
 import {tutorialActive,tutorialPurchased} from './tutorial-state'
 import type {StockEntry} from './cooking'
 
-type Page='home'|'stock'|'categories'|'shop'|'furniture'
-const pages=['stock','categories'] as const
-const labels={home:'Kebab OS',stock:'Bestand',categories:'Einkauf',shop:'Lebensmittel',furniture:'Möbel'}
+type Page='home'|'stock'|'categories'|'shop'|'furniture'|'settings'
+const pages=['stock','categories','settings'] as const
+const labels={settings:'Einstellungen',home:'Kebab OS',stock:'Bestand',categories:'Einkauf',shop:'Lebensmittel',furniture:'Möbel'}
 let page:Page='home',selected=0,active=false,pending=false,version=0,busyUntil=0,escapeHeld=false
 let access:ComputerAccess=new LocalComputerAccess(),ownerId='local-player'
 let session:{access:ComputerAccess,lease:ComputerLease}|null=null
@@ -42,7 +43,7 @@ const cartIds=()=>products.flatMap(p=>Array<ProductId>(cart.get(p.id)??0).fill(p
 const canCheckout=()=>validSupplyOrder(cartIds(),tutorialActive(),tutorialPurchased())
 function checkout(){
  const ids=cartIds()
- if(!canCheckout()){shopMessage=tutorialActive()&&!tutorialPurchased()?'Alle 13 Produkte je einmal auswählen':'Warenkorb leer oder Guthaben zu gering';render();return}
+ if(!canCheckout()){shopMessage=tutorialActive()&&!tutorialPurchased()?'Alle 14 Produkte je einmal auswählen':'Warenkorb leer oder Guthaben zu gering';render();return}
  if(orderSupplies(ids)){cart.clear();shopMessage='Bestellt · LKW kommt hinten an'}else shopMessage=deliveryBusy()?'Erst die aktuelle Lieferung abholen':'Warenkorb leer oder Guthaben zu gering'
  render()
 }
@@ -95,6 +96,17 @@ function backPage(){
  if(page==='home')closeComputer()
  else{page=(page==='shop'||page==='furniture')?'categories':'home';render();if(page==='home')buttons[selected].focus({preventScroll:true});else ui.focus({preventScroll:true})}
 }
+const settings=['brightness','warmth'] as const
+const sliders=settings.map(id=>document.getElementById(id) as HTMLInputElement)
+let currentSlider=0
+function adjust(index:number,value:number){
+ const input=sliders[index]
+ currentSlider=index
+ input.value=String(value)
+ electrical[settings[index]]=Number(input.value)
+ document.dispatchEvent(new Event('lighting-change'))
+ render()
+}
 function render(){
  const c=(texture.image as HTMLCanvasElement).getContext('2d')!
  c.fillStyle='#102921';c.fillRect(0,0,768,520)
@@ -102,14 +114,32 @@ function render(){
  c.font='bold 64px monospace';c.fillText(tr(labels[page]),44,105,680)
  c.fillStyle='#426b4c';c.fillRect(44,139,680,3)
  if(page==='home'){
- for(let i=0;i<2;i++){
- const y=182+i*120
- if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,98)}
+ for(let i=0;i<3;i++){
+ const y=156+i*99
+ if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,88)}
  c.fillStyle=i===0&&!shopReady()?'#45644c':selected===i?'#ceffd0':'#82b78c';c.font='bold 52px monospace'
- if(selected===i)c.fillText('>',52,y+65)
- c.fillText(tr(labels[pages[i]]),112,y+65)
+ if(selected===i)c.fillText('>',52,y+61)
+ c.fillText(tr(labels[pages[i]]),112,y+61)
  }
  }
+ sliders.forEach((input,i)=>{
+  input.hidden=page!=='settings'
+  if(input.hidden)return
+  const label=tr(i?'Lichtfarbe':'Helligkeit')
+  input.setAttribute('aria-label',label)
+  const value=electrical[settings[i]],y=244+141*i
+  input.value=String(value)
+  c.textAlign='left';c.fillStyle=currentSlider===i?'#ceffd0':'#82b78c';c.font='bold 34px monospace'
+  c.fillText(label,60,y-38)
+  c.textAlign='right';c.font='bold 26px monospace'
+  c.fillText(i?Math.round(6500-38*value)+' K':value+' %',706,y-38)
+  const gradient=c.createLinearGradient(64,0,704,0)
+  gradient.addColorStop(0,i?'#a1ceff':'#315248');gradient.addColorStop(1,i?'#ffbf6a':'#d5ffc9')
+  c.fillStyle=gradient;c.fillRect(64,y-7,640,14)
+  const x=64+640*(value-Number(input.min))/(Number(input.max)-Number(input.min))
+  c.fillStyle='#edffec';c.fillRect(x-9,y-20,18,40)
+  if(i){c.font='22px monospace';c.fillText(tr('Warmweiß'),706,y+50);c.textAlign='left';c.fillText(tr('Kaltweiß'),60,y+50)}
+ })
  stockTable.hidden=page!=='stock'
  shop.hidden=page!=='shop'&&page!=='categories'&&page!=='furniture'
  if(page==='categories'||page==='furniture'){
@@ -199,11 +229,12 @@ function scrollStock(delta:number){
 }
 function enter(){if(page!=='home'||selected===0&&!shopReady())return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
 export function setupComputer(source:()=>StockEntry[]=()=>[]){
+ sliders.forEach((input,i)=>input.oninput=()=>adjust(i,input.valueAsNumber))
  stockSource=source
  document.addEventListener('language-change',()=>{if(texture)render()})
  document.getElementById('pcBack')!.onclick=()=>{if(active)backPage()}
  document.getElementById('pcClose')!.onclick=()=>{if(active)closeComputer()}
- for(const [id,delta] of [['pcUp',-1],['pcDown',1]] as const)document.getElementById(id)!.onclick=()=>{if(page==='shop')scrollShop(delta);else if(page==='stock')scrollStock(delta);else if(page==='home')select((selected+1)%2)}
+ for(const [id,delta] of [['pcUp',-1],['pcDown',1]] as const)document.getElementById(id)!.onclick=()=>{if(page==='shop')scrollShop(delta);else if(page==='stock')scrollStock(delta);else if(page==='home')select((selected+delta+3)%3)}
  texture=canvas(768,520,()=>{})
  const material=pcScreen.material as T.MeshBasicMaterial
  material.map?.dispose();material.map=texture;material.needsUpdate=true
@@ -226,6 +257,11 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  if(event.code==='Escape'&&escapeHeld){event.preventDefault();event.stopImmediatePropagation();return}
  if(!active)return
  event.preventDefault();event.stopImmediatePropagation()
+ if(page==='settings'&&event.code.startsWith('Arrow')){
+  if(event.code==='ArrowUp'||event.code==='ArrowDown'){currentSlider=1-currentSlider;render()}
+  else adjust(currentSlider,electrical[settings[currentSlider]]+(event.code==='ArrowRight'?5:-5))
+  return
+ }
  if(page==='shop'){
  if(event.code==='ArrowUp'){scrollShop(-1);return}
  if(event.code==='ArrowDown'){scrollShop(1);return}
@@ -241,7 +277,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  if(event.code==='End'){scrollStock(stockRows.length);return}
  }
  if(event.code==='ArrowUp'||event.code==='ArrowDown'){
- if(page==='home'){select((selected+1)%2);buttons[selected].focus({preventScroll:true})}
+ if(page==='home'){select((selected+(event.code==='ArrowUp'?2:1))%3);buttons[selected].focus({preventScroll:true})}
  }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='shop')checkout();else if(page==='categories'){page='furniture';render()}else enter()}
  else if(event.code==='Escape'&&!event.repeat){
  escapeHeld=true
@@ -276,6 +312,6 @@ export function computerView(camera:T.PerspectiveCamera,blend:number){
 export function computerCamera(camera:T.PerspectiveCamera){
  const fov=36,tan=Math.tan(T.MathUtils.degToRad(fov/2))
  const distance=Math.max(.316/(2*tan*(touchMode?.70:.53)),.466/(2*tan*camera.aspect*(touchMode?.94:.76)))
- camera.fov=fov;camera.position.set(-1.58,1.168,2.872-distance)
- camera.lookAt(-1.58,1.168,2.872);camera.updateProjectionMatrix()
+ camera.fov=fov;camera.position.set(4.87,1.168,6.922-distance)
+ camera.lookAt(4.87,1.168,6.922);camera.updateProjectionMatrix()
 }

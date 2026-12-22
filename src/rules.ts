@@ -15,6 +15,7 @@ export const products=[
  {id:'fresh2',name:'Zwiebeln',units:6,price:180,color:'#dfcec0'},
  {id:'fresh3',name:'Rotkohl',units:6,price:270,color:'#8b416d'},
  {id:'fresh4',name:'Gurken',units:6,price:240,color:'#4b8449'},
+ {id:'fresh5',name:'Gelbe Paprika',units:6,price:240,color:'#f9be28'},
  {id:'sauce0',name:'Knoblauchsoße',units:10,price:650,color:'#e6d9ac'},
  {id:'sauce1',name:'Scharfe Soße',units:10,price:650,color:'#cc4d30'},
  {id:'sauce2',name:'Kräutersoße',units:10,price:650,color:'#86a36b'},
@@ -26,7 +27,7 @@ export const products=[
 ] as const
 export type ProductId=typeof products[number]['id']
 export const product=(id:ProductId)=>products.find(p=>p.id===id)!
-export const deliveryLimit=13
+export const deliveryLimit=14
 export const starterProducts=products.filter(p=>p.id!=='emptyBox')
 export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchased:boolean){
  if(!ids.length||ids.length>deliveryLimit||ids.some(id=>!products.some(p=>p.id===id)))return false
@@ -53,11 +54,12 @@ export function generateOrders(){
  for(let i=1;i<orders.length;i++){
  let contents:number[],ayran:boolean,key:string
  do{
- const vegetables=[0,1,2,3,4]
+ const vegetables=[0,1,2,3,4,9]
  for(let j=vegetables.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[vegetables[j],vegetables[k]]=[vegetables[k],vegetables[j]]}
- contents=vegetables.slice(0,1+Math.floor(Math.random()*5)).sort((a,b)=>a-b)
+ contents=vegetables.slice(0,1+Math.floor(Math.random()*vegetables.length)).sort((a,b)=>a-b)
  if(Math.random()<.8)contents.push(5)
  if(Math.random()<.85)contents.push(6+Math.floor(Math.random()*3))
+ contents.sort((a,b)=>a-b)
  ayran=Math.random()<.5;key=contents.join(',')+'|'+ayran
  }while(seen.has(key))
  seen.add(key);orders[i]={name:originalOrders[i].name,contents,ayran}

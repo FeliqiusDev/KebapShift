@@ -12,8 +12,8 @@ const camp=new T.Group(),caseModel=new T.Group(),keyModel=new T.Group(),suit=cre
 const blink=document.getElementById('introBlink')!
 const prompt=document.getElementById('introPrompt')!
 suit.root.name='Investor'
-const start=new T.Vector3(-11.1,0,-10.65)
-const casePosition=new T.Vector3(-10.56,.02,-10.92)
+const start=new T.Vector3(-4.55,0,11.38)
+const casePosition=new T.Vector3(-4.01,.02,11.11)
 const keyOnCase=new T.Vector3(-.12,.255,.065)
 const keyOnGround=new T.Vector3(-.12,.005,.065)
 function placeIntroKey(){
@@ -80,18 +80,26 @@ export function introFrame(dt:number,cam:T.PerspectiveCamera){
  const t=elapsed
  const approach=T.MathUtils.smoothstep(t,0,3.8)
  const leave=T.MathUtils.smoothstep(t,5.1,7.8)
- suit.root.position.set(start.x+4.8-approach*3.6+leave*3.1,0,start.z-1.9+approach*1.0-leave*1.35)
+ suit.root.position.set(start.x+4.8-approach*3.6+leave*3.1,0,start.z-1.33+approach*.55-leave*.62)
  suit.root.rotation.y=leave>0?Math.PI*.65:Math.atan2(start.x-suit.root.position.x,start.z-suit.root.position.z)
  const walking=t<3.8||t>5.1
  suit.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(t*9+i*Math.PI)*.34:0)
  suit.arms[0].rotation.x=-.25-1.0*Math.sin(Math.PI*T.MathUtils.clamp((t-3.7)/1.4,0,1))
- caseModel.visible=t>=3.9;keyModel.visible=t>=4.7
- if(t<4.7){caseModel.position.set(suit.root.position.x-.32,.45-(t-3.9)*.54,suit.root.position.z+.15);if(t>=3.9)caseModel.position.y=Math.max(.02,caseModel.position.y)}
+ caseModel.visible=t>.48;keyModel.visible=t>=4.7
+ if(t<4.7){
+  const put=T.MathUtils.smoothstep(t,3.55,4.7)
+  const wrist=suit.wrists[1].getWorldPosition(new T.Vector3())
+  caseModel.position.copy(wrist).add(new T.Vector3(0,-.29,0)).lerp(casePosition,put)
+  suit.chest.rotation.x=.44*Math.sin(put*Math.PI)
+  caseModel.rotation.z=.055*Math.sin(t*9)*(1-put)
+ }
  else caseModel.position.copy(casePosition)
  if(t>=4.7)placeIntroKey()
  cam.position.set(start.x,.23+1.42*T.MathUtils.smoothstep(t,6.6,8.5),start.z)
- cam.lookAt(t<6.5?suit.root.position.clone().add(new T.Vector3(0,1.25,0)):casePosition.clone().add(new T.Vector3(0,.15,0)))
- const flashes=[.25,1.17,2.1,5.4,6.3,7.0]
+ const look=suit.root.position.clone().add(new T.Vector3(0,1.3,0))
+ cam.lookAt(look.lerp(casePosition.clone().add(new T.Vector3(0,.15,0)),T.MathUtils.smoothstep(t,4.9,6.45)))
+ cam.rotateZ(.18*(1-T.MathUtils.smoothstep(t,.3,3.9)))
+ const flashes=[.24,1.15,2.1,6.64]
  blink.style.opacity=String(Math.max(0,1-t*3,...flashes.map(x=>Math.max(0,1-Math.abs(t-x)*7))))
  if(t>=8.5)finishIntro()
 }
@@ -143,16 +151,16 @@ export function entranceFrame(dt:number,cam:T.PerspectiveCamera,skinColor:number
  doorTime+=Math.min(.1,dt);const time=doorTime
  skin.color.setHex(skinColor);sleeve.color.setHex(sleeveColor)
  const back=doors.find(d=>d.id==='back')!
- const lock=new T.Vector3(back.x+doorLockX(back),back.y+doorLockY,back.z-doorLockDepth)
- const focus=new T.Vector3(3.28,1.18,-3.60).lerp(lock,T.MathUtils.smoothstep(time,2.04,2.48))
- cam.position.set(3.28,1.62,-4.58);cam.lookAt(focus)
+ const lock=new T.Vector3(back.x+doorLockX(back),back.y+doorLockY,back.z+doorLockDepth)
+ const focus=new T.Vector3(-4.3,1.18,7.7).lerp(lock,T.MathUtils.smoothstep(time,2.04,2.48))
+ cam.position.set(-4.3,1.62,8.75);cam.lookAt(focus)
  doorHands.forEach(hand=>hand.rotation.set(0,0,0))
  const stage=Math.min(2,Math.floor(time/.68)),f=T.MathUtils.clamp((time-stage*.68)/.68,0,1)
- const hands=[new T.Vector3(3.06,1.13,-3.68),new T.Vector3(3.48,1.13,-3.68)]
+ const hands=[new T.Vector3(-4.52,1.13,7.78),new T.Vector3(-4.1,1.13,7.78)]
  if(time<2.04){
  const board=entranceBoards.children[stage],y=.6+stage*.48,pull=Math.sin(Math.PI*f)
- for(let i=0;i<2;i++)hands[i].set(3.10+i*.36,y+.025,-3.64-.24*pull)
- board.position.set(3.28+(f>.55?(f-.55)*1.5:0),y-Math.max(0,f-.48)*.7,-3.59-.32*pull);board.rotation.x=f*.75;board.rotation.z=(stage%2?.13:-.13)+f*.8
+ for(let i=0;i<2;i++)hands[i].set(-4.48+i*.36,y+.025,7.74+.24*pull)
+ board.position.set(-4.3+(f>.55?(f-.55)*1.5:0),y-Math.max(0,f-.48)*.7,7.69+.32*pull);board.rotation.x=f*.75;board.rotation.z=(stage%2?.13:-.13)+f*.8
  if(f>.87)board.visible=false
  for(let i=0;i<stage;i++)entranceBoards.children[i].visible=false
  }else{
@@ -160,14 +168,14 @@ export function entranceFrame(dt:number,cam:T.PerspectiveCamera,skinColor:number
  const f=T.MathUtils.clamp((time-2.04)/1.31,0,1)
  const reach=T.MathUtils.smoothstep(f,0,.38),withdraw=T.MathUtils.smoothstep(f,.76,.98)
  const turn=(T.MathUtils.smoothstep(f,.38,.57)-T.MathUtils.smoothstep(f,.60,.76))*Math.PI*.42
- keyModel.position.copy(lock).add(new T.Vector3(0,-.01,-.045-.28*(1-reach)-.22*withdraw))
- keyModel.rotation.set(turn,-Math.PI/2,0,'YXZ');keyModel.visible=true
- hands[0].copy(keyModel.position).add(new T.Vector3(0,-.025,-.03));hands[1].set(3.63,.93,-4.10)
+ keyModel.position.copy(lock).add(new T.Vector3(0,-.01,.045+.28*(1-reach)+.22*withdraw))
+ keyModel.rotation.set(turn,Math.PI/2,0,'YXZ');keyModel.visible=true
+ hands[0].copy(keyModel.position).add(new T.Vector3(0,-.025,.03));hands[1].set(-3.95,.93,8.2)
  doorHands[0].rotation.set(0,Math.PI,-turn);doorHands[1].rotation.y=Math.PI
  }
- hands.forEach((tip,i)=>{const shoulder=new T.Vector3(3.28+(i?.34:-.34),1.46,-4.66),elbow=shoulder.clone().lerp(tip,.5).add(new T.Vector3(i?.07:-.07,-.10,0));doorHands[i].position.copy(tip);const points=[shoulder,elbow,tip];limbs[i].forEach((limb,j)=>{const a=points[j],b=points[j+1],dir=b.clone().sub(a);limb.position.copy(a).lerp(b,.5);limb.scale.y=dir.length()+.018;limb.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())})})
+ hands.forEach((tip,i)=>{const shoulder=new T.Vector3(-4.3+(i?.34:-.34),1.46,8.81),elbow=shoulder.clone().lerp(tip,.5).add(new T.Vector3(i?.07:-.07,-.10,0));doorHands[i].position.copy(tip);const points=[shoulder,elbow,tip];limbs[i].forEach((limb,j)=>{const a=points[j],b=points[j+1],dir=b.clone().sub(a);limb.position.copy(a).lerp(b,.5);limb.scale.y=dir.length()+.018;limb.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())})})
  if(time<3.35)return false
- openingDoor=false;doorRig.visible=false;keyModel.visible=false;unlockShop();updateFurniture();interact('back');player.yaw=Math.PI;player.pitch=-.12;return true
+ openingDoor=false;doorRig.visible=false;keyModel.visible=false;unlockShop();updateFurniture();interact('back');player.yaw=0;player.pitch=-.12;return true
 }
 export function hideIntroPrompt(){prompt.hidden=true}
 export function introSnapshot(){return {elapsed,active,collected,doorTime,openingDoor}}

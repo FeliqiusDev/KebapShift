@@ -1,6 +1,6 @@
 # Aufgaben und Entwicklungsprotokoll
 
-Stand 20.12.2026.
+Stand 22.12.2026.
 
 ## Offene Vorhaben aus bisherigen Wünschen
 
@@ -8,7 +8,7 @@ Diese Punkte sind für spätere Entwicklung vorgesehen. Reihenfolge und konkrete
 
 - [x] Neues Tutorial mit 18 Aufgaben, kontextsensitiven gelben Markierungen, Warenlogistik und erster korrekter Bestellung.
 - [ ] Für späteren Multiplayer `ComputerAccess` an eine atomare serverseitige Besitzersperre mit Ablaufzeit anschließen; aktuell gibt es nur die lokale Sperre.
-- [ ] Weitere Kundenvarianten und eventuell Drive-through-Autos samt Bestell-/Fahrlogik. Fußgänger bedienen die Ausgabe bereits; aktuell keine fahrenden Bestellfahrzeuge.
+- [ ] Routen bei zeitgleich ein- und auslaufenden Gästen im Langzeittest prüfen. Spielfiguren nutzen feste Wege ohne dynamisches Ausweichen. Ältere Tests mit Fensterkoordinaten auf die neue Karte umstellen.
 - [ ] Spätere Mehrspieler-Synchronisierung der Warenkörbe, Guthaben und Lieferung, sofern Felix Multiplayer einführt.
 
 ## Technische Prüfaufgaben
@@ -40,6 +40,12 @@ Die vorhandenen `*-test.mjs` sind eigenständige Browser-Skripte. Häufig bauen 
 Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustände, reale E/LMB/Key-Eingabe im Browser, Reset und visuelle Kontrolle falls nötig. Testfälle mit vollen Slots, fehlender Zutat oder bereits belegten Stationen berücksichtigen, wo relevant.
 
 ## Zuletzt abgeschlossen
+
+- 22.12.2026 – Sechstes Gemüse (gelbe Paprika), sechs gestützte Kisten, 14 Starterkartons, Hovertexte, animierter Tankpegel, Sicherungskasten und Lichtregler. Build, D1-Test, kompletter Startup-Test und serving-test.mjs bestanden. Browserprüfungen umfassen Paprika schneiden und belegen, ältere Fünfer-Arrays, Tankzwischenstand, Sicherungssperre, Spießstopp, beide Uhren und PC-Regler. Kein Test mit echten alten Produktionsspielständen.
+
+- 22.12.2026 – Soßenauftrag und Papierfalten in serving-animation.ts und cooking.ts. Itemnamen an Hotbar und Fadenkreuz mit Füllständen in DE/EN. Build und serving-test.mjs bestanden, einschließlich Slot- und Sprachwechsel, letzter Portion, doppelter Eingabe und Laden aus Küchen-Snapshots während beider Animationen. Screenshots in Edge geprüft. startup-test.mjs mit SAVE_ONLY=1, pointer-test.mjs und mobile-test.mjs bestanden. Touch nur emuliert.
+
+- 22.12.2026 – Lokaler Teststart in index.html, main.ts und save.ts. Gemüsezangen als Stationswerkzeuge, Handanimationen für Soßen, Fleisch und Gemüse in cooking.ts und serving-animation.ts. TypeScript, Pages- und Standalone-Build bestanden. Edge mit serving-test.mjs prüfte Skip, E/LMB, volle Hotbar, letzte Portion, Doppelbelegung, Tellerwahl, alte Zangen, falschen/leeren Tank und Laden während der Animation. Screenshots kontrolliert. startup-test.mjs mit SAVE_ONLY=1, pointer-test.mjs, mobile-test.mjs und npm run test:saves bestanden. Touch nur emuliert. Ältere Tests mit tragbaren Zangen sind überholt.
 
 - 20.12.2026: Bestand mit 19 Live-Zeilen/PNG-Icons im Kebab OS, Scrollen und echten Vorratsdaten. `cooking.ts`, `inventory.ts`, `environment.ts`, `computer.ts`, `main.ts`, `index.html`: zehn Ladungen pro Soßentank mit sinkender Flüssigkeit, endliches Papier (6+6), konsistente Zählung über Hotbar/Station/Welt. Build, `stock-test.mjs`, `computer-test.mjs`, `recall-test.mjs`, `chopping-test.mjs` und `kitchen-wash-test.mjs` bestanden. Komplette Bestellung mit Ayran geprüft: Getränk verbraucht, Teller bleibt schmutzig, keine doppelten Zutaten. Gebaute Spielen.html direkt ohne Testzugriffe durchgespielt und Bestandszahlen/Scrollen/PC-Escape geprüft; Liste per Screenshots kontrolliert.
 
@@ -94,6 +100,7 @@ Ergänze hier kurz das Datum, die geänderten Module, Verhalten, konkrete Tests/
 - Leere Kartons nach der ersten Starterbestellung wieder bestellbar, auch vor Tutorialabschluss. TypeScript, D1-Test und Startup-Test (SAVE_ONLY=1, zwei Kartons bestellt/geliefert, Abbuchung und Save/Load geprüft) bestanden.
 
 - Autosave alle fünf Minuten mit stabiler D1-Code-Zuordnung und Revisionsschutz über Gerätewechsel. Messer fest am Schneidebrett, Kamerafahrt, Bewegungssperre und Griffanimation. D1-Sicherheitstest und Startup-Test mit simuliertem Autosave-Tick, Messerinteraktion, WASD/Sprung-Sperre, Tutorial und Save/Load bestanden (SAVE_ONLY=1).
+| 22.12.2026 – Gastraum und Lieferhof | Karte, Zonenlicht, Tutorial, Bedienung und Tischservice umgesetzt. npm run build, test:saves, vollständiger startup-test.mjs und serving-test.mjs in Edge bestanden. Geprüft wurden u. a. Speichern nach Abholung, acht verschiedene Sitzplätze, Abräumen per E, Müllsack, alle vier Schalter und Küchenanimationen. Alte produktive Spielstände und Multiplayer nicht getestet. |
 
 
 

@@ -1,10 +1,11 @@
+import {mains} from './electricity'
 import {tr,currentLanguage} from './i18n'
 import * as T from 'three'
 import {canvas} from './art'
 import {tutorialActive,tutorialStage} from './tutorial-state'
 import {shopReady} from './progression'
 
-export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße']
+export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße','Gelbe Paprika']
 import {generateOrders} from './rules'
 import {recordAction} from './server-game'
 export const orders=generateOrders()
@@ -49,7 +50,7 @@ function mealImage(contents:number[]){
  return img
 }
 export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
- const powered=shopReady()
+ const powered=shopReady()&&mains()
  if(orderBoard)orderBoard.material=powered?display:displayOff
  const order=currentOrder()
  const learning=tutorialActive()&&index===0
@@ -84,7 +85,25 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
   c.fillText((hasMeal?'✓':'□')+' '+tr('Döner')+(order.ayran?'     '+(hasDrink?'✓':'□')+' Ayran':''),18,269)
   c.fillStyle='#ffc170';c.font='bold 21px monospace';c.fillText(tr(status),18,300,476)
  })
+ speech.material.map?.dispose()
+ speech.material.map=canvas(524,290,c=>{
+  c.beginPath();c.roundRect(6,6,512,242,22)
+  c.save();c.clip();c.drawImage(display.map!.image as HTMLCanvasElement,0,0,512,242,6,6,512,242);c.restore()
+  c.strokeStyle='#ffcf79';c.lineWidth=6;c.stroke()
+  c.beginPath();c.moveTo(231,247);c.lineTo(262,284);c.lineTo(293,247)
+  c.fillStyle='#132b25';c.fill();c.stroke()
+ })
+ speech.material.needsUpdate=true
  display.needsUpdate=true
+}
+// Keep the till's checklist at the register. A sprite faces each rendering camera.
+const speech=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false}))
+speech.center.set(.5,0);speech.scale.set(1.47,.815,1)
+import {scene} from './art'
+scene.add(speech);speech.visible=false
+export function speechAt(p?:T.Vector3){
+ speech.visible=!!p&&!!display.map
+ if(p)speech.position.set(p.x,1.87,p.z)
 }
 export function attachOrderBoard(mesh:T.Mesh){mesh.name='orderBoard';orderBoard=mesh;orderDisplay('BESTELLUNG OFFEN')}
 export function resetOrders(){
@@ -96,7 +115,7 @@ export function resetOrders(){
 export function orderSnapshot(){return {index,cents,cancelled:[...cancelled],recipes:orders.map(({contents,ayran})=>({contents:[...contents],ayran}))}}
 export function restoreOrders(state:ReturnType<typeof orderSnapshot>){
  const recipes=state.recipes??generateOrders()
- if(recipes.length!==orders.length||recipes.some(r=>!Array.isArray(r.contents)||!r.contents.length||r.contents.some(i=>!Number.isInteger(i)||i<0||i>8)||new Set(r.contents).size!==r.contents.length||typeof r.ayran!=='boolean'))throw Error('Ungültige Bestellungen')
+ if(recipes.length!==orders.length||recipes.some(r=>!Array.isArray(r.contents)||!r.contents.length||r.contents.some(i=>!Number.isInteger(i)||i<0||i>=ingredients.length)||new Set(r.contents).size!==r.contents.length||typeof r.ayran!=='boolean'))throw Error('Ungültige Bestellungen')
  orders.forEach((order,i)=>{order.contents=[...recipes[i].contents];order.ayran=recipes[i].ayran});productImages.clear()
  index=state.index;cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
  money.textContent=moneyText(cents);served.textContent=index+' / '+orders.length;payment.hidden=true

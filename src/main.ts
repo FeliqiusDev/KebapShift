@@ -1,19 +1,21 @@
+import {mains} from './electricity'
 import {tr,localized,currentLanguage,setLanguage,refreshLanguage,type Language} from './i18n'
 import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
+import {servingFrame,servingAppearance,servingActive} from './serving-animation'
 import {tutorialFrame} from './tutorial'
-import {saveGame,loadGame,startAutosave,stopAutosave,autosaveError} from './save'
+import {startTestShift,saveGame,loadGame,startAutosave,stopAutosave,autosaveError} from './save'
 import {startServerGame,clearServerGame} from './server-game'
 import {orderSnapshot,restoreOrders} from './orders'
 import {deliveryHint} from './supply'
-import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,washCameraPosition,washCameraTarget,washAppearance,cutCameraPosition,cutCameraTarget} from './cooking'
-import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,lights,powerOn} from './service'
+import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,washAppearance,cutCameraPosition,cutCameraTarget} from './cooking'
+import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,hoverInfo,lights,powerOn} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
 import {equipped,canDropHeld,cancelThrow,updateThrow,beginThrow,finishThrow} from './inventory'
 import {createUsta,tones,choices,type Look} from './usta'
 import * as T from 'three'
 import {scene,canvas} from './art'
-import {build,spit,panels,targets,hideFurniturePreviews} from './environment'
+import {build,ceiling,spit,panels,targets,hideFurniturePreviews} from './environment'
 import {player as p,jump,step,doors,interact,panel} from './world'
 import {input,keys} from './input'
 import {audio,slide,listen} from './audio'
@@ -92,17 +94,19 @@ function resize(){
  cam.aspect=innerWidth/innerHeight;cam.fov=opts.FOV;cam.updateProjectionMatrix()
  const k=Math.min(opts.Resolution/100,(touchMode?960:opts['High quality']?1600:900)/innerWidth)
  renderer.setSize(innerWidth*k,innerHeight*k,false)
- lamps.forEach((v,i)=>v.visible=!!opts['High quality']||i<9)
+ lamps.forEach((v,i)=>v.visible=!!opts['High quality']||ceiling.includes(v)||i<4)
  $('#fx').hidden=!opts['Retro FX']
 }
 const grain=canvas(128,128,c=>{for(let i=0;i<16384;i++){c.fillStyle=Math.random()>.5?'#ffffff06':'#00000009';c.fillRect(i%128,i>>7,1,1)}})
 $('#fx').style.backgroundImage='url('+grain.image.toDataURL()+'),'+getComputedStyle($('#fx')).backgroundImage
 resize();window.onresize=resize;document.addEventListener('input-mode-change',resize)
 let playing=false,menu=true
-let sessionStarted=false
+const localTesting=location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+let sessionStarted=false,testShift=false
 function menuButtons(){
  localized($('#start'),sessionStarted?'Fortsetzen':'Neues Spiel')
- $('#load').hidden=sessionStarted;$('#save').hidden=!sessionStarted;$('#return').hidden=!sessionStarted
+ $('#skip').hidden=sessionStarted||!localTesting
+ $('#load').hidden=sessionStarted;$('#save').hidden=!sessionStarted||testShift;$('#return').hidden=!sessionStarted
 }
 for(const [id,label] of Object.entries({load:'Spiel laden',save:'Spiel speichern',options:'Einstellungen',return:'Hauptmenü',gameTab:'Spiel',editTab:'Charakter',saveBack:'Zurück'}))localized($('#'+id),label)
  $('#saveCode').setAttribute('data-translation-label','Speicher-Code')
@@ -116,7 +120,7 @@ function showMenu(){
  playing=false
  closeComputer(false)
  keys.clear();clearMobile()
- cancelEmoteWheel();cancelAnimation();cancelWash();cancelThrow();hideFurniturePreviews()
+ cancelEmoteWheel();cancelAnimation();cancelWash();cancelThrow();cancelPanSelection();hideFurniturePreviews()
  p.vx=p.vz=0
  $('main').hidden=false;$('#hud').hidden=true;$('#cash').hidden=true
  menuButtons()
@@ -167,16 +171,23 @@ async function requestPlay(){
  }
  }catch{if(version===lockVersion)lockFailed()}
 }
+$('#skip').onclick=()=>{
+ if(!localTesting||sessionStarted)return
+ stopAutosave();clearServerGame()
+ startTestShift()
+ testShift=sessionStarted=true;menuButtons()
+ void requestPlay()
+}
 $('#start').onclick=async()=>{
  if(!sessionStarted){
-  const button=$('#start') as HTMLButtonElement;button.disabled=true
+  const button=$('#start') as HTMLButtonElement;button.disabled=true;($('#skip') as HTMLButtonElement).disabled=true
   try{
    resetKitchen();doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})
    if(location.protocol==='file:')clearServerGame()
    else{const recipes=await startServerGame();restoreOrders({...orderSnapshot(),recipes})}
    sessionStarted=true;menuButtons();startAutosave()
   }catch(e){localized($('#error'),'Spielserver nicht verfügbar.');return}
-  finally{button.disabled=false}
+  finally{button.disabled=false;($('#skip') as HTMLButtonElement).disabled=false}
  }
  void requestPlay()
 }
@@ -252,36 +263,39 @@ document.onpointerlockchange=()=>{
  if(document.pointerLockElement===view)beginPlay()
  else releaseMouse()
 }
-$('#return').onclick=()=>{menu=true;sessionStarted=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
+$('#return').onclick=()=>{menu=true;sessionStarted=testShift=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
  cancelAnimation();resetKitchen()
  doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1});menuButtons()}
 document.addEventListener('emote-select',event=>{
- if(playing&&!introActive()&&!entranceActive()&&!washActive()&&!cuttingKnife())startEmote((event as CustomEvent<{id:number}>).detail.id)
+ if(playing&&!introActive()&&!entranceActive()&&!washActive()&&!kitchenBusy())startEmote((event as CustomEvent<{id:number}>).detail.id)
 })
 input((x,y)=>{
- if(introActive()||entranceActive()||emotePlaying()||washActive()||cuttingKnife())return
+ if(introActive()||entranceActive()||emotePlaying()||washActive()||kitchenBusy())return
  if(emoteWheelOpen()){moveEmoteCursor(x,y);return}
  p.yaw-=x*opts.Sensitivity*.0002
  p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
-},()=>{if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!washActive()&&!cuttingKnife()){cancelThrow();aim(cam);use()}},()=>{
+},()=>{if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);use()}},()=>{
  if(washActive())cancelWash()
- else if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!cuttingKnife())jump()
+ else if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!kitchenBusy())jump()
 },key=>{
  if(key==='ReleaseF'){closeEmoteWheel(playing&&(touchMode||document.pointerLockElement===view));return}
- if(!playing||introActive()||entranceActive()||washActive()||cuttingKnife()){cancelThrow();return}
+ if(!playing||introActive()||entranceActive()||washActive()||kitchenBusy()){cancelThrow();return}
+ cancelPanSelection()
  if(key==='KeyF'){cancelThrow();if(emoteReady())openEmoteWheel();return}
  if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())hotkey(key,cam)
-},()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()&&!cuttingKnife()){cancelThrow();washUse()}},()=>!computerFocused(),()=>{
- if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife())return
+},()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()&&!kitchenBusy()){cancelThrow();washUse()}},()=>!computerFocused(),()=>{
+ if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy())return
  if(canDropHeld())beginThrow('mouse');else{aim(cam);use()}
 },()=>{
- if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife()){cancelThrow();return}
+ if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()){cancelThrow();return}
  finishThrow('mouse',cam,()=>{aim(cam);use()})
 },()=>touchMode&&playing&&!computerFocused()&&!document.hidden)
-setupMobile({enabled:()=>playing&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen()&&!cuttingKnife(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!cuttingKnife()){cancelThrow();aim(cam);use()}},alternate:()=>{if(!washActive()&&!cuttingKnife()){cancelThrow();aim(cam);washUse()}},jump:()=>{if(washActive())cancelWash();else if(!cuttingKnife())jump()},throwStart:()=>{if(!washActive()&&!cuttingKnife())beginThrow('q')},throwEnd:()=>finishThrow('q',cam),cancel:cancelThrow,slot:i=>{if(!washActive()&&!cuttingKnife())hotkey('Digit'+(i+1),cam)},pause:releaseMouse,emote:()=>{if(emoteReady()&&!cuttingKnife())openEmoteWheel()}})
-const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()||cuttingKnife()?0:+keys.has(s)
+setupMobile({enabled:()=>playing&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);use()}},alternate:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);washUse()}},jump:()=>{if(washActive())cancelWash();else if(!kitchenBusy())jump()},throwStart:()=>{if(!washActive()&&!kitchenBusy())beginThrow('q')},throwEnd:()=>finishThrow('q',cam),cancel:cancelThrow,slot:i=>{cancelPanSelection();if(!washActive()&&!kitchenBusy())hotkey('Digit'+(i+1),cam)},pause:releaseMouse,emote:()=>{if(emoteReady()&&!kitchenBusy())openEmoteWheel()}})
+const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()||kitchenBusy()?0:+keys.has(s)
 let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0,cutBlend=0
 const iconImage=document.getElementById('interactionIcon') as HTMLImageElement
+const itemInfo=document.createElement('div')
+itemInfo.id='itemInfo';$('#hud').append(itemInfo)
 const iconPatterns={
  grab:['.....##.....','....#..#....','....#..#....','....#..#####','....#......#','##..#......#','#.#.#......#','#..##......#','.#.........#','..#.......#.','...#.....#..','...#######..'],
  place:['.....##.....','.....##.....','.....##.....','..#..##..#..','..########..','...######...','....####....','.....##.....','............','##........##','############','############'],
@@ -304,15 +318,15 @@ function draw(now:number){
  requestAnimationFrame(draw)
  const elapsed=Math.max(0,(now-last)/1000)
  let dt=Math.min(.09,elapsed);last=now
- if(playing||menu)spit.rotation.y+=dt*.68
+ if((playing||menu)&&mains())spit.rotation.y+=dt*.68
  if(playing){
  if(washActive()&&moving())cancelWash()
  if(touchMode&&!introActive()&&!entranceActive()&&!computerFocused()&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()){p.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6;p.pitch=T.MathUtils.clamp(p.pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.6,-1.52,1.52)}
- const cutting=cuttingKnife()
- if(cutting){p.vx=p.vz=0;cancelThrow();clearMobile()}
+ const busy=kitchenBusy()
+ if(busy){p.vx=p.vz=0;cancelThrow();clearMobile()}
  tick(elapsed,computerActive()||computerOpening())
  updateAnimation(elapsed)
- if(!introActive()&&!entranceActive()&&!computerFocused()&&!cutting&&!cuttingKnife())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
+ if(!introActive()&&!entranceActive()&&!computerFocused()&&!busy&&!kitchenBusy())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
  listen(p.x,p.z,p.yaw,p.phase,opts.Volume/100)
  }
  doors.forEach((o,i)=>{const a=panel(o);panels[i].rotation.y=a.angle;panels[i].position.set(a.x,o.y,a.z);panels[i].updateMatrixWorld()})
@@ -325,7 +339,7 @@ function draw(now:number){
  if(pcBlend<.001)pcBlend=0
  if(pcBlend>.999)pcBlend=1
  cam.fov=opts.FOV;cam.updateProjectionMatrix()
- if(menu){washBlend=pcBlend=cutBlend=0;cam.position.set(8.6,1.53,7.85);cam.lookAt(1.25,1.43,1.23)}
+ if(menu){washBlend=pcBlend=cutBlend=0;cam.position.set(4.25,1.52,-13.7);cam.lookAt(.65,1.78,-8)}
  else{
  cam.position.set(p.x,p.y+p.eye+opts['Head bob']*.012*Math.sin(p.phase)*Math.min(1,Math.hypot(p.vx,p.vz)),p.z)
  cam.rotation.set(p.pitch,p.yaw,0,'YXZ')
@@ -341,24 +355,30 @@ function draw(now:number){
  }
  if(introActive()&&playing)introFrame(elapsed,cam)
  if(entranceActive()&&playing&&entranceFrame(elapsed,cam,tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit]))powerOn()
+ if(servingActive()){
+  servingAppearance(tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit])
+  servingFrame(cam)
+ }
  cam.updateMatrixWorld()
  if(washActive()||cuttingKnife())washAppearance(tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit])
  serviceFrame(cam,now)
  if(playing){updateThrow(now);drawBelt(renderer)}
- const blocked=introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife()
+ const blocked=introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()
  if(blocked)hideFurniturePreviews()
- const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked?'':action==='Abgeschlossen'||action==='Rechtsklick · Aufschließen'?action:action?'':notice()||deliveryHint()
+ const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked?'':choosingDish()?'Döner auswählen':action==='Abgeschlossen'||action==='Rechtsklick · Aufschließen'?action:action?'':notice()||deliveryHint()
  if(previousIcon!==icon){previousIcon=icon;$('#hud').dataset.action=icon;iconImage.hidden=!icon;if(icon)iconImage.src=icons[icon]}
+ const info=blocked?'':hoverInfo()
+ if(itemInfo.textContent!==info)itemInfo.textContent=info
  if(previous!==hint+'|'+currentLanguage()){previous=hint+'|'+currentLanguage();$('#hud span').textContent=tr(hint)}
  }
- mobileFrame(playing&&!computerFocused(),!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!cuttingKnife())
- tutorialFrame(now,playing&&!introActive()&&!entranceActive())
+ mobileFrame(playing&&!computerFocused(),!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy())
+ tutorialFrame(now,playing&&!introActive()&&!entranceActive()&&!servingActive())
  computerView(cam,pcBlend)
  $('#hud').hidden=!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
  $('#introBlink').hidden=!playing||!introActive();if(!playing||computerFocused())$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()
- if(held)held.model.visible=!computerFocused()&&!emotePlaying()&&!cuttingKnife()
- grip.visible=!!held&&!computerFocused()&&!menu&&settings.hidden&&!entranceActive()&&!emotePlaying()&&!cuttingKnife()&&!washActive()
+ if(held)held.model.visible=!computerFocused()&&!emotePlaying()&&!kitchenBusy()
+ grip.visible=!!held&&!computerFocused()&&!menu&&settings.hidden&&!entranceActive()&&!emotePlaying()&&!kitchenBusy()&&!washActive()
  if(held&&grip.visible){
  skinMat.color.setHex(tones[look.skin])
  grip.position.copy(held.model.position)
@@ -369,7 +389,7 @@ function draw(now:number){
  }
  const {root,head,arms,legs}=usta
  const preview=!settings.hidden
- root.visible=preview||(!menu&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused()&&!cuttingKnife())
+ root.visible=preview||(!menu&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused()&&!kitchenBusy())
  head.visible=preview
  const stride=preview?0:Math.sin(p.phase*.5)*Math.min(1,Math.hypot(p.vx,p.vz)/3)
  for(let i=0;i<2;i++){

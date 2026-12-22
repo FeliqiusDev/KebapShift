@@ -10,8 +10,6 @@ export class Item{
  radius=.14
  bulk=false
  variant=0
- tongSlot?:number
- tongLoaded=false
  png=''
  home?:{position:T.Vector3,drawer:number}
  constructor(public kind:string,public label:string){}
@@ -26,9 +24,9 @@ export const space=()=>free()>=0
 export const roomFor=(item:Item)=>item.bulk?slots.every(s=>!s):space()
 export const bulkHeld=()=>equipped()?.bulk===true
 const cells=slots.map((_,i)=>{
- const cell=document.createElement('div'),image=new Image(),key=document.createElement('small')
- key.textContent=String(i+1);image.hidden=true;cell.append(image,key);document.querySelector('#belt')!.append(cell)
- return {cell,image}
+ const cell=document.createElement('div'),image=new Image(),key=document.createElement('small'),caption=document.createElement('bdi')
+ key.textContent=String(i+1);image.hidden=true;cell.append(image,key,caption);document.querySelector('#belt')!.append(cell)
+ return {cell,image,caption}
 })
 function select(i:number){
  equipped()?.model.removeFromParent()
@@ -85,8 +83,10 @@ export function thumbnail(renderer:T.WebGLRenderer,item:Item,front=false){
 function cellBulk(i:number,bulk:boolean){cells[i].cell.classList.toggle('bulk',bulk);cells[i].cell.classList.toggle('bulk-center',bulk&&i===1)}
 export function drawBelt(renderer:T.WebGLRenderer){
  slots.forEach((item,i)=>{
- const img=cells[i].image
+ const {image:img,caption}=cells[i]
  cellBulk(i,item?.bulk===true)
+ const name=item&&(item.bulk?i===1:i===active)?tr(item.label):''
+ if(caption.textContent!==name)caption.textContent=name
  if(!item){if(!img.hidden){img.hidden=true;img.removeAttribute('src')}return}
  if(!item.png)item.png=thumbnail(renderer,item)
  if(img.getAttribute('src')!==item.png){img.src=item.png;img.hidden=false}
@@ -310,7 +310,7 @@ export function trace(ray:T.Raycaster){
  const m=o.item.model
  m.getWorldPosition(point)
  if(point.distanceToSquared(ray.ray.origin)>12.25)continue
- if(Math.abs(point.x+3.85)<.40&&Math.abs(point.z+3)<.32&&point.y>.26&&point.y<1.94){
+ if(Math.abs(point.x+3.85)<.40&&Math.abs(point.z-4)<.32&&point.y>.26&&point.y<1.94){
  const cold=doors.find(d=>d.id==='cold')!
  if(!cold.open||cold.t<.85)continue
  }
@@ -326,7 +326,7 @@ export function trace(ray:T.Raycaster){
  const hit=ray.intersectObjects([...meshes],false)[0]
  if(hit){
  if(hit.distance+.035<distance)id=''
- if(up(hit)&&!(hit.point.x>4.17&&hit.point.x<4.73&&Math.abs(hit.point.z)<.95))placeAt=hit.point
+ if(up(hit)&&!(hit.point.x>2.2&&hit.point.z>-.32&&hit.point.z<.7))placeAt=hit.point
  }
  if(equipped()&&ray.ray.direction.y<-.01){
  for(let t=.05;t<=ray.far;t+=.035){

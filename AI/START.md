@@ -1,6 +1,6 @@
 # Einstieg für die nächste KI
 
-Stand: 21.12.2026. Projektordner auf Felix' PC: `C:\Users\Feliqius\KebapShift`.
+Stand: 22.12.2026. Projektordner auf Felix' PC: `C:\Users\Feliqius\KebapShift`.
 
 ## Was ist Kebap Shift?
 
@@ -19,6 +19,8 @@ Hinweis zur bisherigen Entwicklungsumgebung: Eine Staging-Kopie namens `shift` i
 - Cloudflare Pages: Repository-Wurzel, `npm run build:pages`, Ausgabe `dist`, Node 22. D1-Binding `DB` → `kebab-saves`. Details in README.md.
 - Quellmodule liegen in `src/`, Tests in `tests/`, Buildskripte in `scripts/`, statische Pages-Dateien in `public/`.
 
+„Skip to Game“ startet in der lokalen Spielen.html und auf localhost eine eingerichtete Testrunde ohne Intro, Tutorial oder Speicherung. Über Hauptmenü → Neues Spiel beginnt wieder der normale Ablauf im Lieferhof. Nach dem Klingeln holt der Gast sein Essen ab. Links am Tresen gelangst du zu den Tischen. Schmutzige Teller mit E aufnehmen und hinten an der Spüle reinigen.
+
 ## Steuerung
 
 Englisch ist die Standardsprache; Deutsch kann in Settings → Language gewählt werden. Auf Touchgeräten erscheint automatisch das mobile Layout mit Joystick, Wischkamera, Interact, Alt action, Jump, Throw, Sprint, Crouch, Emotes und Pause. Die Hotbar ist antippbar. Im PC stehen Touch-Schaltflächen zum Scrollen, Zurück und Schließen bereit. Tablet-Tastaturen unterstützen zusätzlich WASD, Pfeiltasten zur Kamerasteuerung, E, R (alternative Aktion), Q, 1–3, F, Shift und Ctrl.
@@ -29,7 +31,8 @@ Englisch ist die Standardsprache; Deutsch kann in Settings → Language gewählt
 | Shift / Ctrl / Space | Sprinten / ducken / springen |
 | E oder Linksklick | Objekt benutzen, aufnehmen, ablegen |
 | Linksklick auf Koffer / Schlüssel | Startkapital erhalten / Schlüssel in Hotbar aufnehmen |
-| Rechtsklick auf Personaltür / Gemüsefach mit Zange | Mit ausgerüstetem Schlüssel einmalig aufschließen / Zange zurücklegen |
+| Rechtsklick auf Personaltür | Mit ausgerüstetem Schlüssel einmalig aufschließen |
+| E/Linksklick auf gefülltes Gemüsefach | Offenen Döner auf dem Brett direkt belegen. Bei mehreren offenen Dönern oder frei stehendem Teller anschließend den gewünschten Döner anklicken. Rechtsklick bricht die Auswahl ab. |
 | Rechtsklick auf abgelegte Warenkiste | Öffnen/schließen; E/LMB entnimmt aus geöffneter Kiste eine Einheit |
 | E/Linksklick am Spülbecken | Dreckigen Teller automatisch in vier Sekunden spülen (auch Rechtsklick möglich), Bewegung bricht ab |
 | 1, 2, 3 / Mausrad | Hotbar wechseln, erneute Nummer wählt den Slot ab |
@@ -41,6 +44,8 @@ Englisch ist die Standardsprache; Deutsch kann in Settings → Language gewählt
 | Pfeil hoch/runter, Enter oder Linksklick im PC | Bestand/Einkauf auswählen und öffnen |
 | Escape im PC | Eine Seite zurück; im PC-Hauptmenü schließen und ins Spiel zurückkehren |
 | Pfeile/Mausrad, PageUp/PageDown, Home/End auf Bestand | Durch die Bestandsliste scrollen |
+
+Im Kebab OS unter Einstellungen lassen sich Helligkeit und Lichtfarbe direkt am Monitor regeln. Bei gesperrtem Licht die Sicherungen an der linken Personalraumwand prüfen. Die rote Wippe schaltet den gesamten Laden.
 
 ## Arbeitsablauf
 

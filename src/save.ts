@@ -1,3 +1,5 @@
+import {furniture,starterProducts} from './rules'
+import {meatRings} from './environment'
 import {storeServerGame,fetchServerGame} from './server-game'
 import {tutorialSnapshot,restoreTutorial} from './tutorial-state'
 import {player,doors} from './world'
@@ -6,20 +8,22 @@ import {introSnapshot,restoreIntro} from './intro'
 import {orderSnapshot,restoreOrders} from './orders'
 import {kitchenSnapshot,restoreKitchen} from './cooking'
 import {deliverySnapshot,restoreDelivery} from './supply'
-import {lightSnapshot,restoreLight,resetKitchen} from './service'
+import {lightingSnapshot,lightSnapshot,restoreLight,resetKitchen} from './service'
 import {updateFurniture} from './environment'
 import {indexSurfaces} from './inventory'
 import {resetGuest} from './customer'
 
 // Persist gameplay data only. Reconstruct the scene from its existing models.
 function snapshot(){
- return {version:1,player:{...player,vx:0,vz:0},doors:doors.map(({id,open,t,swingSide})=>({id,open,t,swingSide})),
+ return {version:1,lighting:lightingSnapshot(),player:{...player,vx:0,vz:0},doors:doors.map(({id,open,t,swingSide})=>({id,open,t,swingSide})),
  progression:progressionSnapshot(),intro:introSnapshot(),orders:orderSnapshot(),
  kitchen:kitchenSnapshot(),delivery:deliverySnapshot(),light:lightSnapshot(),tutorial:tutorialSnapshot()}
 }
 type GameSave=ReturnType<typeof snapshot>
 function apply(state:GameSave){
  resetKitchen()
+ // Older starter deliveries had no pepper crate. Don't block their stocking task.
+ if(state.kitchen.freshCounts.length===5&&state.tutorial?.purchased&&!state.tutorial.stocked.includes('fresh5'))state.tutorial.stocked.push('fresh5')
  restoreTutorial(state.tutorial)
  restoreProgression(state.progression);updateFurniture();indexSurfaces()
  restoreIntro(state.intro);restoreOrders(state.orders);resetGuest()
@@ -29,7 +33,36 @@ function apply(state:GameSave){
   const saved=state.doors.find(d=>d.id===door.id)
   if(saved){door.open=saved.open;door.t=saved.t;door.swingSide=saved.swingSide}
  }
- restoreKitchen(state.kitchen);restoreDelivery(state.delivery);restoreLight(state.light)
+ if(!state.lighting){
+  // The former shop used different walls, truck coordinates and drawer indices.
+  const migrateDrawer=(n:number)=>doors.findIndex(d=>d.id===state.doors[n]?.id)
+  const inventory=state.kitchen.inventory
+  for(const entry of inventory.world){
+   if(entry.drawer>=0)entry.drawer=migrateDrawer(entry.drawer)
+   else if(Math.abs(entry.p[2]+12.35)<1.25)entry.p[2]+=25.45
+   else if(entry.p[2]<-1.4)entry.p[2]+=7
+  }
+  for(const it of [...inventory.slots,...inventory.world.map(e=>e.item)])if(it?.home)it.home.drawer=migrateDrawer(it.home.drawer)
+  Object.assign(player,state.progression.unlocked?{x:3.85,z:5.7,y:0}:{x:-4.55,z:11.38,y:0})
+ }
+ restoreKitchen(state.kitchen);restoreDelivery(state.delivery);restoreLight(state.light,state.lighting)
+}
+// Local test shifts use the normal restore path, without creating a server run.
+export function startTestShift(){
+ const state=snapshot(),ids=furniture.map(f=>f.id)
+ state.progression={bought:ids,installed:ids,key:true,unlocked:true}
+ state.intro={active:false,collected:true,openingDoor:false,elapsed:0,doorTime:0}
+ state.tutorial={stage:'done',purchased:true,roastSeconds:5,stocked:starterProducts.map(p=>p.id)}
+ state.orders.cents=10000
+ state.light=true;state.lighting.power.fill(true);state.lighting.positions.fill(true)
+ Object.assign(state.player,{x:-.55,y:0,z:1.55,yaw:0,pitch:-.49,eye:1.65,vy:0})
+ for(const door of state.doors)Object.assign(door,{open:false,t:0,swingSide:-1})
+ const k=state.kitchen
+ k.stock.fill(4);k.plates=6;k.papers=12;k.meatRemaining=meatRings.length
+ k.ayran.fill(true);k.bulkSauces.fill(9);k.sauces.fill(8)
+ k.freshTypes=[0,1,2,3,4,5];k.panTypes=[...k.freshTypes]
+ k.freshCounts.fill(6);k.veg.fill(6)
+ apply(state)
 }
 let saving:Promise<string>|undefined
 let saveGeneration=0
