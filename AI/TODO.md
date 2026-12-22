@@ -93,6 +93,8 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 - 22.12.2026 – Küchenschubladen entfernt: Spüle, Vorbereitungszeile und Gemüsebereich haben feste Schrankfronten; Küchen-Schubladeninteraktion und entsprechende Tutorial-/Aufbauumrisse entfallen. PC-Schubladen bleiben. TypeScript/Build und Spielablauf in dieser Umgebung noch nicht geprüft.
 - 22.12.2026 – Bestellreihenfolge: Fleisch steht zuerst, danach Gemüse und Extra-Wünsche; Soßen stehen am Ende der Zutatenliste, getrennt vom Getränkebereich. Build und Anzeige noch nicht geprüft.
+- 22.12.2026 – Pages-TypeScriptfehler aus Deploy-Log behoben: orderSnapshot/OrderSnapshot ergänzt und doppelte lokale height-Variable umbenannt. npm/node fehlen in der Arbeitsumgebung, daher Build noch offen.
+- 22.12.2026 – Zweiter Pages-Log: zusätzliches `Item.recipe`-Typing in cooking.ts korrigiert, indem die bestehende Dish-Schnittstelle verwendet wird. Cloudflare-Log war weiterhin Commit 82732cf; npm/node fehlen lokal, Build nach neuem Push offen.
 
 Ergänze hier kurz das Datum, die geänderten Module, Verhalten, konkrete Tests/Ergebnisse und gegebenenfalls offene Punkte. Aktualisiere STAND.md und ARCHITEKTUR.md, wenn sich Verhalten oder Schnittstellen ändern. Vermeide doppelte Beschreibungen; von den nächsten KI-Assistenten soll nur die jeweils relevante Information gelesen werden müssen.
 

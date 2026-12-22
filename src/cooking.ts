@@ -373,7 +373,7 @@ function setupMarkers(){
 function updateMarkers(){
  const t=performance.now()/1000
  markers.forEach((g,i)=>{
- g.visible=mains()&&shopReady()&&!!currentOrder()&&(i===0?!pass&&!dirtyPass:i===1?!!currentOrder()?.ayran&&!drinkPass:!!pass&&currentOrder()!.sauces.some(s=>!pass?.recipe?.contents.includes(s)))
+ g.visible=mains()&&shopReady()&&!!currentOrder()&&(i===0?!pass&&!dirtyPass:i===1?!!currentOrder()?.ayran&&!drinkPass:!!pass&&currentOrder()!.sauces.some(s=>!(pass as Dish|null)?.recipe?.contents.includes(s)))
  g.rotation.z=t*.7;g.scale.setScalar(1+.045*Math.sin(t*5))
  g.children.forEach(m=>((m as T.Mesh).material as T.MeshBasicMaterial).opacity=.54+.25*Math.sin(t*5))
  })

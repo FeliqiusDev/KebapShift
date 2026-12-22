@@ -9,6 +9,7 @@ export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch
 import {generateOrders} from './rules'
 import {recordAction} from './server-game'
 export const orders=generateOrders()
+export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:{name:string;contents:number[];sauces:number[];extras:{ingredient:number;quantity:number}[];ayran:boolean}[]}
 const startingBalance=0
 export function grantStartingFunds(){recordAction({type:'claim'});cents=150000;payment.textContent='+$1,500.00';payment.hidden=false;payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid');paymentAge=0}
 let index=0, cents=startingBalance, shown=startingBalance
@@ -99,15 +100,15 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
   c.fillStyle='#ffc170';c.font='bold 21px monospace';c.fillText(tr(status),18,footer+58,476)
  })
  speech.material.map?.dispose()
- const height=display.map.image.height
- speech.material.map=canvas(524,height+42,c=>{
-  c.beginPath();c.roundRect(6,6,512,height-42,22)
+ const speechHeight=display.map.image.height
+ speech.material.map=canvas(524,speechHeight+42,c=>{
+  c.beginPath();c.roundRect(6,6,512,speechHeight-42,22)
   c.save();c.clip();c.drawImage(display.map!.image as HTMLCanvasElement,0,0);c.restore()
   c.strokeStyle='#ffcf79';c.lineWidth=6;c.stroke()
-  c.beginPath();c.moveTo(231,height-38);c.lineTo(262,height-4);c.lineTo(293,height-38)
+  c.beginPath();c.moveTo(231,speechHeight-38);c.lineTo(262,speechHeight-4);c.lineTo(293,speechHeight-38)
   c.fillStyle='#132b25';c.fill();c.stroke()
  })
- speech.scale.set(1.47,Math.min(2.15,.815*(height/320)),1)
+ speech.scale.set(1.47,Math.min(2.15,.815*(speechHeight/320)),1)
  speech.material.needsUpdate=true
  display.needsUpdate=true
 }
@@ -127,7 +128,10 @@ export function resetOrders(){
  money.textContent=moneyText(cents);served.textContent='0 / '+orders.length;payment.hidden=true
  orderDisplay('BESTELLUNG OFFEN')
 }
-export function restoreOrders(state:ReturnType<typeof orderSnapshot>){
+export function orderSnapshot():OrderSnapshot{
+ return {index,cents,cancelled:[...cancelled],recipes:orders.map(order=>({name:order.name,contents:order.contents.filter(i=>i<6),sauces:[...(order.sauces??[6])],extras:(order.extras??[]).map(e=>({...e})),ayran:order.ayran}))}
+}
+export function restoreOrders(state:OrderSnapshot){
  const recipes=state.recipes??generateOrders()
  const normalized=recipes.map(r=>{
   const oldSauces=r.contents?.filter(i=>Number.isInteger(i)&&i>=6&&i<=8)??[]
