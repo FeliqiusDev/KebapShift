@@ -91,6 +91,9 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Pflege nach jeder Änderung
 
+- 22.12.2026 – Küchenschubladen entfernt: Spüle, Vorbereitungszeile und Gemüsebereich haben feste Schrankfronten; Küchen-Schubladeninteraktion und entsprechende Tutorial-/Aufbauumrisse entfallen. PC-Schubladen bleiben. TypeScript/Build und Spielablauf in dieser Umgebung noch nicht geprüft.
+- 22.12.2026 – Bestellreihenfolge: Fleisch steht zuerst, danach Gemüse und Extra-Wünsche; Soßen stehen am Ende der Zutatenliste, getrennt vom Getränkebereich. Build und Anzeige noch nicht geprüft.
+
 Ergänze hier kurz das Datum, die geänderten Module, Verhalten, konkrete Tests/Ergebnisse und gegebenenfalls offene Punkte. Aktualisiere STAND.md und ARCHITEKTUR.md, wenn sich Verhalten oder Schnittstellen ändern. Vermeide doppelte Beschreibungen; von den nächsten KI-Assistenten soll nur die jeweils relevante Information gelesen werden müssen.
 
 - D1: Pages Functions und serverseitige Save-Prüfung implementiert. SQL-Adapter-Test und Tutorial-inklusive-Save/Load mit SAVE_ONLY=1 bestanden; zwei timingabhängige Wurftests im vollständigen Startup-Test liefen in Timeouts. Binding `DB` auf `kebab-saves` setzen und live verifizieren. Vollständige Spielsimulation auf dem Server wäre für strengere Anti-Cheat-Anforderungen nötig.

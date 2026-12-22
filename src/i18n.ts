@@ -11,6 +11,7 @@ const translations:Record<string,string>={
  'Kein freier Platz · Tische abräumen':'No free seats · Clear the tables',
  'Warte, bis der Gast fertig ist':'Wait for the guest to finish','Hole den dreckigen Teller vom Tisch':'Collect the dirty plate from the table',
  'Portionen':'servings','Ladungen':'refills','Koffer':'Briefcase',
+ 'EXTRA':'EXTRA',
  'Neues Spiel':'New game','Spiel laden':'Load game','Spiel speichern':'Save game','Einstellungen':'Settings','Hauptmenü':'Main menu','Fortsetzen':'Resume','Spiel':'Game','Charakter':'Character','Zurück':'Back','← Zurück':'← Back','Sprache':'Language',
  'Hautton':'Skin tone','Frisur':'Hair','Bart':'Facial hair','Brille':'Glasses','Klassik':'Classic','Olive & Leinen':'Olive & linen','Nachtblau':'Midnight blue','Bordeaux':'Burgundy','Hell':'Light','Warm':'Warm','Bronze':'Bronze','Dunkel':'Deep','Haarkranz':'Balding','Kurz':'Short','Seitenscheitel':'Side part','Glatze':'Shaved head','Schnauzer':'Mustache','Vollbart':'Full beard','Dreitagebart':'Stubble','Rasiert':'Clean-shaven','Feiner Schnurrbart':'Thin mustache','Ohne':'None',
  'Empfindlichkeit':'Look sensitivity','Sichtfeld':'Field of view','Lautstärke':'Volume','Auflösung':'Render resolution','Hohe Qualität':'High quality','Kopfbewegung':'Head bob','Retro-Effekte':'Retro effects',

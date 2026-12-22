@@ -35,6 +35,11 @@ export const currentOrder=()=>orders[index]
 export const customerIndex=()=>index
 export const moneyText=(value:number)=>'$'+(value/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 export const price=(order:typeof orders[number])=>750+(order.ayran?200:0)
+export const expectedContents=(order:typeof orders[number])=>{
+ const expected=[...order.contents.filter(i=>i<6),...(order.sauces??[6])]
+ for(const extra of order.extras??[])for(let i=0;i<extra.quantity;i++)expected.push(extra.ingredient)
+ return expected
+}
 let last=''
 const productImages=new Map<string,HTMLImageElement>()
 let renderMeal:((contents:number[])=>string)|undefined
@@ -62,8 +67,10 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
  display.map?.dispose()
  display.map=null
  if(!powered)return
- display.map=canvas(512,320,c=>{
-  c.fillStyle='#132b25';c.fillRect(0,0,512,320)
+ const lines=order?Math.ceil(order.contents.filter(i=>i<6).length/2)+order.extras.length+1:0
+ const height=order?Math.max(320,270+lines*24):320
+ display.map=canvas(512,height,c=>{
+  c.fillStyle='#132b25';c.fillRect(0,0,512,height)
   c.fillStyle='#213c33';c.fillRect(0,0,512,44)
   c.font='bold 24px monospace';c.textAlign='left';c.fillStyle='#b9ffcf'
   c.fillText(order?tr('BESTELLUNG')+' '+(index+1)+' / '+orders.length:tr('SCHICHT FERTIG'),18,30)
@@ -72,27 +79,35 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
   }
   c.fillStyle=flash?'#ffde49':'#fff0c1';c.font='bold 30px monospace';c.fillText(tr('DÖNER')+' · '+order.name,18,80)
   c.font='20px monospace';c.fillStyle=flash?'#ffde49':'#b9ffcf'
-  const names=order.contents.map(i=>tr(ingredients[i]))
-  for(let i=0;i<names.length;i+=2)c.fillText(names.slice(i,i+2).join(' + '),18,116+i*15,322)
+  const names=order.contents.filter(i=>i<5).map(i=>tr(ingredients[i]))
+  if(order.contents.includes(5))names.unshift(tr(ingredients[5]))
+  let line=0
+  for(let i=0;i<names.length;i+=2){c.fillText(names.slice(i,i+2).join(' + '),18,112+line*24,322);line++}
+  for(const extra of order.extras){c.fillStyle='#ffe0a6';c.fillText(tr('EXTRA')+' · '+tr(ingredients[extra.ingredient])+' +'+extra.quantity,18,112+line*24,322);line++}
+  c.fillStyle='#ffc170'
+  c.fillText((order.sauces??[6]).map(i=>tr(ingredients[i])).join(' + '),18,112+line*24,322);line++
   const img=mealImage(order.contents)
-  if(img?.complete&&img.naturalWidth)c.drawImage(img,342,58,158,142)
-  if(order.ayran&&drinkImage?.complete&&drinkImage.naturalWidth)c.drawImage(drinkImage,285,150,84,76)
+  if(img?.complete&&img.naturalWidth)c.drawImage(img,342,54,158,142)
+  const footer=height-78
+  if(order.ayran&&drinkImage?.complete&&drinkImage.naturalWidth)c.drawImage(drinkImage,285,footer-91,74,68)
   c.font='bold 24px monospace';c.fillStyle=order.ayran?'#ffe5a0':'#b9ffcf'
-  c.fillText(order.ayran?'AYRAN  + 1':tr('OHNE GETRÄNK'),18,226)
-  c.fillStyle='#fff0c1';c.fillText(moneyText(price(order)),360,226)
-  c.fillStyle='#1f392f';c.fillRect(0,242,512,78)
+  c.fillText(order.ayran?'AYRAN  + 1':tr('OHNE GETRÄNK'),18,footer-36)
+  c.fillStyle='#fff0c1';c.fillText(moneyText(price(order)),360,footer-36)
+  c.fillStyle='#1f392f';c.fillRect(0,footer,512,78)
   c.fillStyle=hasMeal?'#b9ffcf':'#dabd82';c.font='20px monospace'
-  c.fillText((hasMeal?'✓':'□')+' '+tr('Döner')+(order.ayran?'     '+(hasDrink?'✓':'□')+' Ayran':''),18,269)
-  c.fillStyle='#ffc170';c.font='bold 21px monospace';c.fillText(tr(status),18,300,476)
+  c.fillText((hasMeal?'✓':'□')+' '+tr('Döner')+(order.ayran?'     '+(hasDrink?'✓':'□')+' Ayran':''),18,footer+27)
+  c.fillStyle='#ffc170';c.font='bold 21px monospace';c.fillText(tr(status),18,footer+58,476)
  })
  speech.material.map?.dispose()
- speech.material.map=canvas(524,290,c=>{
-  c.beginPath();c.roundRect(6,6,512,242,22)
-  c.save();c.clip();c.drawImage(display.map!.image as HTMLCanvasElement,0,0,512,242,6,6,512,242);c.restore()
+ const height=display.map.image.height
+ speech.material.map=canvas(524,height+42,c=>{
+  c.beginPath();c.roundRect(6,6,512,height-42,22)
+  c.save();c.clip();c.drawImage(display.map!.image as HTMLCanvasElement,0,0);c.restore()
   c.strokeStyle='#ffcf79';c.lineWidth=6;c.stroke()
-  c.beginPath();c.moveTo(231,247);c.lineTo(262,284);c.lineTo(293,247)
+  c.beginPath();c.moveTo(231,height-38);c.lineTo(262,height-4);c.lineTo(293,height-38)
   c.fillStyle='#132b25';c.fill();c.stroke()
  })
+ speech.scale.set(1.47,Math.min(2.15,.815*(height/320)),1)
  speech.material.needsUpdate=true
  display.needsUpdate=true
 }
@@ -112,18 +127,23 @@ export function resetOrders(){
  money.textContent=moneyText(cents);served.textContent='0 / '+orders.length;payment.hidden=true
  orderDisplay('BESTELLUNG OFFEN')
 }
-export function orderSnapshot(){return {index,cents,cancelled:[...cancelled],recipes:orders.map(({contents,ayran})=>({contents:[...contents],ayran}))}}
 export function restoreOrders(state:ReturnType<typeof orderSnapshot>){
  const recipes=state.recipes??generateOrders()
- if(recipes.length!==orders.length||recipes.some(r=>!Array.isArray(r.contents)||!r.contents.length||r.contents.some(i=>!Number.isInteger(i)||i<0||i>=ingredients.length)||new Set(r.contents).size!==r.contents.length||typeof r.ayran!=='boolean'))throw Error('Ungültige Bestellungen')
- orders.forEach((order,i)=>{order.contents=[...recipes[i].contents];order.ayran=recipes[i].ayran});productImages.clear()
+ const normalized=recipes.map(r=>{
+  const oldSauces=r.contents?.filter(i=>Number.isInteger(i)&&i>=6&&i<=8)??[]
+  return {contents:r.contents?.filter(i=>Number.isInteger(i)&&i>=0&&i<6),sauces:r.sauces??(oldSauces.length?oldSauces:[6]),extras:r.extras??[],ayran:r.ayran}
+ })
+ if(normalized.length!==orders.length||normalized.some(r=>!Array.isArray(r.contents)||!r.contents.length||r.contents.some(i=>!Number.isInteger(i)||i<0||i>=6)||new Set(r.contents).size!==r.contents.length||typeof r.ayran!=='boolean'||!Array.isArray(r.sauces)||r.sauces.length<1||r.sauces.length>3||r.sauces.some(i=>!Number.isInteger(i)||i<6||i>8)||new Set(r.sauces).size!==r.sauces.length||!Array.isArray(r.extras)||r.extras.length>2||r.extras.some(e=>!Number.isInteger(e.ingredient)||e.ingredient<0||e.ingredient>5||!Number.isInteger(e.quantity)||e.quantity<1||e.quantity>2)))throw Error('Ungültige Bestellungen')
+ orders.forEach((order,i)=>{order.contents=[...normalized[i].contents,...normalized[i].sauces];order.sauces=[...normalized[i].sauces];order.extras=normalized[i].extras.map(e=>({...e}));order.ayran=normalized[i].ayran});productImages.clear()
  index=state.index;cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
  money.textContent=moneyText(cents);served.textContent=index+' / '+orders.length;payment.hidden=true
  orderDisplay('BESTELLUNG OFFEN')
 }
 export function matches(contents:number[]|undefined,drink:boolean){
  const order=currentOrder()
- return !!order&&!!contents&&order.ayran===drink&&contents.length===order.contents.length&&order.contents.every(i=>contents.includes(i))
+ if(!order||!contents||order.ayran!==drink)return false
+ const expected=expectedContents(order)
+ return contents.length===expected.length&&expected.every(i=>contents.includes(i))
 }
 export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrapped=false){
  const order=currentOrder()

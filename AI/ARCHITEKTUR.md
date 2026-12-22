@@ -17,12 +17,12 @@ Die TypeScript-Module liegen in src/, Tests in tests/, standalone.mjs in scripts
 | computer-access.ts | ComputerAccess/ComputerLease als Transport-Schnittstelle; LocalComputerAccess erlaubt atomar nur einen Besitzer im aktuellen Spielprozess und prüft Besitzer sowie Sitzungstoken bei Freigabe. |
 | tutorial-state.ts / tutorial.ts | Persistente Einführung (Stage, einmaliger Starterkauf, eingelagerte Produkte und Röstzeit), HUD mit kurzen Aufgabentiteln und gepoolten gelben 3D-Markierungen. Abschluss erst nach vollständiger Tellerwäsche. tutorialKitchen() liefert echte Küchenzustände; Fortschritt wird aus Spielaktionen abgeleitet. |
 | save.ts | Versionierte JSON-Snapshots über Server-API, stabiler 32-stelliger Wiederherstellungscode je Welt, Autosave-Intervall fünf Minuten, gemeinsamer Restore-Ablauf. Datenquellen in progression, intro, orders, cooking, inventory, supply und service. |
-| world.ts | player, walls, solid(), doors, panel(), blocked(), swing(), step(), jump(), insideShop(). Spielerphysik und bewegliche Tür-/Schubladen-Hitboxen. |
+| world.ts | player, walls, solid(), doors, panel(), blocked(), swing(), step(), jump(), insideShop(). Spielerphysik und bewegliche Tür-/PC-Schubladen-Hitboxen. |
 | art.ts | scene, box(), cyl(), lump(), group(), finish(), sign(), canvas(), light(), surfaces. Prozedurale Materialien und Instancing. |
 | environment.ts | build(), building(), kitchen(), island(), fridge(), pantry(), wash(), outside(), grounds(). Karte, Modelle, Hitbox-Registrierung, Stationen und Vorratsmodelle. |
 | electricity.ts | Sicherungen 0–2 für Lichtzonen, 3 für Netzstrom. service.ts kombiniert Netz, Zone und Wandschalter. computer.ts aktualisiert die Lichtwerte per lighting-change. |
 | service.ts | aim(), use(), washUse(), serviceFrame(), resetKitchen(). Raycast, Interaktionsprioritäten, Licht, Uhr, Zugang zum Kunden. |
-| inventory.ts | Item, give(), take(), equipped(), space(), pickup(), loose(), replaceLoose(), trace(), place(), hotkey(), updateThrow(), physics(). Drei Slots, PNGs, freie Ablage, Wurf- und Schubladenphysik. Aus Mesh-Geometrie berechnete Item-Bounds, räumliches Raster für statische und bewegliche Kollisionskörper, lageabhängige Auflage und Reibung. collisionGroups in art.ts registriert bewegliche Weltobjekte; cooking.ts übergibt zusätzlich belegte Stationen an physics(). canDropHeld() sperrt alle Ablage- und Wurfwege für den Personalschlüssel. |
+| inventory.ts | Item, give(), take(), equipped(), space(), pickup(), loose(), replaceLoose(), trace(), place(), hotkey(), updateThrow(), physics(). Drei Slots, PNGs, freie Ablage, Wurf- und Schubladenphysik am PC. Aus Mesh-Geometrie berechnete Item-Bounds, räumliches Raster für statische und bewegliche Kollisionskörper, lageabhängige Auflage und Reibung. collisionGroups in art.ts registriert bewegliche Weltobjekte; cooking.ts übergibt zusätzlich belegte Stationen an physics(). canDropHeld() sperrt alle Ablage- und Wurfwege für den Personalschlüssel. |
 | cooking.ts | setup(), tick(), cook(), item(), useLoose(), buildDish(), paperWrap(), setupUtensils(), showStock(), mealFrame(), resetMeal(). Gesamter Küchenablauf, Müll, Übergabe, Spießwechsel. |
 | serving-animation.ts | animateTopping(), animateRefill(), animateSauce(), animateWrap(), tickServing(), servingFrame(). Soße folgt den Streifen im Gericht, beim Wickeln falten sich die beiden Hälften des bedruckten Papiermodells. Die logische Übertragung erfolgt einmal vor der Animation. kitchenBusy() blockiert weitere Eingaben. |
 | orders.ts | ingredients, orders, currentOrder(), customerIndex(), matches(), finishOrder(), cancelOrder(), orderDisplay(), updateMoney(). Bestellungen (Murat fest, neun unterschiedliche Zufallsrezepte, im Snapshot gespeichert), Verkaufspreise in Cent, Guthaben (balance/spend), Fortschritt, Tablet. |
@@ -51,14 +51,14 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 - Tresen bei Z 0 mit Durchgang links. Kochzeile bei Z 3, Trennwand bei Z 3,5 mit Durchgang rechts. Spüle und Kühlung bei Z 4, Gemüseregal und PC an der Rückwand. Personaltür bei X −4,3. LKW bei Z 13,1.
 - `art.group(g)` hängt nachfolgende Shapes an eine Gruppe, `group(null)` beendet das. `finish()` erstellt InstancedMeshes aus gesammelten statischen Shapes. Bewegliche Teile müssen in passenden Gruppen bleiben.
 - `environment.target(id, ...)` erzeugt interaktive unsichtbare Hitboxen. IDs werden in `service.ts` und `cooking.ts` ausgewertet. Das visuelle Mesh, Interaktionsziel und Kollisionsmodell müssen zusammenpassen.
-- `world.solid()` registriert Hindernisse für den Spieler. `art.surfaces` und `inventory.indexSurfaces()` definieren die statischen Auflageflächen für Items. Diese Systeme sind unabhängig. Bei neuen Möbeln beide berücksichtigen. Bewegliche Schubladen verwenden `world.panel()` und `environment.panels` mit identischen Indizes wie `doors`.
+- `world.solid()` registriert Hindernisse für den Spieler. `art.surfaces` und `inventory.indexSurfaces()` definieren die statischen Auflageflächen für Items. Diese Systeme sind unabhängig. Bei neuen Möbeln beide berücksichtigen. Bewegliche PC-Schubladen verwenden `world.panel()` und `environment.panels` mit identischen Indizes wie `doors`. Spüle, Vorbereitungszeile und Gemüsebereich haben feste Schrankfronten ohne Schubladen.
 - Für Änderungen an der Map außerdem Türschwenkbereiche, Wege, Fenster, Möbelabstände, überlappende Flächen und Itemphysik prüfen.
 
 ## Interaktions-IDs (Suchbegriffe)
 
 | IDs | Funktion |
 |---|---|
-| back, drinks, cold, sink*, prep*, veg* | Türen, Kühlschränke und Schubladen |
+| back, drinks, cold | Türen und Kühlschränke |
 | supplyShelf0..3, coldShelf0..3, spitRack0..1 | Ausgerichtete Paketplätze im Trockenlager/Kühlschrank, Ersatzspießhaken |
 | tap, light0–3, fuseCover, breaker0–3 | Automatische Tellerwäsche, Licht |
 | plate, dirtyStack, paper, board | Teller, Schmutzteller, Verpackung, Belegbrett |

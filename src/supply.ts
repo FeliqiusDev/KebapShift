@@ -184,7 +184,7 @@ export function setupDelivery(){
  for(const x of [-1,1])b(x,.047,.89,.06,.10,1.81,'#52605a')
  group(null);truck.add(ramp)
  ramp.position.set(0,.70,2);ramp.rotation.x=Math.asin(.70/1.81)
- truck.position.set(deliveryX,0,deliveryZ);truck.rotation.y=Math.PI/2;truck.visible=false;collisionGroups.push(truck)
+ truck.position.set(deliveryX,0,deliveryZ);truck.rotation.y=-Math.PI/2;truck.visible=false;collisionGroups.push(truck)
 }
 export function resetDelivery(){
  manifest=[];furnitureQueue=[];cargo.clear();secondHorn=departing=0
@@ -201,8 +201,8 @@ const aboard=(x:number,z:number)=>{
  return Math.abs(p.x)<1.1&&p.z>=-2&&p.z<=2
 }
 function addCargo(item:Item,x:number,z:number,y=.72){
- loose(item,new T.Vector3(deliveryX+z,y,deliveryZ-x))
- item.model.rotation.y=Math.PI/2
+ loose(item,new T.Vector3(deliveryX-z,y,deliveryZ+x))
+ item.model.rotation.y=-Math.PI/2
  cargo.add(item)
 }
 function loadFurniture(){

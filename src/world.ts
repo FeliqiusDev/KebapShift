@@ -28,8 +28,8 @@ function hit(x:number,z:number,b:Rect){
  return Math.max(0,Math.abs(x-b.x)-b.w/2)**2+Math.max(0,Math.abs(z-b.z)-b.d/2)**2<.247**2
 }
 export const deliveryX=.2,deliveryZ=13.1
-// Local truck x/z, with the truck pointing along the rear boundary.
-export const deliveryLocal=(x:number,z:number)=>({x:deliveryZ-z,z:x-deliveryX})
+// Local truck x/z, with the truck pointing toward the opposite end of the rear boundary.
+export const deliveryLocal=(x:number,z:number)=>({x:z-deliveryZ,z:deliveryX-x})
 let deliveryPresent=false
 export function setDeliveryPresent(present:boolean){deliveryPresent=present}
 export function deliveryGround(x:number,z:number){

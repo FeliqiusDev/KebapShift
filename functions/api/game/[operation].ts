@@ -70,11 +70,23 @@ async function rate(db:Database,operation:string,identity:string){
 function newLedger(){return {cents:0,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(),purchased:false,washed:false,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
 type Ledger=ReturnType<typeof newLedger>
+function normalizeRecipes(ledger:Ledger){
+ for(const recipe of ledger.recipes as (typeof ledger.recipes[number]&{sauces?:number[],extras?:{ingredient:number,quantity:number}[]})[]){
+  if(!recipe.sauces)recipe.sauces=recipe.contents.filter(i=>i>=6&&i<=8).length?recipe.contents.filter(i=>i>=6&&i<=8):[6]
+  recipe.contents=recipe.contents.filter(i=>i<6)
+  recipe.extras??=[]
+ }
+}
 const ingredientProduct=(i:number)=>i===9?'fresh5':i===5?'spit':i<5?'fresh'+i:'sauce'+(i-6)
 const portions=(id:string)=>id==='spit'?58:id.startsWith('fresh')?2:id.startsWith('sauce')?8:1
 function spend(l:Ledger,cost:number){assert(cost>0&&l.cents>=cost);l.cents-=cost}
 function use(l:Ledger,id:string,amount=1){assert(l.stock[id]>=amount);l.stock[id]-=amount}
 function advance(l:Ledger){while(l.cancelled.includes(l.index))l.index++}
+function correctRecipe(recipe:{contents:number[],sauces?:number[],extras?:{ingredient:number,quantity:number}[],ayran:boolean},contents:number[],ayran:boolean){
+ const expected=[...recipe.contents.filter(i=>i<6),...(recipe.sauces??[6])]
+ for(const extra of recipe.extras??[])for(let i=0;i<extra.quantity;i++)expected.push(extra.ingredient)
+ return recipe.ayran===ayran&&contents.length===expected.length&&expected.every(i=>contents.includes(i))
+}
 function replay(l:Ledger,actions:unknown){
  assert(Array.isArray(actions)&&actions.length<=1000)
  for(const a of actions as Json[]){
@@ -98,7 +110,7 @@ function replay(l:Ledger,actions:unknown){
     assert(l.stock.plates>0);if(!l.washed)assert(a.wrapped);use(l,'bread');if(a.wrapped)use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
     if(a.ayran)use(l,'ayran')
-    const r=l.recipes[l.index],correct=r.ayran===a.ayran&&r.contents.length===a.contents.length&&r.contents.every(i=>a.contents.includes(i))
+    const r=l.recipes[l.index],correct=correctRecipe(r,a.contents,a.ayran)
     assert(l.washed||correct)
     if(correct)l.cents+=750+(r.ayran?200:0)
     l.index++;advance(l);break
@@ -111,7 +123,7 @@ function replay(l:Ledger,actions:unknown){
 function validateState(s:Json,l:Ledger){
  assert(object(s)&&s.version===1&&object(s.player)&&Array.isArray(s.doors)&&object(s.progression)&&object(s.intro)&&object(s.orders)&&object(s.kitchen)&&object(s.delivery)&&typeof s.light==='boolean'&&object(s.tutorial))
  const o=s.orders,p=s.progression,t=s.tutorial,k=s.kitchen
- assert(o.cents===l.cents&&o.index===l.index&&same(o.cancelled,l.cancelled)&&same(o.recipes,l.recipes.map(({contents,ayran})=>({contents,ayran}))))
+ assert(o.cents===l.cents&&o.index===l.index&&same(o.cancelled,l.cancelled)&&same(o.recipes,l.recipes))
  assert(same(p.bought,l.bought)&&same(p.installed,l.installed)&&p.key===l.key&&p.unlocked===l.unlocked&&s.intro.collected===l.claimed)
  assert(t.purchased===l.purchased&&stages.includes(t.stage)&&(t.stage==='done')===l.washed)
  const step=stages.indexOf(t.stage)
@@ -212,7 +224,7 @@ function validateState(s:Json,l:Ledger){
  if(k.submitted){
   const r=l.recipes[l.index],contents=k.pass?.recipe?.contents
   assert(r&&Array.isArray(contents))
-  k.submittedCorrect=r.ayran===!!k.drinkPass&&r.contents.length===contents.length&&r.contents.every(i=>contents.includes(i))
+  k.submittedCorrect=correctRecipe(r,contents,!!k.drinkPass)
  }else k.submittedCorrect=false
  // Discarded and otherwise consumed items cannot reappear in a later revision.
  l.stock=count
@@ -239,13 +251,13 @@ export async function onRequest({request,env,params}:Context){
     if(typeof data.code!=='string'||!/^[a-f0-9]{32}$/.test(data.code))throw new Invalid(400,'Bitte einen gültigen Speicher-Code eingeben.')
     const saved=await db.prepare('SELECT ledger,state,revision FROM game_saves WHERE code_hash=?').bind(await hash(data.code)).first<SaveRow>()
     if(!saved)throw new Invalid(404,'Spielstand nicht gefunden.')
-    ledger=JSON.parse(saved.ledger);state=JSON.parse(saved.state);revision=saved.revision;code=data.code
+    ledger=JSON.parse(saved.ledger);normalizeRecipes(ledger);state=JSON.parse(saved.state);revision=saved.revision;code=data.code
    }
    await db.batch([
     db.prepare('INSERT INTO game_runs (id,owner,revision,ledger,updated) VALUES (?,?,?,?,?)').bind(id,owner,revision,JSON.stringify(ledger),now),
     db.prepare('INSERT INTO game_run_slots (run_id,code_hash) VALUES (?,?)').bind(id,await hash(code))
    ])
-   return response({id,revision,code,recipes:ledger.recipes,state},200,session)
+    return response({id,revision,code,recipes:ledger.recipes,state},200,session)
   }
   if(!previous||session!==previous||typeof data.id!=='string'||!/^[a-f0-9-]{36}$/.test(data.id)||!integer(data.revision,0,1000000))throw new Invalid(403,'Ungültige Spielsitzung.')
   const row=await db.prepare('SELECT revision,ledger,last_request FROM game_runs WHERE id=? AND owner=?').bind(data.id,owner).first<RunRow>()

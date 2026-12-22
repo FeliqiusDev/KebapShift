@@ -49,20 +49,23 @@ const originalOrders=[
  {name:'Meryem',contents:[1,3,4,5,8],ayran:false}
 ]
 export function generateOrders(){
- const orders=originalOrders.map(order=>({...order,contents:[...order.contents]}))
- const seen=new Set([orders[0].contents.join(',')+'|false'])
+ const orders=originalOrders.map(order=>({...order,contents:[...order.contents],sauces:[6] as number[],extras:[] as {ingredient:number,quantity:number}[]}))
+ const seen=new Set([orders[0].contents.join(',')+'|6|false'])
  for(let i=1;i<orders.length;i++){
- let contents:number[],ayran:boolean,key:string
+ let contents:number[],sauces:number[],extras:{ingredient:number,quantity:number}[],ayran:boolean,key:string
  do{
+ extras=[]
  const vegetables=[0,1,2,3,4,9]
  for(let j=vegetables.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[vegetables[j],vegetables[k]]=[vegetables[k],vegetables[j]]}
  contents=vegetables.slice(0,1+Math.floor(Math.random()*vegetables.length)).sort((a,b)=>a-b)
  if(Math.random()<.8)contents.push(5)
  if(Math.random()<.85)contents.push(6+Math.floor(Math.random()*3))
  contents.sort((a,b)=>a-b)
- ayran=Math.random()<.5;key=contents.join(',')+'|'+ayran
+  sauces=[6];while(sauces.length<3&&Math.random()<.28)sauces.push(7+Math.floor(Math.random()*2))
+  if(i>=2&&Math.random()<.28){const ingredient=Math.random()<.48?5:Math.floor(Math.random()*5);extras=[{ingredient,quantity:1}]}else extras=[]
+  ayran=Math.random()<.5;key=contents.join(',')+'|'+sauces.join(',')+'|'+extras.map(e=>e.ingredient+'x'+e.quantity).join(',')+'|'+ayran
  }while(seen.has(key))
- seen.add(key);orders[i]={name:originalOrders[i].name,contents,ayran}
+ seen.add(key);orders[i]={name:originalOrders[i].name,contents,sauces,extras,ayran}
  }
  return orders
 }

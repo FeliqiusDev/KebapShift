@@ -10,7 +10,7 @@ import {Item,equipped,space,give,take,loose,clearItems,inventorySnapshot,restore
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
 import {diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget} from './customer'
-import {currentOrder,customerIndex,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,moneyText,ingredients,setProductImages} from './orders'
+import {currentOrder,customerIndex,cancelOrder,orderDisplay,resetOrders,matches,expectedContents,finishOrder,updateMoney,moneyText,ingredients,setProductImages} from './orders'
 import {owned,stationAvailable,shopReady,installFurniture,entered,type FurnitureId} from './progression'
 import {SupplyBox,FurniturePackage,supplyBox,product,type ProductId,setupDelivery,resetDelivery,deliveryTick} from './supply'
 import {tutorialActive,tutorialStage,tutorialMarkStocked,completeTutorial,tutorialServed} from './tutorial-state'
@@ -373,7 +373,7 @@ function setupMarkers(){
 function updateMarkers(){
  const t=performance.now()/1000
  markers.forEach((g,i)=>{
- g.visible=mains()&&shopReady()&&!!currentOrder()&&(i===0?!pass&&!dirtyPass:!!currentOrder()?.ayran&&!drinkPass)
+ g.visible=mains()&&shopReady()&&!!currentOrder()&&(i===0?!pass&&!dirtyPass:i===1?!!currentOrder()?.ayran&&!drinkPass:!!pass&&currentOrder()!.sauces.some(s=>!pass?.recipe?.contents.includes(s)))
  g.rotation.z=t*.7;g.scale.setScalar(1+.045*Math.sin(t*5))
  g.children.forEach(m=>((m as T.Mesh).material as T.MeshBasicMaterial).opacity=.54+.25*Math.sin(t*5))
  })
@@ -976,15 +976,16 @@ function stockDelivery(id:string,act:boolean){
  return ''
  }
  if(!box)return ''
- if(id.startsWith('supplyShelf')||id.startsWith('coldShelf')){
+ if(id.startsWith('supplyShelf')||id.startsWith('coldShelf')||id.startsWith('woodShelf')){
  if(id.startsWith('coldShelf')&&(!doors.find(d=>d.id==='cold')!.open||doors.find(d=>d.id==='cold')!.t<.85))return ''
- const cold=id.startsWith('coldShelf'),level=Number(id.slice(cold?9:11))
- const y=(cold?.32+level*.37:.18+level*.505)+.023
- const z=cold?4:3.85
- const spots=cold?[-3.85]:[-2.90,-2.36]
+ const cold=id.startsWith('coldShelf'),wood=id.startsWith('woodShelf')
+ const level=Number(id.slice(cold?9:wood?9:11))
+ const y=(cold?.32+level*.37:wood?.16+level*.48:.18+level*.505)+.023
+ const z=cold?4:wood?7.23:3.85
+ const spots=cold?[-3.85]:wood?[-2.02,-.64]:[-2.90,-2.36]
  const occupied=looseItems()
  const position=new T.Vector3()
- const x=spots.find(x=>!occupied.some(it=>{it.model.getWorldPosition(position);return Math.abs(position.x-x)<.36&&Math.abs(position.y-y)<.27&&Math.abs(position.z-z)<.31}))
+ const x=spots.find(x=>!occupied.some(it=>{it.model.getWorldPosition(position);return Math.abs(position.x-x)<.40&&Math.abs(position.y-y)<.27&&Math.abs(position.z-z)<.31}))
  if(x===undefined)return 'Regalplatz belegt'
  if(act){box.opened=false;box.refresh();loose(take()!,new T.Vector3(x,y,z))}
  return 'Kiste ins Regal stellen'
@@ -1066,13 +1067,18 @@ export function cook(id:string,act=false):string{
  bellTime=.30;bellSound()
  const order=currentOrder()!
  const contents=(pass as Dish|null)?.recipe?.contents??[]
- const missing=order.contents.filter(i=>!contents.includes(i))
- const extra=contents.filter(i=>!order.contents.includes(i))
+ const wanted=expectedContents(order)
+ const missing=wanted.filter(i=>!contents.includes(i))
+ const extra=contents.filter(i=>!wanted.includes(i))
  const problems:string[]=[]
  if(!pass)problems.push('Döner fehlt')
  else{
  if(missing.length)problems.push('Fehlt: '+missing.map(i=>ingredients[i]).join(', '))
  if(extra.length)problems.push('Zu viel: '+extra.map(i=>ingredients[i]).join(', '))
+ }
+ if(!matches(contents,!!drinkPass)){
+  if((order.sauces??[6]).some(i=>!contents.includes(i)))problems.push('Soße fehlt')
+  for(const item of order.extras??[])if(contents.filter(i=>i===item.ingredient).length<(order.contents.includes(item.ingredient)?2:1))problems.push('Extra '+ingredients[item.ingredient]+' fehlt')
  }
  if(order.ayran&&!drinkPass)problems.push('Ayran fehlt')
  if(!order.ayran&&drinkPass)problems.push('Ayran zurücknehmen')
@@ -1192,7 +1198,7 @@ export function cook(id:string,act=false):string{
  }
  if(id==='plate'||id==='paper'){
  if(id==='plate'&&held==='dirtyPlate')return 'Erst abwaschen · Spülbecken benutzen'
- if(id==='plate'&&!plates&&(held!=='plate'||current?.recipe?.onPlate||current?.rawBread))return 'Teller in den Schubladen'
+ if(id==='plate'&&!plates&&(held!=='plate'||current?.recipe?.onPlate||current?.rawBread))return 'Kein sauberer Teller verfügbar'
  if(id==='paper'&&!papers&&(held!=='paper'||current?.recipe?.onPlate||current?.rawBread)){
  const remaining=inventoryItems().some(it=>it.kind==='paper'&&!(it as Portable).recipe?.onPlate&&!(it as Portable).rawBread)
  return remaining?'Papierstapel leer · übriges Papier holen':'Papier aufgebraucht'
