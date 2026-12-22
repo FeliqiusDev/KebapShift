@@ -91,6 +91,8 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Pflege nach jeder Änderung
 
+- 22.12.2026 – Einfacher lokaler Build: `Spielen-neu-bauen.bat` ergänzt. Doppelklick prüft npm, installiert fehlende Abhängigkeiten und führt `npm run build` aus; Node.js bleibt Voraussetzung. Noch nicht auf Felix' Rechner ausgeführt.
+
 - 22.12.2026 – Küchenschubladen entfernt: Spüle, Vorbereitungszeile und Gemüsebereich haben feste Schrankfronten; Küchen-Schubladeninteraktion und entsprechende Tutorial-/Aufbauumrisse entfallen. PC-Schubladen bleiben. TypeScript/Build und Spielablauf in dieser Umgebung noch nicht geprüft.
 - 22.12.2026 – Bestellreihenfolge: Fleisch steht zuerst, danach Gemüse und Extra-Wünsche; Soßen stehen am Ende der Zutatenliste, getrennt vom Getränkebereich. Build und Anzeige noch nicht geprüft.
 - 22.12.2026 – Pages-TypeScriptfehler aus Deploy-Log behoben: orderSnapshot/OrderSnapshot ergänzt und doppelte lokale height-Variable umbenannt. npm/node fehlen in der Arbeitsumgebung, daher Build noch offen.
