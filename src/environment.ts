@@ -282,8 +282,8 @@ function kitchen(){
  for(let row=0;row<2;row++){
  const z=1.79+row*.68
  target('bread'+row,-4,1.19,z,.6,.48,.64)
- b(-4,.99,z,.62,.055,.59,wood,'wood')
- for(const s of [-1,1])b(-4,1.06,z+s*.294,.62,.17,.025,wood)
+ b(-4,1.105,z,.62,.055,.59,wood,'wood')
+ for(const s of [-1,1])b(-4,1.18,z+s*.294,.62,.17,.025,wood)
  for(let i=0;i<4;i++){
  finish()
  const loaf=new T.Group();scene.add(loaf);loaves[row].push(loaf)
@@ -345,7 +345,7 @@ function kitchen(){
  // Cold prep under the strip windows
  solid(1,3,2.6,.76);shade(1,3,2.6,.76)
  b(1,.93,3,2.64,.067,.79,steel)
- cabinetFront(1,2.59,2.6,.79,.895,-1)
+ drawers('veg',1,2.59,2.6,5,-1)
  b(.32,.984,2.97,.78,.038,.49,'#b67b45','wood')
  bulkSauceStation()
  endFurniture();beginFurniture('sink')
@@ -568,7 +568,7 @@ function island(){
  group(null)
 
  }
- cabinetFront(.87,.703,9.98,.91,.878,1)
+ drawers('prep',.87,.703,9.98,12,1)
 }
 
 function bulkSauceStation(){
@@ -684,9 +684,28 @@ function movable(o:typeof doors[number],make:()=>void){
  inside.position.z=-o.front*.31;inside.userData.id=o.id;g.add(inside);targets.push(inside)
  }
 }
-function cabinetFront(x:number,z:number,w:number,depth:number,top:number,front:number){
+function drawers(id:string,x:number,z:number,w:number,count:number,front:number){
+ const width=w/count,depth=id==='prep'?.91:id==='veg'?.79:.75
+ const top=id==='sink'?.73:id==='prep'?.878:.895
+ const h=top-.114,y=.095+h/2
  b(x,.045,z-front*depth/2,w,.09,depth,dark)
  b(x,top/2,z-front*(depth-.015),w,top,.03,wood,'wood')
+ for(let j=0;j<=count;j++)b(x-w/2+.014+j*(w-.028)/count,top/2,z-front*(depth+.032)/2,.026,top,depth-.032,wood,'wood')
+ for(let i=0;i<count;i++){
+  const a=x-w/2+width*(i+.5)
+  const o=addPanel(id+i,'Schublade',a,z,width-.031,y,h,front,.5)
+  movable(o,()=>{
+   b(a,y,z,o.w,h,.039,'#855036','wood')
+   b(a,top-.128,z+front*.06,.24,.033,.036,steel)
+   for(const s of [-1,1]){
+    b(a+s*.105,top-.128,z+front*.036,.025,.025,.052,steel)
+    b(a+s*(width/2-.055),y,z-front*.31,.023,h-.026,.58,wood,'wood')
+   }
+   b(a,.121,z-front*.31,width-.129,.025,.58,dark)
+   b(a,y,z-front*.61,width-.09,h-.026,.02,wood)
+   b(a,.37,z-front*.29,width-.132,.026,.53,wood,'wood')
+  })
+ }
 }
 function wash(){
  solid(1.22,4,2.44,.72)
@@ -699,7 +718,7 @@ function wash(){
  }
  cy(.51,.785,4,.059,.009,dark)
  for(let i=-2;i<=2;i++)b(.51+i*.016,.791,4,.006,.003,.085,steel)
- cabinetFront(1.22,4.39,2.44,.75,.73,1)
+ drawers('sink',1.22,4.39,2.44,4,1)
  stream.position.set(.51,1.333,4)
  scene.add(stream);stream.visible=false
  target('tap',.51,1.12,4,.9,.72,.68)

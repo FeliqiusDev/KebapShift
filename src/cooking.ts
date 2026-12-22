@@ -1198,7 +1198,7 @@ export function cook(id:string,act=false):string{
  }
  if(id==='plate'||id==='paper'){
  if(id==='plate'&&held==='dirtyPlate')return 'Erst abwaschen · Spülbecken benutzen'
- if(id==='plate'&&!plates&&(held!=='plate'||current?.recipe?.onPlate||current?.rawBread))return 'Kein sauberer Teller verfügbar'
+ if(id==='plate'&&!plates&&(held!=='plate'||current?.recipe?.onPlate||current?.rawBread))return 'Teller in den Schubladen'
  if(id==='paper'&&!papers&&(held!=='paper'||current?.recipe?.onPlate||current?.rawBread)){
  const remaining=inventoryItems().some(it=>it.kind==='paper'&&!(it as Portable).recipe?.onPlate&&!(it as Portable).rawBread)
  return remaining?'Papierstapel leer · übriges Papier holen':'Papier aufgebraucht'
