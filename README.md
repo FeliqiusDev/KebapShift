@@ -4,8 +4,9 @@ Browser-Dönersimulator mit Three.js, TypeScript und Vite.
 
 ## Projektstruktur
 
-- `src/`: Spielcode, inklusive `save.ts` für lokale Spielstände.
+- `src/`: Spielcode, inklusive `save.ts` für Spielstände über die Server-API.
 - `index.html`: Einstiegspunkt für Vite und Cloudflare Pages.
+- `functions/api/game/`: Cloudflare Pages Functions für D1-Spielstände und serverseitige Regelprüfung.
 - `public/`: statische Dateien, die beim Build in die Website übernommen werden.
 - `scripts/`: Erzeugung der eigenständigen lokalen Spiel-HTML.
 - `tests/`: Browsertests; aus dem Projektordner starten.
@@ -28,12 +29,17 @@ Das GitHub-Repository `FeliqiusDev/KebapShift` mit einem Pages-Projekt verbinden
 Produktionsbranch: `main`.
 Der Build enthält ausschließlich die Website-Dateien. Die lokale Spielen.html wird beim Pages-Build nicht benötigt.
 
+In Cloudflare Pages unter **Settings → Bindings → Add → D1 database** die Variable `DB` mit der Datenbank `kebab-saves` verbinden. Für Production (und bei Bedarf Preview) einstellen und neu deployen. Die API erstellt ihre drei Tabellen und Indizes bei der ersten Anfrage automatisch. Die Functions müssen im Repository-Wurzelordner liegen, der Build-Output bleibt `dist`.
+
 Offizielle Dokumentation: https://developers.cloudflare.com/pages/get-started/git-integration/
 
 ## Lokal
 
-`npm ci`, danach `npm run dev` für Entwicklung oder `npm run build` für die lokale Spielen.html.
+`npm ci`, danach `npm run build`. Die lokale Spielen.html lässt sich ohne Server spielen, Speichern und Laden benötigen die Pages-API. Für lokale API-Entwicklung den Pages-Build mit Wrangler Pages Dev und D1-Binding `DB` starten.
 
 ## Spielstände
 
-Spielstände werden über das Pausenmenü gespeichert. Der sechsstellige Code verweist auf einen versionierten, kompakten JSON-Datensatz in localStorage. Identische Daten erhalten denselben vorhandenen Code. Der Browser speichert ausschließlich Daten und rekonstruiert daraus beim Laden die Szene. Codes gelten im selben Browserprofil und auf derselben Website bzw. lokalen Datei. Die spätere Datenbankanbindung erfolgt über die Speicherfunktionen in src/save.ts. Der lokale Client-Zustand ist für zukünftige serverseitige Wirtschaft oder Mehrspielerlogik nicht vertrauenswürdig.
+Spielstände liegen ausschließlich in D1. Der 32-stellige zufällige bzw. kryptografisch abgeleitete Hex-Code ist der geheime Wiederherstellungsschlüssel und funktioniert geräteübergreifend. Jeder Speicherstand ist unveränderlich, Laden startet eine eigene Sitzung. Sitzungscookies sind HttpOnly, Secure und SameSite=Strict; Codes werden gehasht gespeichert. Lokale Altspielstände werden nicht übernommen. Die Sprache und Charaktereinstellungen bleiben reine Browserpräferenzen.
+
+Der Server berechnet beim Speichern den Saldo, Bestellfortschritt, Möbelkäufe und Warenansprüche aus validierten Spielaktionen und prüft den Snapshot. Die Physik und einzelnen Kochaktionen bleiben im Browser. Ein manipulierter Client kann regelkonforme Aktionen simulieren; für vollständige Anti-Cheat-Autorität müssten alle Spielaktionen serverseitig simuliert werden. Es gibt keine Echtgeldtransaktionen.
+

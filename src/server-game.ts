@@ -1,0 +1,59 @@
+import type {generateOrders,FurnitureId,ProductId} from './rules'
+
+export type GameAction=
+ | {type:'claim'|'key'|'unlock'|'wash'}
+ | {type:'furniture'|'install',id:FurnitureId}
+ | {type:'supplies',ids:ProductId[]}
+ | {type:'cancel',index:number}
+ | {type:'serve',index:number,contents:number[],ayran:boolean,wrapped:boolean}
+
+type Recipes=ReturnType<typeof generateOrders>
+type Run={id:string,revision:number,recipes:Recipes}
+let run:Run|undefined,actions:GameAction[]=[]
+let session=0
+let pending:{id:string,revision:number,actions:GameAction[],state:unknown}|undefined
+
+class GameRequestError extends Error{constructor(public status:number,message:string){super(message)}}
+export async function gameRequest<T>(path:string,data:unknown):Promise<T>{
+ if(location.protocol==='file:')throw Error('Speichern und Laden sind auf der Online-Version verfügbar.')
+ let response:Response
+ try{response=await fetch('/api/game/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})}catch{throw Error('Spielserver nicht verfügbar.')}
+ let result
+ try{result=await response.json()}catch{throw Error('Spielserver nicht verfügbar.')}
+ if(!response.ok)throw new GameRequestError(response.status,typeof result.error==='string'?result.error:'Spielserver nicht verfügbar.')
+ return result as T
+}
+export function clearServerGame(){session++;run=undefined;actions=[];pending=undefined}
+export async function startServerGame(){
+ clearServerGame()
+ const version=session
+ const next=await gameRequest<Run>('start',{})
+ if(version!==session)throw Error('Spiel wurde gewechselt.')
+ run=next
+ return next.recipes
+}
+export function recordAction(action:GameAction){if(run)actions.push(action)}
+export async function storeServerGame(state:unknown){
+ if(!run)throw Error(location.protocol==='file:'?'Speichern und Laden sind auf der Online-Version verfügbar.':'Spielserver nicht verfügbar.')
+ const current=run
+ if(pending){
+  const previous=pending
+  let receipt:{code:string,revision:number}
+  try{receipt=await gameRequest('save',previous)}catch(error){if(error instanceof GameRequestError&&error.status<500&&error.status!==429)pending=undefined;throw error}
+  if(run!==current)throw Error('Spiel wurde gewechselt.')
+  current.revision=receipt.revision;actions.splice(0,previous.actions.length);pending=undefined
+ }
+ const request={id:current.id,revision:current.revision,actions:[...actions],state}
+ pending=request
+ try{
+  const result=await gameRequest<{code:string,revision:number}>('save',request)
+  if(run!==current)throw Error('Spiel wurde gewechselt.')
+  current.revision=result.revision;actions.splice(0,request.actions.length);pending=undefined
+  return result.code
+ }catch(error){if(error instanceof GameRequestError&&error.status<500&&error.status!==429)pending=undefined;throw error}
+}
+export async function fetchServerGame<T>(code:string){
+ const result=await gameRequest<Run&{state:T}>('load',{code})
+ return {state:result.state,activate:()=>{clearServerGame();run=result}}
+}

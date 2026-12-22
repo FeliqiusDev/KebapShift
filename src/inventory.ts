@@ -1,3 +1,4 @@
+import {tr} from './i18n'
 import * as T from 'three'
 import {scene,surfaces} from './art'
 import {panels,targets} from './environment'
@@ -18,6 +19,7 @@ export class Item{
 const slots:(Item|null)[]=[null,null,null]
 let active=0
 export const equipped=()=>slots[active]??null
+export const canDropHeld=()=>!!equipped()&&equipped()?.kind!=='shopKey'
 export const carries=(kind:string)=>slots.some(item=>item?.kind===kind)
 const free=()=>active>=0&&!slots[active]?active:slots.indexOf(null)
 export const space=()=>free()>=0
@@ -87,7 +89,8 @@ export function drawBelt(renderer:T.WebGLRenderer){
  cellBulk(i,item?.bulk===true)
  if(!item){if(!img.hidden){img.hidden=true;img.removeAttribute('src')}return}
  if(!item.png)item.png=thumbnail(renderer,item)
- if(img.getAttribute('src')!==item.png){img.src=item.png;img.alt=item.label;img.hidden=false}
+ if(img.getAttribute('src')!==item.png){img.src=item.png;img.hidden=false}
+ const label=tr(item.label);if(img.alt!==label)img.alt=label
  })
 }
 
@@ -255,9 +258,9 @@ export function trace(ray:T.Raycaster){
  }
  return {id,distance}
 }
-export const canPlace=()=>!!placeAt&&!!equipped()
+export const canPlace=()=>!!placeAt&&canDropHeld()
 export function place(){
- if(!placeAt)return
+ if(!placeAt||!canDropHeld())return
  const item=take()
  if(!item)return
  const p=placeAt.clone(),o=loose(item,p)
@@ -290,7 +293,7 @@ function drawerAt(ray:T.Ray){
  return {i,p,top}
  }
 }
-export function drawerTarget(ray:T.Raycaster){return !!drawerAt(ray.ray)}
+export function drawerTarget(ray:T.Raycaster){return canDropHeld()&&!!drawerAt(ray.ray)}
 function sendToDrawer(item:Item,hit:NonNullable<ReturnType<typeof drawerAt>>){
  const {i,p,top}=hit
  p.y=top+.31
@@ -300,6 +303,7 @@ function sendToDrawer(item:Item,hit:NonNullable<ReturnType<typeof drawerAt>>){
  capture(o,i)
 }
 export function storeInDrawer(ray:T.Raycaster){
+ if(!canDropHeld())return
  const hit=drawerAt(ray.ray)
  if(hit&&equipped())sendToDrawer(take()!,hit)
 }
@@ -361,6 +365,7 @@ export function updateThrow(now:number){
  throwFill.style.backgroundColor='hsl('+Math.round(115*(1-power))+' 78% 53%)'
 }
 function drop(cam:T.Camera,power=0,charged=false){
+ if(!canDropHeld())return
  const item=take()
  if(!item)return
  const dir=cam.getWorldDirection(new T.Vector3())
@@ -374,6 +379,7 @@ function drop(cam:T.Camera,power=0,charged=false){
  o.velocity.copy(dir).multiplyScalar(T.MathUtils.lerp(1.45,item.bulk?7:maxThrowSpeed,power));o.fall=true;o.projectile=charged
 }
 export function beginThrow(source:'q'|'mouse'){
+ if(!canDropHeld())return
  const item=equipped()
  if(item&&!charging)charging={item,start:performance.now(),source}
 }

@@ -73,7 +73,7 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 | 21.12.2026 – Koffer, Schlüssel und Ausgabedisplay | TypeScript + Build und startup-test.mjs bestanden: Linksklick-Koffer, einmalige Auszahlung, Schlüssel samt PNG im Slot, sichtbare Türsperre, Rechtsklick mit aktivem Schlüssel, Slotfreigabe nach Aufschließen, dunkles/aktives Bestelldisplay und anschließender vollständiger Möbel-/Vorratsablauf. Rote Dose am Monitor visuell entfernt. |
 
-| 21.12.2026 – Menü, Speichercodes, Türen und Pages-Struktur | TypeScript + Pages-Build + lokale Spielen.html, tests/startup-test.mjs und tests/pointer-test.mjs bestanden. Neues Spiel ohne Weiter-Klick, beide Türöffnungsrichtungen, E am geschlossenen Eingang mit Möbelpaket, Möbel-/Vorratsablauf und Speichern/Laden über sechsstelligen Code mit Geld-, Bestands-, Werkzeug- und Slotvergleich. Pause, Fokusverlust und erneute Mausbindung geprüft. Spätere serverseitige D1-Speicherung ist offen. |
+| 21.12.2026 – Menü, Speichercodes, Türen und Pages-Struktur | TypeScript + Pages-Build + lokale Spielen.html, tests/startup-test.mjs und tests/pointer-test.mjs bestanden. Neues Spiel ohne Weiter-Klick, beide Türöffnungsrichtungen, E am geschlossenen Eingang mit Möbelpaket, Möbel-/Vorratsablauf und Speichern/Laden über sechsstelligen Code mit Geld-, Bestands-, Werkzeug- und Slotvergleich. Pause, Fokusverlust und erneute Mausbindung geprüft. D1-Speicherung wurde im späteren Update umgesetzt. |
 
 | 21.12.2026 – Wurf per Linksklick und Express-Aufbau | TypeScript + Build und aktualisierter tests/startup-test.mjs bestanden: Möbelkiste via geladenem Linksklick werfen, Spüle baut sich am Ziel auf, große Pakete/Türen und normaler Aufbau weiter funktionsfähig. Messerwurf auf Kunden erzeugt genau den vorhandenen Spieß-Drop und erhält Messer als Weltitem. Speichern/Laden erneut geprüft. Kollision mit noch nicht installierten Schubladen korrigiert. |
 
@@ -81,6 +81,11 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 | 21.12.2026 – Tutorial vereinfacht, Tellerwäsche und Zufallsbestellungen | Kurze Titel ohne Fortschrittsanzeige, zielabhängige Paketmarkierungen, 15 Sekunden Brot, Tomate/Salat einzeln schneiden und einräumen, nur Knoblauchsoße, Tellerwäsche nach Abholung. Neun unterschiedliche zufällige Bestellungen bleiben beim Speichern/Laden erhalten. TypeScript, Pages-Build und vollständiger startup-test.mjs bestanden (inkl. Waschabbruch und Neustart, erst danach Tutorialabschluss, neue Zufallsrezepte und Laden der gespeicherten Rezepte). |
 
+| 21.12.2026 – Mobile und Englisch/Deutsch | TypeScript + Pages-Build, mobile-test.mjs (Edge-Touch-Emulation: Sprachwechsel, Intro ohne Pointer Lock, Multitouch, Tablet-WASD/Pfeiltasten, PC-Navigation, Pause und Orientierung); vollständiger deutscher Startup-Tutorialtest und Pointer-Test ebenfalls bestanden. Kein Test auf physischem iPad/iPhone. |
+
 ## Pflege nach jeder Änderung
 
 Ergänze hier kurz das Datum, die geänderten Module, Verhalten, konkrete Tests/Ergebnisse und gegebenenfalls offene Punkte. Aktualisiere STAND.md und ARCHITEKTUR.md, wenn sich Verhalten oder Schnittstellen ändern. Vermeide doppelte Beschreibungen; von den nächsten KI-Assistenten soll nur die jeweils relevante Information gelesen werden müssen.
+
+- D1: Pages Functions und serverseitige Save-Prüfung implementiert. SQL-Adapter-Test und Tutorial-inklusive-Save/Load mit SAVE_ONLY=1 bestanden; zwei timingabhängige Wurftests im vollständigen Startup-Test liefen in Timeouts. Binding `DB` auf `kebab-saves` setzen und live verifizieren. Vollständige Spielsimulation auf dem Server wäre für strengere Anti-Cheat-Anforderungen nötig.
+

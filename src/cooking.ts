@@ -1,3 +1,5 @@
+import {recordAction} from './server-game'
+import {tr,localized,currentLanguage} from './i18n'
 import * as T from 'three'
 import {scene,canvas,box as b,cyl as cy,lump,group} from './art'
 import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBinLid,secondBinLid,furniturePreview,hideFurniturePreviews,updateFurniture} from './environment'
@@ -137,14 +139,14 @@ function timer(grill:typeof grills[number]){
  const done=time<=0
  const label=time<=-grace?'VERBRANNT':done?'FERTIG · '+Math.ceil(grace+time)+'s':(closed?'':'Ⅱ  ')+'0:'+String(Math.ceil(time)).padStart(2,'0')
  const progress=Math.floor(144*(done?1+time/grace:1-Math.min(1,time/breadTime)))
- const key=label+':'+progress
+ const key=label+':'+progress+':'+currentLanguage()
  if(grill.last===key)return
  grill.last=key;toastColor(bread,time)
  const map=clock.material.map??canvas(160,52,()=>{})
  const c=map.image.getContext('2d')
  const ink=time<=-grace?'#ff7051':done?time<=-5?'#ff9955':'#b0ff8c':'#ffcd70'
  c.fillStyle='#192820';c.fillRect(0,0,160,52)
- c.fillStyle=ink;c.font='bold 21px monospace';c.textAlign='center';c.fillText(label,80,28)
+ c.fillStyle=ink;c.font='bold 21px monospace';c.textAlign='center';c.fillText(tr(label),80,28)
  c.fillStyle='#523c32';c.fillRect(8,36,144,9)
  c.fillStyle=ink;c.fillRect(8,36,progress,9)
  map.needsUpdate=true
@@ -169,9 +171,10 @@ export function tick(dt:number,ordering=false){
  secondBinLid.rotation.x=binIndex===1?opening:0
  if(customer(dt,submitted&&pass?foodForCustomer():null,submitted?drinkPass?.model??null:null,submittedCorrect)){
  if((pass as Dish|null)?.recipe?.base==='plate')dirtyPass=station(item('dirtyPlate'),new T.Vector3(4.46,1.062,.4))
+ const servedContents=(pass as Dish|null)?.recipe?.contents??[],servedDrink=!!drinkPass,servedWrapped=!!(pass as Dish|null)?.recipe?.wrapped
  pass?.model.removeFromParent();pass=null;carriedFood=null;drinkPass=null;submitted=false;review='';lockHatch(false)
  if(tutorialActive()&&submittedCorrect&&customerIndex()===0)tutorialServed()
- const amount=finishOrder(submittedCorrect);if(submittedCorrect)registerSound();blink=2;message=submittedCorrect?'Danke! · +'+moneyText(amount):'Kunde sauer · $0.00'
+ const amount=finishOrder(submittedCorrect,servedContents,servedDrink,servedWrapped);if(submittedCorrect)registerSound();blink=2;message=submittedCorrect?'Danke! · +'+moneyText(amount):'Kunde sauer · $0.00'
  }
  updateMoney(dt)
  const status=!shopReady()?'LADEN WIRD EINGERICHTET':!currentOrder()?'SCHICHT FERTIG':submitted?(submittedCorrect?'ABHOLBEREIT':'FALSCH · KEINE BEZAHLUNG'):review||(pass?'KLINGEL DRÜCKEN':'BESTELLUNG OFFEN')
@@ -228,7 +231,7 @@ export function startWash(){
  if(overlay.material===(stains.children[0] as T.Mesh).material)overlay.material=overlay.material.clone()
  washStain=overlay.material
  washStain.opacity=1;washStain.alphaTest=0
- washedItem=equipped();washing=washDuration;stream.visible=true;washLabel.textContent='ABSPÜLEN';washBar.style.width='0%';washRig.visible=true;washProgress.hidden=false
+ washedItem=equipped();washing=washDuration;stream.visible=true;localized(washLabel,'ABSPÜLEN');washBar.style.width='0%';washRig.visible=true;washProgress.hidden=false
  return true
 }
 export function cancelWash(){
@@ -276,10 +279,10 @@ function tickWash(dt:number){
  washing=Math.max(0,washing-dt)
  const t=washDuration-washing
  stream.visible=t<.72||(t>=2.38&&t<3.12)
- washLabel.textContent=t<.72?'ABSPÜLEN':t<1.25?'SEIFE':t<2.38?'SCHRUBBEN':t<3.12?'KLARSPÜLEN':'ABTROCKNEN'
+ localized(washLabel,t<.72?'ABSPÜLEN':t<1.25?'SEIFE':t<2.38?'SCHRUBBEN':t<3.12?'KLARSPÜLEN':'ABTROCKNEN')
  if(washStain)washStain.opacity=1-Math.min(1,Math.max(0,(t-.72)/2.40))*.96
  washBar.style.width=(100*t/washDuration)+'%'
- if(washing===0){take();give(item('plate'));cancelWash();if(tutorialStage()==='wash')completeTutorial();blink=1.6;message='Teller sauber'}
+ if(washing===0){take();give(item('plate'));cancelWash();if(tutorialStage()==='wash'){recordAction({type:'wash'});completeTutorial()};blink=1.6;message='Teller sauber'}
 }
 const lerpPath=(from:T.Vector3,to:T.Vector3,t:number)=>from.clone().lerp(to,T.MathUtils.smoothstep(t,0,1))
 function washFrame(){

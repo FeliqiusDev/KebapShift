@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {scene,group,box as b,cyl as cy,sign,canvas} from './art'
+import {scene,group,box as b,cyl as cy,sign,canvas,forgetSign} from './art'
 import {Item,loose,looseItems,space,give,looseItem} from './inventory'
 import {balance,spend} from './orders'
 import {shopReady,entered,furniture,buyFurniture,type FurnitureId} from './progression'
@@ -7,24 +7,9 @@ import {tutorialActive,tutorialPurchased,tutorialPurchase} from './tutorial-stat
 import {truckHorn} from './audio'
 import {setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
 
-export const products=[
- {id:'bread',name:'Fladenbrot',units:8,price:480,color:'#dba05d'},
- {id:'fresh0',name:'Tomaten',units:6,price:240,color:'#c33f2a'},
- {id:'fresh1',name:'Salat',units:6,price:300,color:'#73a34f'},
- {id:'fresh2',name:'Zwiebeln',units:6,price:180,color:'#dfcec0'},
- {id:'fresh3',name:'Rotkohl',units:6,price:270,color:'#8b416d'},
- {id:'fresh4',name:'Gurken',units:6,price:240,color:'#4b8449'},
- {id:'sauce0',name:'Knoblauchsoße',units:10,price:650,color:'#e6d9ac'},
- {id:'sauce1',name:'Scharfe Soße',units:10,price:650,color:'#cc4d30'},
- {id:'sauce2',name:'Kräutersoße',units:10,price:650,color:'#86a36b'},
- {id:'ayran',name:'Ayran',units:12,price:720,color:'#b9e2e8'},
- {id:'spit',name:'Dönerspieß',units:1,price:3900,color:'#ac6636'},
- {id:'paper',name:'Dönerpapier',units:12,price:120,color:'#f2e7cb'},
- {id:'plates',name:'Teller',units:6,price:600,color:'#e6e1d3'},
- {id:'emptyBox',name:'Leerer Karton',units:0,price:100,color:'#b38b55'}
-] as const
-export type ProductId=typeof products[number]['id']
-export const product=(id:ProductId)=>products.find(p=>p.id===id)!
+import {recordAction} from './server-game'
+import {products,product,type ProductId} from './rules'
+export {products,product,type ProductId} from './rules'
 const packageIcons=new Map<string,T.Texture>()
 function packageIcon(id:ProductId|FurnitureId){
  let map=packageIcons.get(id)
@@ -117,7 +102,7 @@ export class SupplyBox extends Item{
  this.displayedProduct=this.productId
  if(this.topIcon){this.topIcon.removeFromParent();this.topIcon.material.dispose();this.topIcon.geometry.dispose()}
  this.topIcon=packageIcon(this.productId);this.topIcon.position.set(.11,.020,.18);this.topIcon.rotation.x=-Math.PI/2;this.lid.add(this.topIcon)
- this.labelPanel.traverse(mesh=>{if(mesh instanceof T.Mesh){if(mesh.material instanceof T.MeshBasicMaterial)mesh.material.map?.dispose();mesh.material.dispose()}})
+ this.labelPanel.traverse(mesh=>{if(mesh instanceof T.Mesh){forgetSign(mesh);if(mesh.material instanceof T.MeshBasicMaterial)mesh.material.map?.dispose();mesh.material.dispose()}})
  this.contents.traverse(mesh=>{if(mesh instanceof T.Mesh)mesh.material.dispose()})
  this.labelPanel.clear();this.contents.clear()
  if(this.quantity>0){
@@ -155,7 +140,7 @@ export function orderSupplies(ids:readonly ProductId[]){
  if(tutorialActive()&&tutorialPurchased())return false
  const cost=ids.reduce((sum,id)=>sum+product(id).price,0)
  if(cost>balance()||!spend(cost))return false
- manifest=[...ids];if(tutorialActive())tutorialPurchase();return true
+ recordAction({type:'supplies',ids:[...ids]});manifest=[...ids];if(tutorialActive())tutorialPurchase();return true
 }
 export function setupDelivery(){
  if(initialized)return

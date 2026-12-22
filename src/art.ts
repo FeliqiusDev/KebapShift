@@ -1,3 +1,4 @@
+import {tr} from './i18n'
 import * as T from 'three'
 import {solid} from './world'
 export const scene=new T.Scene()
@@ -60,14 +61,19 @@ const plane=new T.PlaneGeometry()
 export function shade(x:number,z:number,w:number,d:number){
  const m=new T.Mesh(plane,ao);m.rotation.x=-Math.PI/2;m.position.set(x,.009,z);m.scale.set(w+.75,d+.75,1);scene.add(m)
 }
+const localizedSigns=new Map<T.Mesh,{map:T.CanvasTexture,paint:(c:CanvasRenderingContext2D)=>void}>()
+export function forgetSign(mesh:T.Mesh){localizedSigns.delete(mesh)}
+document.addEventListener('language-change',()=>{for(const [mesh,{map,paint}] of localizedSigns){if((mesh.material as T.MeshBasicMaterial).map!==map)continue;paint(map.image.getContext('2d'));map.needsUpdate=true}})
 export function sign(x:number,y:number,z:number,w:number,h:number,lines:string[],angle=0,bg='#651e18',fg='#ffdf98'){
  const width=Math.round(64*w/h*lines.length)
- const map=canvas(width,64*lines.length,c=>{
+ const paint=(c:CanvasRenderingContext2D)=>{
  c.fillStyle=bg;c.fillRect(0,0,width,64*lines.length);c.fillStyle=fg;c.textAlign='center';c.font='900 italic 48px Arial'
- lines.forEach((s,i)=>c.fillText(s,width/2,49+i*64,width*.93))
- for(let i=0;i<width;i++){c.fillStyle='#14070033';c.fillRect(rand()*width,rand()*64*lines.length,2,2)}
- })
+ lines.forEach((s,i)=>c.fillText(tr(s),width/2,49+i*64,width*.93))
+ for(let i=0;i<width;i++){c.fillStyle='#14070033';c.fillRect((i*37)%width,(i*17)%(64*lines.length),2,2)}
+ }
+ const map=canvas(width,64*lines.length,paint)
  const m=new T.Mesh(plane,new T.MeshBasicMaterial({map}));m.scale.set(w,h,1);m.position.set(x,y,z);m.rotation.y=angle;(parent||scene).add(m)
+ if(lines.some(line=>/[A-Za-zÄÖÜäöüß]/.test(line)))localizedSigns.set(m,{map,paint})
  return m
 }
 export function light(x:number,y:number,z:number,power:number,range:number,c=0xffd799){

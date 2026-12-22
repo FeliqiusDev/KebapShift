@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict'
+import {testApi} from './d1-test-adapter.mjs'
+
+const api=await testApi(),origin='https://kebap.test'
+async function post(operation,body,cookie='',requestOrigin=origin){
+ const result=await api(new Request(origin+'/api/game/'+operation,{
+  method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(body)
+ }))
+ return {status:result.status,data:await result.json(),cookie:result.headers.get('Set-Cookie')?.split(';')[0]}
+}
+const start=await post('start',{})
+assert.equal(start.status,200)
+const {id,recipes}=start.data
+const cookie=start.cookie
+assert.ok(cookie?.startsWith('__Host-kebap-session='))
+const zeros=(n)=>Array(n).fill(0)
+const state={
+ version:1,player:{x:0,y:0,z:0,yaw:0,pitch:0,eye:1.65,vx:0,vy:0,vz:0,phase:0},doors:[],
+ progression:{bought:[],installed:[],key:false,unlocked:false},intro:{collected:false,active:true,openingDoor:false,elapsed:0,doorTime:0},
+ orders:{cents:0,index:0,cancelled:[],recipes:recipes.map(({contents,ayran})=>({contents,ayran}))},
+ tutorial:{purchased:false,stage:'enter',stocked:[],roastSeconds:0},light:false,delivery:{manifest:[],furnitureQueue:[],visible:false,departing:0},
+ kitchen:{stock:zeros(2),freshCounts:zeros(5),veg:zeros(5),freshTypes:Array(5).fill(-1),panTypes:Array(5).fill(-1),
+  bulkSauces:zeros(3),sauces:zeros(3),plates:0,dirtyPlates:0,meatRemaining:0,papers:0,ayran:Array(24).fill(false),utensils:Array(9).fill(true),wasteCounts:zeros(2),
+  grills:Array.from({length:2},()=>({occupied:false,closed:false,time:15})),inventory:{slots:[null,null,null],active:0,world:[]},
+  tools:Array(4).fill(null),chopping:Array(3).fill(null),spareSpits:Array(2).fill(null),knifeHome:null,pass:null,drinkPass:null,dirtyPass:null,boardSlots:[],chopQueue:[],chopTime:0,chopFromX:0,submitted:false,submittedCorrect:false,review:''}
+}
+const request={id,revision:0,actions:[],state}
+assert.equal((await post('save',request)).status,403)
+assert.equal((await post('save',request,cookie,'https://evil.test')).status,403)
+const forged=structuredClone(request);forged.state.orders.cents=99999999
+assert.equal((await post('save',forged,cookie)).status,422)
+const fakeStock=structuredClone(request);fakeStock.state.kitchen.plates=5
+assert.equal((await post('save',fakeStock,cookie)).status,422)
+const fakePurchase=structuredClone(request);fakePurchase.actions=[{type:'furniture',id:'grill'}]
+assert.equal((await post('save',fakePurchase,cookie)).status,422)
+const first=await post('save',request,cookie)
+assert.equal(first.status,200);assert.match(first.data.code,/^[a-f0-9]{32}$/)
+assert.deepEqual((await post('save',request,cookie)).data,first.data)
+const claimed=structuredClone(request);claimed.revision=1;claimed.actions=[{type:'claim'}];claimed.state.orders.cents=150000;claimed.state.intro.collected=true
+const second=await post('save',claimed,cookie)
+assert.equal(second.status,200)
+assert.equal((await post('save',{...claimed,revision:2},cookie)).status,422)
+const loaded=await post('load',{code:second.data.code})
+assert.equal(loaded.status,200);assert.equal(loaded.data.state.orders.cents,150000);assert.notEqual(loaded.data.id,id)
+assert.notEqual(loaded.cookie,cookie)
+assert.equal((await post('save',{id:loaded.data.id,revision:0,actions:[],state:loaded.data.state},cookie)).status,403)
+assert.equal((await post('load',{code:'123456'})).status,400)
+assert.equal((await post('load',{code:'0'.repeat(32)})).status,404)
+console.log('D1 save: ownership, CSRF, forged balance and stock, invalid purchase, replay, recovery and cross-device load passed')

@@ -1,3 +1,5 @@
+import {localized} from './i18n'
+import {touchMode} from './mobile'
 const wheel = document.getElementById('emoteWheel')!
 const ring = document.getElementById('emoteRing')!
 const caption = document.getElementById('emoteSelection')!
@@ -13,6 +15,7 @@ export const emoteSlots = [
  {id: 7, label: 'Hand am Mund'},
  {id: 8, label: 'Twerk'}
 ]
+wheel.addEventListener('pointerdown',e=>{if(touchMode&&(e.target===wheel||e.target===ring||e.target===caption))closeEmoteWheel(false)})
 const sectorAngle = 360 / emoteSlots.length
 let selected = -1
 let x = 0, y = 0
@@ -20,7 +23,8 @@ let x = 0, y = 0
 const labels = emoteSlots.map((slot, index) => {
  const label = document.createElement('div')
  label.className = 'emote-slot'
- label.textContent = slot.label
+ localized(label,slot.label)
+ label.addEventListener('pointerdown',e=>{if(touchMode&&emoteWheelOpen()){e.preventDefault();updateSelection(index);closeEmoteWheel(true)}})
  const angle = index * sectorAngle * Math.PI / 180
  label.style.left = (50 + Math.sin(angle) * 36) + '%'
  label.style.top = (50 - Math.cos(angle) * 36) + '%'
@@ -38,7 +42,7 @@ function updateSelection(index: number) {
  })
  ring.style.background = `conic-gradient(from -${sectorAngle / 2}deg, transparent 0deg 1.1deg, ${stops.join(', ')})`
  labels.forEach((label, i) => label.classList.toggle('selected', i === selected))
- caption.textContent = selected < 0 ? 'Emotes' : emoteSlots[selected].label
+ localized(caption,selected < 0 ? 'Emotes' : emoteSlots[selected].label)
 }
 
 export function openEmoteWheel() {

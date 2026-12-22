@@ -1,3 +1,4 @@
+import {localized,currentLanguage} from './i18n'
 import * as T from 'three'
 import {scene} from './art'
 import {controls,targets,furniturePreview} from './environment'
@@ -35,8 +36,8 @@ function spot(x:number,y:number,z:number,w:number,h:number,d:number){
  highlight(new T.Box3(new T.Vector3(x-w/2,y-h/2,z-d/2),new T.Vector3(x+w/2,y+h/2,z+d/2)))
 }
 function hud(name:string){
- const stage=tutorialStage(),value=stage+'|'+name
- if(previous!==value){previous=value;title.textContent=name;panel.dataset.stage=stage}
+ const stage=tutorialStage(),value=stage+'|'+name+'|'+currentLanguage()
+ if(previous!==value){previous=value;localized(title,name);panel.dataset.stage=stage}
 }
 const supplies=()=>starterProducts.filter(p=>!tutorialStocked(p.id))
 function truckMarker(){spot(deliveryX,.75,deliveryZ,4,.12,2.1)}

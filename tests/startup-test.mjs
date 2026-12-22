@@ -1,15 +1,26 @@
 import {chromium} from 'playwright-core'
 import {build} from 'esbuild'
+import {testApi} from './d1-test-adapter.mjs'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+const api=await testApi()
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
  const page=await browser.newPage({viewport:{width:1100,height:720}})
  const errors=[];page.on('pageerror',e=>errors.push(e.message))
- await page.route('http://kebap.test/',route=>route.fulfill({contentType:'text/html',body:readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,'')}))
- await page.goto('http://kebap.test/')
+ await page.route('https://kebap.test/',route=>route.fulfill({contentType:'text/html',body:readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,'')}))
+ await page.route('https://kebap.test/api/game/*',async route=>{
+ const req=route.request(),headers=await req.allHeaders()
+ const res=await api(new Request(req.url(),{method:req.method(),headers,body:req.postData()}))
+ const body=await res.text();if(!res.ok)console.log('API',req.url(),res.status,body)
+ await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body})
+ })
+ await page.goto('https://kebap.test/')
  const app=await build({stdin:{contents:"import './main';import {player,blocked,doors,panel,interact,step} from './world';import {cook,tick,stockEntries,returnHeldTong,useLoose,startWash,cancelWash} from './cooking';import {openComputer} from './computer';import {orderSupplies,SupplyBox,openPackage} from './supply';import {balance,orderCancelled,customerIndex,orderSnapshot} from './orders';import {saveGame,loadGame} from './save';import {kitchenSnapshot} from './cooking';import {deliverySnapshot,starterProducts} from './supply';import {tutorialFrame} from './tutorial';import {tutorialStage,tutorialSnapshot} from './tutorial-state';import {equipped,take,pickup,looseId,looseItems,loose} from './inventory';import {scene} from './art';import {introActive,collectCase,entranceActive,collectKey} from './intro';import {entered,owned,ordered,shopReady,furniture,stationFor} from './progression';import {ceiling,furniturePreview,updateFurniture,freshMarkers,ingredientMarkers} from './environment';import * as T from 'three';window.test={player,blocked,doors,orderSnapshot,startWash,cancelWash,tutorialFrame,tutorialStage,tutorialSnapshot,starterProducts,orderCancelled,customerIndex,panel,interact,step,saveGame,loadGame,kitchenSnapshot,deliverySnapshot,cook,tick,stockEntries,returnHeldTong,useLoose,openComputer,orderSupplies,SupplyBox,openPackage,balance,equipped,take,pickup,looseId,looseItems,loose,scene,introActive,collectCase,entranceActive,collectKey,entered,owned,ordered,shopReady,furniture,stationFor,ceiling,furniturePreview,updateFurniture,freshMarkers,ingredientMarkers,T}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
+ assert.equal(await page.locator('#start').textContent(),'New game')
+ await page.locator('#options').click();await page.locator('#language').selectOption('de');await page.locator('aside > button').click()
+ assert.equal(await page.locator('#start').textContent(),'Neues Spiel')
  await page.evaluate(()=>{
  const t=window.test
  if(t.scene.getObjectByName('orderBoard')?.material.isMeshBasicMaterial)throw Error('order display powered at start')
@@ -42,6 +53,17 @@ try{
  await page.keyboard.press('e')
  assert.equal(await page.evaluate(()=>window.test.equipped()?.kind),'shopKey')
  await page.waitForFunction(()=>document.querySelector('#belt img:not([hidden])')?.alt==='Schlüssel')
+ await aim(-11.1,-10.65,-11.1,0,-10.3)
+ await page.keyboard.press('q')
+ await page.keyboard.down('q');await page.waitForTimeout(300)
+ assert.equal(await page.locator('#throwMeter').isVisible(),false)
+ await page.keyboard.up('q')
+ await page.mouse.down();await page.waitForTimeout(300)
+ assert.equal(await page.locator('#throwMeter').isVisible(),false)
+ await page.mouse.up()
+ await page.keyboard.press('e')
+ assert.equal(await page.evaluate(()=>window.test.equipped()?.kind),'shopKey')
+ assert.equal(await page.evaluate(()=>window.test.looseItems().some(item=>item.kind==='shopKey')),false)
  await page.keyboard.press('1')
  await aim(3.28,-4.85,3.28,1.3,-3.5)
  assert.equal(await page.locator('#hud span').textContent(),'Abgeschlossen')
@@ -105,7 +127,7 @@ try{
  const sites={sink:[1.22,-1.80,1.22,.75,-3],prep:[.02,1.5,.02,.65,.23],grill:[-2.7,.1,-3.95,.75,.1],veg:[1,1.75,1,.65,3],drinks:[2.94,1.6,2.94,.85,3],cold:[-3.85,-1.95,-3.85,.85,-3]}
  for(const id of ['sink','prep','grill','veg','drinks','cold']){
  await page.evaluate(id=>{const t=window.test;const box=t.looseItems().find(x=>x.furnitureId===id);if(!box)throw Error('delivery '+id);t.pickup(t.looseId(box),true);if(t.equipped()!==box)throw Error('pickup '+id)},id)
- if(id==='sink'){
+ if(id==='sink'&&!process.env.SAVE_ONLY){
  await aim(1.22,-1.35,1.22,.95,-3)
  await page.mouse.down();await page.waitForFunction(()=>!document.getElementById('throwMeter').hidden)
  await page.waitForTimeout(360);await page.mouse.up()
@@ -155,7 +177,7 @@ try{
  })
  await page.waitForFunction(()=>window.test.tutorialStage()==='bread',null,{timeout:15000})
  assert.ok(await page.locator('#tutorial').textContent().then(s=>!s.includes('/')))
- await page.evaluate(()=>{const t=window.test;const before=t.tutorialSnapshot();const code=t.saveGame();t.loadGame(code);const after=t.tutorialSnapshot();if(JSON.stringify(before)!==JSON.stringify(after))throw Error('mid tutorial save mismatch')})
+ await page.evaluate(async()=>{const t=window.test;const before=t.tutorialSnapshot();const code=await t.saveGame();await t.loadGame(code);const after=t.tutorialSnapshot();if(JSON.stringify(before)!==JSON.stringify(after))throw Error('mid tutorial save mismatch')})
  await page.evaluate(()=>{const t=window.test;t.cook('bread0',true);t.cook('grill0',true);if(t.kitchenSnapshot().grills[0].time!==15)throw Error('bread duration');t.cook('grill0',true);t.tick(16);t.cook('grill0',true);t.tick(.8);t.cook('grill0',true);if(t.equipped()?.kind!=='toast')throw Error('toast')})
  await page.waitForFunction(()=>window.test.tutorialStage()==='plate')
  await page.evaluate(()=>{const t=window.test;t.cook('plate',true)})
@@ -193,13 +215,14 @@ try{
  await page.screenshot({path:'tutorial-finished.jpg'})
  await page.keyboard.press('Escape')
  await page.waitForFunction(()=>!document.querySelector('main').hidden)
- await page.locator('#save').click();const code=await page.locator('#saveCode').inputValue();assert.match(code,/^\d{6}$/)
+ await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#saveCode').value.length===32);const code=await page.locator('#saveCode').inputValue();assert.match(code,/^[a-f0-9]{32}$/)
  const before=await page.evaluate(()=>({orders:window.test.orderSnapshot().recipes,money:window.test.balance(),stock:window.test.stockEntries().map(r=>r.count),kitchen:window.test.kitchenSnapshot(),delivery:window.test.deliverySnapshot()}))
  await page.locator('#saveBack').click();await page.locator('#return').click();assert.equal(await page.locator('#start').textContent(),'Neues Spiel')
  assert.notDeepEqual(await page.evaluate(()=>window.test.orderSnapshot().recipes),before.orders)
  await page.locator('#load').click();await page.locator('#saveCode').fill(code);await page.locator('#saveAction').click();await page.waitForFunction(()=>!!document.pointerLockElement,null,{timeout:5000})
  const after=await page.evaluate(()=>({orders:window.test.orderSnapshot().recipes,money:window.test.balance(),stock:window.test.stockEntries().map(r=>r.count),kitchen:window.test.kitchenSnapshot(),delivery:window.test.deliverySnapshot()}))
  assert.deepEqual(after.orders,before.orders);assert.equal(new Set(before.orders.map(r=>r.contents.join(',')+'|'+r.ayran)).size,10);assert.deepEqual(before.orders[0],{contents:[0,1,5,6],ayran:false});assert.equal(after.money,before.money);assert.deepEqual(after.stock,before.stock);assert.deepEqual(after.kitchen.tools,before.kitchen.tools);assert.deepEqual(after.kitchen.inventory.slots,before.kitchen.inventory.slots);assert.deepEqual(after.kitchen.freshCounts,before.kitchen.freshCounts)
+ if(!process.env.SAVE_ONLY){
  await page.evaluate(()=>{const t=window.test;if(t.equipped())t.take();t.cook('knifeRack',true);if(t.equipped()?.kind!=='knife')throw Error('knife pickup')})
  await page.waitForFunction(()=>{const g=window.test.scene.children.filter(o=>o.name==='Gast')[1];return g?.visible&&Math.abs(g.position.z-.39)<.05})
  await aim(6.15,.39,5.32,1.38,.39)
@@ -207,6 +230,7 @@ try{
  await page.waitForTimeout(1000)
  await page.waitForFunction(()=>window.test.orderCancelled(1),null,{timeout:5000})
  assert.ok(await page.evaluate(()=>window.test.looseItems().some(x=>x.kind==='replacementSpit')&&window.test.looseItems().some(x=>x.kind==='knife')))
+ }
  assert.deepEqual(errors,[])
  console.log('Simplified tutorial, 13-product delivery, 15-second toast, garlic only, plate washing, randomized orders and save/load passed')
 }finally{await browser.close()}

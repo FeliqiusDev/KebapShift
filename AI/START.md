@@ -4,22 +4,24 @@ Stand: 21.12.2026. Projektordner auf Felix' PC: `C:\Users\Feliqius\KebapShift`.
 
 ## Was ist Kebap Shift?
 
-Ein eigenständiger First-Person-3D-Dönersimulator mit grober Retro-Texturierung, Low-Poly-Modellen und nächtlicher Atmosphäre. Die Spiellogik läuft vollständig im Browser. Three.js, TypeScript und Vite bilden die technische Basis. Es gibt aktuell keinen Server, Login, Shop mit Echtgeld oder Online-Mehrspielermodus. Der Spieler bereitet Döner zu, bedient die Kundenschlange, kassiert und kümmert sich um das Inventar.
+Ein eigenständiger First-Person-3D-Dönersimulator mit grober Retro-Texturierung, Low-Poly-Modellen und nächtlicher Atmosphäre. Die grafische Simulation und Interaktionen laufen im Browser. Three.js, TypeScript und Vite bilden die technische Basis. Spielstände und die wirtschaftliche Regelprüfung laufen über Cloudflare Pages Functions und D1. Es gibt keinen Login, Shop mit Echtgeld oder Online-Mehrspielermodus. Der Spieler bereitet Döner zu, bedient die Kundenschlange, kassiert und kümmert sich um das Inventar.
 
 ## Starten und bauen
 
-- Für Felix: `Spielen.html` direkt im Browser öffnen. `index.html` leitet beim Öffnen als lokale Datei auf `Spielen.html` weiter.
+- Für Felix: `Spielen.html` direkt im Browser öffnen (Spiel ohne Speicherung). Für Spielstände die veröffentlichte Pages-Website nutzen. `index.html` leitet beim Öffnen als lokale Datei auf `Spielen.html` weiter.
 - Für Entwicklung: im Projektordner `npm ci` (wenn Abhängigkeiten fehlen), dann `npm run dev`.
 - Für die finale Version: `npm run build`. Das Skript führt TypeScript-Prüfung, Vite-Build und `node standalone.mjs` aus. `scripts/standalone.mjs` bettet das erzeugte JS aus `dist/` in die HTML-Datei ein. `Spielen.html` nie direkt von Hand bearbeiten.
 - Versionen stehen in `package.json` und `package-lock.json`. Aktuell Three.js 0.180, TypeScript 5.9, Vite 7.
-- Für Browsertests werden Playwright Core und Edge genutzt. Die Testskripte im Projektordner starten Edge und bündeln die Quellen mit esbuild, meist als lokale Testseite. Beispiel: `node tests/pointer-test.mjs`. Prüfe vor Ausführung, ob der jeweilige Test noch zur aktuellen Spiellogik passt.
+- Für Browsertests werden Playwright Core und Edge genutzt. Die Testskripte im Projektordner starten Edge und bündeln die Quellen mit esbuild, meist als lokale Testseite. Beispiel: `node tests/pointer-test.mjs`. Für D1-Tests: Node 22.13+ mit `node:sqlite`, `npm run test:saves`. `SAVE_ONLY=1` beim Startup-Test konzentriert sich auf Tutorial und Save/Load. Prüfe vor Ausführung, ob der jeweilige Test noch zur aktuellen Spiellogik passt.
 
 Hinweis zur bisherigen Entwicklungsumgebung: Eine Staging-Kopie namens `shift` im ChatGPT-Projekt wurde verwendet, weil der eigentliche Projektordner außerhalb des beschreibbaren Bereichs lag. Falls du ebenfalls so arbeitest, prüfe vor Änderungen die Übereinstimmung mit Felix' echten Dateien. Kopiere nach dem Build gezielt die geänderten Dateien und die generierte HTML zurück. Der echte Projektordner ist maßgeblich.
 
-- Cloudflare Pages: Repository-Wurzel, `npm run build:pages`, Ausgabe `dist`, Node 22. Details in README.md.
+- Cloudflare Pages: Repository-Wurzel, `npm run build:pages`, Ausgabe `dist`, Node 22. D1-Binding `DB` → `kebab-saves`. Details in README.md.
 - Quellmodule liegen in `src/`, Tests in `tests/`, Buildskripte in `scripts/`, statische Pages-Dateien in `public/`.
 
 ## Steuerung
+
+Englisch ist die Standardsprache; Deutsch kann in Settings → Language gewählt werden. Auf Touchgeräten erscheint automatisch das mobile Layout mit Joystick, Wischkamera, Interact, Alt action, Jump, Throw, Sprint, Crouch, Emotes und Pause. Die Hotbar ist antippbar. Im PC stehen Touch-Schaltflächen zum Scrollen, Zurück und Schließen bereit. Tablet-Tastaturen unterstützen zusätzlich WASD, Pfeiltasten zur Kamerasteuerung, E, R (alternative Aktion), Q, 1–3, F, Shift und Ctrl.
 
 | Eingabe | Funktion |
 |---|---|

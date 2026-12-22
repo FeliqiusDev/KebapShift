@@ -1,11 +1,15 @@
+import {tr,localized,currentLanguage,setLanguage,refreshLanguage,type Language} from './i18n'
+import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
 import {tutorialFrame} from './tutorial'
 import {saveGame,loadGame} from './save'
+import {startServerGame,clearServerGame} from './server-game'
+import {orderSnapshot,restoreOrders} from './orders'
 import {deliveryHint} from './supply'
 import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,washCameraPosition,washCameraTarget,washAppearance} from './cooking'
 import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,lights,powerOn} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
-import {equipped,cancelThrow,updateThrow,beginThrow,finishThrow} from './inventory'
+import {equipped,canDropHeld,cancelThrow,updateThrow,beginThrow,finishThrow} from './inventory'
 import {createUsta,tones,choices,type Look} from './usta'
 import * as T from 'three'
 import {scene,canvas} from './art'
@@ -57,25 +61,27 @@ $('#editTab').onclick=()=>tab(true)
 const captions={outfit:'Outfit',skin:'Hautton',hair:'Frisur',facial:'Bart',glasses:'Brille'}
 for(const k of fields){
  const row=document.createElement('label'),select=document.createElement('select')
- for(const name of choices[k])select.add(new Option(name))
+ for(const name of choices[k]){const option=new Option(tr(name));option.dataset.translation=name;select.add(option)}
  select.selectedIndex=look[k]
  select.onchange=()=>{
  look[k]=select.selectedIndex
  usta.dispose();usta=createUsta(look);portrait.add(usta.root)
  try{localStorage.setItem('kebap.look.1',JSON.stringify(look))}catch{}
  }
- row.append(captions[k],select);editor.append(row)
+ const caption=document.createElement('b');localized(caption,captions[k]);caption.style.fontWeight='inherit';row.append(caption,select);editor.append(row)
 }
 tab(false)
 for(const [key,min,max,value] of [['Sensitivity',1,30,10],['FOV',55,105,80],['Volume',0,100,55],['Resolution',30,100,68],['High quality',0,1,1],['Head bob',0,1,1],['Retro FX',0,1,1]] as const){
  const l=document.createElement('label'),i=document.createElement('input'),s=document.createElement('output')
  i.type=max===1?'checkbox':'range';i.min=String(min);i.max=String(max);i.value=String(value);i.checked=true
- l.append(({Sensitivity:'Empfindlichkeit',FOV:'Sichtfeld',Volume:'Lautstärke',Resolution:'Auflösung','High quality':'Hohe Qualität','Head bob':'Kopfbewegung','Retro FX':'Retro-Effekte'})[key],s,i);game.append(l)
+ const caption=document.createElement('b');caption.style.fontWeight='inherit';localized(caption,({Sensitivity:'Empfindlichkeit',FOV:'Sichtfeld',Volume:'Lautstärke',Resolution:'Auflösung','High quality':'Hohe Qualität','Head bob':'Kopfbewegung','Retro FX':'Retro-Effekte'})[key]);l.append(caption,s,i);game.append(l)
  opts[key]=value
  i.oninput=()=>{opts[key]=max===1?+i.checked:+i.value;s.value=max===1?'':i.value;resize()}
  s.value=max===1?'':i.value
 }
-const back=document.createElement('button');back.textContent='← Zurück';settings.append(back)
+const languageRow=document.createElement('label'),languageLabel=document.createElement('b'),languageSelect=document.createElement('select')
+ languageLabel.style.fontWeight='inherit';localized(languageLabel,'Sprache');languageSelect.id='language';languageSelect.add(new Option('English','en'));languageSelect.add(new Option('Deutsch','de'));languageSelect.value=currentLanguage();languageSelect.onchange=()=>setLanguage(languageSelect.value as Language);languageRow.append(languageLabel,languageSelect);game.prepend(languageRow)
+const back=document.createElement('button');localized(back,'← Zurück');settings.append(back)
 function options(show:boolean){
  document.body.classList.toggle('portrait',show)
  ;(show?portrait:scene).add(usta.root)
@@ -84,21 +90,23 @@ back.onclick=()=>options(false);$('#options').onclick=()=>options(true)
 const lamps=scene.children.filter(x=>x instanceof T.PointLight)
 function resize(){
  cam.aspect=innerWidth/innerHeight;cam.fov=opts.FOV;cam.updateProjectionMatrix()
- const k=Math.min(opts.Resolution/100,(opts['High quality']?1600:900)/innerWidth)
+ const k=Math.min(opts.Resolution/100,(touchMode?960:opts['High quality']?1600:900)/innerWidth)
  renderer.setSize(innerWidth*k,innerHeight*k,false)
  lamps.forEach((v,i)=>v.visible=!!opts['High quality']||i<9)
  $('#fx').hidden=!opts['Retro FX']
 }
 const grain=canvas(128,128,c=>{for(let i=0;i<16384;i++){c.fillStyle=Math.random()>.5?'#ffffff06':'#00000009';c.fillRect(i%128,i>>7,1,1)}})
 $('#fx').style.backgroundImage='url('+grain.image.toDataURL()+'),'+getComputedStyle($('#fx')).backgroundImage
-resize();window.onresize=resize
+resize();window.onresize=resize;document.addEventListener('input-mode-change',resize)
 let playing=false,menu=true
 let sessionStarted=false
 function menuButtons(){
- $('#start').textContent=sessionStarted?'Fortsetzen':'Neues Spiel'
+ localized($('#start'),sessionStarted?'Fortsetzen':'Neues Spiel')
  $('#load').hidden=sessionStarted;$('#save').hidden=!sessionStarted;$('#return').hidden=!sessionStarted
 }
-menuButtons()
+for(const [id,label] of Object.entries({load:'Spiel laden',save:'Spiel speichern',options:'Einstellungen',return:'Hauptmenü',gameTab:'Spiel',editTab:'Charakter',saveBack:'Zurück'}))localized($('#'+id),label)
+ $('#saveCode').setAttribute('data-translation-label','Speicher-Code')
+ refreshLanguage();menuButtons()
 let wantsLock=false,requesting=false,lockVersion=0,pcReturn=false
 let lockTimeout=0
 function clearLockTimeout(){
@@ -107,7 +115,7 @@ function clearLockTimeout(){
 function showMenu(){
  playing=false
  closeComputer(false)
- keys.clear()
+ keys.clear();clearMobile()
  cancelEmoteWheel();cancelAnimation();cancelWash();cancelThrow();hideFurniturePreviews()
  p.vx=p.vz=0
  $('main').hidden=false;$('#hud').hidden=true;$('#cash').hidden=true
@@ -123,7 +131,7 @@ function releaseMouse(){
 function lockFailed(){
  if(document.pointerLockElement===view&&playing)return
  releaseMouse()
- $('#error').textContent='Mausbindung fehlgeschlagen. Klicke erneut auf Fortsetzen.'
+ localized($('#error'),'Mausbindung fehlgeschlagen. Klicke erneut auf Fortsetzen.')
 }
 function beginPlay(){
  requesting=false;clearLockTimeout()
@@ -132,7 +140,7 @@ function beginPlay(){
  }
  pcReturn=false;playing=true;menu=false;sessionStarted=true;keys.clear()
  $('main').hidden=true;$('#hud').hidden=false;$('#cash').hidden=false;$('#return').hidden=false
- menuButtons();$('#error').textContent=''
+ menuButtons();localized($('#error'),'')
  audio()
 }
 view.tabIndex=-1
@@ -142,6 +150,7 @@ document.addEventListener('pointerlockerror',()=>{
 })
 async function requestPlay(){
  if(requesting||computerActive()||computerOpening()||playing&&document.pointerLockElement===view||document.hidden||!document.hasFocus())return
+ if(touchMode){wantsLock=true;beginPlay();return}
  requesting=true;wantsLock=true
  const version=++lockVersion
  $('#error').textContent=''
@@ -157,47 +166,64 @@ async function requestPlay(){
  }
  }catch{if(version===lockVersion)lockFailed()}
 }
-$('#start').onclick=()=>{
- if(!sessionStarted){resetKitchen();doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})}
+$('#start').onclick=async()=>{
+ if(!sessionStarted){
+  const button=$('#start') as HTMLButtonElement;button.disabled=true
+  try{
+   resetKitchen();doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})
+   if(location.protocol==='file:')clearServerGame()
+   else{const recipes=await startServerGame();restoreOrders({...orderSnapshot(),recipes})}
+   sessionStarted=true;menuButtons()
+  }catch(e){localized($('#error'),'Spielserver nicht verfügbar.');return}
+  finally{button.disabled=false}
+ }
  void requestPlay()
 }
 const savePanel=$('#savePanel'),saveCode=$('#saveCode') as HTMLInputElement
 let saveMode:'save'|'load'='load'
-function closeSavePanel(){savePanel.hidden=true;$('section').hidden=false;$('#saveMessage').textContent='';menuButtons()}
+function closeSavePanel(){savePanel.hidden=true;$('section').hidden=false;localized($('#saveMessage'),'');menuButtons()}
 $('#saveBack').onclick=closeSavePanel
-function showSavePanel(mode:'save'|'load'){
+async function showSavePanel(mode:'save'|'load'){
  saveMode=mode;savePanel.hidden=false;$('section').hidden=true;$('#error').textContent=''
- $('#saveTitle').textContent=mode==='save'?'Spiel gespeichert':'Spiel laden'
- $('#saveAction').textContent=mode==='save'?'Code kopieren':'Spiel laden'
- saveCode.readOnly=mode==='save';saveCode.value='';$('#saveMessage').textContent='Nur in diesem Browser verfügbar.'
+ localized($('#saveTitle'),mode==='save'?'Speichern …':'Spiel laden')
+ localized($('#saveAction'),mode==='save'?'Code kopieren':'Spiel laden')
+ saveCode.readOnly=mode==='save';saveCode.value='';localized($('#saveMessage'),'Mit dem Code kannst du deinen Spielstand auf anderen Geräten laden.')
  if(mode==='save'){
- try{saveCode.value=saveGame()}catch(e){$('#saveTitle').textContent='Speichern fehlgeschlagen';$('#saveMessage').textContent=e instanceof Error?e.message:'Speichern fehlgeschlagen.'}
+ const action=$('#saveAction') as HTMLButtonElement,back=$('#saveBack') as HTMLButtonElement
+ action.disabled=back.disabled=true
+ try{saveCode.value=await saveGame();localized($('#saveTitle'),'Spiel gespeichert')}catch(e){localized($('#saveTitle'),'Speichern fehlgeschlagen');localized($('#saveMessage'),e instanceof Error?e.message:'Speichern fehlgeschlagen.')}
+ finally{action.disabled=back.disabled=false}
  }
  saveCode.focus();if(mode==='save')saveCode.select()
 }
 $('#save').onclick=()=>showSavePanel('save')
 $('#load').onclick=()=>showSavePanel('load')
-$('#saveAction').onclick=()=>{
+$('#saveAction').onclick=async()=>{
  if(saveMode==='save'){
  if(!saveCode.value)return
  saveCode.select()
- if(navigator.clipboard)navigator.clipboard.writeText(saveCode.value).then(()=>$('#saveMessage').textContent='Code kopiert.').catch(()=>$('#saveMessage').textContent='Code markiert. Mit Strg+C kopieren.')
- else $('#saveMessage').textContent=document.execCommand('copy')?'Code kopiert.':'Code markiert. Mit Strg+C kopieren.'
+ if(navigator.clipboard)navigator.clipboard.writeText(saveCode.value).then(()=>localized($('#saveMessage'),'Code kopiert.')).catch(()=>localized($('#saveMessage'),'Code markiert. Mit Strg+C kopieren.'))
+ else localized($('#saveMessage'),document.execCommand('copy')?'Code kopiert.':'Code markiert. Mit Strg+C kopieren.')
  return
  }
- try{loadGame(saveCode.value.trim());sessionStarted=true;closeSavePanel();void requestPlay()}
- catch(e){$('#saveMessage').textContent=e instanceof Error?e.message:'Laden fehlgeschlagen.'}
+ const action=$('#saveAction') as HTMLButtonElement,back=$('#saveBack') as HTMLButtonElement
+ if(action.disabled)return
+ action.disabled=back.disabled=true
+ try{await loadGame(saveCode.value.trim());sessionStarted=true;closeSavePanel();void requestPlay()}
+ catch(e){localized($('#saveMessage'),e instanceof Error?e.message:'Laden fehlgeschlagen.')}
+ finally{action.disabled=back.disabled=false}
 }
 saveCode.addEventListener('keydown',e=>{if(e.key==='Enter')$('#saveAction').click()})
 document.addEventListener('computer-open',()=>{
  if(!playing){closeComputer(false);return}
  pcReturn=false;wantsLock=false;requesting=false;lockVersion++;clearLockTimeout()
- keys.clear();cancelThrow();cancelEmoteWheel();cancelAnimation();p.vx=p.vz=0
+ keys.clear();clearMobile();cancelThrow();cancelEmoteWheel();cancelAnimation();p.vx=p.vz=0
  $('#hud').hidden=true;$('#cash').hidden=true
  if(document.pointerLockElement===view)document.exitPointerLock()
 })
 document.addEventListener('computer-close',event=>{
  if(!(event as CustomEvent<{resume:boolean}>).detail.resume||!playing||document.hidden||!document.hasFocus())return
+ if(touchMode){clearMobile();pcReturn=false;return}
  // Let the browser finish Escape and the previous unlock before reacquiring.
  pcReturn=true;window.setTimeout(resumeComputer,0)
 })
@@ -217,15 +243,15 @@ window.addEventListener('focus',()=>{
  if(document.pointerLockElement===view&&!playing)releaseMouse()
 })
 document.addEventListener('fullscreenchange',()=>{if(playing||requesting)releaseMouse()})
-window.addEventListener('resize',()=>{if((playing||requesting)&&!computerActive())releaseMouse()})
+window.addEventListener('resize',()=>{if(!touchMode&&(playing||requesting)&&!computerActive())releaseMouse()})
 document.onpointerlockchange=()=>{
- if(computerActive())return
+ if(touchMode||computerActive())return
  if(!document.pointerLockElement&&pcReturn){window.setTimeout(resumeComputer,0);return}
  if(!document.pointerLockElement&&requesting)return
  if(document.pointerLockElement===view)beginPlay()
  else releaseMouse()
 }
-$('#return').onclick=()=>{menu=true;sessionStarted=false;$('#error').textContent='';closeSavePanel()
+$('#return').onclick=()=>{menu=true;sessionStarted=false;clearServerGame();$('#error').textContent='';closeSavePanel()
  cancelAnimation();resetKitchen()
  doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1});menuButtons()}
 document.addEventListener('emote-select',event=>{
@@ -240,17 +266,18 @@ input((x,y)=>{
  if(washActive())cancelWash()
  else if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying())jump()
 },key=>{
- if(key==='ReleaseF'){closeEmoteWheel(playing&&document.pointerLockElement===view);return}
+ if(key==='ReleaseF'){closeEmoteWheel(playing&&(touchMode||document.pointerLockElement===view));return}
  if(!playing||introActive()||entranceActive()||washActive()||cuttingKnife()){cancelThrow();return}
  if(key==='KeyF'){cancelThrow();if(emoteReady())openEmoteWheel();return}
  if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())hotkey(key,cam)
 },()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()){cancelThrow();washUse()}},()=>!computerFocused(),()=>{
  if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife())return
- if(equipped())beginThrow('mouse');else use()
+ if(canDropHeld())beginThrow('mouse');else use()
 },()=>{
  if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife()){cancelThrow();return}
  finishThrow('mouse',cam,()=>{aim(cam);use()})
-})
+},()=>touchMode&&playing&&!computerFocused()&&!document.hidden)
+setupMobile({enabled:()=>playing&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!cuttingKnife()){cancelThrow();aim(cam);use()}},alternate:()=>{if(!washActive()){cancelThrow();aim(cam);washUse()}},jump:()=>{if(washActive())cancelWash();else jump()},throwStart:()=>{if(!washActive()&&!cuttingKnife())beginThrow('q')},throwEnd:()=>finishThrow('q',cam),cancel:cancelThrow,slot:i=>{if(!washActive()&&!cuttingKnife())hotkey('Digit'+(i+1),cam)},pause:releaseMouse,emote:()=>{if(emoteReady())openEmoteWheel()}})
 const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()?0:+keys.has(s)
 let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0
 const iconImage=document.getElementById('interactionIcon') as HTMLImageElement
@@ -268,7 +295,7 @@ const computerFocused=()=>computerActive()||computerOpening()||pcReturn||pcBlend
 const pcView=new T.PerspectiveCamera()
 const washRotation=new T.Quaternion(),washView=new T.PerspectiveCamera()
 const movementKeys=['KeyW','KeyA','KeyS','KeyD','Space','ControlLeft']
-const moving=()=>movementKeys.some(code=>keys.has(code))
+const moving=()=>movementKeys.some(code=>keys.has(code))||Math.abs(mobileMovement.x)+Math.abs(mobileMovement.z)>.1
 document.addEventListener('keydown',e=>{
  if(playing&&washActive()&&movementKeys.includes(e.code))cancelWash()
 })
@@ -279,9 +306,10 @@ function draw(now:number){
  if(playing||menu)spit.rotation.y+=dt*.68
  if(playing){
  if(washActive()&&moving())cancelWash()
+ if(touchMode&&!introActive()&&!entranceActive()&&!computerFocused()&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()){p.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6;p.pitch=T.MathUtils.clamp(p.pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.6,-1.52,1.52)}
  tick(elapsed,computerActive()||computerOpening())
  updateAnimation(elapsed)
- if(!introActive()&&!entranceActive()&&!computerFocused())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA'),key('KeyS')-key('KeyW'),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
+ if(!introActive()&&!entranceActive()&&!computerFocused())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
  listen(p.x,p.z,p.yaw,p.phase,opts.Volume/100)
  }
  doors.forEach((o,i)=>{const a=panel(o);panels[i].rotation.y=a.angle;panels[i].position.set(a.x,o.y,a.z);panels[i].updateMatrixWorld()})
@@ -315,12 +343,13 @@ function draw(now:number){
  if(blocked)hideFurniturePreviews()
  const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked?'':action==='Abgeschlossen'||action==='Rechtsklick · Aufschließen'?action:action?'':notice()||deliveryHint()
  if(previousIcon!==icon){previousIcon=icon;$('#hud').dataset.action=icon;iconImage.hidden=!icon;if(icon)iconImage.src=icons[icon]}
- if(previous!==hint){previous=hint;$('#hud span').textContent=hint}
+ if(previous!==hint+'|'+currentLanguage()){previous=hint+'|'+currentLanguage();$('#hud span').textContent=tr(hint)}
  }
+ mobileFrame(playing&&!computerFocused(),!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen())
  tutorialFrame(now,playing&&!introActive()&&!entranceActive())
  computerView(cam,pcBlend)
  $('#hud').hidden=!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
- $('#introBlink').hidden=!playing||!introActive();if(!playing)$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
+ $('#introBlink').hidden=!playing||!introActive();if(!playing||computerFocused())$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()
  if(held)held.model.visible=!computerFocused()&&!emotePlaying()&&!cuttingKnife()
  grip.visible=!!held&&!computerFocused()&&!menu&&settings.hidden&&!entranceActive()&&!emotePlaying()&&!cuttingKnife()&&!washActive()

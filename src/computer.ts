@@ -1,3 +1,5 @@
+import {tr,currentLanguage} from './i18n'
+import {touchMode} from './mobile'
 import * as T from 'three'
 import {canvas} from './art'
 import {pcScreen} from './environment'
@@ -85,11 +87,15 @@ export function closeComputer(resume=true){
  if(texture)render()
  if(wasActive)document.dispatchEvent(new CustomEvent('computer-close',{detail:{resume}}))
 }
+function backPage(){
+ if(page==='home')closeComputer()
+ else{page=(page==='shop'||page==='furniture')?'categories':'home';render();if(page==='home')buttons[selected].focus({preventScroll:true});else ui.focus({preventScroll:true})}
+}
 function render(){
  const c=(texture.image as HTMLCanvasElement).getContext('2d')!
  c.fillStyle='#102921';c.fillRect(0,0,768,520)
  c.fillStyle='#92efa1';c.textAlign='left';c.textBaseline='alphabetic'
- c.font='bold 64px monospace';c.fillText(labels[page],44,105,680)
+ c.font='bold 64px monospace';c.fillText(tr(labels[page]),44,105,680)
  c.fillStyle='#426b4c';c.fillRect(44,139,680,3)
  if(page==='home'){
  for(let i=0;i<2;i++){
@@ -97,7 +103,7 @@ function render(){
  if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,98)}
  c.fillStyle=i===0&&!shopReady()?'#45644c':selected===i?'#ceffd0':'#82b78c';c.font='bold 52px monospace'
  if(selected===i)c.fillText('>',52,y+65)
- c.fillText(labels[pages[i]],112,y+65)
+ c.fillText(tr(labels[pages[i]]),112,y+65)
  }
  }
  stockTable.hidden=page!=='stock'
@@ -108,13 +114,13 @@ function render(){
  entries.forEach((entry,i)=>{
  const y=153+i*47
  c.fillStyle=i%2?'#102921':'#173a2b';c.fillRect(30,y,708,45)
- c.fillStyle=entry.disabled?'#62816b':'#d3efd5';c.textAlign='left';c.font='bold 25px monospace';c.fillText(entry.name,44,y+30,430)
- c.textAlign='right';c.font='19px monospace';c.fillText(entry.detail,719,y+30,280)
+ c.fillStyle=entry.disabled?'#62816b':'#d3efd5';c.textAlign='left';c.font='bold 25px monospace';c.fillText(tr(entry.name),44,y+30,430)
+ c.textAlign='right';c.font='19px monospace';c.fillText(tr(entry.detail),719,y+30,280)
  const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%';row.style.height=(45/520*100)+'%'
- const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',entry.name);button.disabled=entry.disabled;button.onclick=entry.action;row.append(button);shop.append(row)
+ const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',tr(entry.name));button.disabled=entry.disabled;button.onclick=entry.action;row.append(button);shop.append(row)
  })
- if(page==='furniture'){c.textAlign='left';c.fillStyle='#92bd9b';c.font='18px monospace';c.fillText('Alle Bestellungen kommen gemeinsam beim Verlassen.',44,451,680)}
- c.textAlign='left';c.fillStyle='#92efa1';c.font='bold 23px monospace';c.fillText(moneyText(balance())+'   ·   '+furniture.filter(f=>owned(f.id)).length+'/6 Möbel',44,489,680)
+ if(page==='furniture'){c.textAlign='left';c.fillStyle='#92bd9b';c.font='18px monospace';c.fillText(tr('Alle Bestellungen kommen gemeinsam beim Verlassen.'),44,451,680)}
+ c.textAlign='left';c.fillStyle='#92efa1';c.font='bold 23px monospace';c.fillText(moneyText(balance())+'   ·   '+furniture.filter(f=>owned(f.id)).length+'/6 '+tr('Möbel'),44,489,680)
  }
  if(page==='shop'){
  c.fillStyle='#92efa1';c.font='bold 25px monospace';c.textAlign='right';c.fillText(moneyText(balance()),724,107)
@@ -123,18 +129,18 @@ function render(){
  const y=155+i*65,count=cart.get(p.id)??0
  c.fillStyle=i%2?'#102921':'#173a2b';c.fillRect(30,y-2,708,63)
  c.fillStyle=p.color;c.fillRect(44,y+8,12,43)
- c.textAlign='left';c.fillStyle='#d3efd5';c.font='bold 26px monospace';c.fillText(p.name,68,y+27,385)
- c.font='20px monospace';c.fillStyle='#82ae8d';c.fillText((p.units?p.units+' Stk.':'1 Karton')+' · '+moneyText(p.price),68,y+52,370)
+ c.textAlign='left';c.fillStyle='#d3efd5';c.font='bold 26px monospace';c.fillText(tr(p.name),68,y+27,385)
+ c.font='20px monospace';c.fillStyle='#82ae8d';c.fillText(tr(p.units?p.units+' Stk.':'1 Karton')+' · '+moneyText(p.price),68,y+52,370)
  c.textAlign='center';c.font='bold 26px monospace';c.fillStyle='#92efa1';c.fillText(String(count),560,y+34);c.fillText('−',641,y+34);c.fillText('+',707,y+34)
  const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%'
- const add=document.createElement('button');add.type='button';add.setAttribute('aria-label',p.name+' hinzufügen');add.disabled=tutorialActive()&&(tutorialPurchased()||count>0);add.onclick=()=>addProduct(p.id,1)
- const remove=document.createElement('button');remove.type='button';remove.className='shop-remove';remove.setAttribute('aria-label',p.name+' entfernen');remove.onclick=()=>addProduct(p.id,-1)
+ const add=document.createElement('button');add.type='button';add.setAttribute('aria-label',currentLanguage()==='en'?'Add '+tr(p.name):p.name+' hinzufügen');add.disabled=tutorialActive()&&(tutorialPurchased()||count>0);add.onclick=()=>addProduct(p.id,1)
+ const remove=document.createElement('button');remove.type='button';remove.className='shop-remove';remove.setAttribute('aria-label',currentLanguage()==='en'?'Remove '+tr(p.name):p.name+' entfernen');remove.onclick=()=>addProduct(p.id,-1)
  row.append(add,remove);shop.append(row)
  })
- c.textAlign='left';c.fillStyle='#92bd9b';c.font='18px monospace';c.fillText((shopMessage||deliveryStatus())+'   ·   ↑/↓ / RAD',44,439,680)
+ c.textAlign='left';c.fillStyle='#92bd9b';c.font='18px monospace';c.fillText(tr(shopMessage||deliveryStatus())+(touchMode?'':'   ·   ↑/↓'),44,439,680)
  c.fillStyle='#badabc';c.font='bold 23px monospace';c.fillText(cartSize()+'/'+deliveryLimit+' · '+moneyText(cartTotal()),44,484,350)
- c.fillStyle=tutorialActive()&&(tutorialPurchased()||cartSize()!==starterProducts.length)?'#263a30':'#326044';c.fillRect(416,455,312,51);c.textAlign='center';c.fillStyle='#d8f6cd';c.font='bold 25px monospace';c.fillText('BESTELLEN',572,489)
- const checkoutButton=document.createElement('button');checkoutButton.id='shopCheckout';checkoutButton.type='button';checkoutButton.setAttribute('aria-label','Bestellen');checkoutButton.disabled=tutorialActive()&&(tutorialPurchased()||cartSize()!==starterProducts.length);checkoutButton.onclick=checkout;shop.append(checkoutButton)
+ c.fillStyle=tutorialActive()&&(tutorialPurchased()||cartSize()!==starterProducts.length)?'#263a30':'#326044';c.fillRect(416,455,312,51);c.textAlign='center';c.fillStyle='#d8f6cd';c.font='bold 25px monospace';c.fillText(tr('BESTELLEN'),572,489)
+ const checkoutButton=document.createElement('button');checkoutButton.id='shopCheckout';checkoutButton.type='button';checkoutButton.setAttribute('aria-label',tr('Bestellen'));checkoutButton.disabled=tutorialActive()&&(tutorialPurchased()||cartSize()!==starterProducts.length);checkoutButton.onclick=checkout;shop.append(checkoutButton)
  shopKey=balance()+'|'+deliveryStatus()
  }
  if(page==='stock'){
@@ -142,15 +148,15 @@ function render(){
  stockScroll=Math.min(stockScroll,Math.max(0,stockRows.length-pageSize))
  stockTable.replaceChildren(...stockRows.map(row=>{
  const element=document.createElement('div');element.setAttribute('role','row');element.dataset.stockId=row.id;element.dataset.count=String(row.count)
- for(const text of [row.name,String(row.count),row.detail]){const cell=document.createElement('div');cell.setAttribute('role','cell');cell.textContent=text;element.append(cell)}
+ for(const text of [row.name,String(row.count),row.detail]){const cell=document.createElement('div');cell.setAttribute('role','cell');cell.textContent=tr(text);element.append(cell)}
  return element
  }))
  stockRows.slice(stockScroll,stockScroll+pageSize).forEach((row,i)=>{
  const y=164+i*70
  if(i%2===0){c.fillStyle='#153326';c.fillRect(30,y-2,692,68)}
- c.fillStyle='#b8ebbf';c.font='bold 32px monospace';c.textAlign='left';c.fillText(row.name,44,y+29,515)
+ c.fillStyle='#b8ebbf';c.font='bold 32px monospace';c.textAlign='left';c.fillText(tr(row.name),44,y+29,515)
  c.fillStyle=row.count?'#ceffd0':'#60876b';c.textAlign='right';c.font='bold 34px monospace';c.fillText(String(row.count),630,y+29,68)
- c.textAlign='left';c.font='18px monospace';c.fillStyle='#82ae8d';c.fillText(row.detail,44,y+55,585)
+ c.textAlign='left';c.font='18px monospace';c.fillStyle='#82ae8d';c.fillText(tr(row.detail),44,y+55,585)
  if(row.icon){
  let image=stockIcons.get(row.id)
  if(!image||image.src!==row.icon){
@@ -168,14 +174,15 @@ function render(){
  }
  c.fillStyle='#5e8e6e';c.fillRect(44,449,680,2)
  c.font='bold 23px monospace';c.fillStyle='#92bd9b'
- const footer=page==='stock'?(stockRows.length?stockScroll+1:0)+'–'+Math.min(stockScroll+pageSize,stockRows.length)+' / '+stockRows.length+'    ↑/↓ / RAD    ESC ZURÜCK':page==='home'?'↑/↓ AUSWAHL   ENTER ÖFFNEN   ESC ENDE':'ESC ZURÜCK'
- if(page!=='shop'&&page!=='categories'&&page!=='furniture')c.fillText(active?footer:'E / KLICK ZUM ÖFFNEN',44,489,680)
+ const footer=page==='stock'?(stockRows.length?stockScroll+1:0)+'–'+Math.min(stockScroll+pageSize,stockRows.length)+' / '+stockRows.length+'    ↑/↓    '+tr('ESC ZURÜCK'):page==='home'?'↑/↓ AUSWAHL   ENTER ÖFFNEN   ESC ENDE':'ESC ZURÜCK'
+ if(page!=='shop'&&page!=='categories'&&page!=='furniture')c.fillText(active?(touchMode?tr('Zurück'):tr(footer)):tr('E / KLICK ZUM ÖFFNEN'),44,489,680)
  texture.needsUpdate=true
- heading.textContent=labels[page]
- ui.setAttribute('aria-label',labels[page]+' – PC')
+ heading.textContent=tr(labels[page])
+ ui.setAttribute('aria-label',tr(labels[page])+' – PC')
  ui.dataset.page=page;stockTable.dataset.offset=String(stockScroll)
- document.getElementById('computerKeys')!.textContent=page==='shop'?'Mausrad oder Pfeiltasten: Produkte scrollen. Klick: hinzufügen. Minus: entfernen. Escape: Zurück.':page==='stock'?'Pfeiltasten oder Mausrad: Bestand scrollen. Escape: Zurück.':'Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.'
+ document.getElementById('computerKeys')!.textContent=currentLanguage()==='en'?(touchMode?'Tap a row or use the navigation buttons.':'Use arrow keys or scroll. Enter to select, Escape to go back.'):page==='shop'?'Mausrad oder Pfeiltasten: Produkte scrollen. Klick: hinzufügen. Minus: entfernen. Escape: Zurück.':page==='stock'?'Pfeiltasten oder Mausrad: Bestand scrollen. Escape: Zurück.':'Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.'
  buttons.forEach((button,i)=>{
+ button.textContent=tr(labels[pages[i]]);button.setAttribute('aria-label',tr(labels[pages[i]]))
  button.hidden=page!=='home';button.disabled=i===0&&!shopReady()
  button.setAttribute('aria-current',String(selected===i))
  })
@@ -189,14 +196,19 @@ function scrollStock(delta:number){
 function enter(){if(page!=='home'||selected===0&&!shopReady())return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
 export function setupComputer(source:()=>StockEntry[]=()=>[]){
  stockSource=source
+ document.addEventListener('language-change',()=>{if(texture)render()})
+ document.getElementById('pcBack')!.onclick=()=>{if(active)backPage()}
+ document.getElementById('pcClose')!.onclick=()=>{if(active)closeComputer()}
+ for(const [id,delta] of [['pcUp',-1],['pcDown',1]] as const)document.getElementById(id)!.onclick=()=>{if(page==='shop')scrollShop(delta);else if(page==='stock')scrollStock(delta);else if(page==='home')select((selected+1)%2)}
  texture=canvas(768,520,()=>{})
  const material=pcScreen.material as T.MeshBasicMaterial
  material.map?.dispose();material.map=texture;material.needsUpdate=true
  render()
  buttons.forEach((button,i)=>{
- button.addEventListener('pointermove',()=>{if(active)select(i)})
- button.addEventListener('focus',()=>{if(active)select(i)})
- button.addEventListener('click',()=>{if(active){select(i);enter()}})
+ button.addEventListener('pointermove',e=>{if(active&&e.pointerType!=='touch')select(i)})
+ button.addEventListener('focus',()=>{if(active&&!touchMode)select(i)})
+ button.addEventListener('pointerup',e=>{if(active&&e.pointerType==='touch'){e.preventDefault();if(i===0&&!shopReady())return;selected=i;enter()}})
+ button.addEventListener('click',()=>{if(active){if(i===0&&!shopReady())return;selected=i;enter()}})
  })
  stockTable.addEventListener('wheel',event=>{
  if(!active||page!=='stock'||!event.deltaY)return
@@ -229,8 +241,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='shop')checkout();else if(page==='categories'){page='furniture';render()}else enter()}
  else if(event.code==='Escape'&&!event.repeat){
  escapeHeld=true
- if(page==='home')closeComputer()
- else{page=(page==='shop'||page==='furniture')?'categories':'home';render();if(page==='home')buttons[selected].focus({preventScroll:true});else ui.focus({preventScroll:true})}
+ backPage()
  }
  },true)
  document.addEventListener('keyup',event=>{
@@ -260,7 +271,7 @@ export function computerView(camera:T.PerspectiveCamera,blend:number){
 }
 export function computerCamera(camera:T.PerspectiveCamera){
  const fov=36,tan=Math.tan(T.MathUtils.degToRad(fov/2))
- const distance=Math.max(.316/(2*tan*.53),.466/(2*tan*camera.aspect*.76))
+ const distance=Math.max(.316/(2*tan*(touchMode?.70:.53)),.466/(2*tan*camera.aspect*(touchMode?.94:.76)))
  camera.fov=fov;camera.position.set(-1.58,1.168,2.872-distance)
  camera.lookAt(-1.58,1.168,2.872);camera.updateProjectionMatrix()
 }

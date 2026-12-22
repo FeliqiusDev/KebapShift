@@ -1,3 +1,4 @@
+import {localized} from './i18n'
 import * as T from 'three'
 import {scene,group,box as b,lump} from './art'
 import {createUsta} from './usta'
@@ -98,7 +99,7 @@ function finishIntro(){
  active=false;camp.visible=false;suit.root.visible=false;blink.style.opacity='0';caseModel.position.copy(casePosition);caseModel.visible=true;keyModel.visible=true;placeIntroKey()
  player.yaw=Math.atan2(start.x-casePosition.x,start.z-casePosition.z)
  player.pitch=Math.atan2(.15-1.65,Math.hypot(start.x-casePosition.x,start.z-casePosition.z))
- prompt.textContent='Koffer · Linksklick';prompt.hidden=false
+ localized(prompt,'Koffer · Linksklick');prompt.hidden=false
 }
 export function caseTarget(ray:T.Ray){
  if(!caseAvailable())return false
@@ -109,7 +110,7 @@ export function collectCase(){
  if(!caseAvailable())return false
  collected=true;grantStartingFunds();caseModel.visible=false
  if(!hasKey())placeIntroKey()
- prompt.textContent=hasKey()?'Personaleingang · Schlüssel + Rechtsklick':'Schlüssel aufnehmen';prompt.hidden=false
+ localized(prompt,hasKey()?'Personaleingang · Schlüssel + Rechtsklick':'Schlüssel aufnehmen');prompt.hidden=false
  return true
 }
 export function keyTarget(ray:T.Ray){
@@ -128,7 +129,7 @@ export function collectKey(){
  const key=makeShopKey()
  if(!give(key))return false
  grantKey();keyModel.visible=false
- prompt.textContent=collected?'Personaleingang · Schlüssel + Rechtsklick':'Koffer · Linksklick'
+ localized(prompt,collected?'Personaleingang · Schlüssel + Rechtsklick':'Koffer · Linksklick')
  return true
 }
 export function beginEntrance(){
@@ -177,5 +178,5 @@ export function restoreIntro(state:ReturnType<typeof introSnapshot>){
  placeIntroKey();keyModel.visible=!active&&!hasKey();if(openingDoor){keyModel.scale.setScalar(1);keyModel.visible=false}
  blink.style.opacity=active?'1':'0'
  prompt.hidden=active||entered()||openingDoor
- prompt.textContent=!collected?'Koffer · Linksklick':!hasKey()?'Schlüssel aufnehmen':'Personaleingang · Schlüssel + Rechtsklick'
+ localized(prompt,!collected?'Koffer · Linksklick':!hasKey()?'Schlüssel aufnehmen':'Personaleingang · Schlüssel + Rechtsklick')
 }
