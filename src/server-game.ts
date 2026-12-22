@@ -8,10 +8,10 @@ export type GameAction=
  | {type:'serve',index:number,contents:number[],ayran:boolean,wrapped:boolean}
 
 type Recipes=ReturnType<typeof generateOrders>
-type Run={id:string,revision:number,recipes:Recipes}
+type Run={id:string,revision:number,code:string,recipes:Recipes}
 let run:Run|undefined,actions:GameAction[]=[]
 let session=0
-let pending:{id:string,revision:number,actions:GameAction[],state:unknown}|undefined
+let pending:{id:string,revision:number,code:string,actions:GameAction[],state:unknown}|undefined
 
 class GameRequestError extends Error{constructor(public status:number,message:string){super(message)}}
 export async function gameRequest<T>(path:string,data:unknown):Promise<T>{
@@ -37,14 +37,15 @@ export function recordAction(action:GameAction){if(run)actions.push(action)}
 export async function storeServerGame(state:unknown){
  if(!run)throw Error(location.protocol==='file:'?'Speichern und Laden sind auf der Online-Version verfügbar.':'Spielserver nicht verfügbar.')
  const current=run
+ let actionCount=actions.length
  if(pending){
   const previous=pending
   let receipt:{code:string,revision:number}
   try{receipt=await gameRequest('save',previous)}catch(error){if(error instanceof GameRequestError&&error.status<500&&error.status!==429)pending=undefined;throw error}
   if(run!==current)throw Error('Spiel wurde gewechselt.')
-  current.revision=receipt.revision;actions.splice(0,previous.actions.length);pending=undefined
+  current.revision=receipt.revision;actions.splice(0,previous.actions.length);actionCount-=previous.actions.length;pending=undefined
  }
- const request={id:current.id,revision:current.revision,actions:[...actions],state}
+ const request={id:current.id,revision:current.revision,code:current.code,actions:actions.slice(0,actionCount),state}
  pending=request
  try{
   const result=await gameRequest<{code:string,revision:number}>('save',request)

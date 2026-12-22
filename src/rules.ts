@@ -26,6 +26,14 @@ export const products=[
 ] as const
 export type ProductId=typeof products[number]['id']
 export const product=(id:ProductId)=>products.find(p=>p.id===id)!
+export const deliveryLimit=13
+export const starterProducts=products.filter(p=>p.id!=='emptyBox')
+export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchased:boolean){
+ if(!ids.length||ids.length>deliveryLimit||ids.some(id=>!products.some(p=>p.id===id)))return false
+ if(!learning)return true
+ if(purchased)return ids.every(id=>id==='emptyBox')
+ return ids.length===starterProducts.length&&starterProducts.every(p=>ids.includes(p.id))
+}
 
 const originalOrders=[
  {name:'Murat',contents:[0,1,5,6],ayran:false},

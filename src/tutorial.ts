@@ -151,9 +151,7 @@ export function tutorialFrame(now:number,visible:boolean){
  else if(onBoard?.kind==='sliced')model(onBoard.model)
  else if(k.items.some(it=>it.kind==='sliced'&&it.variant===type))itemMarks('sliced',type)
  else if(onBoard?.kind==='fresh'){
- if(kind==='knife')mark('chop'+boardIndex)
- else if(k.knifeHome)model(k.knifeHome.model)
- else itemMarks('knife')
+ if(k.knifeHome)model(k.knifeHome.model)
  }else if(kind==='fresh'&&held!.variant===type){
  const free=k.chopping.findIndex(it=>!it)
  if(free>=0)mark('chop'+free)

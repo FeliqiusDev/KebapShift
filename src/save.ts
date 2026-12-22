@@ -31,11 +31,45 @@ function apply(state:GameSave){
  }
  restoreKitchen(state.kitchen);restoreDelivery(state.delivery);restoreLight(state.light)
 }
-export async function saveGame(){return storeServerGame(snapshot())}
+let saving:Promise<string>|undefined
+let saveGeneration=0
+let autosaveTimer:number|undefined
+let lastAutosaveError=''
+let lastAutoSnapshot=''
+export function stopAutosave(){
+ window.clearInterval(autosaveTimer);autosaveTimer=undefined
+ saveGeneration++;saving=undefined;lastAutosaveError='';lastAutoSnapshot=''
+}
+export function startAutosave(){
+ stopAutosave()
+ if(location.protocol==='file:')return
+ const generation=saveGeneration
+ const saveIfDue=()=>{
+  if(saving)return
+  const serialized=JSON.stringify(snapshot())
+  if(serialized===lastAutoSnapshot)return
+  void saveGame().then(()=>{if(generation===saveGeneration)lastAutosaveError=''}).catch(error=>{
+   if(generation===saveGeneration)lastAutosaveError=error instanceof Error?error.message:'Speichern fehlgeschlagen.'
+  })
+ }
+ autosaveTimer=window.setInterval(saveIfDue,300000)
+}
+export const autosaveError=()=>lastAutosaveError
+export function saveGame(){
+ if(saving)return saving
+ const generation=saveGeneration
+ // Freeze the snapshot before asynchronous requests and retries.
+ const serialized=JSON.stringify(snapshot())
+ saving=storeServerGame(JSON.parse(serialized)).then(code=>{
+  if(generation===saveGeneration){lastAutosaveError='';lastAutoSnapshot=serialized}
+  return code
+ }).finally(()=>{if(generation===saveGeneration)saving=undefined})
+ return saving
+}
 export async function loadGame(code:string){
  if(!/^[a-f0-9]{32}$/i.test(code))throw Error('Bitte einen gültigen Speicher-Code eingeben.')
  const {state,activate}=await fetchServerGame<GameSave>(code.toLowerCase())
  if(!state||state.version!==1)throw Error('Dieser Spielstand ist ungültig.')
  const previous=snapshot()
- try{apply(state);activate()}catch{apply(previous);throw Error('Spielstand konnte nicht geladen werden.')}
+ try{apply(state);activate();startAutosave()}catch{apply(previous);throw Error('Spielstand konnte nicht geladen werden.')}
 }

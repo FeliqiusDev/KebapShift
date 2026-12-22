@@ -1,11 +1,11 @@
 import {tr,localized,currentLanguage,setLanguage,refreshLanguage,type Language} from './i18n'
 import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
 import {tutorialFrame} from './tutorial'
-import {saveGame,loadGame} from './save'
+import {saveGame,loadGame,startAutosave,stopAutosave,autosaveError} from './save'
 import {startServerGame,clearServerGame} from './server-game'
 import {orderSnapshot,restoreOrders} from './orders'
 import {deliveryHint} from './supply'
-import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,washCameraPosition,washCameraTarget,washAppearance} from './cooking'
+import {setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,washCameraPosition,washCameraTarget,washAppearance,cutCameraPosition,cutCameraTarget} from './cooking'
 import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,lights,powerOn} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
@@ -120,6 +120,7 @@ function showMenu(){
  p.vx=p.vz=0
  $('main').hidden=false;$('#hud').hidden=true;$('#cash').hidden=true
  menuButtons()
+ if(autosaveError())localized($('#error'),autosaveError())
  listen(p.x,p.z,p.yaw,p.phase,0)
 }
 function releaseMouse(){
@@ -173,7 +174,7 @@ $('#start').onclick=async()=>{
    resetKitchen();doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})
    if(location.protocol==='file:')clearServerGame()
    else{const recipes=await startServerGame();restoreOrders({...orderSnapshot(),recipes})}
-   sessionStarted=true;menuButtons()
+   sessionStarted=true;menuButtons();startAutosave()
   }catch(e){localized($('#error'),'Spielserver nicht verfügbar.');return}
   finally{button.disabled=false}
  }
@@ -251,35 +252,35 @@ document.onpointerlockchange=()=>{
  if(document.pointerLockElement===view)beginPlay()
  else releaseMouse()
 }
-$('#return').onclick=()=>{menu=true;sessionStarted=false;clearServerGame();$('#error').textContent='';closeSavePanel()
+$('#return').onclick=()=>{menu=true;sessionStarted=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
  cancelAnimation();resetKitchen()
  doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1});menuButtons()}
 document.addEventListener('emote-select',event=>{
- if(playing&&!introActive()&&!entranceActive()&&!washActive())startEmote((event as CustomEvent<{id:number}>).detail.id)
+ if(playing&&!introActive()&&!entranceActive()&&!washActive()&&!cuttingKnife())startEmote((event as CustomEvent<{id:number}>).detail.id)
 })
 input((x,y)=>{
- if(introActive()||entranceActive()||emotePlaying()||washActive())return
+ if(introActive()||entranceActive()||emotePlaying()||washActive()||cuttingKnife())return
  if(emoteWheelOpen()){moveEmoteCursor(x,y);return}
  p.yaw-=x*opts.Sensitivity*.0002
  p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
-},()=>{if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!washActive()){cancelThrow();use()}},()=>{
+},()=>{if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!washActive()&&!cuttingKnife()){cancelThrow();aim(cam);use()}},()=>{
  if(washActive())cancelWash()
- else if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying())jump()
+ else if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!cuttingKnife())jump()
 },key=>{
  if(key==='ReleaseF'){closeEmoteWheel(playing&&(touchMode||document.pointerLockElement===view));return}
  if(!playing||introActive()||entranceActive()||washActive()||cuttingKnife()){cancelThrow();return}
  if(key==='KeyF'){cancelThrow();if(emoteReady())openEmoteWheel();return}
  if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())hotkey(key,cam)
-},()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()){cancelThrow();washUse()}},()=>!computerFocused(),()=>{
+},()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()&&!cuttingKnife()){cancelThrow();washUse()}},()=>!computerFocused(),()=>{
  if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife())return
- if(canDropHeld())beginThrow('mouse');else use()
+ if(canDropHeld())beginThrow('mouse');else{aim(cam);use()}
 },()=>{
  if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife()){cancelThrow();return}
  finishThrow('mouse',cam,()=>{aim(cam);use()})
 },()=>touchMode&&playing&&!computerFocused()&&!document.hidden)
-setupMobile({enabled:()=>playing&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!cuttingKnife()){cancelThrow();aim(cam);use()}},alternate:()=>{if(!washActive()){cancelThrow();aim(cam);washUse()}},jump:()=>{if(washActive())cancelWash();else jump()},throwStart:()=>{if(!washActive()&&!cuttingKnife())beginThrow('q')},throwEnd:()=>finishThrow('q',cam),cancel:cancelThrow,slot:i=>{if(!washActive()&&!cuttingKnife())hotkey('Digit'+(i+1),cam)},pause:releaseMouse,emote:()=>{if(emoteReady())openEmoteWheel()}})
-const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()?0:+keys.has(s)
-let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0
+setupMobile({enabled:()=>playing&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen()&&!cuttingKnife(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!cuttingKnife()){cancelThrow();aim(cam);use()}},alternate:()=>{if(!washActive()&&!cuttingKnife()){cancelThrow();aim(cam);washUse()}},jump:()=>{if(washActive())cancelWash();else if(!cuttingKnife())jump()},throwStart:()=>{if(!washActive()&&!cuttingKnife())beginThrow('q')},throwEnd:()=>finishThrow('q',cam),cancel:cancelThrow,slot:i=>{if(!washActive()&&!cuttingKnife())hotkey('Digit'+(i+1),cam)},pause:releaseMouse,emote:()=>{if(emoteReady()&&!cuttingKnife())openEmoteWheel()}})
+const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()||cuttingKnife()?0:+keys.has(s)
+let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0,cutBlend=0
 const iconImage=document.getElementById('interactionIcon') as HTMLImageElement
 const iconPatterns={
  grab:['.....##.....','....#..#....','....#..#....','....#..#####','....#......#','##..#......#','#.#.#......#','#..##......#','.#.........#','..#.......#.','...#.....#..','...#######..'],
@@ -307,23 +308,28 @@ function draw(now:number){
  if(playing){
  if(washActive()&&moving())cancelWash()
  if(touchMode&&!introActive()&&!entranceActive()&&!computerFocused()&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()){p.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6;p.pitch=T.MathUtils.clamp(p.pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.6,-1.52,1.52)}
+ const cutting=cuttingKnife()
+ if(cutting){p.vx=p.vz=0;cancelThrow();clearMobile()}
  tick(elapsed,computerActive()||computerOpening())
  updateAnimation(elapsed)
- if(!introActive()&&!entranceActive()&&!computerFocused())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
+ if(!introActive()&&!entranceActive()&&!computerFocused()&&!cutting&&!cuttingKnife())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
  listen(p.x,p.z,p.yaw,p.phase,opts.Volume/100)
  }
  doors.forEach((o,i)=>{const a=panel(o);panels[i].rotation.y=a.angle;panels[i].position.set(a.x,o.y,a.z);panels[i].updateMatrixWorld()})
  washBlend=T.MathUtils.lerp(washBlend,washActive()?1:0,1-Math.exp(-Math.min(.1,elapsed)*15))
+ cutBlend=T.MathUtils.lerp(cutBlend,cuttingKnife()?1:0,1-Math.exp(-Math.min(.1,elapsed)*14))
+ if(cutBlend<.001)cutBlend=0
  if(washBlend<.001)washBlend=0
  if(washBlend>.999)washBlend=1
  pcBlend=T.MathUtils.lerp(pcBlend,computerActive()?1:0,1-Math.exp(-Math.min(.1,elapsed)*9))
  if(pcBlend<.001)pcBlend=0
  if(pcBlend>.999)pcBlend=1
  cam.fov=opts.FOV;cam.updateProjectionMatrix()
- if(menu){washBlend=pcBlend=0;cam.position.set(8.6,1.53,7.85);cam.lookAt(1.25,1.43,1.23)}
+ if(menu){washBlend=pcBlend=cutBlend=0;cam.position.set(8.6,1.53,7.85);cam.lookAt(1.25,1.43,1.23)}
  else{
  cam.position.set(p.x,p.y+p.eye+opts['Head bob']*.012*Math.sin(p.phase)*Math.min(1,Math.hypot(p.vx,p.vz)),p.z)
  cam.rotation.set(p.pitch,p.yaw,0,'YXZ')
+ if(cutBlend){washView.position.copy(cutCameraPosition);washView.lookAt(cutCameraTarget);cam.position.lerp(cutCameraPosition,cutBlend);cam.quaternion.slerp(washView.quaternion,cutBlend)}
  if(washBlend){
  washView.position.copy(washCameraPosition);washView.lookAt(washCameraTarget);washRotation.copy(washView.quaternion)
  cam.position.lerp(washCameraPosition,washBlend);cam.quaternion.slerp(washRotation,washBlend)
@@ -336,16 +342,16 @@ function draw(now:number){
  if(introActive()&&playing)introFrame(elapsed,cam)
  if(entranceActive()&&playing&&entranceFrame(elapsed,cam,tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit]))powerOn()
  cam.updateMatrixWorld()
- if(washActive())washAppearance(tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit])
+ if(washActive()||cuttingKnife())washAppearance(tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit])
  serviceFrame(cam,now)
  if(playing){updateThrow(now);drawBelt(renderer)}
- const blocked=introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()
+ const blocked=introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()||cuttingKnife()
  if(blocked)hideFurniturePreviews()
  const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked?'':action==='Abgeschlossen'||action==='Rechtsklick · Aufschließen'?action:action?'':notice()||deliveryHint()
  if(previousIcon!==icon){previousIcon=icon;$('#hud').dataset.action=icon;iconImage.hidden=!icon;if(icon)iconImage.src=icons[icon]}
  if(previous!==hint+'|'+currentLanguage()){previous=hint+'|'+currentLanguage();$('#hud span').textContent=tr(hint)}
  }
- mobileFrame(playing&&!computerFocused(),!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen())
+ mobileFrame(playing&&!computerFocused(),!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!cuttingKnife())
  tutorialFrame(now,playing&&!introActive()&&!entranceActive())
  computerView(cam,pcBlend)
  $('#hud').hidden=!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
@@ -363,7 +369,7 @@ function draw(now:number){
  }
  const {root,head,arms,legs}=usta
  const preview=!settings.hidden
- root.visible=preview||(!menu&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused())
+ root.visible=preview||(!menu&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused()&&!cuttingKnife())
  head.visible=preview
  const stride=preview?0:Math.sin(p.phase*.5)*Math.min(1,Math.hypot(p.vx,p.vz)/3)
  for(let i=0;i<2;i++){

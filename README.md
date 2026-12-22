@@ -29,7 +29,7 @@ Das GitHub-Repository `FeliqiusDev/KebapShift` mit einem Pages-Projekt verbinden
 Produktionsbranch: `main`.
 Der Build enthält ausschließlich die Website-Dateien. Die lokale Spielen.html wird beim Pages-Build nicht benötigt.
 
-In Cloudflare Pages unter **Settings → Bindings → Add → D1 database** die Variable `DB` mit der Datenbank `kebab-saves` verbinden. Für Production (und bei Bedarf Preview) einstellen und neu deployen. Die API erstellt ihre drei Tabellen und Indizes bei der ersten Anfrage automatisch. Die Functions müssen im Repository-Wurzelordner liegen, der Build-Output bleibt `dist`.
+In Cloudflare Pages unter **Settings → Bindings → Add → D1 database** die Variable `DB` mit der Datenbank `kebab-saves` verbinden. Für Production (und bei Bedarf Preview) einstellen und neu deployen. Die API erstellt ihre Tabellen und Indizes bei der ersten Anfrage automatisch. Die Functions müssen im Repository-Wurzelordner liegen, der Build-Output bleibt `dist`.
 
 Offizielle Dokumentation: https://developers.cloudflare.com/pages/get-started/git-integration/
 
@@ -39,7 +39,7 @@ Offizielle Dokumentation: https://developers.cloudflare.com/pages/get-started/gi
 
 ## Spielstände
 
-Spielstände liegen ausschließlich in D1. Der 32-stellige zufällige bzw. kryptografisch abgeleitete Hex-Code ist der geheime Wiederherstellungsschlüssel und funktioniert geräteübergreifend. Jeder Speicherstand ist unveränderlich, Laden startet eine eigene Sitzung. Sitzungscookies sind HttpOnly, Secure und SameSite=Strict; Codes werden gehasht gespeichert. Lokale Altspielstände werden nicht übernommen. Die Sprache und Charaktereinstellungen bleiben reine Browserpräferenzen.
+Spielstände liegen ausschließlich in D1. Der 32-stellige zufällige bzw. kryptografisch abgeleitete Hex-Code ist der geheime Wiederherstellungsschlüssel und funktioniert geräteübergreifend. Alle fünf Minuten wird der aktuelle Spielstand unter demselben Code aktualisiert. Auch manuelles Speichern aktualisiert diese Welt. Beim Laden wird der ursprünglich eingegebene Code weiterverwendet. Gleichzeitige Sitzungen erhalten bei überholten Revisionen einen Konflikt, damit ein neuerer Stand erhalten bleibt. Sitzungscookies sind HttpOnly, Secure und SameSite=Strict; Codes werden gehasht gespeichert. Lokale Altspielstände werden nicht übernommen. Die Sprache und Charaktereinstellungen bleiben reine Browserpräferenzen.
 
 Der Server berechnet beim Speichern den Saldo, Bestellfortschritt, Möbelkäufe und Warenansprüche aus validierten Spielaktionen und prüft den Snapshot. Die Physik und einzelnen Kochaktionen bleiben im Browser. Ein manipulierter Client kann regelkonforme Aktionen simulieren; für vollständige Anti-Cheat-Autorität müssten alle Spielaktionen serverseitig simuliert werden. Es gibt keine Echtgeldtransaktionen.
 

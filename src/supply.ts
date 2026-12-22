@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {scene,group,box as b,cyl as cy,sign,canvas,forgetSign} from './art'
-import {Item,loose,looseItems,space,give,looseItem} from './inventory'
+import {scene,group,box as b,cyl as cy,sign,canvas,forgetSign,collisionGroups} from './art'
+import {Item,loose,looseItems,space,give,looseItem,invalidateItemShape} from './inventory'
 import {balance,spend} from './orders'
 import {shopReady,entered,furniture,buyFurniture,type FurnitureId} from './progression'
 import {tutorialActive,tutorialPurchased,tutorialPurchase} from './tutorial-state'
@@ -8,8 +8,8 @@ import {truckHorn} from './audio'
 import {setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
 
 import {recordAction} from './server-game'
-import {products,product,type ProductId} from './rules'
-export {products,product,type ProductId} from './rules'
+import {products,product,validSupplyOrder,type ProductId} from './rules'
+export {products,product,starterProducts,deliveryLimit,type ProductId} from './rules'
 const packageIcons=new Map<string,T.Texture>()
 function packageIcon(id:ProductId|FurnitureId){
  let map=packageIcons.get(id)
@@ -37,8 +37,6 @@ function packageIcon(id:ProductId|FurnitureId){
  packageIcons.set(id,map)
  return new T.Mesh(new T.PlaneGeometry(.14,.14),new T.MeshBasicMaterial({map}))
 }
-export const deliveryLimit=13
-export const starterProducts=products.filter(p=>p.id!=='emptyBox')
 export const deliveryVisible=()=>truck.visible
 const truck=new T.Group(),ramp=new T.Group()
 let initialized=false,secondHorn=0,departing=0
@@ -126,6 +124,7 @@ export class SupplyBox extends Item{
  }
  }
  this.contents.children.forEach((mesh,i)=>mesh.visible=i<Math.ceil(this.quantity/product(this.productId).units*this.contents.children.length))
+ invalidateItemShape(this)
  }
 }
 export function supplyBox(it:Item|null|undefined):it is SupplyBox{return it instanceof SupplyBox}
@@ -135,9 +134,7 @@ export function openPackage(id:string){
  box.opened=!box.opened;box.refresh();return true
 }
 export function orderSupplies(ids:readonly ProductId[]){
- if(!shopReady()||deliveryBusy()||!ids.length||ids.length>deliveryLimit||ids.some(id=>!products.some(p=>p.id===id)))return false
- if(tutorialActive()&&!tutorialPurchased()&&(ids.length!==starterProducts.length||starterProducts.some(p=>!ids.includes(p.id))||new Set(ids).size!==ids.length))return false
- if(tutorialActive()&&tutorialPurchased())return false
+ if(!shopReady()||deliveryBusy()||!validSupplyOrder(ids,tutorialActive(),tutorialPurchased()))return false
  const cost=ids.reduce((sum,id)=>sum+product(id).price,0)
  if(cost>balance()||!spend(cost))return false
  recordAction({type:'supplies',ids:[...ids]});manifest=[...ids];if(tutorialActive())tutorialPurchase();return true
@@ -186,7 +183,7 @@ export function setupDelivery(){
  for(const x of [-1,1])b(x,.047,.89,.06,.10,1.81,'#52605a')
  group(null);truck.add(ramp)
  ramp.position.set(0,.70,2);ramp.rotation.x=Math.asin(.70/1.81)
- truck.position.set(deliveryX,0,deliveryZ);truck.rotation.y=Math.PI/2;truck.visible=false
+ truck.position.set(deliveryX,0,deliveryZ);truck.rotation.y=Math.PI/2;truck.visible=false;collisionGroups.push(truck)
 }
 export function resetDelivery(){
  manifest=[];furnitureQueue=[];cargo.clear();secondHorn=departing=0

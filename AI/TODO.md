@@ -89,3 +89,12 @@ Ergänze hier kurz das Datum, die geänderten Module, Verhalten, konkrete Tests/
 
 - D1: Pages Functions und serverseitige Save-Prüfung implementiert. SQL-Adapter-Test und Tutorial-inklusive-Save/Load mit SAVE_ONLY=1 bestanden; zwei timingabhängige Wurftests im vollständigen Startup-Test liefen in Timeouts. Binding `DB` auf `kebab-saves` setzen und live verifizieren. Vollständige Spielsimulation auf dem Server wäre für strengere Anti-Cheat-Anforderungen nötig.
 
+- 22.12.2026 – Item-Physik: TypeScript, item-physics-test.mjs (Rand/Überhang, Zaun, Spieß, Stapel, Tür, Schublade und Wurfweite) sowie Startup-Test mit SAVE_ONLY=1 (Tutorial/Save/Load) bestanden. Kollisionskörper sind modellbezogene rotierte Bounding-Boxen, eine vollständige Starrkörpersimulation ist nicht enthalten.
+
+- Leere Kartons nach der ersten Starterbestellung wieder bestellbar, auch vor Tutorialabschluss. TypeScript, D1-Test und Startup-Test (SAVE_ONLY=1, zwei Kartons bestellt/geliefert, Abbuchung und Save/Load geprüft) bestanden.
+
+- Autosave alle fünf Minuten mit stabiler D1-Code-Zuordnung und Revisionsschutz über Gerätewechsel. Messer fest am Schneidebrett, Kamerafahrt, Bewegungssperre und Griffanimation. D1-Sicherheitstest und Startup-Test mit simuliertem Autosave-Tick, Messerinteraktion, WASD/Sprung-Sperre, Tutorial und Save/Load bestanden (SAVE_ONLY=1).
+
+
+
+

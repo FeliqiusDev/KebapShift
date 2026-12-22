@@ -10,7 +10,7 @@ async function post(operation,body,cookie='',requestOrigin=origin){
 }
 const start=await post('start',{})
 assert.equal(start.status,200)
-const {id,recipes}=start.data
+const {id,recipes,code}=start.data
 const cookie=start.cookie
 assert.ok(cookie?.startsWith('__Host-kebap-session='))
 const zeros=(n)=>Array(n).fill(0)
@@ -24,7 +24,7 @@ const state={
   grills:Array.from({length:2},()=>({occupied:false,closed:false,time:15})),inventory:{slots:[null,null,null],active:0,world:[]},
   tools:Array(4).fill(null),chopping:Array(3).fill(null),spareSpits:Array(2).fill(null),knifeHome:null,pass:null,drinkPass:null,dirtyPass:null,boardSlots:[],chopQueue:[],chopTime:0,chopFromX:0,submitted:false,submittedCorrect:false,review:''}
 }
-const request={id,revision:0,actions:[],state}
+const request={id,revision:0,code,actions:[],state}
 assert.equal((await post('save',request)).status,403)
 assert.equal((await post('save',request,cookie,'https://evil.test')).status,403)
 const forged=structuredClone(request);forged.state.orders.cents=99999999
@@ -39,11 +39,23 @@ assert.deepEqual((await post('save',request,cookie)).data,first.data)
 const claimed=structuredClone(request);claimed.revision=1;claimed.actions=[{type:'claim'}];claimed.state.orders.cents=150000;claimed.state.intro.collected=true
 const second=await post('save',claimed,cookie)
 assert.equal(second.status,200)
+assert.equal(second.data.code,first.data.code)
 assert.equal((await post('save',{...claimed,revision:2},cookie)).status,422)
 const loaded=await post('load',{code:second.data.code})
 assert.equal(loaded.status,200);assert.equal(loaded.data.state.orders.cents,150000);assert.notEqual(loaded.data.id,id)
 assert.notEqual(loaded.cookie,cookie)
-assert.equal((await post('save',{id:loaded.data.id,revision:0,actions:[],state:loaded.data.state},cookie)).status,403)
+assert.equal(loaded.data.code,code)
+assert.equal(loaded.data.revision,2)
+const resumed={id:loaded.data.id,code,revision:loaded.data.revision,actions:[],state:structuredClone(loaded.data.state)}
+resumed.state.player.x=2
+assert.equal((await post('save',resumed,cookie)).status,403)
+assert.equal((await post('save',{...resumed,code:'0'.repeat(32)},loaded.cookie)).status,403)
+const third=await post('save',resumed,loaded.cookie)
+assert.equal(third.status,200);assert.equal(third.data.code,code)
+assert.deepEqual((await post('save',resumed,loaded.cookie)).data,third.data)
+assert.equal((await post('save',{...claimed,revision:2,actions:[]},cookie)).status,409)
+const latest=await post('load',{code})
+assert.equal(latest.data.state.player.x,2)
 assert.equal((await post('load',{code:'123456'})).status,400)
 assert.equal((await post('load',{code:'0'.repeat(32)})).status,404)
 console.log('D1 save: ownership, CSRF, forged balance and stock, invalid purchase, replay, recovery and cross-device load passed')

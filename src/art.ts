@@ -30,6 +30,8 @@ function material(type:string){
 }
 const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,12),ball=new T.IcosahedronGeometry(1,0)
 export const surfaces:T.Mesh[]=[]
+// Explicit scene groups with solid, potentially moving geometry.
+export const collisionGroups:T.Object3D[]=[]
 const batches=new Map<string,T.Mesh[]>()
 let parent:T.Group|null=null
 export function group(g:T.Group|null){parent=g;if(g)scene.add(g)}
@@ -37,11 +39,16 @@ export function shape(geo:T.BufferGeometry,x:number,y:number,z:number,w:number,h
  const m=new T.Mesh(geo,material(type))
  m.position.set(x,y,z);m.scale.set(w,h,d);m.userData.color=color
  if(parent){m.material=m.material.clone();(m.material as T.MeshLambertMaterial).color.set(color);parent.add(m)}
- else {if((geo===cube||geo===round)&&y<2.6&&Math.abs(x)<12&&Math.abs(z)<12&&w>.04&&d>.04)surfaces.push(m)
+ else {if(h>.018&&w>.018&&d>.018&&Math.abs(x)<35&&Math.abs(z)<35)surfaces.push(m)
  const key=geo.uuid+type;if(!batches.has(key))batches.set(key,[]);batches.get(key)!.push(m)}
  return m
 }
 export function finish(root:T.Object3D=scene){
+ // Batches attached to models use local coordinates, not static world geometry.
+ if(root!==scene){
+  const local=new Set([...batches.values()].flat())
+  for(let i=surfaces.length-1;i>=0;i--)if(local.has(surfaces[i]))surfaces.splice(i,1)
+ }
  for(const a of batches.values()){
  const m=new T.InstancedMesh(a[0].geometry,a[0].material,a.length)
  a.forEach((v,i)=>{v.updateMatrix();m.setMatrixAt(i,v.matrix);m.setColorAt(i,new T.Color(v.userData.color))})

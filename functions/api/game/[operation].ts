@@ -1,4 +1,4 @@
-import {furniture,products,generateOrders} from '../../../src/rules'
+import {furniture,products,generateOrders,validSupplyOrder} from '../../../src/rules'
 
 // Minimal structural D1 interfaces keep the Pages build independent of Wrangler.
 interface Statement {
@@ -18,6 +18,7 @@ const stages=['enter','furniture','install','supplies','stock','roast','bread','
 const schema=[
  'CREATE TABLE IF NOT EXISTS game_runs (id TEXT PRIMARY KEY, owner TEXT NOT NULL, revision INTEGER NOT NULL, ledger TEXT NOT NULL, updated INTEGER NOT NULL, last_request TEXT)',
  'CREATE TABLE IF NOT EXISTS game_saves (code_hash TEXT PRIMARY KEY, run_id TEXT NOT NULL, revision INTEGER NOT NULL, ledger TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS game_run_slots (run_id TEXT PRIMARY KEY, code_hash TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS game_rates (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)',
  'CREATE INDEX IF NOT EXISTS game_rates_expiry ON game_rates(expires)',
  'CREATE INDEX IF NOT EXISTS game_runs_updated ON game_runs(updated)'
@@ -63,7 +64,7 @@ async function rate(db:Database,operation:string,identity:string){
  if(!hit||hit.count>30)throw new Invalid(429,'Zu viele Anfragen. Bitte kurz warten.')
  // Expired buckets and abandoned unsaved sessions are cheap to prune occasionally.
  if(Math.random()<.03){
-  await db.batch([db.prepare('DELETE FROM game_rates WHERE expires<?').bind(now),db.prepare('DELETE FROM game_runs WHERE updated<?').bind(now-30*86400)])
+  await db.batch([db.prepare('DELETE FROM game_rates WHERE expires<?').bind(now),db.prepare('DELETE FROM game_runs WHERE updated<?').bind(now-30*86400),db.prepare('DELETE FROM game_run_slots WHERE run_id NOT IN (SELECT id FROM game_runs)')])
  }
 }
 function newLedger(){return {cents:0,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
@@ -87,8 +88,7 @@ function replay(l:Ledger,actions:unknown){
    }
    case 'install': assert(l.bought.includes(a.id)&&!l.installed.includes(a.id));l.installed.push(a.id);break
    case 'supplies':{
-    assert(l.installed.length===furniture.length&&Array.isArray(a.ids)&&a.ids.length>0&&a.ids.length<=13)
-    if(!l.washed)assert(!l.purchased&&a.ids.length===13&&products.filter(p=>p.id!=='emptyBox').every(p=>a.ids.includes(p.id)))
+    assert(l.installed.length===furniture.length&&Array.isArray(a.ids)&&validSupplyOrder(a.ids,!l.washed,l.purchased))
     for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);spend(l,p!.price);l.stock[id]+=p!.units*portions(id)}
     l.purchased=true;break
    }
@@ -199,7 +199,7 @@ function validateState(s:Json,l:Ledger){
  l.stock=count
 }
 type RunRow={revision:number,ledger:string,last_request:string|null}
-type SaveRow={ledger:string,state:string}
+type SaveRow={ledger:string,state:string,revision:number}
 export async function onRequest({request,env,params}:Context){
  try{
   if(request.method!=='POST')throw new Invalid(405,'Ungültige Anfrage.')
@@ -213,22 +213,30 @@ export async function onRequest({request,env,params}:Context){
   const previous=token(request),session=previous&&/^[a-f0-9]{64}$/.test(previous)?previous:random(),owner=await hash(session)
   const now=Math.floor(Date.now()/1000)
   if(op==='start'||op==='load'){
-   let ledger=newLedger(),state:unknown
+   let ledger=newLedger(),state:unknown,revision=0
+   const id=crypto.randomUUID()
+   let code=(await hash(session+'|'+id+'|save')).slice(0,32)
    if(op==='load'){
     if(typeof data.code!=='string'||!/^[a-f0-9]{32}$/.test(data.code))throw new Invalid(400,'Bitte einen gültigen Speicher-Code eingeben.')
-    const saved=await db.prepare('SELECT ledger,state FROM game_saves WHERE code_hash=?').bind(await hash(data.code)).first<SaveRow>()
+    const saved=await db.prepare('SELECT ledger,state,revision FROM game_saves WHERE code_hash=?').bind(await hash(data.code)).first<SaveRow>()
     if(!saved)throw new Invalid(404,'Spielstand nicht gefunden.')
-    ledger=JSON.parse(saved.ledger);state=JSON.parse(saved.state)
+    ledger=JSON.parse(saved.ledger);state=JSON.parse(saved.state);revision=saved.revision;code=data.code
    }
-   const id=crypto.randomUUID()
-   await db.prepare('INSERT INTO game_runs (id,owner,revision,ledger,updated) VALUES (?,?,0,?,?)').bind(id,owner,JSON.stringify(ledger),now).run()
-   return response({id,revision:0,recipes:ledger.recipes,state},200,session)
+   await db.batch([
+    db.prepare('INSERT INTO game_runs (id,owner,revision,ledger,updated) VALUES (?,?,?,?,?)').bind(id,owner,revision,JSON.stringify(ledger),now),
+    db.prepare('INSERT INTO game_run_slots (run_id,code_hash) VALUES (?,?)').bind(id,await hash(code))
+   ])
+   return response({id,revision,code,recipes:ledger.recipes,state},200,session)
   }
   if(!previous||session!==previous||typeof data.id!=='string'||!/^[a-f0-9-]{36}$/.test(data.id)||!integer(data.revision,0,1000000))throw new Invalid(403,'Ungültige Spielsitzung.')
   const row=await db.prepare('SELECT revision,ledger,last_request FROM game_runs WHERE id=? AND owner=?').bind(data.id,owner).first<RunRow>()
   if(!row)throw new Invalid(403,'Ungültige Spielsitzung.')
   const requestHash=await hash(JSON.stringify(data)),revision=data.revision+1
-  const code=(await hash(session+'|'+data.id+'|'+revision)).slice(0,32)
+  const slot=await db.prepare('SELECT code_hash FROM game_run_slots WHERE run_id=?').bind(data.id).first<{code_hash:string}>()
+  if(typeof data.code!=='string'||!/^[a-f0-9]{32}$/.test(data.code))throw new Invalid(403,'Ungültige Spielsitzung.')
+  const code=data.code
+  const codeHash=await hash(code)
+  if(slot?.code_hash!==codeHash)throw new Invalid(403,'Ungültige Spielsitzung.')
   if(row.revision===revision&&row.last_request===requestHash)return response({code,revision})
   if(row.revision!==data.revision)throw new Invalid(409,'Spielstand wurde bereits geändert.')
   const ledger:Ledger=JSON.parse(row.ledger)
@@ -236,8 +244,8 @@ export async function onRequest({request,env,params}:Context){
   catch(error){if(error instanceof Invalid)throw error;invalid()}
   const ledgerJson=JSON.stringify(ledger),stateJson=JSON.stringify(data.state)
   await db.batch([
-   db.prepare('UPDATE game_runs SET revision=?,ledger=?,updated=?,last_request=? WHERE id=? AND owner=? AND revision=?').bind(revision,ledgerJson,now,requestHash,data.id,owner,data.revision),
-   db.prepare('INSERT OR IGNORE INTO game_saves (code_hash,run_id,revision,ledger,state,created) SELECT ?,id,revision,ledger,?,? FROM game_runs WHERE id=? AND owner=? AND revision=? AND last_request=?').bind(await hash(code),stateJson,now,data.id,owner,revision,requestHash)
+   db.prepare('UPDATE game_runs SET revision=?,ledger=?,updated=?,last_request=? WHERE id=? AND owner=? AND revision=? AND (EXISTS (SELECT 1 FROM game_saves WHERE code_hash=? AND revision=?) OR (?=0 AND NOT EXISTS (SELECT 1 FROM game_saves WHERE code_hash=?)))').bind(revision,ledgerJson,now,requestHash,data.id,owner,data.revision,codeHash,data.revision,data.revision,codeHash),
+   db.prepare('INSERT INTO game_saves (code_hash,run_id,revision,ledger,state,created) SELECT ?,id,revision,ledger,?,? FROM game_runs WHERE id=? AND owner=? AND revision=? AND last_request=? ON CONFLICT(code_hash) DO UPDATE SET run_id=excluded.run_id,revision=excluded.revision,ledger=excluded.ledger,state=excluded.state WHERE game_saves.revision=excluded.revision-1').bind(codeHash,stateJson,now,data.id,owner,revision,requestHash)
   ])
   const committed=await db.prepare('SELECT revision,last_request FROM game_runs WHERE id=? AND owner=?').bind(data.id,owner).first<RunRow>()
   if(committed?.revision!==revision||committed?.last_request!==requestHash)throw new Invalid(409,'Spielstand wurde bereits geändert.')

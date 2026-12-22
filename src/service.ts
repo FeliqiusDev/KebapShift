@@ -67,6 +67,11 @@ export function aim(cam:T.PerspectiveCamera){
  focus=''
  if(keyTarget(ray.ray)){focus='introKey';return 'Schlüssel nehmen'}
  if(caseTarget(ray.ray)){focus='introCase';return 'Koffer öffnen'}
+ const knifeHit=hits.find(hit=>hit.object.userData.id==='knifeRack')
+ if(knifeHit&&entered()&&stationAvailable('knifeRack')&&player.x>-4.5&&player.x<4.47&&player.z>-3.5&&player.z<3.5&&(!object.id||knifeHit.distance<object.distance)){
+  const label=cook('knifeRack')
+  if(label){focus='knifeRack';return label}
+ }
  const guest=reachableGuest()
  if(guest&&(!object.id||guest.distance<object.distance)){
  const label=strikeGuest(guest.index)

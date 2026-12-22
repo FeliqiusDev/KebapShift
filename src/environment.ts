@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {box as b,cyl as cy,fixture as f,light,sign,shade,rand,lump,finish,group,scene,shape,canvas,surfaces} from './art'
+import {box as b,cyl as cy,fixture as f,light,sign,shade,rand,lump,finish,group,scene,shape,canvas,surfaces,collisionGroups} from './art'
 import {attachOrderBoard} from './orders'
 import {doors,solid,addPanel,walls,doorLockX,doorLockY,doorLockDepth} from './world'
 import {owned,entered,type FurnitureId} from './progression'
@@ -377,12 +377,13 @@ function kitchen(){
  for(let i=0;i<5;i++){cy(.97+i*.22,1.8,-3.3,.014,.36,dark);lump(.97+i*.22,1.59,-3.3,.068,.11,.025,steel)}
  endFurniture();makeClock()
  beginFurniture('veg')
- b(.475,2.13,3.35,.59,.075,.09,steel)
- for(let i=0;i<3;i++){
+ b(.38,2.13,3.35,.40,.075,.09,steel)
+ for(let i=0;i<2;i++){
  const x=.285+i*.19
  b(x,2.09,3.29,.033,.08,.13,steel)
- target(['tool','tool2','knifeRack'][i],x,1.90,3.28,.17,.34,.18)
+ target(['tool','tool2'][i],x,1.90,3.28,.17,.34,.18)
  }
+ target('knifeRack',-.17,1.02,2.97,.13,.14,.42)
  endFurniture();pantry()
  beginFurniture('grill');sign(-4.405,1.89,2.14,1.08,.22,['BROT  /  TOAST'],half)
  sign(-3.271,2.24,.05,1.12,.104,['DOPPELGRILL'],half);endFurniture()
@@ -588,7 +589,7 @@ function indoorBin(x:number,z:number,id:string,angle:number){
  b(0,.708,side*.235,.49,.055,.075,'#202722')
  }
  sign(0,.39,.261,.31,.16,['ABFALL'],0,'#262923')
- group(null);g.position.set(x,0,z);g.rotation.y=angle
+ group(null);g.position.set(x,0,z);g.rotation.y=angle;collisionGroups.push(g)
  solid(x,z,.52,.52)
  const levels:T.Group[]=[]
  for(let n=0;n<8;n++){
@@ -623,7 +624,7 @@ function outdoorBins(){
  group(lid);b(0,.035,-.43,.94,.085,.88,'#31583c')
  for(let j=0;j<4;j++)b(-.33+j*.22,.086,-.43,.064,.035,.71,'#294c35')
  b(0,.08,-.82,.39,.065,.09,'#263d2d')
- group(null);lid.position.set(x,1.08,z+.45)
+ group(null);lid.position.set(x,1.08,z+.45);collisionGroups.push(lid)
  }
  target('outdoorTrash',-3.35,.72,-4.15,.92,1.18,.92)
  target('outdoorTrash2',-2.36,.72,-4.15,.92,1.18,.92)
@@ -777,7 +778,7 @@ function wash(){
 
 export function build(){building();kitchen();outside();finish()
  group(entranceBoards);for(let i=0;i<3;i++)b(3.28,.6+i*.48,-3.59,1.42,.16,.07,'#986c42','wood').rotation.z=(i%2?.13:-.13)
- group(null);updateFurniture()
+ group(null);collisionGroups.push(...panels,entranceBoards,spit,props.lid0,props.lid1,props.bell,props.recallButton,props.washSoap,props.washBrush,props.washTowel,...[0,1,2].map(i=>props['bulkSauce'+i]),...loaves.flat(),...vegetables,...paperStack,...ayranStock,...freshStock.flat());updateFurniture()
 }
 function grounds(){
  // Timber boundary and hedges around the service yard

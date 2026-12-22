@@ -1,9 +1,9 @@
 import {recordAction} from './server-game'
 import {tr,localized,currentLanguage} from './i18n'
 import * as T from 'three'
-import {scene,canvas,box as b,cyl as cy,lump,group} from './art'
+import {scene,canvas,box as b,cyl as cy,lump,group,collisionGroups} from './art'
 import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBinLid,secondBinLid,furniturePreview,hideFurniturePreviews,updateFurniture} from './environment'
-import {Item,equipped,carries,space,give,take,loose,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
+import {Item,equipped,space,give,take,loose,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,lockHatch,player} from './world'
 import {customer,resetGuest,transformGuest,guestTarget} from './customer'
@@ -179,7 +179,8 @@ export function tick(dt:number,ordering=false){
  updateMoney(dt)
  const status=!shopReady()?'LADEN WIRD EINGERICHTET':!currentOrder()?'SCHICHT FERTIG':submitted?(submittedCorrect?'ABHOLBEREIT':'FALSCH · KEINE BEZAHLUNG'):review||(pass?'KLINGEL DRÜCKEN':'BESTELLUNG OFFEN')
  orderDisplay(status,!!pass,!!drinkPass)
- physics(dt,projectileImpact);updateCut(dt);tickWash(dt)
+ const stationModels=[...tools,...chopping,...spareSpits,knifeHome,pass,drinkPass,dirtyPass].flatMap(it=>it?[it.model]:[])
+ physics(dt,projectileImpact,[...stationModels,tongRack,...utensils.slice(6),...grills.map(g=>g.bread),...preparedVisuals.filter((g):g is T.Group=>!!g)]);updateCut(dt);tickWash(dt)
  stabTime=Math.max(0,stabTime-dt);cut=Math.max(0,cut-dt);blink=Math.max(0,blink-dt)
 }
 const hatch=doors.find(d=>d.id==='hatch')!
@@ -221,7 +222,7 @@ const washProgress=document.getElementById('washProgress')!
 const washBar=document.getElementById('washBar')!
 const washLabel=document.getElementById('washLabel')!
 export const washActive=()=>washing>0
-export const cuttingKnife=()=>chopTime>0&&equipped()?.kind==='knife'
+export const cuttingKnife=()=>chopTime>0
 export function canWash(){return equipped()?.kind==='dirtyPlate'}
 export function startWash(){
  if(washActive()||!canWash())return false
@@ -494,6 +495,12 @@ function station(it:Item,p:T.Vector3){
 // Facing the counter, left-to-right runs from positive X towards negative X.
 const chopSpots=[.58,.32,.06].map(x=>new T.Vector3(x,1.005,2.97))
 const chopDuration=1.6
+const knifePosition=new T.Vector3(-.17,.975,2.91)
+const cutGrip=new T.Group()
+const cutArm=new T.Mesh(new T.CylinderGeometry(.047,.064,1,8),washSkin)
+const cutSleeve=new T.Mesh(new T.CylinderGeometry(.069,.085,1,8),washSleeve)
+export const cutCameraPosition=new T.Vector3(.32,1.68,2.19)
+export const cutCameraTarget=new T.Vector3(.32,1.03,2.97)
 function setChopping(it:Item,index:number){
  chopping[index]=station(it,chopSpots[index])
  it.model.scale.set(it.kind==='sliced'?.82:1,1,it.kind==='sliced'?.86:1)
@@ -501,7 +508,8 @@ function setChopping(it:Item,index:number){
 function beginCut(){
  chopQueue.splice(0,chopQueue.length,...chopping.flatMap((it,i)=>it?.kind==='fresh'?[i]:[]))
  if(!chopQueue.length)return
- chopTime=chopDuration;chopFromX=.70
+ chopTime=chopDuration;chopFromX=knifePosition.x
+ player.vx=player.vz=0
  if(knifeHome)knifeHome.model.visible=false
 }
 function replaceTool(it:Item|null,slot=0){
@@ -510,8 +518,8 @@ function replaceTool(it:Item|null,slot=0){
  if(it){it.model.visible=owned(slot<2?'veg':'prep');if(slot<2){it.model.rotation.z=Math.PI/2;it.model.rotateX(Math.PI/2)}}
 }
 function putKnife(it:Item|null){
- knifeHome?.model.removeFromParent();knifeHome=it?station(it,new T.Vector3(.665,1.865,3.28)):null
- if(knifeHome){knifeHome.model.rotation.z=Math.PI/2;knifeHome.model.visible=owned('veg')}
+ knifeHome?.model.removeFromParent();knifeHome=it?station(it,knifePosition.clone()):null
+ if(knifeHome){knifeHome.model.rotation.set(Math.PI/2,0,0);knifeHome.model.rotateZ(-Math.PI/2);knifeHome.model.visible=owned('veg')&&!chopTime}
 }
 function clearBoard(){boardSlots.length=0}
 function boardItems(){
@@ -742,15 +750,21 @@ function initItems(){
  lump(0,.073,0,.083,.074,i===4?.145:.08,colors[i])
  lump(0,.144,0,.021,.009,.021,'#537333')
  }
- group(knife);b(0,0,0,.26,.061,.007,'#c8d0ce');b(.19,.012,0,.137,.04,.031,'#412f29')
- group(null);knife.visible=false
+ group(knife);b(0,-.015,0,.26,.061,.007,'#c8d0ce');b(.19,.012,0,.137,.04,.031,'#412f29')
+ group(cutGrip)
+ // The handle runs along local X; fingers curl around it from above.
+ lump(.19,.049,0,.072,.036,.047,'#c58a68')
+ for(let i=0;i<4;i++)lump(.144+i*.031,.014,.025,.014,.026,.018,'#c58a68')
+ lump(.23,.022,-.025,.028,.021,.015,'#c58a68')
+ group(null);cutGrip.traverse(obj=>{if(obj instanceof T.Mesh)obj.material=washSkin})
+ scene.add(cutArm,cutSleeve);knife.visible=cutGrip.visible=cutArm.visible=cutSleeve.visible=false
 
  for(const g of [plate,paper,props.tool,...produce])g.removeFromParent()
  for(let i=0;i<cleanLimit;i++){
- const g=copy(plate);g.position.set(2.12,1.02+i*.023,-2.93);stack.push(g);scene.add(g)
+ const g=copy(plate);g.position.set(2.12,1.02+i*.023,-2.93);stack.push(g);scene.add(g);collisionGroups.push(g)
  }
  for(let i=0;i<22;i++){
- const g=item('dirtyPlate').model;g.position.set(1.44,1.02+i*.023,-2.93);dirtyStack.push(g);scene.add(g)
+ const g=item('dirtyPlate').model;g.position.set(1.44,1.02+i*.023,-2.93);dirtyStack.push(g);scene.add(g);collisionGroups.push(g)
  }
  resetMeal()
 }
@@ -818,7 +832,7 @@ export function resetMeal(){
  clearItems();clearBoard();replaceTool(item('tool',0),0);replaceTool(item('tool',1),1);replaceTool(null,2);replaceTool(null,3);putKnife(item('knife'))
  freshCounts.fill(0);freshTypes.fill(-1);panTypes.fill(-1);wasteCounts.fill(0);showWaste();binTime=0;outsideBinLid.rotation.x=secondBinLid.rotation.x=0
  pass?.model.removeFromParent();pass=null;lockHatch(false)
- chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=false
+ chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=cutGrip.visible=cutArm.visible=cutSleeve.visible=false
  dirtyPass?.model.removeFromParent();dirtyPass=null
  cancelWash();blink=cut=stabTime=0;plates=0;dirtyPlates=0
  grills.forEach((grill,i)=>{
@@ -838,7 +852,7 @@ function updateCut(dt:number){
  chopTime=chopQueue.length?chopDuration:0
  }
  if(!chopTime){
- knife.visible=false
+ knife.visible=cutGrip.visible=cutArm.visible=cutSleeve.visible=false
  if(knifeHome)knifeHome.model.visible=true
  return
  }
@@ -846,8 +860,17 @@ function updateCut(dt:number){
  const elapsed=chopDuration-chopTime,travel=T.MathUtils.smoothstep(elapsed,0,.24)
  const stroke=Math.max(0,elapsed-.24)/(chopDuration-.24)*4
  knife.visible=true
- knife.position.set(T.MathUtils.lerp(chopFromX,chopSpots[chopQueue[0]].x,travel),elapsed<.24?1.19:1.03+.08*(1+Math.cos(stroke*Math.PI*2)),2.99)
- knife.rotation.set(.11*Math.sin(stroke*Math.PI*2),Math.PI/4,0,'YXZ')
+ knife.position.set(T.MathUtils.lerp(chopFromX,chopSpots[chopQueue[0]].x,travel),elapsed<.24?1.19:1.09+.085*(1+Math.cos(stroke*Math.PI*2)),2.99)
+ knife.rotation.set(0,-Math.PI*3/4,.10*Math.sin(stroke*Math.PI*2),'YXZ')
+ cutGrip.position.copy(knife.position);cutGrip.quaternion.copy(knife.quaternion)
+ cutGrip.visible=cutArm.visible=cutSleeve.visible=true
+ const wrist=new T.Vector3(.265,.055,0).applyQuaternion(knife.quaternion).add(knife.position)
+ const elbow=new T.Vector3(-.03,1.12,2.55),shoulder=new T.Vector3(-.09,1.48,2.20)
+ const connect=(mesh:T.Mesh,a:T.Vector3,b:T.Vector3)=>{
+  const delta=b.clone().sub(a);mesh.position.copy(a).lerp(b,.5)
+  mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize());mesh.scale.y=delta.length()
+ }
+ connect(cutArm,elbow,wrist);connect(cutSleeve,shoulder,elbow)
 }
 function transformCustomer(index:number){
  if(tutorialActive())return false
@@ -965,6 +988,7 @@ function stockDelivery(id:string,act:boolean){
  return product(kind).name+' einräumen · '+amount
 }
 export function cook(id:string,act=false):string{
+ if(cuttingKnife())return ''
  if(!stationAvailable(id)||['pass','drinkPass','bell'].includes(id)&&!shopReady())return ''
  const current=equipped() as Portable|null,held=current?.kind??''
  const receive=(label:string,make:()=>Item)=>{
@@ -1066,14 +1090,12 @@ export function cook(id:string,act=false):string{
  }
  if(id==='knifeRack'){
  if(chopTime)return 'Messer wird benutzt'
- if(held==='knife'){if(knifeHome)return 'Messerplatz belegt';if(act)putKnife(take());return 'Messer aufhängen'}
- if(!knifeHome)return ''
- return receive('Messer nehmen',()=>{const it=knifeHome!;putKnife(null);return it})
+ if(!knifeHome||!chopping.some(it=>it?.kind==='fresh'))return ''
+ if(act)beginCut()
+ return 'Gemüse schneiden'
  }
  if(id==='chop'||/^chop[0-2]$/.test(id)){
  if(chopTime)return 'Gemüse schneiden …'
- const raw=chopping.filter(it=>it?.kind==='fresh').length
- if(raw&&held==='knife'){if(act)beginCut();return raw===1?'Gemüse schneiden':raw+' Gemüse nacheinander schneiden'}
  let index=id==='chop'?-1:Number(id.slice(4))
  if(index<0){
  if(held==='fresh'){
@@ -1085,7 +1107,6 @@ export function cook(id:string,act=false):string{
  const onBoard=chopping[index]
  if(held==='fresh'){
  if(onBoard?.kind==='fresh')return 'Platz belegt · freien Brettplatz wählen'
- if(onBoard&&!knifeHome&&!carries('knife'))return 'Messer zuerst holen'
  const swap=onBoard?.kind==='sliced'
  if(act){
  setChopping(take()!,index)
@@ -1321,7 +1342,8 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  utensils.forEach((g,i)=>g.visible=state.utensils[i])
  grills.forEach((g,i)=>{Object.assign(g,state.grills[i]);props['lid'+i].rotation.z=g.closed?0:1.36;timer(g)})
  state.tools.forEach((it,i)=>replaceTool(it?loadItem(it):null,i))
- putKnife(state.knifeHome?loadItem(state.knifeHome):null)
+ // Older worlds may still contain the former portable knife.
+ putKnife(item('knife'))
  state.chopping.forEach((it,i)=>{if(it)setChopping(loadItem(it),i)})
  chopQueue.splice(0,chopQueue.length,...state.chopQueue)
  state.spareSpits.forEach((it,i)=>{if(it)spareSpits[i]=station(loadItem(it),new T.Vector3(-1.38+i*.62,1.43,-3.03))})
@@ -1330,7 +1352,8 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  drinkPass=at(state.drinkPass,new T.Vector3(4.13,1.075,.76))
  dirtyPass=at(state.dirtyPass,new T.Vector3(4.46,1.062,.4))
  lockHatch(occupied())
- const ids=restoreInventory(state.inventory,loadItem)
+ const inventory={...state.inventory,slots:state.inventory.slots.map(it=>it?.kind==='knife'?null:it),world:state.inventory.world.filter(o=>o.item.kind!=='knife')}
+ const ids=restoreInventory(inventory,loadItem)
  recovered.length=0
  for(const saved of state.inventory.world)if(saved.recalled){const id=ids.get(saved.id),it=id?looseItem(id):undefined;if(it){it.model.userData.recallId=id;recovered.push(it)}}
  boardSlots.splice(0,boardSlots.length,...state.boardSlots.map(id=>ids.get(id)).filter((id):id is string=>!!id))

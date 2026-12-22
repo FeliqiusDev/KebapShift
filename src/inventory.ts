@@ -1,7 +1,7 @@
 import {tr} from './i18n'
 import * as T from 'three'
-import {scene,surfaces} from './art'
-import {panels,targets} from './environment'
+import {scene,surfaces,collisionGroups} from './art'
+import {panels} from './environment'
 import {owned,stationAvailable,type FurnitureId} from './progression'
 import {doors,panel,deliveryGround} from './world'
 
@@ -94,7 +94,7 @@ export function drawBelt(renderer:T.WebGLRenderer){
  })
 }
 
-type Loose={id:string,item:Item,velocity:T.Vector3,fall:boolean,drawer:number,recalled?:boolean,projectile?:boolean}
+type Loose={id:string,item:Item,velocity:T.Vector3,fall:boolean,drawer:number,recalled?:boolean,projectile?:boolean,settled?:boolean}
 const world=new Map<string,Loose>()
 let next=0
 export function loose(item:Item,p:T.Vector3,drawer=-1){
@@ -103,6 +103,7 @@ export function loose(item:Item,p:T.Vector3,drawer=-1){
  if(drawer>=0&&!item.home)item.home={position:p.clone(),drawer}
  m.position.copy(p);m.rotation.set(0,0,0)
  ;(drawer<0?scene:panels[drawer]).add(m)
+ measure(item)
  world.set(id,{id,item,velocity:new T.Vector3(),fall:false,drawer})
  return world.get(id)!
 }
@@ -111,11 +112,11 @@ export const looseId=(item:Item)=>[...world.values()].find(o=>o.item===item)?.id
 export function removeLoose(id:string){const o=world.get(id);if(o){o.item.model.removeFromParent();world.delete(id)}return o?.item}
 export const looseItems=()=>[...world.values()].map(o=>o.item)
 export type SavedPosition=[number,number,number]
-type SavedLoose<S>={id:string,item:S,p:SavedPosition,r:SavedPosition,v:SavedPosition,drawer:number,fall:boolean,recalled?:boolean,projectile?:boolean}
+type SavedLoose<S>={id:string,item:S,p:SavedPosition,r:SavedPosition,v:SavedPosition,drawer:number,fall:boolean,recalled?:boolean,projectile?:boolean,settled?:boolean}
 export type InventorySnapshot<S>={active:number,slots:(S|null)[],world:SavedLoose<S>[]}
 export function inventorySnapshot<S>(encode:(item:Item)=>S):InventorySnapshot<S>{
  return {active,slots:slots.map((it,i)=>it&&(!it.bulk||i===0)?encode(it):null),
- world:[...world.values()].map(o=>({id:o.id,item:encode(o.item),p:o.item.model.position.toArray(),r:[o.item.model.rotation.x,o.item.model.rotation.y,o.item.model.rotation.z],v:o.velocity.toArray(),drawer:o.drawer,fall:o.fall,recalled:o.recalled,projectile:o.projectile}))}
+ world:[...world.values()].map(o=>({id:o.id,item:encode(o.item),p:o.item.model.position.toArray(),r:[o.item.model.rotation.x,o.item.model.rotation.y,o.item.model.rotation.z],v:o.velocity.toArray(),drawer:o.drawer,fall:o.fall,recalled:o.recalled,projectile:o.projectile,settled:o.settled}))}
 }
 export function restoreInventory<S>(state:InventorySnapshot<S>,decode:(item:S)=>Item){
  clearItems()
@@ -129,7 +130,7 @@ export function restoreInventory<S>(state:InventorySnapshot<S>,decode:(item:S)=>
  const ids=new Map<string,string>()
  for(const saved of state.world){
  const it=decode(saved.item),o=loose(it,new T.Vector3(...saved.p),saved.drawer)
- it.model.rotation.set(...saved.r);o.velocity.set(...saved.v);o.fall=saved.fall;o.recalled=saved.recalled;o.projectile=saved.projectile
+ it.model.rotation.set(...saved.r);o.velocity.set(...saved.v);o.fall=saved.fall;o.recalled=saved.recalled;o.projectile=saved.projectile;o.settled=saved.settled
  ids.set(saved.id,o.id)
  }
  return ids
@@ -160,6 +161,7 @@ export function replaceLoose(id:string,item:Item){
  old.removeFromParent()
  item.home??=o.item.home
  o.item=item
+ measure(item)
  if(o.drawer>=0)settleStack(o.drawer)
 }
 export function clearItems(){
@@ -189,24 +191,110 @@ export function pickup(id:string,act=false){
  }
  return o.item.label+' nehmen'
 }
-const grid=new Map<string,T.Mesh[]>()
+type Collider={mesh:T.Mesh,box:T.Box3}
+const grid=new Map<string,Collider[]>()
+const movingGrid=new Map<string,Collider[]>()
+function addToGrid(index:Map<string,Collider[]>,collider:Collider){
+ const {min,max}=collider.box
+ for(let x=Math.floor(min.x);x<=Math.floor(max.x);x++)for(let z=Math.floor(min.z);z<=Math.floor(max.z);z++){
+  const key=x+','+z
+  let cell=index.get(key)
+  if(!cell){cell=[];index.set(key,cell)}
+  cell.push(collider)
+ }
+}
+const localShape=new T.Box3()
+const shapeMatrix=new T.Matrix4()
+const bodyShapes=new WeakMap<Item,T.Box3>()
+export function invalidateItemShape(item:Item){bodyShapes.delete(item)}
+// Use the rendered geometry, including instanced meat rings and composite models.
+function measure(item:Item){
+ item.model.updateMatrixWorld(true)
+ const inverse=item.model.matrixWorld.clone().invert(),box=new T.Box3()
+ item.model.traverseVisible(object=>{
+  if(!(object instanceof T.Mesh)||object.geometry.type==='PlaneGeometry')return
+  if(object instanceof T.InstancedMesh){object.computeBoundingBox();localShape.copy(object.boundingBox!)}
+  else{object.geometry.computeBoundingBox();localShape.copy(object.geometry.boundingBox!)}
+  box.union(localShape.applyMatrix4(shapeMatrix.multiplyMatrices(inverse,object.matrixWorld)))
+ })
+ if(box.isEmpty())box.setFromCenterAndSize(new T.Vector3(),new T.Vector3(item.radius*2,.05,item.radius*2))
+ bodyShapes.set(item,box);return box
+}
+const bodyBox=new T.Box3()
+function shapeAt(item:Item){
+ const model=item.model
+ return bodyBox.copy(bodyShapes.get(item)??measure(item)).applyMatrix4(shapeMatrix.compose(new T.Vector3(),model.quaternion,model.scale))
+}
+function dropStart(item:Item,cam:T.Camera,dir:T.Vector3){
+ const initial=cam.position.clone()
+ const shape=shapeAt(item).clone()
+ const offset=item.bulk?.46:item.kind==='replacementSpit'?.42:.24
+ if(item.bulk||item.kind==='replacementSpit')initial.y-=.38
+ const end=initial.clone().addScaledVector(dir,offset)
+ const delta=end.clone().sub(initial)
+ // Sweep the release point so even the front edge of a large parcel cannot
+ // spawn on the far side of a wall when standing directly against it.
+ const ray=new T.Ray(initial,delta.clone().normalize()),distance=delta.length()
+ const hit=new T.Vector3(),expanded=new T.Box3()
+ let travel=distance
+ for(const {box} of nearby(Math.min(initial.x,end.x)+shape.min.x,Math.max(initial.x,end.x)+shape.max.x,Math.min(initial.z,end.z)+shape.min.z,Math.max(initial.z,end.z)+shape.max.z)){
+  expanded.min.copy(box.min).sub(shape.max);expanded.max.copy(box.max).sub(shape.min)
+  if(expanded.containsPoint(initial))continue
+  if(ray.intersectBox(expanded,hit))travel=Math.min(travel,initial.distanceTo(hit)-.005)
+ }
+ const release=ray.at(Math.max(0,travel),new T.Vector3())
+ // If the player is closer to a solid surface than the held object's width,
+ // keep the entire release volume on the player's side.
+ for(const {box} of nearby(release.x+shape.min.x,release.x+shape.max.x,release.z+shape.min.z,release.z+shape.max.z)){
+  expanded.min.copy(box.min).sub(shape.max);expanded.max.copy(box.max).sub(shape.min)
+  if(!expanded.containsPoint(release))continue
+  for(const axis of ['x','z','y'] as const){
+   if(initial[axis]<box.min[axis]){release[axis]=expanded.min[axis]-.003;break}
+   if(initial[axis]>box.max[axis]){release[axis]=expanded.max[axis]+.003;break}
+  }
+ }
+ return release
+}
+function visibleMesh(mesh:T.Mesh){
+ if(Array.isArray(mesh.material)||!mesh.material.visible||mesh.geometry.type==='PlaneGeometry')return false
+ for(let obj:T.Object3D|null=mesh;obj;obj=obj.parent)if(!obj.visible)return false
+ return true
+}
+function refreshMoving(extra:readonly T.Object3D[]=[]){
+ movingGrid.clear()
+ for(const group of [...collisionGroups,...extra]){
+  const i=panels.indexOf(group as T.Group)
+  if(i>=0&&!stationAvailable(doors[i].id))continue
+  if(!group.visible)continue
+  if(i>=0){const d=doors[i],a=panel(d);group.position.set(a.x,d.y,a.z);group.rotation.y=a.angle}
+  group.updateWorldMatrix(true,true)
+  group.traverseVisible(object=>{
+   if(!(object instanceof T.Mesh)||!visibleMesh(object))return
+   if(object instanceof T.InstancedMesh&&object.count===0)return
+   // Items attached to drawers are handled by their own physics.
+   if(i>=0&&object.parent!==group)return
+   // Instanced meat rings are represented by their world-space bounds.
+   const collider={mesh:object,box:new T.Box3().setFromObject(object)}
+   addToGrid(movingGrid,collider)
+  })
+ }
+}
 export function indexSurfaces(){
  grid.clear()
  for(const mesh of surfaces){
  if(mesh.userData.station&&!owned(mesh.userData.station as FurnitureId))continue
  mesh.updateMatrixWorld()
- const {min,max}=new T.Box3().setFromObject(mesh)
- for(let x=Math.floor(min.x);x<=max.x;x++)for(let z=Math.floor(min.z);z<=max.z;z++){
- const key=x+','+z
- if(!grid.has(key))grid.set(key,[])
- grid.get(key)!.push(mesh)
+ addToGrid(grid,{mesh,box:new T.Box3().setFromObject(mesh)})
  }
- }
+ refreshMoving()
 }
-const down=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
-function support(p:T.Vector3){
- down.ray.origin.copy(p);down.ray.origin.y+=.018
- return down.intersectObjects(grid.get(Math.floor(p.x)+','+Math.floor(p.z))??[],false)[0]
+function nearby(minX:number,maxX:number,minZ:number,maxZ:number){
+ const found=new Set<Collider>()
+ for(let x=Math.floor(minX);x<=Math.floor(maxX);x++)for(let z=Math.floor(minZ);z<=Math.floor(maxZ);z++){
+  for(const collider of grid.get(x+','+z)??[])found.add(collider)
+  for(const collider of movingGrid.get(x+','+z)??[])found.add(collider)
+ }
+ return found
 }
 const normal=new T.Vector3()
 function up(hit:T.Intersection){
@@ -218,33 +306,23 @@ export function trace(ray:T.Raycaster){
  let id='',distance=ray.far
  placeAt=null
  for(const [key,o] of world){
- if(o.fall||o.drawer>=0&&doors[o.drawer].t<.5)continue
+ if((o.fall&&o.velocity.lengthSq()>.12)||(o.drawer>=0&&doors[o.drawer].t<.5))continue
  const m=o.item.model
  m.getWorldPosition(point)
- if(point.distanceToSquared(ray.ray.origin)>6.25)continue
+ if(point.distanceToSquared(ray.ray.origin)>12.25)continue
  if(Math.abs(point.x+3.85)<.40&&Math.abs(point.z+3)<.32&&point.y>.26&&point.y<1.94){
  const cold=doors.find(d=>d.id==='cold')!
  if(!cold.open||cold.t<.85)continue
  }
- bounds.setFromObject(m).expandByScalar(.012)
+ bounds.copy(bodyShapes.get(o.item)??measure(o.item)).applyMatrix4(m.matrixWorld).expandByScalar(.012)
  if(!ray.ray.intersectBox(bounds,point))continue
  const d=point.distanceTo(ray.ray.origin)
  if(d<distance){distance=d;id=key}
  }
  if(!id&&!equipped())return {id,distance}
  const meshes=new Set<T.Mesh>()
- for(let t=0;t<ray.far+.2;t+=.2){
- ray.ray.at(t,point)
- for(const m of grid.get(Math.floor(point.x)+','+Math.floor(point.z))??[])meshes.add(m)
- }
- if(id){
- for(let i=0;i<doors.length;i++){
- const d=doors[i]
- if(d.travel&&Math.abs(d.x-ray.ray.origin.x)<2.6){
- for(const child of panels[i].children)if(child instanceof T.Mesh&&child.material.visible)meshes.add(child)
- }
- }
- }
+ const end=ray.ray.at(ray.far,new T.Vector3()),origin=ray.ray.origin
+ for(const collider of nearby(Math.min(end.x,origin.x),Math.max(end.x,origin.x),Math.min(end.z,origin.z),Math.max(end.z,origin.z)))meshes.add(collider.mesh)
  const hit=ray.intersectObjects([...meshes],false)[0]
  if(hit){
  if(hit.distance+.035<distance)id=''
@@ -264,13 +342,8 @@ export function place(){
  const item=take()
  if(!item)return
  const p=placeAt.clone(),o=loose(item,p)
- const r=item.radius*.8
- for(const [x,z] of [[r,0],[-r,0],[0,r],[0,-r]]){
- const q=p.clone().add(new T.Vector3(x,0,z))
- if(Math.max(support(q)?.point.y??-10,deliveryGround(q.x,q.z))<p.y-.03){
- o.velocity.set(x*10,.14,z*10);o.fall=true;break
- }
- }
+ p.y-=shapeAt(item).min.y
+ o.item.model.position.copy(p);o.fall=true
 }
 const drawers=()=>doors.flatMap((d,i)=>d.travel&&stationAvailable(d.id)&&d.t>.1?[{d,i}]:[])
 const shelf=.383
@@ -280,10 +353,13 @@ function compartment(i:number,p:T.Vector3,margin=0){
 }
 // Use the opening, not the solid front, to direct a drop into a drawer.
 function drawerAt(ray:T.Ray){
+ const held=equipped()
+ if(!held)return
  if(ray.direction.y>=-.01)return
  for(const {d,i} of drawers()){
  const top=d.y+d.h/2,t=(top-ray.origin.y)/ray.direction.y
  if(t<=0||t>2.16||d.t<.55)continue
+ if(!fitsDrawer(held,d))continue
  const q=ray.at(t,new T.Vector3())
  if(!compartment(i,q,.015)||(q.z-d.z)*d.front<.01)continue
  const p=ray.at((shelf-ray.origin.y)/ray.direction.y,new T.Vector3())
@@ -292,6 +368,11 @@ function drawerAt(ray:T.Ray){
  p.x=T.MathUtils.clamp(p.x,d.x-d.w/2+.1,d.x+d.w/2-.1)
  return {i,p,top}
  }
+}
+function fitsDrawer(item:Item,d:typeof doors[number]){
+ const box=bodyShapes.get(item)??measure(item),size=box.getSize(new T.Vector3())
+ if(['tool','meat','knife'].includes(item.kind)){const x=size.x;size.x=size.z;size.z=x}
+ return size.x<=d.w-.095&&size.z<=.54&&size.y<=d.h-.03
 }
 export function drawerTarget(ray:T.Raycaster){return canDropHeld()&&!!drawerAt(ray.ray)}
 function sendToDrawer(item:Item,hit:NonNullable<ReturnType<typeof drawerAt>>){
@@ -311,13 +392,12 @@ function capture(o:Loose,i:number){
  const d=doors[i],p=o.item.model.position
  p.x-=d.x;p.y-=d.y;p.z-=panel(d).z
  panels[i].add(o.item.model);o.drawer=i;o.projectile=false
- const long=['tool','meat'].includes(o.item.kind)
- if(long)o.item.model.rotation.y=Math.PI/2
- const r=long?.069:Math.min(o.item.radius,d.w/2-.052)
- const w=d.w/2-.052-r
- p.x=T.MathUtils.clamp(p.x,-w,w)
- const depth=long?.227:r
- p.z=-d.front*T.MathUtils.clamp(-d.front*p.z,.027+depth,.56-depth)
+ o.item.model.rotation.set(0,['tool','meat','knife'].includes(o.item.kind)?Math.PI/2:0,0)
+ const box=shapeAt(o.item)
+ const minX=-d.w/2+.052-box.min.x,maxX=d.w/2-.052-box.max.x
+ p.x=minX<=maxX?T.MathUtils.clamp(p.x,minX,maxX):0
+ const minZ=.027+(d.front>0?box.max.z:-box.min.z),maxZ=.56+(d.front>0?box.min.z:-box.max.z)
+ p.z=-d.front*(minZ<=maxZ?T.MathUtils.clamp(-d.front*p.z,minZ,maxZ):.29)
  o.velocity.x=o.velocity.z=0
 }
 function settleStack(i:number){
@@ -332,14 +412,15 @@ function settleStack(i:number){
 }
 function drawerFloor(o:Loose){
  const d=doors[o.drawer],p=o.item.model.position
- let floor=shelf-d.y
+ const shape=shapeAt(o.item).clone()
+ let floor=shelf-d.y-shape.min.y
  for(const other of world.values()){
  if(other===o||other.drawer!==o.drawer)continue
  const q=other.item.model.position
  if(q.y>=p.y)continue
- if(Math.hypot(q.x-p.x,q.z-p.z)>=other.item.radius+o.item.radius-.012)continue
- const box=new T.Box3().setFromObject(other.item.model)
- floor=Math.max(floor,box.max.y-d.y)
+ const box=shapeAt(other.item)
+ if(q.x+box.max.x<=p.x+shape.min.x||q.x+box.min.x>=p.x+shape.max.x||q.z+box.max.z<=p.z+shape.min.z||q.z+box.min.z>=p.z+shape.max.z)continue
+ floor=Math.max(floor,q.y+box.max.y-shape.min.y)
  }
  return floor
 }
@@ -366,17 +447,18 @@ export function updateThrow(now:number){
 }
 function drop(cam:T.Camera,power=0,charged=false){
  if(!canDropHeld())return
+ const dir=cam.getWorldDirection(new T.Vector3())
+ const hit=charged?null:drawerAt(new T.Ray(cam.position,dir))
  const item=take()
  if(!item)return
- const dir=cam.getWorldDirection(new T.Vector3())
- if(item.bulk&&!charged){dir.y=0;dir.normalize();const p=cam.position.clone().addScaledVector(dir,.90);p.y=Math.max(0,deliveryGround(p.x,p.z));loose(item,p).fall=true;return}
- const hit=charged?null:drawerAt(new T.Ray(cam.position,dir))
  if(hit){sendToDrawer(item,hit);return}
- const start=cam.position.clone().addScaledVector(dir,item.bulk?.42:.18)
- if(item.bulk)start.y-=.40
- if(start.x>4.33&&cam.position.x<4.33&&Math.abs(start.z)<.94)start.x=4.32
+ item.model.rotation.set(0,0,0)
+ const start=dropStart(item,cam,dir)
  const o=loose(item,start)
- o.velocity.copy(dir).multiplyScalar(T.MathUtils.lerp(1.45,item.bulk?7:maxThrowSpeed,power));o.fall=true;o.projectile=charged
+ const max=item.bulk?12:item.kind==='supplyBox'?14:item.kind==='replacementSpit'?11:maxThrowSpeed
+ o.velocity.copy(dir).multiplyScalar(charged?T.MathUtils.lerp(1.45,max,power):item.bulk?.7:1.15)
+ if(charged)o.velocity.y+=.75*power
+ o.fall=true;o.projectile=charged
 }
 export function beginThrow(source:'q'|'mouse'){
  if(!canDropHeld())return
@@ -401,128 +483,192 @@ export function hotkey(key:string,cam:T.Camera){
  select(active===i?-1:i)
  }else select(active<0?(key==='next'?0:2):(active+(key==='next'?1:2))%3)
 }
-function land(o:Loose,floor:number){
+function land(o:Loose,floor:number,step:number){
  const m=o.item.model,v=o.velocity
  m.position.y=floor
  const speed=-v.y
  if(speed>1.3){
- v.y=speed*(o.item.kind==='paper'?.04:.18)
- v.x*=.52;v.z*=.52
- m.rotation.x*=.32;m.rotation.z*=.32
+ v.y=speed*(o.item.kind==='ayran'?.30:o.item.kind==='paper'?.04:.15)
+ v.x*=.72;v.z*=.72
  return
  }
  v.y=0
- if(Math.hypot(v.x,v.z)>.1){
- v.x*=.94;v.z*=.94
- m.rotation.x*=.6;m.rotation.z*=.6
+ if(Math.hypot(v.x,v.z)>.07){
+ const drag=Math.exp(-9*step);v.x*=drag;v.z*=drag
  return
  }
- v.set(0,0,0);m.rotation.set(0,o.drawer>=0?m.rotation.y:0,0);o.fall=false;o.projectile=false
-}
-// The front, sides, back and bottom move together. Expand each wall by
-// the item's footprint before sweeping its origin through a physics step.
-const drawerWalls=new Map<number,T.Box3[]>()
-function wallsOf(i:number){
- let boxes=drawerWalls.get(i)
- if(!boxes){
- boxes=[]
- for(const m of panels[i].children){
- if(!(m instanceof T.Mesh)||!m.material.visible||m.geometry.type!=='BoxGeometry')continue
- m.updateMatrix();m.geometry.computeBoundingBox()
- boxes.push(m.geometry.boundingBox!.clone().applyMatrix4(m.matrix))
- }
- drawerWalls.set(i,boxes)
- }
- return boxes
-}
-const wall=new T.Box3(),local=new T.Vector3(),push=new T.Vector3()
-function collideDrawers(o:Loose,step:number){
- const pos=o.item.model.position,v=o.velocity
- const long=o.item.kind==='tool'||o.item.kind==='meat'
- const rx=long?.227:o.item.radius,rz=long?.066:o.item.radius
- const height=long?.062:o.item.kind==='jar'?.17:.065
- if(pos.y>1.02)return
- for(let i=0;i<doors.length;i++){
- const d=doors[i]
- if(!d.travel||!stationAvailable(d.id)||Math.abs(pos.x-d.x)>d.w/2+rx+.04)continue
- const z=panel(d).z
- if(Math.abs(pos.z-z)>.64+rz)continue
- for(const box of wallsOf(i)){
- wall.copy(box)
- wall.min.x-=rx;wall.max.x+=rx;wall.min.z-=rz;wall.max.z+=rz
- wall.min.y-=height
- local.set(pos.x-d.x,pos.y-d.y,pos.z-z)
- const next=push.copy(local).addScaledVector(v,step)
- if(!wall.containsPoint(next))continue
- let axis:'x'|'y'|'z'='z',offset=Infinity
- for(const k of ['z','x','y'] as const){
- const delta=next[k]<(wall.min[k]+wall.max[k])*.5?wall.min[k]-next[k]:wall.max[k]-next[k]
- if(Math.abs(delta)<Math.abs(offset)){offset=delta;axis=k}
- }
- const sign=Math.sign(offset)||1
- pos[axis]+=offset-v[axis]*step+sign*.001
- if(sign*v[axis]<0)v[axis]*=-.18
- if(axis==='y'&&sign>0&&Math.abs(v.y)<.2){v.y=0;pos.y=wall.max.y+d.y+.001}
- o.fall=true
- }
- }
+ v.set(0,0,0);o.fall=false;o.projectile=false;o.settled=true
 }
 type ProjectileImpact=(item:Item,id:string,from:T.Vector3,to:T.Vector3,landing:boolean)=>boolean
-const projectileRay=new T.Raycaster()
-const projectileFrom=new T.Vector3(),projectileTo=new T.Vector3()
-function hitsDoor(from:T.Vector3,to:T.Vector3){
- const direction=projectileRay.ray.direction.copy(to).sub(from)
- projectileRay.far=direction.length();if(!projectileRay.far)return false
- direction.normalize();projectileRay.ray.origin.copy(from)
- return projectileRay.intersectObjects(targets.filter(target=>['back','store','hatch'].includes(target.userData.id)),false).length>0
+const projectileFrom=new T.Vector3()
+const worldBox=new T.Box3()
+const skin=.0015
+type Obstacle={box:T.Box3,loose?:Loose}
+function obstacles(o:Loose,shape:T.Box3,step:number){
+ const p=o.item.model.position,v=o.velocity
+ const margin=.06
+ const minX=p.x+shape.min.x+Math.min(0,v.x*step)-margin,maxX=p.x+shape.max.x+Math.max(0,v.x*step)+margin
+ const minZ=p.z+shape.min.z+Math.min(0,v.z*step)-margin,maxZ=p.z+shape.max.z+Math.max(0,v.z*step)+margin
+ const list:Obstacle[]=[...nearby(minX,maxX,minZ,maxZ)]
+ for(const other of world.values()){
+  if(other===o)continue
+  const q=other.drawer>=0?other.item.model.getWorldPosition(new T.Vector3()):other.item.model.position
+  // The cheap origin test avoids rebuilding distant item bounds.
+  if(Math.abs(q.x-p.x)>2||Math.abs(q.z-p.z)>2||Math.abs(q.y-p.y)>2)continue
+  const box=shapeAt(other.item).clone().translate(q)
+  if(box.max.x>=minX&&box.min.x<=maxX&&box.max.z>=minZ&&box.min.z<=maxZ)list.push({box,loose:other})
+ }
+ return list
 }
-export function physics(dt:number,impact?:ProjectileImpact){
+function overlap(a:T.Box3,b:T.Box3,axis:'x'|'y'|'z'){
+ return a.max[axis]>b.min[axis]+skin&&a.min[axis]<b.max[axis]-skin
+}
+function moveHorizontal(o:Loose,shape:T.Box3,axis:'x'|'z',step:number,list:Obstacle[]){
+ const p=o.item.model.position,v=o.velocity,side=axis==='x'?'z':'x'
+ const old=p[axis],delta=v[axis]*step
+ if(!delta)return
+ p[axis]+=delta
+ let hit:Obstacle|undefined
+ let edge=p[axis]
+ for(const obstacle of list){
+  const b=obstacle.box
+  worldBox.copy(shape).translate(p)
+  if(!overlap(worldBox,b,'y')||!overlap(worldBox,b,side)||!overlap(worldBox,b,axis))continue
+  const boundary=delta>0?b.min[axis]-shape.max[axis]-skin:b.max[axis]-shape.min[axis]+skin
+  // Let a body already embedded in something move out without teleporting.
+  if(delta>0&&boundary<old-.035||delta<0&&boundary>old+.035)continue
+  if(delta>0?boundary<edge:boundary>edge){hit=obstacle;edge=boundary}
+ }
+ if(hit){
+  p[axis]=edge
+  if(hit.loose&&hit.loose.drawer<0&&Math.abs(v[axis])>.6){
+   const other=hit.loose
+   other.velocity[axis]+=v[axis]*.35;other.fall=true
+  }
+  v[axis]*=-.19
+  if(o.item.kind==='knife')o.projectile=false
+ }
+}
+function pushFromMoving(o:Loose){
+ const p=o.item.model.position,shape=shapeAt(o.item).clone()
+ worldBox.copy(shape).translate(p)
+ for(const obstacle of nearby(worldBox.min.x,worldBox.max.x,worldBox.min.z,worldBox.max.z)){
+  if(!panels.includes(obstacle.mesh.parent as T.Group)||!overlap(worldBox,obstacle.box,'x')||!overlap(worldBox,obstacle.box,'y')||!overlap(worldBox,obstacle.box,'z'))continue
+  const b=obstacle.box
+  // Only moving vertical faces push a resting item. The horizontal rim or
+  // supporting surface is handled by the normal support test.
+  if(b.max.y-b.min.y<.10)continue
+  let axis:'x'|'z'='x',offset=Infinity
+  for(const a of ['x','z'] as const){
+   const left=b.min[a]-worldBox.max[a],right=b.max[a]-worldBox.min[a]
+   const displacement=Math.abs(left)<Math.abs(right)?left:right
+   if(Math.abs(displacement)<Math.abs(offset)){axis=a;offset=displacement}
+  }
+  if(Math.abs(offset)>.08)continue
+  p[axis]+=offset+Math.sign(offset)*skin
+  o.velocity[axis]=Math.sign(offset)*.35;o.fall=true
+  return
+ }
+}
+function fallFloor(o:Loose,shape:T.Box3,list:Obstacle[],nextY:number){
+ const p=o.item.model.position
+ const bottom=p.y+shape.min.y,nextBottom=nextY+shape.min.y
+ let height=0
+ const contacts=new T.Box3()
+ const contact=(x0:number,x1:number,z0:number,z1:number,y:number)=>{
+  if(y>bottom+.015||y<nextBottom-.004||y<height-.004)return
+  if(y>height+.004){height=y;contacts.makeEmpty()}
+  contacts.expandByPoint(new T.Vector3(x0,y,z0));contacts.expandByPoint(new T.Vector3(x1,y,z1))
+ }
+ worldBox.copy(shape).translate(p)
+ for(const {box:b} of list){
+  if(!overlap(worldBox,b,'x')||!overlap(worldBox,b,'z'))continue
+  contact(Math.max(worldBox.min.x,b.min.x),Math.min(worldBox.max.x,b.max.x),Math.max(worldBox.min.z,b.min.z),Math.min(worldBox.max.z,b.max.z),b.max.y)
+ }
+ const ramp=deliveryGround(p.x,p.z)
+ if(ramp>0)contact(p.x,p.x,p.z,p.z,ramp)
+ if(nextBottom<=0&&height===0)contact(worldBox.min.x,worldBox.max.x,worldBox.min.z,worldBox.max.z,0)
+ if(contacts.isEmpty())return undefined
+ // A body balances if its centre of mass lies over its contact region.
+ // Otherwise gravity tips/slides it towards the unsupported side.
+ const cx=p.x+(shape.min.x+shape.max.x)*.5,cz=p.z+(shape.min.z+shape.max.z)*.5
+ const dx=cx-T.MathUtils.clamp(cx,contacts.min.x,contacts.max.x),dz=cz-T.MathUtils.clamp(cz,contacts.min.z,contacts.max.z)
+ return {floor:height-shape.min.y,dx,dz}
+}
+export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonly T.Object3D[]=[]){
+ if(!world.size&&!canDropHeld())return
+ refreshMoving(stationModels)
  for(const o of world.values()){
- if(!o.fall&&o.drawer<0)collideDrawers(o,0)
+ if(!o.fall&&o.drawer<0)pushFromMoving(o)
+ if(!o.fall&&o.settled&&o.drawer<0){
+  const shape=shapeAt(o.item).clone(),p=o.item.model.position
+  const contact=fallFloor(o,shape,obstacles(o,shape,0),p.y-.025)
+  if(!contact||Math.abs(contact.floor-p.y)>.025||Math.hypot(contact.dx,contact.dz)>.012)o.fall=true
+ }
  if(!o.fall)continue
  const m=o.item.model,p=m.position,v=o.velocity
  for(let t=Math.min(dt,.2);t>0&&o.fall;){
  // Fast throws need smaller collision steps to avoid skipping thin walls.
- const step=Math.min(t,.01,.025/Math.max(1,v.length()))
+ const step=Math.min(t,.012,.035/Math.max(1,v.length()))
  t-=step
  if(o.drawer>=0){
  const floor=drawerFloor(o)
  v.y-=9.81*step;p.y+=v.y*step
- if(p.y<=floor&&v.y<0)land(o,floor)
+ if(p.y<=floor&&v.y<0)land(o,floor,step)
  continue
  }
  if(o.projectile)projectileFrom.copy(p)
- const ahead=point.copy(p).addScaledVector(v,step)
- for(const mesh of grid.get(Math.floor(ahead.x)+','+Math.floor(ahead.z))??[]){
- if(mesh.geometry.type!=='BoxGeometry')continue
- bounds.setFromObject(mesh)
- if(ahead.y>bounds.min.y&&ahead.y<bounds.max.y&&bounds.containsPoint(ahead)&&!bounds.containsPoint(p)){
- if(p.y>=bounds.max.y-.001)continue
- if(o.projectile&&o.item.kind==='knife')o.projectile=false
- v.x*=-.23;v.z*=-.23;break
- }
- }
- if(o.projectile&&(o.item.bulk||o.item.kind==='knife')){
- projectileTo.copy(p).addScaledVector(v,step)
- if(hitsDoor(projectileFrom,projectileTo)){v.x*=-.23;v.z*=-.23;if(o.item.kind==='knife')o.projectile=false}
- }
- collideDrawers(o,step)
- p.x+=v.x*step;p.z+=v.z*step
- const floor=Math.max(support(p)?.point.y??0,deliveryGround(p.x,p.z))
+ const shape=shapeAt(o.item).clone(),list=obstacles(o,shape,step)
+ moveHorizontal(o,shape,'x',step,list);moveHorizontal(o,shape,'z',step,list)
  const prev=p.y
- v.y-=9.81*step;p.y+=v.y*step
- if(o.item.bulk){m.rotation.z+=step*v.x*.5;m.rotation.x-=step*v.z*.5}else{m.rotation.z+=step*v.x*3;m.rotation.x-=step*v.z*3}
+ v.y-=9.81*step
+ const nextY=p.y+v.y*step
+ const contact=v.y<=0?fallFloor(o,shape,list,nextY):undefined
+ if(v.y>0){
+  worldBox.copy(shape).translate(p)
+  for(const {box:b} of list)if(overlap(worldBox,b,'x')&&overlap(worldBox,b,'z')&&p.y+shape.max.y<=b.min.y+.005&&nextY+shape.max.y>=b.min.y){v.y*=-.22;p.y=b.min.y-shape.max.y-skin;break}
+ }
+ if(contact)p.y=contact.floor
+ else{
+  p.y+=v.y*step
+  // Keep the pivot near the centre of mass while tumbling through the air.
+  const turn=o.item.bulk?.4:o.item.kind==='replacementSpit'?.8:o.item.kind==='knife'?.18:1.55
+  const oldCenter=shape.getCenter(new T.Vector3()),previousRotation=m.quaternion.clone()
+  m.rotation.z+=step*v.x*turn;m.rotation.x-=step*v.z*turn
+  const rotated=shapeAt(o.item)
+  const newCenter=rotated.getCenter(new T.Vector3())
+  const correction=oldCenter.sub(newCenter)
+  p.add(correction)
+  worldBox.copy(rotated).translate(p)
+  // Prevent a rotating end from sweeping through a solid wall.
+  if(list.some(({box})=>overlap(worldBox,box,'x')&&overlap(worldBox,box,'y')&&overlap(worldBox,box,'z'))){
+   p.sub(correction);m.quaternion.copy(previousRotation)
+  }
+  // Rotation can move a corner below the contact surface, so clamp on the
+  // next step before it enters the floor or a shelf.
+  const currentShape=shapeAt(o.item)
+  const rotationFloor=v.y<=0?fallFloor(o,currentShape,list,p.y):undefined
+  if(rotationFloor){p.y=rotationFloor.floor}
+  if(p.y+currentShape.min.y<0&&prev+shape.min.y>=0){
+   p.y=-currentShape.min.y
+   if(o.projectile&&o.item.bulk&&impact?.(o.item,o.id,projectileFrom,p,true))break
+   land(o,p.y,step)
+  }
+ }
  if(o.projectile&&o.item.kind==='knife'&&impact?.(o.item,o.id,projectileFrom,p,false)){o.projectile=false;v.set(0,.12,0)}
  for(const {d,i} of drawers()){
  const top=d.y+d.h/2
- if(prev>=top&&p.y<=top&&compartment(i,p)&&d.t>.55&&(p.z-d.z)*d.front>.025){
+ if(prev+shape.min.y>=top&&p.y+shape.min.y<=top&&compartment(i,p)&&d.t>.55&&(p.z-d.z)*d.front>.025&&fitsDrawer(o.item,d)){
  capture(o,i);break
  }
  }
- if(o.drawer<0&&p.y<=floor&&v.y<0){
+ if(o.drawer<0&&contact){
  if(o.projectile&&o.item.bulk&&impact?.(o.item,o.id,projectileFrom,p,true))break
  if(o.item.kind==='knife')o.projectile=false
- land(o,floor)
+ if(Math.hypot(contact.dx,contact.dz)>.012){
+  v.y=0;v.x+=contact.dx*24*step;v.z+=contact.dz*24*step
+  const drag=Math.exp(-2*step);v.x*=drag;v.z*=drag
+ }else land(o,contact.floor,step)
  }
  }
  }
