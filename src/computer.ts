@@ -212,10 +212,7 @@ function render(){
  c.fillStyle='#92efa1';c.fillRect(737,164+stockScroll/(stockRows.length-pageSize)*(280-height),5,height)
  }
  }
- c.fillStyle='#5e8e6e';c.fillRect(44,449,680,2)
- c.font='bold 23px monospace';c.fillStyle='#92bd9b'
- const footer=page==='stock'?(stockRows.length?stockScroll+1:0)+'–'+Math.min(stockScroll+pageSize,stockRows.length)+' / '+stockRows.length+'    ↑/↓    '+tr('ESC ZURÜCK'):page==='home'?'↑/↓ AUSWAHL   ENTER ÖFFNEN   ESC ENDE':'ESC ZURÜCK'
- if(page!=='shop'&&page!=='categories'&&page!=='furniture')c.fillText(active?(touchMode?tr('Zurück'):tr(footer)):tr('E / KLICK ZUM ÖFFNEN'),44,489,680)
+ // Keep the full page area available for multiplayer content; controls stay in the app UI/accessibility text.
  texture.needsUpdate=true
  heading.textContent=tr(labels[page])
  ui.setAttribute('aria-label',tr(labels[page])+' – PC')

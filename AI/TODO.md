@@ -91,6 +91,8 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Pflege nach jeder Änderung
 
+- 23.12.2026 – Personaltür öffnet abhängig von der Spielerseite nach außen bzw. innen. Steuerungshinweise vom unteren Bereich des Kebab-OS-Displays entfernt, damit Mehrspielerinhalt mehr Platz hat. Build/visuelle Prüfung offen.
+
 - Esspose korrigiert. Die offene Brotkante orientiert sich an der Mundposition des animierten Kopfes. Der Serviertest misst den Abstand am ersten und letzten Bissen und prüft die volle Größe und den Schmutzteller. Pose von zwei Seiten in Edge kontrolliert, Build bestanden.
 
 - Version 0.9.2. Essanimation dreht den Döner zum Mund und behält die Größe bis zum Ende bei. Build und Serviertest prüfen die Menüversion, die Haltung beim ersten und letzten Bissen und den zurückbleibenden Schmutzteller.
@@ -116,6 +118,7 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 - 23.12.2026 – Save-Fehler behoben. Browser und Pages Function normalisieren Bestellungen gemeinsam, einschließlich alter Zutatenlisten mit Soßen. Die Tutorialstufen kommen aus derselben Liste. Extras verwenden je eine zusätzliche Zutat, die sonst im Rezept fehlt. Build, D1-Test mit Altstand und erneutem Speichern sowie Edge-Speicherablauf mit Pausenmenü, Autosave und Wiederherstellung bestanden. Der vollständige Startup-Test bestand vor Ergänzung des frühen Menütests. Beim erneuten vollständigen Lauf lief der separate Möbelwurf in ein Timeout. Der Lauf mit `SAVE_ONLY=1` und dem neuen Menütest bestand. Keine Live-Bereitstellung getestet.
 
 - 23.12.2026 – Save-Verifizierung: Pages-Function-Tutorialstages an den entfernten Roast-Schritt angepasst; Fortschrittsgrenze für Waschen/Abschluss angepasst. `git diff --check` geprüft; Build und Live-Save noch offen.
+- 23.12.2026 – Spüle und Tellerstapel an der Durchreiche ausgerichtet: komplette Spülenstation mit Werkzeugen, Tutorialzielen und Kollisionsrechtecken um 0,24 m nach links versetzt; Tellerstapel symmetrisch um die Öffnungsmitte bei X 1,54 gesetzt. Ersatzspießhaken nach links neben den Lagerkühlschrank verschoben und auf einen Platz reduziert. `npm run build` bestanden; visuelle Prüfung im Spiel noch offen.
 - 22.12.2026 – Einfacher lokaler Build: `Spielen-neu-bauen.bat` ergänzt. Doppelklick prüft npm, installiert fehlende Abhängigkeiten und führt `npm run build` aus; Node.js bleibt Voraussetzung. Noch nicht auf Felix' Rechner ausgeführt.
 
 - 22.12.2026 – Küchenschubladen entfernt: Spüle, Vorbereitungszeile und Gemüsebereich haben feste Schrankfronten; Küchen-Schubladeninteraktion und entsprechende Tutorial-/Aufbauumrisse entfallen. PC-Schubladen bleiben. TypeScript/Build und Spielablauf in dieser Umgebung noch nicht geprüft.

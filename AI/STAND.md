@@ -4,6 +4,8 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
+- [x] Personaltür schwingt beim Öffnen immer vom Spieler weg: aus dem Laden nach draußen, vom Hof in den Laden. Der Kebab-OS-Bildschirm reserviert keinen unteren Steuerungshinweisbereich mehr und zeigt die Mehrspieler-Seite vollständig.
+
 - [x] Nach dem Tutorial kann der Host im Kebab OS eine Online-Runde einschalten. Ein Gast tritt mit sechs Ziffern unter „Spiel laden / beitreten“ bei. Der Host behält die Welt und den Spielstand.
 
 - [x] „Skip to Game“ im lokalen Hauptmenü startet bei Murat an der Beleginsel mit Licht, allen sechs Möbeln, $100, vollen Roh- und Schnittfächern, Spieß, Brot, Tellern, Papier, Ayran und drei gefüllten Flaschen mit je neun weiteren Tankladungen. Keine Serververbindung oder Speicherung in dieser Runde.
@@ -25,6 +27,7 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 - [x] Gastraum mit zwei Vierertischen und Pflanzkübeln. Der Vordereingang ist für Gäste reserviert. Spieler erreichen den Gastraum links am Tresen vorbei und den Lieferhof durch die Personaltür. Glas schützt die Salate, die Ausgabe rechts liegt frei.
 - [x] Arbeitsbereiche: zwei Brotgrills, rotierender Dönerspieß, Beleginsel, Schneidestation, Getränkekühlschrank, Spüle, saubere/dreckige Tellerablage, Müll und benutzbarer PC.
+- [x] Spüle samt Hahn, Papier, Seife, Bürsten, Tuch und zugehörigen Markierungen um 0,24 m nach links versetzt. Der Mittelpunkt zwischen den sauberen und dreckigen Tellern liegt mittig in der Wandöffnung. Links neben dem Lagerkühlschrank gibt es einen einzelnen Ersatzspießhaken.
 - [x] PC mit „Kebab OS“: E/LMB an Monitor oder Tower fährt die Kamera zum echten Bildschirm. Auswahlpfeil folgt Pfeil hoch/runter und Mausbewegung über den Menüzeilen. Enter/Linksklick öffnen Bestand (Live-Liste) und Einkauf mit Möbeln und Lebensmitteln (15 Produkte, Warenkorb, Preis und Lieferung). Escape geht eine Ebene zurück und schließt im PC-Hauptmenü mit Rückfahrt und erneuter Mausbindung. HUD/Hand werden ausgeblendet und Bewegung, Blickrichtung, Hotbar, Sprung, Wurf und Emotes sind während der Nutzung gesperrt; Kochzeiten laufen weiter. Lokale exklusive PC-Sitzung, Transport-Schnittstelle für eine spätere serverseitige Multiplayer-Sperre; Fokusverlust gibt den PC frei.
 - [x] Bestandsseite: 21 Zeilen mit Name, numerischer Menge und PNG aus den echten 3D-Modellen. Vier Zeilen gleichzeitig, Mausrad/Pfeile/PageUp/PageDown/Home/End zum Scrollen; Zahlen werden bei offenem PC binnen 100 ms aktualisiert. Soßen zeigen verfügbare Portionen plus Tankladungen/Flascheninhalt; weitere Einträge: Fladenbrot, nutzbare Dönerspieße, Lagerkühlschrank, alle Teller inkl. sauber/schmutzig/belegt, unbenutztes Papier, Ayran und je sechs rohe/geschnittene Gemüsesorten. Umlegen zwischen Stationen, Hotbar und loser Welt zählt Items nicht doppelt.
 - [x] Animierte PC-Schubladen und Kühlschränke, Türschwenk und Wegdrücken des Spielers. PC-Schubladen hohl, Gegenstände können in ihnen liegen und mitbewegt werden. Spüle, Vorbereitungszeile und Gemüsebereich haben feste Fronten ohne Schubladen.

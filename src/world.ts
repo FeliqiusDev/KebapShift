@@ -14,8 +14,7 @@ export function addPanel(id:string,label:string,x:number,z:number,w:number,y:num
  return o
 }
 export function panel(o:Door,t=o.t){
- // The staff door is hinged on the left as seen from the yard and swings into the shop.
- const u=t*t*(3-2*t),angle=o.id==='back'?u*Math.PI/2:o.hinge===-1?-o.front*u*Math.PI/2:-o.hinge*u*Math.PI/2
+ const u=t*t*(3-2*t),angle=o.id==='back'?o.swingSide*u*Math.PI/2:o.hinge===-1?-o.front*u*Math.PI/2:-o.hinge*u*Math.PI/2
  const arm=o.w*o.hinge/2
  return {x:o.x+arm*(1-Math.cos(angle)),z:o.z+arm*Math.sin(angle)+(o.travel?o.front*o.travel*u:o.hinge?0:-.79*u),angle}
 }
@@ -49,6 +48,7 @@ export function interact(id:string){
  if(!stationAvailable(id)||id==='back'&&!entered())return
  const door=doors.find(d=>d.id===id)
  if(!door)return
+ if(door.id==='back'&&!door.open)door.swingSide=player.z<door.z?-1:1
  door.open=!door.open
  if(door.hinge&&door.t===(door.open?0:1))unlatching.set(door,.09)
  else unlatching.delete(door)

@@ -7,7 +7,7 @@ import {recordAction} from './server-game'
 import {tr,localized,currentLanguage} from './i18n'
 import * as T from 'three'
 import {scene,canvas,box as b,cyl as cy,lump,group,collisionGroups} from './art'
-import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBinLid,furniturePreview,hideFurniturePreviews,updateFurniture} from './environment'
+import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBinLid,furniturePreview,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX} from './environment'
 import {Item,equipped,space,give,take,loose,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
@@ -222,15 +222,15 @@ const washArms:T.Mesh<T.CylinderGeometry,T.MeshLambertMaterial>[][]=[]
 const washSkin=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true})
 const washSleeve=new T.MeshLambertMaterial({color:0x952429,flatShading:true})
 const washDuration=4
-export const washCameraPosition=new T.Vector3(.51,1.67,4.83)
-export const washCameraTarget=new T.Vector3(.59,1.09,3.95)
+export const washCameraPosition=new T.Vector3(.51+sinkOffsetX,1.67,4.83)
+export const washCameraTarget=new T.Vector3(.59+sinkOffsetX,1.09,3.95)
 const washToolSpots=[new T.Vector3(1.11,.954,3.75),new T.Vector3(1.10,.954,4.02),new T.Vector3(1.31,.954,3.76)]
 let washedItem:Item|null=null
 let washing=0
 let washStain:T.MeshLambertMaterial|null=null
 const washParticles=new T.Group()
 const washDots:T.Mesh<T.IcosahedronGeometry,T.MeshBasicMaterial>[]=[]
-const washPoint=new T.Vector3(.51,1.10,4)
+const washPoint=new T.Vector3(.51+sinkOffsetX,1.10,4)
 const washProgress=document.getElementById('washProgress')!
 const washBar=document.getElementById('washBar')!
 const washLabel=document.getElementById('washLabel')!
@@ -304,9 +304,12 @@ function washFrame(){
  const held=equipped()!
  const t=washDuration-washing
  held.model.position.copy(washPoint);held.model.rotation.set(.08,0,0)
- const right=new T.Vector3(.657,1.118,4.01)
- const idle=new T.Vector3(.25,1.19,4.2)
- const center=new T.Vector3(.50,1.16,4)
+ const worldSpot=(p:T.Vector3)=>p.clone().add(new T.Vector3(sinkOffsetX,0,0))
+ const localSpot=(p:T.Vector3)=>p.clone().add(new T.Vector3(-sinkOffsetX,0,0))
+ const soapSpot=worldSpot(washToolSpots[0]),brushSpot=worldSpot(washToolSpots[1]),towelSpot=worldSpot(washToolSpots[2])
+ const right=new T.Vector3(.657+sinkOffsetX,1.118,4.01)
+ const idle=new T.Vector3(.25+sinkOffsetX,1.19,4.2)
+ const center=new T.Vector3(.50+sinkOffsetX,1.16,4)
  const soap=props.washSoap,brush=props.washBrush,towel=props.washTowel
  const left=idle.clone()
  brush.position.copy(washToolSpots[1]);brush.rotation.set(0,0,0)
@@ -316,34 +319,34 @@ function washFrame(){
  else if(t<1.25){
  const f=(t-.72)/.53
  // The bottle is picked up and tipped so the soap falls onto the plate.
- const pump=washToolSpots[0].clone().add(new T.Vector3(.025,.245,.02))
- const overPlate=new T.Vector3(.49,1.27,4)
+ const pump=soapSpot.clone().add(new T.Vector3(.025,.245,.02))
+ const overPlate=new T.Vector3(.49+sinkOffsetX,1.27,4)
  const lift=Math.min(1,f*4,(1-f)*4)
- const carry=lerpPath(washToolSpots[0],overPlate,lift)
- soap.position.copy(carry);soap.rotation.z=-lift*1.65
+ const carry=lerpPath(soapSpot,overPlate,lift)
+ soap.position.copy(localSpot(carry));soap.rotation.z=-lift*1.65
  left.copy(lerpPath(idle,pump,Math.min(1,f*6))).lerp(carry.clone().add(new T.Vector3(.025,.055,.02)),lift)
  }
  else if(t<2.38){
  const f=(t-1.25)/1.13
- const scrub=new T.Vector3(.51+.075*Math.sin(f*22),1.132,4.08+.045*Math.cos(f*18))
+ const scrub=new T.Vector3(.51+sinkOffsetX+.075*Math.sin(f*22),1.132,4.08+.045*Math.cos(f*18))
  const blend=Math.min(1,f*7,(1-f)*7)
- brush.position.copy(lerpPath(washToolSpots[1],scrub,blend));brush.rotation.y=.23*Math.sin(f*17)*blend
- left.copy(brush.position).add(new T.Vector3(0,.045,.025))
+ brush.position.copy(localSpot(lerpPath(brushSpot,scrub,blend)));brush.rotation.y=.23*Math.sin(f*17)*blend
+ left.copy(worldSpot(brush.position)).add(new T.Vector3(0,.045,.025))
  }
  else if(t<3.12){left.copy(center);left.x-=.10;left.z+=.035*Math.sin(t*15)}
  else{
  const f=(t-3.12)/.88,blend=Math.min(1,f*8,(1-f)*8)
- const dry=new T.Vector3(.51+.08*Math.sin(f*16),1.128,4+.055*Math.cos(f*13))
- towel.position.copy(lerpPath(washToolSpots[2],dry,blend))
+ const dry=new T.Vector3(.51+sinkOffsetX+.08*Math.sin(f*16),1.128,4+.055*Math.cos(f*13))
+ towel.position.copy(localSpot(lerpPath(towelSpot,dry,blend)))
  towel.rotation.y=.32*Math.sin(f*14)*blend
- left.copy(towel.position).add(new T.Vector3(-.043,.044,.035))
+ left.copy(worldSpot(towel.position)).add(new T.Vector3(-.043,.044,.035))
  }
  const endpoints=[left,right]
  washHands.forEach((hand,i)=>{
  const side=i===0?-1:1,tip=endpoints[i]
  hand.position.copy(tip);hand.rotation.y=i===0?.15:-.9
- const shoulder=new T.Vector3(.51+side*.37,1.47,4.96)
- const elbow=new T.Vector3(.51+side*.29,1.20,4.49)
+ const shoulder=new T.Vector3(.51+sinkOffsetX+side*.37,1.47,4.96)
+ const elbow=new T.Vector3(.51+sinkOffsetX+side*.29,1.20,4.49)
  elbow.x+=.22*(tip.x-elbow.x)
  const wrist=tip.clone().add(new T.Vector3(0,.012,.05))
  const cuff=shoulder.clone().lerp(elbow,.65)
@@ -357,7 +360,7 @@ function washFrame(){
  const foam=t>=.95&&t<3.12?Math.min(1,(t-.95)*3,(3.12-t)*3):0
  washDots.forEach((dot,i)=>{
  const phase=(t*1.6+i*.173)%1,a=i*2.399+t*.8,r=.025+.105*phase
- dot.position.set(.51+Math.cos(a)*r,1.13+(i%3===0?.04*Math.sin(phase*Math.PI):.005),4+Math.sin(a)*r)
+ dot.position.set(.51+sinkOffsetX+Math.cos(a)*r,1.13+(i%3===0?.04*Math.sin(phase*Math.PI):.005),4+Math.sin(a)*r)
  dot.scale.setScalar((i%3===0?.005:.009)*(1-.5*phase))
  dot.material.opacity=foam*(.85-.40*phase)
  })
@@ -810,10 +813,10 @@ function initItems(){
 
  for(const g of [plate,paper,props.tool,...produce])g.removeFromParent()
  for(let i=0;i<cleanLimit;i++){
- const g=copy(plate);g.position.set(2.12,1.02+i*.023,4.07);stack.push(g);scene.add(g);collisionGroups.push(g)
+ const g=copy(plate);g.position.set(2.12+sinkOffsetX,1.02+i*.023,4.07);stack.push(g);scene.add(g);collisionGroups.push(g)
  }
  for(let i=0;i<22;i++){
- const g=item('dirtyPlate').model;g.position.set(1.44,1.02+i*.023,4.07);dirtyStack.push(g);scene.add(g);collisionGroups.push(g)
+ const g=item('dirtyPlate').model;g.position.set(1.44+sinkOffsetX,1.02+i*.023,4.07);dirtyStack.push(g);scene.add(g);collisionGroups.push(g)
  }
  resetMeal()
 }
@@ -975,7 +978,8 @@ function stockDelivery(id:string,act:boolean){
  const index=Number(id.slice(8)),stored=spareSpits[index]
  if(held?.kind==='replacementSpit'||box?.productId==='spit'&&box.quantity>0){
  if(stored)return 'Haken belegt'
- if(act){const it=box?unitItem('spit'):take()!;if(box){box.quantity--;box.opened=true;box.refresh()}spareSpits[index]=station(it,new T.Vector3(-1.38+index*.62,1.43,3.97))}
+ if(index!==0)return ''
+ if(act){const it=box?unitItem('spit'):take()!;if(box){box.quantity--;box.opened=true;box.refresh()}spareSpits[index]=station(it,new T.Vector3(spareSpitRackX,1.43,3.97))}
  return 'Dönerspieß aufhängen'
  }
  if(stored){if(!space())return 'Hotbar voll';if(act&&give(stored))spareSpits[index]=null;return 'Dönerspieß nehmen'}
@@ -1392,7 +1396,7 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  putKnife(item('knife'))
  state.chopping.forEach((it,i)=>{if(it)setChopping(loadItem(it),i)})
  chopQueue.splice(0,chopQueue.length,...state.chopQueue)
- state.spareSpits.forEach((it,i)=>{if(it)spareSpits[i]=station(loadItem(it),new T.Vector3(-1.38+i*.62,1.43,3.97))})
+ state.spareSpits.forEach((it,i)=>{if(it)spareSpits[i]=station(loadItem(it),new T.Vector3(i===0?spareSpitRackX:-5.40,i===0?1.43:.30,3.97))})
  const at=(it:SavedItem|null,p:T.Vector3)=>it?station(loadItem(it),p):null
  pass=at(state.pass,new T.Vector3(passX,1.066,.04));if(pass)pass.model.rotation.y=0
  drinkPass=at(state.drinkPass,new T.Vector3(drinkX,1.066,.04))

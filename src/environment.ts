@@ -10,14 +10,15 @@ import {owned,entered,type FurnitureId} from './progression'
 const furnishings=new Map<FurnitureId,T.Group[]>()
 let capture:{id:FurnitureId,objects:Set<T.Object3D>,walls:number,surfaces:number}|null=null
 function beginFurniture(id:FurnitureId){finish();capture={id,objects:new Set(scene.children),walls:walls.length,surfaces:surfaces.length}}
-function endFurniture(){
+function endFurniture(offsetX=0){
  if(!capture)return
  finish();const {id,objects,walls:wallStart,surfaces:surfaceStart}=capture
  const g=new T.Group();g.name='furniture:'+id
  for(const object of scene.children.slice())if(!objects.has(object))g.add(object)
+ g.position.x=offsetX
  scene.add(g);const groups=furnishings.get(id)??[];groups.push(g);furnishings.set(id,groups)
- walls.slice(wallStart).forEach(w=>w.station=id)
- surfaces.slice(surfaceStart).forEach(s=>s.userData.station=id)
+ walls.slice(wallStart).forEach(w=>{w.station=id;w.x+=offsetX})
+ surfaces.slice(surfaceStart).forEach(s=>{s.userData.station=id;s.position.x+=offsetX})
  capture=null
 }
 export function updateFurniture(){for(const [id,groups] of furnishings)groups.forEach(g=>g.visible=owned(id));entranceBoards.visible=!entered()}
@@ -48,6 +49,8 @@ export function furniturePreview(id:FurnitureId){
 export function hideFurniturePreviews(){for(const p of previews.values())p.root.visible=false}
 export function resetEntranceBoards(){entranceBoards.children.forEach((board,i)=>{board.position.set(-4.3,.6+i*.48,7.69);board.rotation.set(0,0,i%2?.13:-.13);board.visible=true})}
 const steel='#b6b9b2',red='#942c20',dark='#343630',cream='#f7eaca',wood='#a66b42',gold='#ffd27a',white='#fff9de',half=Math.PI/2
+export const sinkOffsetX=-.24
+export const spareSpitRackX=-4.85
 export const panels:T.Group[]=[]
 export const targets:T.Mesh[]=[]
 function wall(x:number,z:number,w:number,d:number,h=2.8,y=h/2){
@@ -396,7 +399,7 @@ function kitchen(){
  b(.2,1.77,3.71,.37,.45,.22,white);b(.2,1.47,3.76,.23,.22,.02,cream)
  b(1.42,2.16,3.65,1.22,.04,.06,steel)
  for(let i=0;i<5;i++){cy(.97+i*.22,1.98,3.7,.014,.36,dark);lump(.97+i*.22,1.77,3.7,.068,.11,.025,steel)}
- endFurniture();makeClock(.51,1);makeClock(-1.92,-1)
+ endFurniture(sinkOffsetX);makeClock(.51+sinkOffsetX,1);makeClock(-1.92,-1)
  beginFurniture('veg')
  b(.38,2.13,3.35,.40,.075,.09,steel)
  for(let i=0;i<2;i++){
@@ -475,13 +478,10 @@ function pantry(){
  b(-2.61,y,3.85,1.25,.04,.5,'#52706c')
 
  }
- // Hanging hooks on the right of the dry rack, with room for two spits.
- b(-1.04,2.38,3.64,1.17,.08,.11,steel)
- for(let i=0;i<2;i++){
- const x=-1.38+i*.62
- b(x,2.29,3.83,.055,.18,.38,steel);cy(x,2.15,3.97,.026,.13,steel)
- target('spitRack'+i,x,1.63,3.97,.52,1.08,.48)
- }
+ // One replacement spit hangs to the left of the cold cabinet.
+ b(spareSpitRackX,2.38,3.64,.8,.08,.11,steel)
+ b(spareSpitRackX,2.29,3.83,.055,.18,.38,steel);cy(spareSpitRackX,2.15,3.97,.026,.13,steel)
+ target('spitRack0',spareSpitRackX,1.63,3.97,.52,1.08,.48)
  produceRack()
  // Additional staff shelving on the rear wall.
  solid(-1.33,7.23,2.55,.56)

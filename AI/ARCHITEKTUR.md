@@ -51,6 +51,7 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 
 - Y ist Höhe. Der Laden reicht von X −6 bis +6 und Z −8 bis +7,6. layout.ts definiert Tischplätze, Zugangswege, Fächer und Ausgabe. restaurant.ts baut Gastraum, Eingang, Straße und Hof.
 - Tresen bei Z 0 mit Durchgang links. Kochzeile bei Z 3, Trennwand bei Z 3,5 mit Durchgang rechts. Spüle und Kühlung bei Z 4, Gemüseregal und PC an der Rückwand. Personaltür bei X −4,3. LKW bei Z 13,1.
+- Die Spülenstation liegt um 0,24 m weiter links; der Mittelpunkt aus sauberem und schmutzigem Tellerstapel liegt auf der Mitte der Durchreiche bei X 1,54. `environment.ts` verschiebt Station, Ziele, Kollisionsrechtecke und Tutorialziele gemeinsam; `cooking.ts` richtet Stapel und Waschanimation an derselben Verschiebung aus.
 - `art.group(g)` hängt nachfolgende Shapes an eine Gruppe, `group(null)` beendet das. `finish()` erstellt InstancedMeshes aus gesammelten statischen Shapes. Bewegliche Teile müssen in passenden Gruppen bleiben.
 - `environment.target(id, ...)` erzeugt interaktive unsichtbare Hitboxen. IDs werden in `service.ts` und `cooking.ts` ausgewertet. Das visuelle Mesh, Interaktionsziel und Kollisionsmodell müssen zusammenpassen.
 - `world.solid()` registriert Hindernisse für den Spieler. `art.surfaces` und `inventory.indexSurfaces()` definieren die statischen Auflageflächen für Items. Diese Systeme sind unabhängig. Bei neuen Möbeln beide berücksichtigen. Bewegliche PC-Schubladen verwenden `world.panel()` und `environment.panels` mit identischen Indizes wie `doors`. Spüle, Vorbereitungszeile und Gemüsebereich haben feste Schrankfronten ohne Schubladen.
@@ -61,7 +62,7 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 | IDs | Funktion |
 |---|---|
 | back, drinks, cold | Türen und Kühlschränke |
-| supplyShelf0..3, coldShelf0..3, spitRack0..1 | Ausgerichtete Paketplätze im Trockenlager/Kühlschrank, Ersatzspießhaken |
+| supplyShelf0..3, coldShelf0..3, spitRack0 | Ausgerichtete Paketplätze im Trockenlager/Kühlschrank, einzelner Ersatzspießhaken links neben dem Lagerkühlschrank |
 | tap, light0–3, fuseCover, breaker0–3 | Automatische Tellerwäsche, Licht |
 | plate, dirtyStack, paper, board | Teller, Schmutzteller, Verpackung, Belegbrett |
 | bread0/1, grill0/1 | Brotausgabe/Einräumen, Grill |
