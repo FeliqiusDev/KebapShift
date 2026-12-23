@@ -6,6 +6,14 @@ export function audio(){
  for(const [x,z,f,v] of [[3,3,63,.055],[-4,0,350,.085],[1,1,118,.016],[0,13,170,.34],[7,-6,580,.13],[-8,4,420,.15]])sound(x,z,f,v,0,f>150)
 }
 let noiseBuffer:AudioBuffer|undefined
+function noiseBufferSource(){
+ if(!noiseBuffer){
+  noiseBuffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
+  const samples=noiseBuffer.getChannelData(0)
+  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
+ }
+ return noiseBuffer
+}
 function sound(x:number,z:number,f:number,v:number,time:number,noise:boolean){
  if(!ctx)return
  const g=ctx.createGain(),p=ctx.createPanner(),a=ctx.currentTime
@@ -13,16 +21,38 @@ function sound(x:number,z:number,f:number,v:number,time:number,noise:boolean){
  g.gain.value=v
  if(time)g.gain.exponentialRampToValueAtTime(.00001,a+time)
  if(noise){
- const s=ctx.createBufferSource()
- if(!noiseBuffer){
-  noiseBuffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
-  const samples=noiseBuffer.getChannelData(0)
-  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
- }
- s.buffer=noiseBuffer;s.loop=true;const filter=ctx.createBiquadFilter();filter.frequency.value=f;s.connect(filter);filter.connect(g);s.start();if(time){s.stop(a+time);s.onended=()=>{s.disconnect();filter.disconnect();g.disconnect();p.disconnect()}}
+ const s=ctx.createBufferSource();s.buffer=noiseBufferSource();s.loop=true
+ const filter=ctx.createBiquadFilter();filter.frequency.value=f;s.connect(filter);filter.connect(g);s.start();if(time){s.stop(a+time);s.onended=()=>{s.disconnect();filter.disconnect();g.disconnect();p.disconnect()}}
  }else{const s=ctx.createOscillator();s.frequency.value=f;s.connect(g);s.start();if(time){s.stop(a+time);s.onended=()=>{s.disconnect();g.disconnect();p.disconnect()}}}
 }
 export function slide(x:number,z:number,hatch:boolean){sound(x,z,hatch?2800:470,.32,.64,true);sound(x,z,hatch?590:110,.06,hatch?.12:.29,false)}
+export function tapTurn(opening:boolean,x:number,z:number){
+ sound(x,z,opening?1450:1050,.085,.19,true)
+ sound(x,z,opening?330:245,.05,.10,false)
+}
+type WaterLoop={source:AudioBufferSourceNode,filter:BiquadFilterNode,gain:GainNode,panner:PannerNode}
+let waterLoop:WaterLoop|null=null
+export function waterFlowing(active:boolean,x:number,z:number){
+ if(!ctx)return
+ if(active){
+  if(waterLoop)return
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),panner=ctx.createPanner(),now=ctx.currentTime
+  source.buffer=noiseBufferSource();source.loop=true
+  filter.type='lowpass';filter.frequency.value=2050;filter.Q.value=.55
+  panner.setPosition(x,1,z);panner.rolloffFactor=.67
+  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.075,now+.18)
+  source.connect(filter);filter.connect(gain);gain.connect(panner);panner.connect(master)
+  source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();panner.disconnect()}
+  source.start();waterLoop={source,filter,gain,panner}
+  return
+ }
+ const current=waterLoop
+ if(!current)return
+ waterLoop=null
+ const now=ctx.currentTime
+ current.gain.gain.cancelScheduledValues(now);current.gain.gain.setTargetAtTime(.0001,now,.035)
+ current.source.stop(now+.16)
+}
 let last=0
 export function listen(x:number,z:number,yaw:number,phase:number,volume:number){
  if(!ctx)return
@@ -66,20 +96,43 @@ export function cartonSound(x:number,z:number,opened:boolean){
  sound(x,z,opened?840:390,.16,.22,true)
  sound(x,z,opened?145:89,.035,.10,false)
 }
-export function grillClick(x:number){sound(x,3,155,.085,.15,false);sound(x,3,1030,.13,.18,true)}
-export function toastReady(x:number){sound(x,3,725,.11,.21,false);sound(x,3,1450,.035,.32,false)}
-let washNext=0
-const grillNext=[0,0]
-export function kitchenAmbience(wash:boolean,heating:readonly (number|undefined)[]){
- if(!ctx)return
+export function grillClick(x:number,closing:boolean){
+ sound(x,3,closing?138:188,closing?.075:.055,.13,false)
+ sound(x,3,closing?1450:1050,closing?.075:.052,.105,true)
+}
+export function toastReady(x:number){sound(x,3,740,.045,.20,false);sound(x,3,1110,.022,.27,false)}
+type GrillLoop={source:AudioBufferSourceNode,high: BiquadFilterNode,low:BiquadFilterNode,gain:GainNode,panner:PannerNode,lfo:OscillatorNode,mod:GainNode}
+const grillLoops:(GrillLoop|null)[]=[]
+function stopGrillLoop(index:number){
+ const current=grillLoops[index]
+ if(!current||!ctx)return
+ grillLoops[index]=null
  const now=ctx.currentTime
- if(!wash)washNext=0
- else if(now>=washNext){washNext=now+.16;sound(.51,4,2700,.11,.33,true)}
+ current.gain.gain.cancelScheduledValues(now)
+ current.gain.gain.setTargetAtTime(.0001,now,.045)
+ current.mod.gain.setTargetAtTime(.0001,now,.025)
+ current.source.stop(now+.19);current.lfo.stop(now+.19)
+}
+function startGrillLoop(index:number,x:number){
+ if(!ctx||grillLoops[index])return
+ const source=ctx.createBufferSource(),high=ctx.createBiquadFilter(),low=ctx.createBiquadFilter()
+ const gain=ctx.createGain(),panner=ctx.createPanner(),lfo=ctx.createOscillator(),mod=ctx.createGain(),now=ctx.currentTime
+ source.buffer=noiseBufferSource();source.loop=true
+ high.type='highpass';high.frequency.value=310;high.Q.value=.55
+ low.type='lowpass';low.frequency.value=3400;low.Q.value=.48
+ panner.setPosition(x,1,3);panner.rolloffFactor=.67
+ gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.037,now+.32)
+ lfo.frequency.value=1.35;mod.gain.value=.006
+ source.connect(high);high.connect(low);low.connect(gain);gain.connect(panner);panner.connect(master)
+ lfo.connect(mod);mod.connect(gain.gain)
+ source.start();lfo.start()
+ source.onended=()=>{source.disconnect();high.disconnect();low.disconnect();gain.disconnect();panner.disconnect();lfo.disconnect();mod.disconnect()}
+ grillLoops[index]={source,high,low,gain,panner,lfo,mod}
+}
+export function kitchenAmbience(heating:readonly (number|undefined)[]){
+ if(!ctx)return
  heating.forEach((x,i)=>{
-  if(x===undefined){grillNext[i]=0;return}
-  if(!grillNext[i])sound(x,2.75,1680,.17,.19,true)
-  if(now<grillNext[i])return
-  grillNext[i]=now+.10+Math.random()*.05
-  sound(x,2.75,2900+Math.random()*1600,.072+Math.random()*.035,.16,true)
+  if(x===undefined)stopGrillLoop(i)
+  else startGrillLoop(i,x)
  })
 }

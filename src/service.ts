@@ -53,10 +53,10 @@ let hint=''
 const stationNames:Record<string,string>={
  trash:'Mülleimer',trash1:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',sink:'Schublade',prep:'Schublade',veg:'Schublade',
  cold:'Kühlschrank',drinks:'Getränkekühlschrank',recall:'Rückholknopf',computer:'Kebab OS',
- spitRack:'Spießhalter',supplyShelf:'Trockenlager',coldShelf:'Kühlschrank',dirtyStack:'Schmutzige Teller',
+ spitRack:'Spießhalter',supplyShelf:'Trockenlager',coldShelf:'Kühlschrank',woodShelf:'Holzregal',dirtyStack:'Schmutzige Teller',
  chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',drinkPass:'Ayran',grill:'Grill'
 }
-const stationName=(id:string)=>stationNames[id.replace(/\d+$/,'')]
+const stationName=(id:string)=>stationNames[id.replace(/_\d+$/,'').replace(/\d+$/,'')]
 const names:Record<string,string>={tap:'Spülbecken',light:'Licht'}
 function reachableGuest(){
  if(equipped()?.kind!=='knife')return null
@@ -72,7 +72,7 @@ export function interactionIcon(label:string):InteractionIcon{
  if(doors.some(door=>door.id===focus))return 'use'
  if(focus.startsWith('outdoorTrash')&&equipped()?.kind!=='trashBag')return ''
  if(focus.startsWith('loose')&&supplyBox(looseItem(focus))&&label.includes('Hotbar voll'))return 'use'
- if(/Alle drei Slots leeren|Zutat bereits vorhanden|Hotbar voll|Fach voll|Vorrat voll|behälter leer|aufgebraucht|Bereits entnommen|Spieß leer|Spieß noch nicht leer|Schicht fertig|Platz belegt|Haken belegt|Andere Zutat|nicht bestellt|wird abgeholt|wird benutzt|zuerst|erst schneiden|Tür öffnen|Kühlschrank öffnen|Regalplatz belegt|Flasche voll|Messer wird|voll ·|belegt|leer ·|Papier aufgebraucht/i.test(label)&&!label.includes('Sack entnehmen'))return ''
+ if(/Alle drei Slots leeren|Zutat bereits vorhanden|Hotbar voll|Fach voll|Vorrat voll|Brett voll|Freier Soßenplatz|behälter leer|aufgebraucht|Bereits entnommen|Spieß leer|Spieß noch nicht leer|Schicht fertig|Platz belegt|Haken belegt|Andere Zutat|nicht bestellt|wird abgeholt|wird benutzt|zuerst|erst schneiden|Tür öffnen|Kühlschrank öffnen|Regalplatz belegt|Flasche voll|Messer wird|voll ·|belegt|leer ·|Papier aufgebraucht/i.test(label)&&!label.includes('Sack entnehmen'))return ''
  if(/nehmen|entnehmen|aufnehmen|holen/.test(label)&&focus!=='recall')return 'grab'
  if(focus==='place'||focus==='putAway'||/ablegen|abstellen|einräumen|zurücklegen|zurückstellen|auflegen|aufhängen|aufs Brett|tauschen|auffüllen|ins Regal|auf Teller|einwerfen/.test(label))return 'place'
  return 'use'
@@ -109,6 +109,17 @@ export function aim(cam:T.PerspectiveCamera){
  if(guest&&(!object.id||guest.distance<object.distance)){
  const label=strikeGuest(guest.index)
  if(label){focus='guest'+guest.index;return label}
+ }
+ if(supplyBox(held)&&entered()&&insideShop(player.x,player.z)){
+  const shelfHit=hits.find(hit=>/^woodShelf\d+_\d+$/.test(hit.object.userData.id))
+  if(shelfHit){const id=shelfHit.object.userData.id,label=cook(id);if(label){focus=id;hint=label;return label}}
+ }
+ const heldDish=held as (typeof held&{recipe?:{base:string,onPlate:boolean}})|null
+ const carriedKebab=heldDish?.kind==='meal'&&heldDish.recipe?.onPlate&&heldDish.recipe.base==='plate'
+ const pointedItem=object.id?looseItem(object.id):null
+ const boardHit=hits.some(hit=>hit.object.userData.id==='board')
+ if(carriedKebab&&pointedItem&&(pointedItem.kind==='plate'||pointedItem.kind==='meal')&&boardHit&&stationAvailable('board')&&entered()&&insideShop(player.x,player.z)){
+  focus='board';hint=cook('board');return hint
  }
  if(object.id){
  focus=object.id;return useLoose(focus)

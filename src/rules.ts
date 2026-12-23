@@ -59,16 +59,26 @@ export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
   if(!Array.isArray(sauces)||sauces.some(id=>!isSauce(id))||
    !Array.isArray(extras)||extras.some(extra=>!extra||!toppingIds.includes(extra.ingredient)||
     !Number.isInteger(extra.quantity)||extra.quantity<1||extra.quantity>2))throw Error('Ungültige Bestellungen')
-  // The kitchen accepts one serving per ingredient, including requested extras.
-  const extraIds=[...new Set(extras.map(extra=>extra.ingredient))].filter(id=>!contents.includes(id))
+  // Extras add more of a topping already present in the base recipe.
+  const extra=extras.find(item=>contents.includes(item.ingredient))
   return {name:guestNames[index],contents,sauces:[...new Set(sauces)].sort((a,b)=>a-b),
-   extras:extraIds.sort((a,b)=>a-b).map(ingredient=>({ingredient,quantity:1})),ayran:recipe.ayran}
+   extras:extra?[{ingredient:extra.ingredient,quantity:extra.quantity}]:[],ayran:recipe.ayran}
  })
 }
-export const expectedContents=(order:OrderRecipe)=>[...order.contents,...order.sauces,...order.extras.map(extra=>extra.ingredient)]
+export const expectedContents=(order:OrderRecipe)=>[
+ ...order.contents,...order.sauces,...order.extras.flatMap(extra=>Array.from({length:extra.quantity},()=>extra.ingredient))
+]
 export function matchesOrder(order:OrderRecipe,contents:readonly number[],ayran:boolean){
  const expected=expectedContents(order)
- return order.ayran===ayran&&contents.length===expected.length&&expected.every(id=>contents.includes(id))
+ if(order.ayran!==ayran||contents.length!==expected.length)return false
+ const remaining=new Map<number,number>()
+ for(const id of contents)remaining.set(id,(remaining.get(id)??0)+1)
+ for(const id of expected){
+  const count=remaining.get(id)??0
+  if(!count)return false
+  remaining.set(id,count-1)
+ }
+ return true
 }
 export function generateOrders(){
  const orders:OrderRecipe[]=[{name:guestNames[0],contents:[0,1,5],sauces:[6],extras:[],ayran:false}]
@@ -87,10 +97,10 @@ export function generateOrders(){
    const sauces=[6]
    const otherSauces=Math.random()<.5?[7,8]:[8,7]
    for(const id of otherSauces){if(Math.random()>=.28)break;sauces.push(id)}
-   const available=toppingIds.filter(id=>!contents.includes(id))
+   const available=[...new Set(contents)].filter(id=>toppingIds.includes(id))
    const extras:OrderRecipe['extras']=[]
    if(i>=2&&available.length&&Math.random()<.28){
-    const ingredient=available.includes(5)&&Math.random()<.48?5:available[Math.floor(Math.random()*available.length)]
+    const ingredient=available[Math.floor(Math.random()*available.length)]
     extras.push({ingredient,quantity:1})
    }
    recipe={name:guestNames[i],contents:contents.sort((a,b)=>a-b),sauces:sauces.sort((a,b)=>a-b),extras,ayran:Math.random()<.5}

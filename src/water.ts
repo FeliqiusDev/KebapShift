@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {stream} from './environment'
+import {sinkOffsetX,stream} from './environment'
+import {tapTurn,waterFlowing} from './audio'
 
 // Coordinates are relative to the underside of the nozzle.
 const height=.54
@@ -27,8 +28,12 @@ const rings=Array.from({length:3},()=>{
  return ring
 })
 const dummy=new T.Object3D()
+let lastFlowing=false
 export function waterFrame(now:number,washing=false){
- if(!stream.visible)return
+ const flowing=stream.visible
+ if(flowing!==lastFlowing){tapTurn(flowing,.51+sinkOffsetX,4);lastFlowing=flowing}
+ waterFlowing(flowing,.51+sinkOffsetX,4)
+ if(!flowing)return
  const time=now/1000
  const dropHeight=washing?.211:height
  const duration=Math.sqrt(2*dropHeight/9.81)

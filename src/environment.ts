@@ -325,14 +325,13 @@ function kitchen(){
  register()
  island()
  b(-.69,.974,.48,.78,.036,.35,wood,'wood');target('board',-.69,1.04,.48,.73,.18,.33)
- endFurniture()
- beginFurniture('veg')
- b(2.05,.967,2.93,.33,.023,.31,steel)
+ const paperX=-1.28,paperZ=.48
+ b(paperX,.967,paperZ,.33,.023,.31,steel)
  for(let i=0;i<12;i++){
  const sheet=new T.Group();group(sheet);b(0,0,0,.282,.004,.268,white);group(null)
- sheet.position.set(2.05,.982+i*.004,2.93);paperStack.push(sheet)
+ sheet.position.set(paperX,.982+i*.004,paperZ);paperStack.push(sheet)
  }
- target('paper',2.05,1.016,2.93,.32,.115,.30)
+ target('paper',paperX,1.016,paperZ,.32,.115,.30)
  endFurniture()
  indoorBin(2.94,4.02,'trash',0)
  indoorBin(-5.57,2.98,'trash1',Math.PI)
@@ -489,7 +488,7 @@ function pantry(){
  for(let j=0;j<5;j++){
   const y=.16+j*.48
   b(-1.33,y,7.23,2.55,.045,.57,wood,'wood')
-  if(j<4)target('woodShelf'+j,-1.33,y+.22,7.23,2.48,.42,.55)
+  if(j<4)for(let slot=0;slot<4;slot++)target('woodShelf'+j+'_'+slot,-2.29+slot*.64,y+.22,7.23,.62,.42,.55)
  }
 }
 

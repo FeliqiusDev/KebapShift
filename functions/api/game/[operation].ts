@@ -97,7 +97,7 @@ function replay(l:Ledger,actions:unknown){
    }
    case 'cancel': assert(l.washed&&integer(a.index,l.index,l.recipes.length-1)&&!l.cancelled.includes(a.index));l.cancelled.push(a.index);l.stock.spit+=58;advance(l);break
    case 'serve':{
-    assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&l.index<l.recipes.length&&Array.isArray(a.contents)&&a.contents.length<=10&&a.contents.every((i:unknown)=>integer(i,0,9))&&new Set(a.contents).size===a.contents.length&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
+    assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&l.index<l.recipes.length&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
     assert(l.stock.plates>0);if(!l.washed)assert(a.wrapped);use(l,'bread');if(a.wrapped)use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
     if(a.ayran)use(l,'ayran')
@@ -141,7 +141,7 @@ function validateState(s:Json,l:Ledger){
    assert(object(d)&&integer(d.index,0,l.index-1)&&!l.cancelled.includes(d.index)&&!guests.has(d.index)&&integer(d.seat,0,7)&&!seats.has(d.seat))
    seats.add(d.seat);guests.add(d.index)
    const r=d.recipe
-   assert(Number.isFinite(d.remaining)&&d.remaining>=0&&d.remaining<=30&&object(r)&&typeof r.wrapped==='boolean'&&typeof r.ayran==='boolean'&&Array.isArray(r.contents)&&r.contents.length<=10&&new Set(r.contents).size===r.contents.length&&r.contents.every((i:unknown)=>integer(i,0,9)))
+   assert(Number.isFinite(d.remaining)&&d.remaining>=0&&d.remaining<=30&&object(r)&&typeof r.wrapped==='boolean'&&typeof r.ayran==='boolean'&&Array.isArray(r.contents)&&r.contents.length<=12&&r.contents.every((i:unknown)=>integer(i,0,9)))
   }
   add('plates',k.diners.length)
  }
@@ -189,7 +189,7 @@ function validateState(s:Json,l:Ledger){
    default: invalid()
   }
   if(v.recipe){
-   const r=v.recipe;assert(object(r)&&['plate','paper'].includes(r.base)&&Array.isArray(r.contents)&&r.contents.length<=10&&new Set(r.contents).size===r.contents.length&&r.contents.every((i:unknown)=>integer(i,0,9)))
+   const r=v.recipe;assert(object(r)&&['plate','paper'].includes(r.base)&&Array.isArray(r.contents)&&r.contents.length<=12&&r.contents.every((i:unknown)=>integer(i,0,9)))
    assert(typeof r.onPlate==='boolean'&&typeof r.wrapped==='boolean')
    if(r.onPlate)add('bread',1)
    if(v.kind==='meal')add(r.base==='plate'?'plates':'paper',1)
