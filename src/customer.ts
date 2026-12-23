@@ -17,7 +17,7 @@ const looks:(Look&{female?:number})[]=[
  {skin:2,outfit:1,hair:1,facial:3,glasses:0,female:2}
 ]
 
-import {frontDoor} from './restaurant'
+import {frontDoor,frontDoorMotion} from './restaurant'
 import {seats,counterX,entranceX} from './layout'
 import {entryChime} from './audio'
 import {looseItems} from './inventory'
@@ -34,9 +34,22 @@ const guests=looks.map(look=>{
 type Guest=typeof guests[number]
 const ease=T.MathUtils.smoothstep
 let arrival=0,waiting=0,door=0
+export const crowdSnapshot=()=>guests.map(g=>({
+ visible:g.root.visible,x:g.root.position.x,y:g.root.position.y,z:g.root.position.z,yaw:g.root.rotation.y
+}))
+export function showCrowd(crowd:ReturnType<typeof crowdSnapshot>){
+ crowd.forEach((state,i)=>{
+  const g=guests[i]
+  g.root.visible=state.visible
+  g.root.position.set(state.x,state.y,state.z)
+  g.root.rotation.y=state.yaw
+ })
+ const current=guests[customerIndex()]
+ speechAt(current?.root.visible&&current.root.position.z> -1.05?current.root.position:undefined)
+}
 export const diners=()=>guests.flatMap((g,index)=>g.recipe?[{index,seat:g.seat,recipe:g.recipe,remaining:g.phase==='eat'?g.duration-g.time:g.duration}]:[])
 export function resetGuest(){
- arrival=waiting=door=0;frontDoor.rotation.y=0;speechAt()
+ arrival=waiting=door=0;frontDoor.rotation.y=0;frontDoorMotion.open=false;speechAt()
  for(const g of guests){
   g.meal?.removeFromParent();g.drink?.removeFromParent()
   g.meal=g.drink=g.recipe=null;g.seat=-1;g.phase='outside';g.route=[]
@@ -155,6 +168,7 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
   const g=guests[next];g.phase='line';g.root.visible=true;arrival=2.65
  }
  const opening=guests.some(g=>g.root.visible&&g.root.position.x>3.6&&g.root.position.z< -6.95&&g.root.position.z> -9.14)
+ frontDoorMotion.open=opening
  door=T.MathUtils.clamp(door+dt*(opening?2.45:-1.55),0,1)
  frontDoor.rotation.y=ease(door,0,1)*1.51
  let rank=0

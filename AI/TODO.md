@@ -91,6 +91,26 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Pflege nach jeder Änderung
 
+- Reichweite an der Durchreiche von 3,2 auf 4,8 Meter erhöht und direkten Zugriff auf die Tellerstapel an der Spüle freigegeben. Edge-Serviertest prüft beide Ablageseiten, den Zugriff durch die Öffnung sowie Blockierung durch die Wand und jenseits der Reichweite. Build bestanden.
+
+- Hauptmenü auf „Version 0.9.1“ aktualisiert und den Build neu erzeugt.
+
+- Reichweite für Teller und Gerichte an der Durchreiche auf 3,2 Meter erhöht. Build und Serviertest prüfen die Übergabe aus größerer Entfernung und die Reichweitengrenze.
+
+- Durchreiche in der Küchenwand ergänzt. Build und Serviertest prüfen die Ablage und Aufnahme per E in beide Richtungen. Die Wand bleibt für Spielfiguren gesperrt.
+
+- Grillanimation und Ton an aktives Toasten gebunden. Build und Serviertest prüfen die Effekte am leeren oder offenen Grill, beim Schließen, bei Stromausfall, beim Weiterbraten und nach Ablauf der Toastzeit.
+
+- Klinken bewegen sich auch beim Schließen. Build und Edge-Startup-Test mit Klinkenbewegung in beide Richtungen bestanden.
+
+- Türgriffe animiert. Personaltür vom Hof aus links angeschlagen und fest nach innen öffnend. Build und Edge-Startup-Test mit Aufschließen, beiden Bedienseiten und Klinkenbewegung bestanden.
+
+- Hauptmenü zeigt unten rechts „Version 0.9“. Build erfolgreich, Anzeige in der erzeugten Spielen.html geprüft.
+
+- 23.12.2026 – Temporärer Mehrspielermodus für zwei Personen über Kebab OS und sechsstelligen Beitrittscode. Getestet mit der Pages-API gegen SQLite und zwei getrennten Edge-Sitzungen. Geprüft wurden gemeinsamer Lichtzustand, getrennte Hotbars, Rückgabe von Gast-Items beim Schließen und ungültiger Code nach Rundenende. Kartondeckel im Serviertest über Zwischenschritte geprüft. Build und D1-Speichertests bestanden. Live-Betrieb auf Cloudflare und Audioausgabe auf Mobilgeräten stehen noch aus.
+
+- 23.12.2026 – Save-Fehler behoben. Browser und Pages Function normalisieren Bestellungen gemeinsam, einschließlich alter Zutatenlisten mit Soßen. Die Tutorialstufen kommen aus derselben Liste. Extras verwenden je eine zusätzliche Zutat, die sonst im Rezept fehlt. Build, D1-Test mit Altstand und erneutem Speichern sowie Edge-Speicherablauf mit Pausenmenü, Autosave und Wiederherstellung bestanden. Der vollständige Startup-Test bestand vor Ergänzung des frühen Menütests. Beim erneuten vollständigen Lauf lief der separate Möbelwurf in ein Timeout. Der Lauf mit `SAVE_ONLY=1` und dem neuen Menütest bestand. Keine Live-Bereitstellung getestet.
+
 - 23.12.2026 – Save-Verifizierung: Pages-Function-Tutorialstages an den entfernten Roast-Schritt angepasst; Fortschrittsgrenze für Waschen/Abschluss angepasst. `git diff --check` geprüft; Build und Live-Save noch offen.
 - 22.12.2026 – Einfacher lokaler Build: `Spielen-neu-bauen.bat` ergänzt. Doppelklick prüft npm, installiert fehlende Abhängigkeiten und führt `npm run build` aus; Node.js bleibt Voraussetzung. Noch nicht auf Felix' Rechner ausgeführt.
 

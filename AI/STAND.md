@@ -4,6 +4,8 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
+- [x] Nach dem Tutorial kann der Host im Kebab OS eine Online-Runde einschalten. Ein Gast tritt mit sechs Ziffern unter „Spiel laden / beitreten“ bei. Der Host behält die Welt und den Spielstand.
+
 - [x] „Skip to Game“ im lokalen Hauptmenü startet bei Murat an der Beleginsel mit Licht, allen sechs Möbeln, $100, vollen Roh- und Schnittfächern, Spieß, Brot, Tellern, Papier, Ayran und drei gefüllten Flaschen mit je neun weiteren Tankladungen. Keine Serververbindung oder Speicherung in dieser Runde.
 
 - [x] Nach „Neues Spiel“ läuft eine Cutscene auf einer Schlafdecke im Lieferhof. Ein Investor im Anzug bringt Koffer und Schlüssel. Linksklick auf den Koffer gibt $1,500.00. Der größere Messingschlüssel liegt auf dem Koffer und wird separat per E/LMB in einen Hotbar-Slot aufgenommen. Beim Einsammeln des Koffers fällt ein noch nicht aufgenommener Schlüssel auf den Boden. Nach der Aufnahme ist der Schlüssel im Inventar gegen Ablegen, Werfen und Einräumen in Schubladen geschützt. Personaltür ist vorher gesichert; Rechtsklick mit ausgerüstetem Schlüssel verbraucht diesen einmalig und startet die Türanimation. Ohne ausgerüsteten Schlüssel erscheint „Abgeschlossen“; eine First-Person-Animation reißt die Bretter ab, steckt den Schlüssel ins Schloss und öffnet die Tür, danach geht das Licht an. Die Schlafdecke verschwindet nach dem Intro.
@@ -11,11 +13,14 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 - [x] Englischsprachiges Hauptmenü (Deutsch in Einstellungen auswählbar) mit Neues Spiel, Spiel laden und Einstellungen. Neues Spiel startet Intro mit Mausbindung; nach dem Intro unmittelbar spielbar. Pause mit Fortsetzen, Spiel speichern, Einstellungen und Hauptmenü. D1-Speicherung mit dauerhaftem 32-stelligem Wiederherstellungscode und serverseitiger Regelprüfung. Jede Welt wird alle fünf Minuten sowie bei manuellem Speichern unter ihrem bisherigen Code aktualisiert. Gespeichert werden Inventar, lose Items samt Schubladen/Physik, Möbel, Geld, Kundenfortschritt, Lieferungen, Stationen, Türen, Licht und Introfortschritt. Laden rekonstruiert Modelle. Laden ist per Geheimcode geräteübergreifend auf derselben Pages-Website möglich.
 
-- [x] Kompakte Einführung mit 18 Aufgaben, kurzen Titeln ohne Zähler, gelb pulsierenden Zielen und blinkender Bestellanzeige. Einstieg, alle Möbel kaufen/aufbauen, 14 Starterprodukte bestellen/einräumen, Fleisch rösten, Brot toasten, Teller und Brot aufs Brett, Fleisch holen, Tomate und Salat einzeln schneiden und direkt in ein Zutatenfach einräumen, Knoblauchsoße füllen, nach Murats Rezept belegen, einwickeln, ausgeben, klingeln und den dreckigen Teller vollständig spülen. Tutorialfortschritt und Bestellungen werden gespeichert. Ältere Tutorialstufen werden beim Laden zugeordnet.
+- [x] Kompakte Einführung mit 18 Aufgaben, kurzen Titeln ohne Zähler, gelb pulsierenden Zielen und blinkender Bestellanzeige. Einstieg, alle Möbel kaufen/aufbauen, 14 Starterprodukte bestellen/einräumen, Fleisch rösten, Brot toasten, Teller und Brot aufs Brett, Fleisch holen, Tomate und Salat einzeln schneiden und direkt in ein Zutatenfach einräumen, Knoblauchsoße füllen, nach Murats Rezept belegen, einwickeln, ausgeben, klingeln und den dreckigen Teller vollständig spülen. Tutorialfortschritt und Bestellungen werden gespeichert. Ältere Rezepte mit Soßen in der Zutatenliste werden beim Laden in das aktuelle Bestellformat übernommen. Ältere Tutorialstufen werden beim Laden zugeordnet.
 
 ## Karte & Darstellung
 
 - [x] Hauptmenü-Titel schwingt langsam und leicht seitlich mit kleiner Rotation. Bei reduzierter Bewegung bleibt er statisch.
+- [x] Durchreiche mit Edelstahlablage zwischen Soßenstation und Spüle. Teller lassen sich mit E aus bis zu 4,8 Metern von beiden Seiten abstellen und aufnehmen. Von der Küche aus sind auch die Tellerstapel an der Spüle durch die Öffnung erreichbar.
+- [x] Beim aktiven Toasten zeigt der Fladenbrotgrill einen kurzen Dampfschub, Glut am Grillspalt, aufsteigende Dampfschwaden und Brutzeln. Die Effekte enden beim Öffnen, bei Stromausfall oder nach Ablauf der Toastzeit.
+- [x] Türgriffe drücken sich beim Öffnen und Schließen nach unten und federn zurück. Die Personaltür ist vom Hof gesehen links angeschlagen und öffnet von beiden Seiten in den Laden.
 
 - [x] Gastraum mit zwei Vierertischen und Pflanzkübeln. Der Vordereingang ist für Gäste reserviert. Spieler erreichen den Gastraum links am Tresen vorbei und den Lieferhof durch die Personaltür. Glas schützt die Salate, die Ausgabe rechts liegt frei.
 - [x] Arbeitsbereiche: zwei Brotgrills, rotierender Dönerspieß, Beleginsel, Schneidestation, Getränkekühlschrank, Spüle, saubere/dreckige Tellerablage, Müll und benutzbarer PC.

@@ -1,3 +1,5 @@
+import {doorHandleFrame} from './door-handles'
+import {guestAction,hasRoom,isGuest,joinRoom,multiplayerFrame,stopMultiplayer} from './multiplayer'
 import {mains} from './electricity'
 import {tr,localized,currentLanguage,setLanguage,refreshLanguage,type Language} from './i18n'
 import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
@@ -106,10 +108,10 @@ let sessionStarted=false,testShift=false
 function menuButtons(){
  localized($('#start'),sessionStarted?'Fortsetzen':'Neues Spiel')
  $('#skip').hidden=sessionStarted||!localTesting
- $('#load').hidden=sessionStarted;$('#save').hidden=!sessionStarted||testShift;$('#return').hidden=!sessionStarted
+ $('#load').hidden=sessionStarted;$('#save').hidden=!sessionStarted||testShift||isGuest();$('#return').hidden=!sessionStarted
 }
-for(const [id,label] of Object.entries({load:'Spiel laden',save:'Spiel speichern',options:'Einstellungen',return:'Hauptmenü',gameTab:'Spiel',editTab:'Charakter',saveBack:'Zurück'}))localized($('#'+id),label)
- $('#saveCode').setAttribute('data-translation-label','Speicher-Code')
+for(const [id,label] of Object.entries({load:'Spiel laden / beitreten',save:'Spiel speichern',options:'Einstellungen',return:'Hauptmenü',gameTab:'Spiel',editTab:'Charakter',saveBack:'Zurück'}))localized($('#'+id),label)
+ $('#saveCode').setAttribute('data-translation-label','Speicher- oder Beitrittscode')
  refreshLanguage();menuButtons()
 let wantsLock=false,requesting=false,lockVersion=0,pcReturn=false
 let lockTimeout=0
@@ -197,9 +199,9 @@ function closeSavePanel(){savePanel.hidden=true;$('section').hidden=false;locali
 $('#saveBack').onclick=closeSavePanel
 async function showSavePanel(mode:'save'|'load'){
  saveMode=mode;savePanel.hidden=false;$('section').hidden=true;$('#error').textContent=''
- localized($('#saveTitle'),mode==='save'?'Speichern …':'Spiel laden')
- localized($('#saveAction'),mode==='save'?'Code kopieren':'Spiel laden')
- saveCode.readOnly=mode==='save';saveCode.value='';localized($('#saveMessage'),'Mit dem Code kannst du deinen Spielstand auf anderen Geräten laden.')
+ localized($('#saveTitle'),mode==='save'?'Speichern …':'Spiel laden / beitreten')
+ localized($('#saveAction'),mode==='save'?'Code kopieren':'Spiel laden / beitreten')
+ saveCode.readOnly=mode==='save';saveCode.value='';localized($('#saveMessage'),mode==='save'?'Mit dem Code kannst du deinen Spielstand auf anderen Geräten laden.':'32 Zeichen zum Laden oder sechs Ziffern zum Beitreten.')
  if(mode==='save'){
  const action=$('#saveAction') as HTMLButtonElement,back=$('#saveBack') as HTMLButtonElement
  action.disabled=back.disabled=true
@@ -221,7 +223,12 @@ $('#saveAction').onclick=async()=>{
  const action=$('#saveAction') as HTMLButtonElement,back=$('#saveBack') as HTMLButtonElement
  if(action.disabled)return
  action.disabled=back.disabled=true
- try{await loadGame(saveCode.value.trim());sessionStarted=true;closeSavePanel();void requestPlay()}
+ try{
+  const code=saveCode.value.trim()
+  if(/^\d{6}$/.test(code))await joinRoom(code)
+  else await loadGame(code)
+  sessionStarted=true;closeSavePanel();void requestPlay()
+ }
  catch(e){localized($('#saveMessage'),e instanceof Error?e.message:'Laden fehlgeschlagen.')}
  finally{action.disabled=back.disabled=false}
 }
@@ -263,9 +270,30 @@ document.onpointerlockchange=()=>{
  if(document.pointerLockElement===view)beginPlay()
  else releaseMouse()
 }
-$('#return').onclick=()=>{menu=true;sessionStarted=testShift=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
+$('#return').onclick=()=>{stopMultiplayer();menu=true;sessionStarted=testShift=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
  cancelAnimation();resetKitchen()
  doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1});menuButtons()}
+document.addEventListener('multiplayer-ended',()=>{
+ releaseMouse()
+ $('#return').click()
+ localized($('#error'),'Die Mehrspielerrunde ist beendet.')
+})
+function interactAtCamera(){
+ if(guestAction('use'))return
+ aim(cam);use()
+}
+function alternateAtCamera(){
+ if(guestAction('alt'))return
+ washUse()
+}
+function selectOrDrop(key:string){
+ if(isGuest()){
+  if(key==='ReleaseQ')guestAction('drop')
+  else if(['Digit1','Digit2','Digit3','next','prev'].includes(key))guestAction(key as 'Digit1'|'Digit2'|'Digit3'|'next'|'prev')
+  return
+ }
+ hotkey(key,cam)
+}
 document.addEventListener('emote-select',event=>{
  if(playing&&!introActive()&&!entranceActive()&&!washActive()&&!kitchenBusy())startEmote((event as CustomEvent<{id:number}>).detail.id)
 })
@@ -274,7 +302,7 @@ input((x,y)=>{
  if(emoteWheelOpen()){moveEmoteCursor(x,y);return}
  p.yaw-=x*opts.Sensitivity*.0002
  p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
-},()=>{if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);use()}},()=>{
+},()=>{if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!washActive()&&!kitchenBusy()){cancelThrow();interactAtCamera()}},()=>{
  if(washActive())cancelWash()
  else if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!kitchenBusy())jump()
 },key=>{
@@ -282,15 +310,16 @@ input((x,y)=>{
  if(!playing||introActive()||entranceActive()||washActive()||kitchenBusy()){cancelThrow();return}
  cancelPanSelection()
  if(key==='KeyF'){cancelThrow();if(emoteReady())openEmoteWheel();return}
- if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())hotkey(key,cam)
-},()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()&&!kitchenBusy()){cancelThrow();washUse()}},()=>!computerFocused(),()=>{
+ if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())selectOrDrop(key)
+},()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()&&!kitchenBusy()){cancelThrow();alternateAtCamera()}},()=>!computerFocused(),()=>{
  if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy())return
- if(canDropHeld())beginThrow('mouse');else{aim(cam);use()}
+ if(isGuest()){guestAction('use');return}
+ if(canDropHeld())beginThrow('mouse');else interactAtCamera()
 },()=>{
  if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()){cancelThrow();return}
- finishThrow('mouse',cam,()=>{aim(cam);use()})
+ if(!isGuest())finishThrow('mouse',cam,interactAtCamera)
 },()=>touchMode&&playing&&!computerFocused()&&!document.hidden)
-setupMobile({enabled:()=>playing&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);use()}},alternate:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);washUse()}},jump:()=>{if(washActive())cancelWash();else if(!kitchenBusy())jump()},throwStart:()=>{if(!washActive()&&!kitchenBusy())beginThrow('q')},throwEnd:()=>finishThrow('q',cam),cancel:cancelThrow,slot:i=>{cancelPanSelection();if(!washActive()&&!kitchenBusy())hotkey('Digit'+(i+1),cam)},pause:releaseMouse,emote:()=>{if(emoteReady()&&!kitchenBusy())openEmoteWheel()}})
+setupMobile({enabled:()=>playing&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();interactAtCamera()}},alternate:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);alternateAtCamera()}},jump:()=>{if(washActive())cancelWash();else if(!kitchenBusy())jump()},throwStart:()=>{if(!isGuest()&&!washActive()&&!kitchenBusy())beginThrow('q')},throwEnd:()=>{if(!guestAction('drop'))finishThrow('q',cam)},cancel:cancelThrow,slot:i=>{cancelPanSelection();if(!washActive()&&!kitchenBusy())selectOrDrop('Digit'+(i+1))},pause:releaseMouse,emote:()=>{if(emoteReady()&&!kitchenBusy())openEmoteWheel()}})
 const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()||kitchenBusy()?0:+keys.has(s)
 let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0,cutBlend=0
 const iconImage=document.getElementById('interactionIcon') as HTMLImageElement
@@ -318,16 +347,20 @@ function draw(now:number){
  requestAnimationFrame(draw)
  const elapsed=Math.max(0,(now-last)/1000)
  let dt=Math.min(.09,elapsed);last=now
+ doorHandleFrame(dt)
+ multiplayerFrame(dt,now)
  if((playing||menu)&&mains())spit.rotation.y+=dt*.68
  if(playing){
  if(washActive()&&moving())cancelWash()
  if(touchMode&&!introActive()&&!entranceActive()&&!computerFocused()&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()){p.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6;p.pitch=T.MathUtils.clamp(p.pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.6,-1.52,1.52)}
  const busy=kitchenBusy()
  if(busy){p.vx=p.vz=0;cancelThrow();clearMobile()}
- tick(elapsed,computerActive()||computerOpening())
+ if(!isGuest())tick(elapsed,computerActive()||computerOpening())
  updateAnimation(elapsed)
  if(!introActive()&&!entranceActive()&&!computerFocused()&&!busy&&!kitchenBusy())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
  listen(p.x,p.z,p.yaw,p.phase,opts.Volume/100)
+ }else if(hasRoom()){
+  tick(Math.min(elapsed,.15))
  }
  doors.forEach((o,i)=>{const a=panel(o);panels[i].rotation.y=a.angle;panels[i].position.set(a.x,o.y,a.z);panels[i].updateMatrixWorld()})
  washBlend=T.MathUtils.lerp(washBlend,washActive()?1:0,1-Math.exp(-Math.min(.1,elapsed)*15))
@@ -385,6 +418,8 @@ function draw(now:number){
  grip.quaternion.copy(cam.quaternion);grip.rotateX(.29)
  if(held.kind==='tool'||held.kind==='meat'){grip.translateX(.059);grip.translateZ(.069)}
  if(held.kind==='meal')grip.translateZ(.055)
+ if(held.kind==='supplyBox')grip.translateY(.035)
+ if(held.bulk)grip.translateY(.16)
  if(held.kind==='jar'||held.kind==='fresh'){grip.translateX(-.033);grip.translateY(.023)}
  }
  const {root,head,arms,legs}=usta

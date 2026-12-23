@@ -1,4 +1,6 @@
-import {furniture,products,generateOrders,validSupplyOrder} from '../../../src/rules'
+import type {Pose,GuestCommand} from '../../../src/room-protocol'
+import {tutorialStages, normalizeTutorialStage} from '../../../src/tutorial-state'
+import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder} from '../../../src/rules'
 
 // Minimal structural D1 interfaces keep the Pages build independent of Wrangler.
 interface Statement {
@@ -14,14 +16,15 @@ type Context={request:Request,env:{DB?:Database},params:{operation:string}}
 type Json=Record<string,any>
 const MAX_BYTES=256*1024
 const cookieName='__Host-kebap-session'
-const stages=['enter','furniture','install','supplies','stock','bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell','wash','done']
+
 const schema=[
  'CREATE TABLE IF NOT EXISTS game_runs (id TEXT PRIMARY KEY, owner TEXT NOT NULL, revision INTEGER NOT NULL, ledger TEXT NOT NULL, updated INTEGER NOT NULL, last_request TEXT)',
  'CREATE TABLE IF NOT EXISTS game_saves (code_hash TEXT PRIMARY KEY, run_id TEXT NOT NULL, revision INTEGER NOT NULL, ledger TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS game_run_slots (run_id TEXT PRIMARY KEY, code_hash TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS game_rates (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)',
  'CREATE INDEX IF NOT EXISTS game_rates_expiry ON game_rates(expires)',
- 'CREATE INDEX IF NOT EXISTS game_runs_updated ON game_runs(updated)'
+ 'CREATE INDEX IF NOT EXISTS game_runs_updated ON game_runs(updated)',
+ 'CREATE TABLE IF NOT EXISTS game_rooms (code TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, state TEXT NOT NULL, guest_owner TEXT, guest_id TEXT, guest_expires INTEGER, pose TEXT, command TEXT, command_id TEXT)'
 ]
 let initialized:Promise<unknown>|undefined
 function init(db:Database){
@@ -70,23 +73,11 @@ async function rate(db:Database,operation:string,identity:string){
 function newLedger(){return {cents:0,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(),purchased:false,washed:false,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
 type Ledger=ReturnType<typeof newLedger>
-function normalizeRecipes(ledger:Ledger){
- for(const recipe of ledger.recipes as (typeof ledger.recipes[number]&{sauces?:number[],extras?:{ingredient:number,quantity:number}[]})[]){
-  if(!recipe.sauces)recipe.sauces=recipe.contents.filter(i=>i>=6&&i<=8).length?recipe.contents.filter(i=>i>=6&&i<=8):[6]
-  recipe.contents=recipe.contents.filter(i=>i<6)
-  recipe.extras??=[]
- }
-}
 const ingredientProduct=(i:number)=>i===9?'fresh5':i===5?'spit':i<5?'fresh'+i:'sauce'+(i-6)
 const portions=(id:string)=>id==='spit'?58:id.startsWith('fresh')?2:id.startsWith('sauce')?8:1
 function spend(l:Ledger,cost:number){assert(cost>0&&l.cents>=cost);l.cents-=cost}
 function use(l:Ledger,id:string,amount=1){assert(l.stock[id]>=amount);l.stock[id]-=amount}
 function advance(l:Ledger){while(l.cancelled.includes(l.index))l.index++}
-function correctRecipe(recipe:{contents:number[],sauces?:number[],extras?:{ingredient:number,quantity:number}[],ayran:boolean},contents:number[],ayran:boolean){
- const expected=[...recipe.contents.filter(i=>i<6),...(recipe.sauces??[6])]
- for(const extra of recipe.extras??[])for(let i=0;i<extra.quantity;i++)expected.push(extra.ingredient)
- return recipe.ayran===ayran&&contents.length===expected.length&&expected.every(i=>contents.includes(i))
-}
 function replay(l:Ledger,actions:unknown){
  assert(Array.isArray(actions)&&actions.length<=1000)
  for(const a of actions as Json[]){
@@ -110,7 +101,7 @@ function replay(l:Ledger,actions:unknown){
     assert(l.stock.plates>0);if(!l.washed)assert(a.wrapped);use(l,'bread');if(a.wrapped)use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
     if(a.ayran)use(l,'ayran')
-    const r=l.recipes[l.index],correct=correctRecipe(r,a.contents,a.ayran)
+    const r=l.recipes[l.index],correct=matchesOrder(r,a.contents,a.ayran)
     assert(l.washed||correct)
     if(correct)l.cents+=750+(r.ayran?200:0)
     l.index++;advance(l);break
@@ -123,12 +114,13 @@ function replay(l:Ledger,actions:unknown){
 function validateState(s:Json,l:Ledger){
  assert(object(s)&&s.version===1&&object(s.player)&&Array.isArray(s.doors)&&object(s.progression)&&object(s.intro)&&object(s.orders)&&object(s.kitchen)&&object(s.delivery)&&typeof s.light==='boolean'&&object(s.tutorial))
  const o=s.orders,p=s.progression,t=s.tutorial,k=s.kitchen
- assert(o.cents===l.cents&&o.index===l.index&&same(o.cancelled,l.cancelled)&&same(o.recipes,l.recipes))
+ assert(o.cents===l.cents&&o.index===l.index&&same(o.cancelled,l.cancelled)&&same(normalizeOrders(o.recipes),l.recipes))
  assert(same(p.bought,l.bought)&&same(p.installed,l.installed)&&p.key===l.key&&p.unlocked===l.unlocked&&s.intro.collected===l.claimed)
- assert(t.purchased===l.purchased&&stages.includes(t.stage)&&(t.stage==='done')===l.washed)
- const step=stages.indexOf(t.stage)
- assert(step===0||l.unlocked);assert(step<2||l.bought.length===furniture.length)
- assert(step<3||l.installed.length===furniture.length);assert(step<4||l.purchased);assert(step<16||l.index>=1)
+ const stage=normalizeTutorialStage(t.stage)
+ assert(t.purchased===l.purchased&&stage!==undefined&&(stage==='done')===l.washed)
+ const step=tutorialStages.indexOf(stage!)
+ assert(step===0||l.unlocked);assert(step<tutorialStages.indexOf('install')||l.bought.length===furniture.length)
+ assert(step<tutorialStages.indexOf('supplies')||l.installed.length===furniture.length);assert(step<tutorialStages.indexOf('stock')||l.purchased);assert(step<tutorialStages.indexOf('wash')||l.index>=1)
  for(const field of ['x','y','z','yaw','pitch','eye','vx','vy','vz','phase'])assert(typeof s.player[field]==='number'&&Number.isFinite(s.player[field])&&Math.abs(s.player[field])<100000)
  if(s.lighting!==undefined){
   assert(object(s.lighting))
@@ -224,25 +216,104 @@ function validateState(s:Json,l:Ledger){
  if(k.submitted){
   const r=l.recipes[l.index],contents=k.pass?.recipe?.contents
   assert(r&&Array.isArray(contents))
-  k.submittedCorrect=correctRecipe(r,contents,!!k.drinkPass)
+  k.submittedCorrect=matchesOrder(r,contents,!!k.drinkPass)
  }else k.submittedCorrect=false
  // Discarded and otherwise consumed items cannot reappear in a later revision.
  l.stock=count
 }
 type RunRow={revision:number,ledger:string,last_request:string|null}
 type SaveRow={ledger:string,state:string,revision:number}
+const roomLease=25
+const guestLease=12
+const guestActions=['use','alt','drop','Digit1','Digit2','Digit3','next','prev']
+function validPose(p:unknown):p is Pose{
+ return object(p)&&['x','y','z','yaw','pitch','eye'].every(key=>Number.isFinite(p[key]))&&
+  Math.abs(p.x)<32&&Math.abs(p.z)<32&&p.y>=0&&p.y<=4&&Math.abs(p.pitch)<=1.58&&p.eye>=.8&&p.eye<=1.8
+}
+type RoomRow={code:string,state:string,guest_id:string|null,pose:string|null,command:string|null,guest_expires:number|null}
+const roomProjection='code,state,guest_id,pose,command,guest_expires'
+async function roomRequest(db:Database,op:string,data:Json,owner:string,session:string,now:number){
+ if(op==='room-open'){
+  const run=await db.prepare('SELECT id FROM game_runs WHERE id=? AND owner=?').bind(data.id??null,owner).first()
+  if(!run)throw new Invalid(403,'Ungültige Spielsitzung.')
+  if(!object(data.state))throw new Invalid(400,'Ungültige Anfrage.')
+  const previous=await db.prepare('UPDATE game_rooms SET expires=?,state=? WHERE run_id=? AND expires>? RETURNING code').bind(now+roomLease,JSON.stringify(data.state),data.id,now).first<{code:string}>()
+  if(previous)return response(previous)
+  await db.prepare('DELETE FROM game_rooms WHERE expires<=?').bind(now).run()
+  for(let i=0;i<8;i++){
+   const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0')
+   const created=await db.prepare('INSERT INTO game_rooms (code,run_id,expires,state) VALUES (?,?,?,?) ON CONFLICT DO NOTHING RETURNING code').bind(code,data.id,now+roomLease,JSON.stringify(data.state)).first<{code:string}>()
+   if(created)return response(created)
+  }
+  throw new Invalid(503,'Mehrspieler ist gerade nicht verfügbar.')
+ }
+ if(op==='room-host'||op==='room-close'){
+  const run=await db.prepare('SELECT id FROM game_runs WHERE id=? AND owner=?').bind(data.id??null,owner).first()
+  if(!run)throw new Invalid(403,'Ungültige Spielsitzung.')
+  if(op==='room-close'){
+   await db.prepare('DELETE FROM game_rooms WHERE run_id=? AND code=?').bind(data.id,data.code??null).run()
+   return response({})
+  }
+  if(!object(data.state))throw new Invalid(400,'Ungültige Anfrage.')
+  const room=await db.prepare(`UPDATE game_rooms SET expires=?,state=?,
+   command=CASE WHEN command_id=? THEN NULL ELSE command END,
+   command_id=CASE WHEN command_id=? THEN NULL ELSE command_id END
+   WHERE run_id=? AND expires>? RETURNING ${roomProjection}`)
+   .bind(now+roomLease,JSON.stringify(data.state),data.ack??null,data.ack??null,data.id,now).first<RoomRow>()
+  if(!room)throw new Invalid(404,'Die Mehrspielerrunde ist beendet.')
+  const guest=room.guest_id&&room.pose&&Number(room.guest_expires)>now
+   ?{id:room.guest_id,pose:JSON.parse(room.pose),command:room.command?JSON.parse(room.command):null}:null
+  return response({guest})
+ }
+ if(typeof data.code!=='string'||!/^\d{6}$/.test(data.code))throw new Invalid(400,'Bitte einen sechsstelligen Beitrittscode eingeben.')
+ if(op==='room-join'){
+  const id=crypto.randomUUID()
+  const spawn={x:3.88,y:0,z:5.82,yaw:0,pitch:0,eye:1.65}
+  const room=await db.prepare(`UPDATE game_rooms SET guest_owner=?,guest_id=?,guest_expires=?,pose=?,command=NULL,command_id=NULL
+   WHERE code=? AND expires>? AND (guest_expires IS NULL OR guest_expires<=?)
+   AND run_id NOT IN (SELECT id FROM game_runs WHERE owner=?) RETURNING state`)
+   .bind(owner,id,now+guestLease,JSON.stringify(spawn),data.code,now,now,owner).first<RoomRow>()
+  if(!room)throw new Invalid(404,'Runde nicht verfügbar oder bereits voll.')
+  return response({id,state:JSON.parse(room.state),spawn},200,session)
+ }
+ if(typeof data.member!=='string'||!(/^[a-f0-9-]{36}$/).test(data.member))throw new Invalid(403,'Ungültige Spielsitzung.')
+ if(op==='room-leave'){
+  await db.prepare('UPDATE game_rooms SET guest_expires=0,command=NULL,command_id=NULL WHERE code=? AND guest_owner=? AND guest_id=?')
+   .bind(data.code,owner,data.member).run()
+  return response({})
+ }
+ if(!validPose(data.pose))throw new Invalid(400,'Ungültige Anfrage.')
+ let command:GuestCommand|null=null
+ if(data.command!==undefined){
+  const c=data.command
+  if(!object(c)||typeof c.id!=='string'||!/^[a-f0-9-]{36}$/.test(c.id)||!guestActions.includes(c.action)||!validPose(c.pose))
+   throw new Invalid(400,'Ungültige Anfrage.')
+  command={id:c.id,action:c.action,pose:c.pose}
+ }
+ const room=await db.prepare(`UPDATE game_rooms SET guest_expires=?,pose=?,
+  command=COALESCE(command,?),command_id=COALESCE(command_id,?)
+  WHERE code=? AND guest_owner=? AND guest_id=? AND expires>? AND guest_expires>?
+  RETURNING state,command_id`)
+  .bind(now+guestLease,JSON.stringify(data.pose),command?JSON.stringify(command):null,command?.id??null,
+   data.code,owner,data.member,now,now).first<{state:string,command_id:string|null}>()
+ if(!room)throw new Invalid(404,'Die Mehrspielerrunde ist beendet.')
+ return response({state:JSON.parse(room.state),queued:!!command&&room.command_id===command.id})
+}
 export async function onRequest({request,env,params}:Context){
  try{
   if(request.method!=='POST')throw new Invalid(405,'Ungültige Anfrage.')
   if(request.headers.get('Origin')!==new URL(request.url).origin)throw new Invalid(403,'Ungültige Anfrage.')
   const op=params.operation
-  if(!['start','save','load'].includes(op))throw new Invalid(404,'Ungültige Anfrage.')
+  const roomOps=['room-open','room-close','room-host','room-join','room-guest','room-leave']
+  const multiplayer=roomOps.includes(op)
+  if(!multiplayer&&!['start','save','load'].includes(op))throw new Invalid(404,'Ungültige Anfrage.')
   const db=env.DB;if(!db)throw new Invalid(503,'Spielserver nicht verfügbar.')
   await init(db)
   const data=await read(request)
-  await rate(db,op,request.headers.get('CF-Connecting-IP')??'unknown')
+  if(op!=='room-host'&&op!=='room-guest')await rate(db,op,request.headers.get('CF-Connecting-IP')??'unknown')
   const previous=token(request),session=previous&&/^[a-f0-9]{64}$/.test(previous)?previous:random(),owner=await hash(session)
   const now=Math.floor(Date.now()/1000)
+  if(multiplayer)return await roomRequest(db,op,data,owner,session,now)
   if(op==='start'||op==='load'){
    let ledger=newLedger(),state:unknown,revision=0
    const id=crypto.randomUUID()
@@ -251,7 +322,9 @@ export async function onRequest({request,env,params}:Context){
     if(typeof data.code!=='string'||!/^[a-f0-9]{32}$/.test(data.code))throw new Invalid(400,'Bitte einen gültigen Speicher-Code eingeben.')
     const saved=await db.prepare('SELECT ledger,state,revision FROM game_saves WHERE code_hash=?').bind(await hash(data.code)).first<SaveRow>()
     if(!saved)throw new Invalid(404,'Spielstand nicht gefunden.')
-    ledger=JSON.parse(saved.ledger);normalizeRecipes(ledger);state=JSON.parse(saved.state);revision=saved.revision;code=data.code
+    ledger=JSON.parse(saved.ledger);ledger.recipes=normalizeOrders(ledger.recipes)
+    const savedState=JSON.parse(saved.state);savedState.orders.recipes=ledger.recipes;state=savedState
+    revision=saved.revision;code=data.code
    }
    await db.batch([
     db.prepare('INSERT INTO game_runs (id,owner,revision,ledger,updated) VALUES (?,?,?,?,?)').bind(id,owner,revision,JSON.stringify(ledger),now),
@@ -271,7 +344,12 @@ export async function onRequest({request,env,params}:Context){
   if(row.revision===revision&&row.last_request===requestHash)return response({code,revision})
   if(row.revision!==data.revision)throw new Invalid(409,'Spielstand wurde bereits geändert.')
   const ledger:Ledger=JSON.parse(row.ledger)
-  try{replay(ledger,data.actions);validateState(data.state,ledger)}
+  try{
+   ledger.recipes=normalizeOrders(ledger.recipes)
+   replay(ledger,data.actions)
+   validateState(data.state,ledger)
+   data.state.orders.recipes=ledger.recipes
+  }
   catch(error){if(error instanceof Invalid)throw error;invalid()}
   const ledgerJson=JSON.stringify(ledger),stateJson=JSON.stringify(data.state)
   await db.batch([

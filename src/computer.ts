@@ -1,3 +1,4 @@
+import {canHost,inviteCode,toggleHosting} from './multiplayer'
 import {electrical} from './electricity'
 import {tr,currentLanguage} from './i18n'
 import {touchMode} from './mobile'
@@ -13,9 +14,9 @@ import {furniture,owned,ordered,shopReady,entered} from './progression'
 import {tutorialActive,tutorialPurchased} from './tutorial-state'
 import type {StockEntry} from './cooking'
 
-type Page='home'|'stock'|'categories'|'shop'|'furniture'|'settings'
-const pages=['stock','categories','settings'] as const
-const labels={settings:'Einstellungen',home:'Kebab OS',stock:'Bestand',categories:'Einkauf',shop:'Lebensmittel',furniture:'Möbel'}
+type Page='home'|'stock'|'categories'|'shop'|'furniture'|'settings'|'multiplayer'
+const pages=['stock','categories','settings','multiplayer'] as const
+const labels={multiplayer:'Mehrspieler',settings:'Einstellungen',home:'Kebab OS',stock:'Bestand',categories:'Einkauf',shop:'Lebensmittel',furniture:'Möbel'}
 let page:Page='home',selected=0,active=false,pending=false,version=0,busyUntil=0,escapeHeld=false
 let access:ComputerAccess=new LocalComputerAccess(),ownerId='local-player'
 let session:{access:ComputerAccess,lease:ComputerLease}|null=null
@@ -24,6 +25,9 @@ const ui=document.getElementById('computerUI')!
 const hitArea=document.getElementById('computerHitArea')!
 const heading=document.getElementById('computerPageTitle')!
 const buttons=Array.from(hitArea.querySelectorAll<HTMLButtonElement>(':scope > button'))
+const room=document.getElementById('computerRoom')!
+const toggleRoom=document.getElementById('toggleRoom') as HTMLButtonElement
+let roomMessage='',roomPending=false
 const shop=document.getElementById('computerShop')!
 const cart=new Map<ProductId,number>()
 let shopScroll=0,shopMessage='',shopKey=''
@@ -114,14 +118,16 @@ function render(){
  c.font='bold 64px monospace';c.fillText(tr(labels[page]),44,105,680)
  c.fillStyle='#426b4c';c.fillRect(44,139,680,3)
  if(page==='home'){
- for(let i=0;i<3;i++){
- const y=156+i*99
- if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,88)}
- c.fillStyle=i===0&&!shopReady()?'#45644c':selected===i?'#ceffd0':'#82b78c';c.font='bold 52px monospace'
- if(selected===i)c.fillText('>',52,y+61)
+ for(let i=0;i<pages.length;i++){
+ const y=151+i*78
+ if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,70)}
+ c.fillStyle=i===0&&!shopReady()?'#45644c':selected===i?'#ceffd0':'#82b78c';c.font='bold 44px monospace'
+ if(selected===i)c.fillText('>',52,y+51)
  c.fillText(tr(labels[pages[i]]),112,y+61)
  }
  }
+ room.hidden=page!=='multiplayer'
+ if(page==='multiplayer')drawRoom(c)
  sliders.forEach((input,i)=>{
   input.hidden=page!=='settings'
   if(input.hidden)return
@@ -221,6 +227,28 @@ function render(){
  button.setAttribute('aria-current',String(selected===i))
  })
 }
+function drawRoom(c:CanvasRenderingContext2D){
+ const code=inviteCode(),enabled=!!code
+ const action=tr(roomPending?'Verbinden …':enabled?'Mehrspieler ausschalten':'Mehrspieler einschalten')
+ toggleRoom.textContent=action
+ toggleRoom.disabled=roomPending||(!enabled&&!canHost())
+ c.textAlign='left';c.fillStyle='#92efa1';c.font='bold 29px monospace'
+ c.fillText(tr(enabled?'Mehrspieler an':'Mehrspieler aus'),44,199)
+ c.font='bold 62px monospace';c.fillStyle='#edffec'
+ if(code)c.fillText(code.split('').join(' '),44,291,680)
+ c.fillStyle=toggleRoom.disabled?'#254536':'#356147';c.fillRect(34,333,700,63)
+ c.fillStyle='#ebffeb';c.font='bold 27px monospace'
+ c.fillText(action,54,374,665)
+ c.font='22px monospace';c.fillStyle='#a1c5a5'
+ const message=roomMessage||(!canHost()?'Mehrspieler ist nach dem Tutorial in der Online-Version verfügbar.':enabled?'Code für einen Gast teilen.':'Öffnet eine temporäre Runde für zwei.')
+ c.fillText(tr(message),44,437,680)
+}
+async function changeRoom(){
+ if(toggleRoom.disabled||roomPending)return
+ roomPending=true;roomMessage='';render()
+ try{await toggleHosting()}catch(error){roomMessage=error instanceof Error?error.message:'Mehrspieler ist gerade nicht verfügbar.'}
+ finally{roomPending=false;render()}
+}
 function select(i:number){if(page!=='home'||selected===i||i===0&&!shopReady())return;selected=i;render()}
 function stockSignature(rows:StockEntry[]){return rows.map(r=>r.id+'|'+r.count+'|'+r.detail+'|'+r.icon.length).join(';')}
 function scrollStock(delta:number){
@@ -230,11 +258,13 @@ function scrollStock(delta:number){
 function enter(){if(page!=='home'||selected===0&&!shopReady())return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
 export function setupComputer(source:()=>StockEntry[]=()=>[]){
  sliders.forEach((input,i)=>input.oninput=()=>adjust(i,input.valueAsNumber))
+ toggleRoom.onclick=()=>void changeRoom()
+ document.addEventListener('multiplayer-change',()=>{if(texture&&page==='multiplayer')render()})
  stockSource=source
  document.addEventListener('language-change',()=>{if(texture)render()})
  document.getElementById('pcBack')!.onclick=()=>{if(active)backPage()}
  document.getElementById('pcClose')!.onclick=()=>{if(active)closeComputer()}
- for(const [id,delta] of [['pcUp',-1],['pcDown',1]] as const)document.getElementById(id)!.onclick=()=>{if(page==='shop')scrollShop(delta);else if(page==='stock')scrollStock(delta);else if(page==='home')select((selected+delta+3)%3)}
+ for(const [id,delta] of [['pcUp',-1],['pcDown',1]] as const)document.getElementById(id)!.onclick=()=>{if(page==='shop')scrollShop(delta);else if(page==='stock')scrollStock(delta);else if(page==='home')select((selected+delta+pages.length)%pages.length)}
  texture=canvas(768,520,()=>{})
  const material=pcScreen.material as T.MeshBasicMaterial
  material.map?.dispose();material.map=texture;material.needsUpdate=true
@@ -277,8 +307,8 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  if(event.code==='End'){scrollStock(stockRows.length);return}
  }
  if(event.code==='ArrowUp'||event.code==='ArrowDown'){
- if(page==='home'){select((selected+(event.code==='ArrowUp'?2:1))%3);buttons[selected].focus({preventScroll:true})}
- }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='shop')checkout();else if(page==='categories'){page='furniture';render()}else enter()}
+ if(page==='home'){select((selected+(event.code==='ArrowUp'?pages.length-1:1))%pages.length);buttons[selected].focus({preventScroll:true})}
+ }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='multiplayer')void changeRoom();else if(page==='shop')checkout();else if(page==='categories'){page='furniture';render()}else enter()}
  else if(event.code==='Escape'&&!event.repeat){
  escapeHeld=true
  backPage()

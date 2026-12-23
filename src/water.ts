@@ -15,7 +15,7 @@ const streak=new T.Mesh(new T.CylinderGeometry(.004,.002,height,6),new T.MeshBas
 streak.position.set(.009,-height/2,.006);stream.add(streak)
 const droplets=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial({
  color:0xbbefff,transparent:true,opacity:.87,depthWrite:false
-}),54)
+}),66)
 droplets.instanceMatrix.setUsage(T.DynamicDrawUsage)
 droplets.frustumCulled=false
 stream.add(droplets)
@@ -27,7 +27,6 @@ const rings=Array.from({length:3},()=>{
  return ring
 })
 const dummy=new T.Object3D()
-const fallTime=Math.sqrt(2*height/9.81)
 export function waterFrame(now:number,washing=false){
  if(!stream.visible)return
  const time=now/1000
@@ -37,7 +36,7 @@ export function waterFrame(now:number,washing=false){
  streak.scale.y=dropHeight/height
  jet.scale.set(1+.055*Math.sin(time*26),dropHeight/height,1+.065*Math.cos(time*21))
  streak.scale.x=.8+.24*Math.sin(time*33)
- for(let i=0;i<54;i++){
+ for(let i=0;i<66;i++){
  const seed=i*2.39996
  if(i<30){
  const age=(time+i*duration/30)%duration
@@ -46,8 +45,8 @@ export function waterFrame(now:number,washing=false){
  const size=.0035+.0025*(.5+.5*Math.sin(seed*5))
  dummy.scale.set(size,size*(1.4+age*7),size)
  }else{
- const age=(time*.95+(i-30)/24)%1*.37
- const speed=.16+.18*(.5+.5*Math.sin(seed))
+ const age=(time*.95+(i-30)/36)%1*.37
+ const speed=.18+.22*(.5+.5*Math.sin(seed))
  const radial=age*speed
  const vertical=Math.max(0,age*(.65+.55*Math.abs(Math.cos(seed)))-4.905*age*age)
  dummy.position.set(radial*Math.cos(seed),-dropHeight+.009+vertical,radial*Math.sin(seed))

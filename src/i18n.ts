@@ -4,6 +4,17 @@ try{if(localStorage.getItem('kebap.language')==='de')language='de'}catch{}
 document.documentElement.lang=language
 export const currentLanguage=()=>language
 const translations:Record<string,string>={
+ 'Spiel laden / beitreten':'Load / Join Game','Speicher- oder Beitrittscode':'Save or join code',
+ '32 Zeichen zum Laden oder sechs Ziffern zum Beitreten.':'Enter a 32-character save code or six digits to join.',
+ 'Mehrspieler':'Multiplayer','Mehrspieler an':'Multiplayer on','Mehrspieler aus':'Multiplayer off',
+ 'Mehrspieler einschalten':'Enable multiplayer','Mehrspieler ausschalten':'Disable multiplayer',
+ 'Mehrspieler ist nach dem Tutorial in der Online-Version verfügbar.':'Multiplayer is available online after the tutorial.',
+ 'Code für einen Gast teilen.':'Share this code with one guest.','Öffnet eine temporäre Runde für zwei.':'Open a temporary room for two players.',
+ 'Verbinden …':'Connecting…','Mehrspieler ist gerade nicht verfügbar.':'Multiplayer is currently unavailable.',
+ 'Die Mehrspielerrunde ist beendet.':'The multiplayer room has closed.',
+ 'Runde nicht verfügbar oder bereits voll.':'The room is unavailable or full.',
+ 'Bitte einen sechsstelligen Beitrittscode eingeben.':'Enter a six-digit join code.',
+
  'Döner auswählen':'Choose a kebab',
  'Sicherungskasten':'Breaker box','Hauptschalter':'Main switch','Sicherung aus':'Breaker off','Kein Strom':'Power off','Öffnen':'Open','Helligkeit':'Brightness','Lichtfarbe':'Light colour','Warmweiß':'Warm white','Kaltweiß':'Cool white',
  'Mülleimer':'Bin','Müllcontainer':'Dumpster','Linksklick':'Left click','Spülbecken':'Sink','Trockenlager':'Dry storage','Rückholknopf':'Recall button','Spießhalter':'Spit rack','Schmutzige Teller':'Dirty plates','Belegbrett':'Assembly board','Schneidebrett':'Chopping board','Wegwerfen':'Discard',

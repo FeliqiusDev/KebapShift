@@ -2,10 +2,9 @@ import {DatabaseSync} from 'node:sqlite'
 import {build} from 'esbuild'
 
 // Exercise the actual Pages handler against SQLite, including atomic batches.
-export async function testApi(){
+export async function testApi(sqlite=new DatabaseSync(':memory:')){
  const bundle=await build({entryPoints:['functions/api/game/[operation].ts'],bundle:true,format:'esm',platform:'neutral',write:false})
  const {onRequest}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'))
- const sqlite=new DatabaseSync(':memory:')
  const db={
   prepare(sql){
    let args=[]

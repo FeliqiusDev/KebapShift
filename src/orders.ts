@@ -6,10 +6,10 @@ import {tutorialActive,tutorialStage} from './tutorial-state'
 import {shopReady} from './progression'
 
 export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße','Gelbe Paprika']
-import {generateOrders} from './rules'
+import {generateOrders,normalizeOrders,expectedContents,matchesOrder,type OrderRecipe} from './rules'
 import {recordAction} from './server-game'
 export const orders=generateOrders()
-export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:{name:string;contents:number[];sauces:number[];extras:{ingredient:number;quantity:number}[];ayran:boolean}[]}
+export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:OrderRecipe[]}
 const startingBalance=0
 export function grantStartingFunds(){recordAction({type:'claim'});cents=150000;payment.textContent='+$1,500.00';payment.hidden=false;payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid');paymentAge=0}
 let index=0, cents=startingBalance, shown=startingBalance
@@ -36,11 +36,6 @@ export const currentOrder=()=>orders[index]
 export const customerIndex=()=>index
 export const moneyText=(value:number)=>'$'+(value/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 export const price=(order:typeof orders[number])=>750+(order.ayran?200:0)
-export const expectedContents=(order:typeof orders[number])=>{
- const expected=[...order.contents.filter(i=>i<6),...(order.sauces??[6])]
- for(const extra of order.extras??[])for(let i=0;i<extra.quantity;i++)expected.push(extra.ingredient)
- return expected
-}
 let last=''
 const productImages=new Map<string,HTMLImageElement>()
 let renderMeal:((contents:number[])=>string)|undefined
@@ -68,7 +63,7 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
  display.map?.dispose()
  display.map=null
  if(!powered)return
- const lines=order?Math.ceil(order.contents.filter(i=>i<6).length/2)+order.extras.length+1:0
+ const lines=order?Math.ceil(order.contents.length/2)+order.extras.length+1:0
  const height=order?Math.max(320,270+lines*24):320
  display.map=canvas(512,height,c=>{
   c.fillStyle='#132b25';c.fillRect(0,0,512,height)
@@ -80,14 +75,14 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
   }
   c.fillStyle=flash?'#ffde49':'#fff0c1';c.font='bold 30px monospace';c.fillText(tr('DÖNER')+' · '+order.name,18,80)
   c.font='20px monospace';c.fillStyle=flash?'#ffde49':'#b9ffcf'
-  const names=order.contents.filter(i=>i<5).map(i=>tr(ingredients[i]))
+  const names=order.contents.filter(i=>i!==5).map(i=>tr(ingredients[i]))
   if(order.contents.includes(5))names.unshift(tr(ingredients[5]))
   let line=0
   for(let i=0;i<names.length;i+=2){c.fillText(names.slice(i,i+2).join(' + '),18,112+line*24,322);line++}
   for(const extra of order.extras){c.fillStyle='#ffe0a6';c.fillText(tr('EXTRA')+' · '+tr(ingredients[extra.ingredient])+' +'+extra.quantity,18,112+line*24,322);line++}
   c.fillStyle='#ffc170'
-  c.fillText((order.sauces??[6]).map(i=>tr(ingredients[i])).join(' + '),18,112+line*24,322);line++
-  const img=mealImage(order.contents)
+  c.fillText(order.sauces.map(i=>tr(ingredients[i])).join(' + '),18,112+line*24,322);line++
+  const img=mealImage(expectedContents(order))
   if(img?.complete&&img.naturalWidth)c.drawImage(img,342,54,158,142)
   const footer=height-78
   if(order.ayran&&drinkImage?.complete&&drinkImage.naturalWidth)c.drawImage(drinkImage,285,footer-91,74,68)
@@ -129,16 +124,10 @@ export function resetOrders(){
  orderDisplay('BESTELLUNG OFFEN')
 }
 export function orderSnapshot():OrderSnapshot{
- return {index,cents,cancelled:[...cancelled],recipes:orders.map(order=>({name:order.name,contents:order.contents.filter(i=>i<6),sauces:[...(order.sauces??[6])],extras:(order.extras??[]).map(e=>({...e})),ayran:order.ayran}))}
+ return {index,cents,cancelled:[...cancelled],recipes:normalizeOrders(orders)}
 }
 export function restoreOrders(state:OrderSnapshot){
- const recipes=state.recipes??generateOrders()
- const normalized=recipes.map(r=>{
-  const oldSauces=r.contents?.filter(i=>Number.isInteger(i)&&i>=6&&i<=8)??[]
-  return {contents:r.contents?.filter(i=>Number.isInteger(i)&&i>=0&&i<6),sauces:r.sauces??(oldSauces.length?oldSauces:[6]),extras:r.extras??[],ayran:r.ayran}
- })
- if(normalized.length!==orders.length||normalized.some(r=>!Array.isArray(r.contents)||!r.contents.length||r.contents.some(i=>!Number.isInteger(i)||i<0||i>=6)||new Set(r.contents).size!==r.contents.length||typeof r.ayran!=='boolean'||!Array.isArray(r.sauces)||r.sauces.length<1||r.sauces.length>3||r.sauces.some(i=>!Number.isInteger(i)||i<6||i>8)||new Set(r.sauces).size!==r.sauces.length||!Array.isArray(r.extras)||r.extras.length>2||r.extras.some(e=>!Number.isInteger(e.ingredient)||e.ingredient<0||e.ingredient>5||!Number.isInteger(e.quantity)||e.quantity<1||e.quantity>2)))throw Error('Ungültige Bestellungen')
- orders.forEach((order,i)=>{order.contents=[...normalized[i].contents,...normalized[i].sauces];order.sauces=[...normalized[i].sauces];order.extras=normalized[i].extras.map(e=>({...e}));order.ayran=normalized[i].ayran});productImages.clear()
+ orders.splice(0,orders.length,...normalizeOrders(state.recipes));productImages.clear()
  index=state.index;cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
  money.textContent=moneyText(cents);served.textContent=index+' / '+orders.length;payment.hidden=true
  orderDisplay('BESTELLUNG OFFEN')
@@ -146,8 +135,7 @@ export function restoreOrders(state:OrderSnapshot){
 export function matches(contents:number[]|undefined,drink:boolean){
  const order=currentOrder()
  if(!order||!contents||order.ayran!==drink)return false
- const expected=expectedContents(order)
- return contents.length===expected.length&&expected.every(i=>contents.includes(i))
+ return matchesOrder(order,contents,drink)
 }
 export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrapped=false){
  const order=currentOrder()

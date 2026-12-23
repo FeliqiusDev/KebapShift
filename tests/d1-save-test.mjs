@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
 import {testApi} from './d1-test-adapter.mjs'
 
-const api=await testApi(),origin='https://kebap.test'
+const sqlite=new DatabaseSync(':memory:')
+const api=await testApi(sqlite),origin='https://kebap.test'
 async function post(operation,body,cookie='',requestOrigin=origin){
  const result=await api(new Request(origin+'/api/game/'+operation,{
   method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(body)
@@ -17,7 +19,7 @@ const zeros=(n)=>Array(n).fill(0)
 const state={
  version:1,player:{x:0,y:0,z:0,yaw:0,pitch:0,eye:1.65,vx:0,vy:0,vz:0,phase:0},doors:[],
  progression:{bought:[],installed:[],key:false,unlocked:false},intro:{collected:false,active:true,openingDoor:false,elapsed:0,doorTime:0},
- orders:{cents:0,index:0,cancelled:[],recipes:recipes.map(({contents,ayran})=>({contents,ayran}))},
+ orders:{cents:0,index:0,cancelled:[],recipes:recipes.map(({name,contents,sauces,extras,ayran})=>({ayran,extras,sauces,contents,name}))},
  tutorial:{purchased:false,stage:'enter',stocked:[],roastSeconds:0},light:false,delivery:{manifest:[],furnitureQueue:[],visible:false,departing:0},
  kitchen:{stock:zeros(2),freshCounts:zeros(5),veg:zeros(5),freshTypes:Array(5).fill(-1),panTypes:Array(5).fill(-1),
   bulkSauces:zeros(3),sauces:zeros(3),plates:0,dirtyPlates:0,meatRemaining:0,papers:0,ayran:Array(24).fill(false),utensils:Array(9).fill(true),wasteCounts:zeros(2),
@@ -29,6 +31,8 @@ assert.equal((await post('save',request)).status,403)
 assert.equal((await post('save',request,cookie,'https://evil.test')).status,403)
 const forged=structuredClone(request);forged.state.orders.cents=99999999
 assert.equal((await post('save',forged,cookie)).status,422)
+const alteredOrder=structuredClone(request);alteredOrder.state.orders.recipes[0].sauces=[8]
+assert.equal((await post('save',alteredOrder,cookie)).status,422)
 const fakeStock=structuredClone(request);fakeStock.state.kitchen.plates=5
 assert.equal((await post('save',fakeStock,cookie)).status,422)
 const fakePurchase=structuredClone(request);fakePurchase.actions=[{type:'furniture',id:'grill'}]
@@ -44,6 +48,7 @@ assert.equal((await post('save',{...claimed,revision:2},cookie)).status,422)
 const loaded=await post('load',{code:second.data.code})
 assert.equal(loaded.status,200);assert.equal(loaded.data.state.orders.cents,150000);assert.notEqual(loaded.data.id,id)
 assert.notEqual(loaded.cookie,cookie)
+assert.deepEqual(loaded.data.state.orders.recipes,recipes)
 assert.equal(loaded.data.code,code)
 assert.equal(loaded.data.revision,2)
 const resumed={id:loaded.data.id,code,revision:loaded.data.revision,actions:[],state:structuredClone(loaded.data.state)}
@@ -58,4 +63,40 @@ const latest=await post('load',{code})
 assert.equal(latest.data.state.player.x,2)
 assert.equal((await post('load',{code:'123456'})).status,400)
 assert.equal((await post('load',{code:'0'.repeat(32)})).status,404)
-console.log('D1 save: ownership, CSRF, forged balance and stock, invalid purchase, replay, recovery and cross-device load passed')
+// Seed the actual old D1 shape, where sauces lived inside contents and names
+// were omitted from the snapshot. Include a pepper order without sauce.
+const flatRecipes=recipes.map(({name,contents,sauces,extras,ayran})=>({
+ name,contents:[...contents,...sauces,...extras.map(extra=>extra.ingredient)],ayran
+}))
+flatRecipes[1]={name:'Lisa',contents:[0,9],ayran:false}
+const legacyRow=sqlite.prepare('SELECT code_hash,ledger,state FROM game_saves').get()
+const legacyLedger={...JSON.parse(legacyRow.ledger),recipes:flatRecipes}
+const legacyState=JSON.parse(legacyRow.state)
+legacyState.orders.recipes=flatRecipes.map(({contents,ayran})=>({contents,ayran}))
+delete legacyLedger.stock.fresh5
+sqlite.prepare('UPDATE game_saves SET ledger=?,state=? WHERE code_hash=?').run(
+ JSON.stringify(legacyLedger),JSON.stringify(legacyState),legacyRow.code_hash
+)
+const migrated=await post('load',{code})
+assert.equal(migrated.status,200)
+assert.deepEqual(migrated.data.state.orders.recipes[1],{name:'Lisa',contents:[0,9],sauces:[],extras:[],ayran:false})
+const savedAgain=await post('save',{
+ id:migrated.data.id,code,revision:migrated.data.revision,actions:[],state:migrated.data.state
+},migrated.cookie)
+assert.equal(savedAgain.status,200)
+const delivered=structuredClone(migrated.data.state)
+const furniture=['sink','prep','grill','veg','drinks','cold']
+const starter=['bread','fresh0','fresh1','fresh2','fresh3','fresh4','fresh5','sauce0','sauce1','sauce2','ayran','spit','paper','plates']
+delivered.progression={bought:furniture,installed:furniture,key:true,unlocked:true}
+delivered.tutorial={purchased:true,stage:'done',stocked:starter,roastSeconds:0}
+delivered.orders={...delivered.orders,index:2,cents:150000-140000-9240+1500}
+delivered.kitchen.diners=[{index:1,seat:0,recipe:{contents:[0,9],wrapped:false,ayran:false},remaining:10}]
+const restaurantSave=await post('save',{
+ id:migrated.data.id,code,revision:savedAgain.data.revision,state:delivered,
+ actions:[{type:'key'},{type:'unlock'},...furniture.map(id=>({type:'furniture',id})),
+  ...furniture.map(id=>({type:'install',id})),{type:'supplies',ids:starter},
+  {type:'serve',index:0,contents:[0,1,5,6],ayran:false,wrapped:true},{type:'wash'},
+  {type:'serve',index:1,contents:[0,9],ayran:false,wrapped:false}]
+},migrated.cookie)
+assert.equal(restaurantSave.status,200,JSON.stringify(restaurantSave.data))
+console.log('D1 save: legacy migration, ownership, CSRF, forged balance and stock, invalid purchase, replay, recovery and cross-device load passed')

@@ -6,21 +6,21 @@ import {player,doors} from './world'
 import {progressionSnapshot,restoreProgression} from './progression'
 import {introSnapshot,restoreIntro} from './intro'
 import {orderSnapshot,restoreOrders} from './orders'
-import {kitchenSnapshot,restoreKitchen} from './cooking'
+import {kitchenSnapshot,restoreKitchen,saveItem} from './cooking'
 import {deliverySnapshot,restoreDelivery} from './supply'
 import {lightingSnapshot,lightSnapshot,restoreLight,resetKitchen} from './service'
 import {updateFurniture} from './environment'
-import {indexSurfaces} from './inventory'
+import {indexSurfaces,type Item,type SavedPosition} from './inventory'
 import {resetGuest} from './customer'
 
 // Persist gameplay data only. Reconstruct the scene from its existing models.
-function snapshot(){
+export function snapshot(){
  return {version:1,lighting:lightingSnapshot(),player:{...player,vx:0,vz:0},doors:doors.map(({id,open,t,swingSide})=>({id,open,t,swingSide})),
  progression:progressionSnapshot(),intro:introSnapshot(),orders:orderSnapshot(),
  kitchen:kitchenSnapshot(),delivery:deliverySnapshot(),light:lightSnapshot(),tutorial:tutorialSnapshot()}
 }
-type GameSave=ReturnType<typeof snapshot>
-function apply(state:GameSave){
+export type GameSave=ReturnType<typeof snapshot>
+export function apply(state:GameSave){
  resetKitchen()
  // Older starter deliveries had no pepper crate. Don't block their stocking task.
  if(state.kitchen.freshCounts.length===5&&state.tutorial?.purchased&&!state.tutorial.stocked.includes('fresh5'))state.tutorial.stocked.push('fresh5')
@@ -64,6 +64,15 @@ export function startTestShift(){
  k.freshCounts.fill(6);k.veg.fill(6)
  apply(state)
 }
+let visitingInventory:()=>{item:Item,position:SavedPosition}[]=()=>[]
+export function setVisitingInventory(source:typeof visitingInventory){visitingInventory=source}
+function snapshotForStorage(){
+ const state=snapshot()
+ visitingInventory().forEach(({item,position},i)=>state.kitchen.inventory.world.push({
+  id:'visiting-item-'+i,item:saveItem(item),p:position,r:[0,0,0],v:[0,0,0],drawer:-1,fall:true
+ }))
+ return state
+}
 let saving:Promise<string>|undefined
 let saveGeneration=0
 let autosaveTimer:number|undefined
@@ -79,7 +88,7 @@ export function startAutosave(){
  const generation=saveGeneration
  const saveIfDue=()=>{
   if(saving)return
-  const serialized=JSON.stringify(snapshot())
+  const serialized=JSON.stringify(snapshotForStorage())
   if(serialized===lastAutoSnapshot)return
   void saveGame().then(()=>{if(generation===saveGeneration)lastAutosaveError=''}).catch(error=>{
    if(generation===saveGeneration)lastAutosaveError=error instanceof Error?error.message:'Speichern fehlgeschlagen.'
@@ -92,7 +101,7 @@ export function saveGame(){
  if(saving)return saving
  const generation=saveGeneration
  // Freeze the snapshot before asynchronous requests and retries.
- const serialized=JSON.stringify(snapshot())
+ const serialized=JSON.stringify(snapshotForStorage())
  saving=storeServerGame(JSON.parse(serialized)).then(code=>{
   if(generation===saveGeneration){lastAutosaveError='';lastAutoSnapshot=serialized}
   return code

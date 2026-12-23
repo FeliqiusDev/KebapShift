@@ -3,7 +3,7 @@ export type Rect={x:number,z:number,w:number,d:number,station?:FurnitureId}
 export const walls:Rect[]=[]
 export function solid(x:number,z:number,w:number,d:number){walls.push({x,z,w,d})}
 export const doors=[
- {id:'back',label:'Personal',x:-4.3,z:7.6,w:1.42,d:.09,y:1.1,h:2.2,hinge:1}
+ {id:'back',label:'Personal',x:-4.3,z:7.6,w:1.42,d:.09,y:1.1,h:2.2,hinge:-1}
 ].map(o=>({...o,t:0,open:false,travel:0,front:1,swingSide:-1}))
 export type Door=typeof doors[number]
 export const doorLockY=-.17,doorLockDepth=.067
@@ -14,7 +14,8 @@ export function addPanel(id:string,label:string,x:number,z:number,w:number,y:num
  return o
 }
 export function panel(o:Door,t=o.t){
- const u=t*t*(3-2*t),angle=o.id==='back'?o.swingSide*u*Math.PI/2:o.hinge===-1?-o.front*u*Math.PI/2:-o.hinge*u*Math.PI/2
+ // The staff door is hinged on the left as seen from the yard and swings into the shop.
+ const u=t*t*(3-2*t),angle=o.id==='back'?u*Math.PI/2:o.hinge===-1?-o.front*u*Math.PI/2:-o.hinge*u*Math.PI/2
  const arm=o.w*o.hinge/2
  return {x:o.x+arm*(1-Math.cos(angle)),z:o.z+arm*Math.sin(angle)+(o.travel?o.front*o.travel*u:o.hinge?0:-.79*u),angle}
 }
@@ -43,7 +44,15 @@ export function blocked(x:number,z:number){
  return walls.some(b=>(!b.station||owned(b.station))&&hit(x,z,b))||doors.some(o=>stationAvailable(o.id)&&touches(x,z,o))
 }
 export const insideShop=(x:number,z:number)=>Math.abs(x)<5.92&&z>-7.92&&z<7.52
-export function interact(id:string){if(!stationAvailable(id)||id==='back'&&!entered())return;const o=doors.find(d=>d.id===id);if(o){if(o.id==='back'&&!o.open&&o.t===0)o.swingSide=player.z<o.z?1:-1;o.open=!o.open}}
+const unlatching=new WeakMap<Door,number>()
+export function interact(id:string){
+ if(!stationAvailable(id)||id==='back'&&!entered())return
+ const door=doors.find(d=>d.id===id)
+ if(!door)return
+ door.open=!door.open
+ if(door.hinge&&door.t===(door.open?0:1))unlatching.set(door,.09)
+ else unlatching.delete(door)
+}
 export function jump(){
  if(player.y<=deliveryGround(player.x,player.z)+.005&&player.vy===0)player.vy=2.92
 }
@@ -79,6 +88,8 @@ function swing(o:Door,t:number){
 export function step(dt:number,x:number,z:number,sprint:boolean,crouch:boolean){
  const p=player
  for(const o of doors){
+ const delay=o.t===(o.open?0:1)?unlatching.get(o)??0:0
+ if(delay>0){unlatching.set(o,Math.max(0,delay-dt));continue}
  const t=o.t+Math.sign(+o.open-o.t)*Math.min(dt*1.65,Math.abs(+o.open-o.t))
  swing(o,t)
  }

@@ -37,6 +37,10 @@ Offizielle Dokumentation: https://developers.cloudflare.com/pages/get-started/gi
 
 `npm ci`, danach `npm run build`. Die lokale Spielen.html lässt sich ohne Server spielen, Speichern und Laden benötigen die Pages-API. Für lokale API-Entwicklung den Pages-Build mit Wrangler Pages Dev und D1-Binding `DB` starten.
 
+## Mehrspieler
+
+Am Laden-PC unter **Mehrspieler** nach dem Tutorial eine Runde öffnen. Ein Gast kann über **Spiel laden / beitreten** mit dem sechsstelligen Code dazukommen. Der Host speichert die Welt. Beim Schließen der Runde wird der Code ungültig. Die Funktion verwendet dieselbe D1-Bindung `DB` wie die Spielstände. Die Tabellen werden automatisch angelegt.
+
 ## Spielstände
 
 Spielstände liegen ausschließlich in D1. Der 32-stellige zufällige bzw. kryptografisch abgeleitete Hex-Code ist der geheime Wiederherstellungsschlüssel und funktioniert geräteübergreifend. Alle fünf Minuten wird der aktuelle Spielstand unter demselben Code aktualisiert. Auch manuelles Speichern aktualisiert diese Welt. Beim Laden wird der ursprünglich eingegebene Code weiterverwendet. Gleichzeitige Sitzungen erhalten bei überholten Revisionen einen Konflikt, damit ein neuerer Stand erhalten bleibt. Sitzungscookies sind HttpOnly, Secure und SameSite=Strict; Codes werden gehasht gespeichert. Lokale Altspielstände werden nicht übernommen. Die Sprache und Charaktereinstellungen bleiben reine Browserpräferenzen.

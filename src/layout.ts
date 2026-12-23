@@ -8,3 +8,4 @@ export const sauceX=(i:number)=>-3.87+i*.4
 export const entranceX=4.75
 export const counterX=3.55
 export const passX=counterX-.3,drinkX=counterX+.3
+export const handoff={left:.83,right:2.25,z:3.46,wallZ:3.5,depth:.46,top:1.13,lintel:1.54,reach:4.8}

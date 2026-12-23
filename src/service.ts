@@ -16,9 +16,12 @@ import {updateFurniture,furniturePreview,hideFurniturePreviews} from './environm
 import {indexSurfaces} from './inventory'
 import {supplyBox,openPackage,FurniturePackage} from './supply'
 import {openComputer,computerHint,resetShop} from './computer'
+import {handoff} from './layout'
 
 const ray=new T.Raycaster()
 ray.far=2.16
+const stackRay=new T.Raycaster()
+stackRay.far=handoff.reach
 const center=new T.Vector2()
 let focus='',passiveItem=''
 export function hoverInfo(){
@@ -92,7 +95,7 @@ export function aim(cam:T.PerspectiveCamera){
   if(object.id&&canPlace()&&insideShop(player.x,player.z)){focus='place';return held.label+' frei ablegen'}
  return ''
  }
- const object=trace(ray)
+ const object=trace(ray,entered()&&insideShop(player.x,player.z))
  const hits=ray.intersectObjects([...targets,...controls],false)
  focus=''
  if(keyTarget(ray.ray)){focus='introKey';return 'Schlüssel nehmen'}
@@ -109,6 +112,17 @@ export function aim(cam:T.PerspectiveCamera){
  }
  if(object.id){
  focus=object.id;return useLoose(focus)
+ }
+ // The opening connects the kitchen directly to the plate stacks beside the sink.
+ if(object.throughOpening&&player.z<handoff.wallZ){
+  stackRay.ray.copy(ray.ray)
+  const stacks=controls.filter(target=>['plate','dirtyStack'].includes(target.userData.id))
+  for(const hit of stackRay.intersectObjects(stacks,false)){
+   const id=hit.object.userData.id
+   if(hit.distance>object.obstruction+.035||!stationAvailable(id))continue
+   const label=cook(id)
+   if(label){focus=id;hint=label;return label}
+  }
  }
  if(equipped()&&drawerTarget(ray)){
   focus='putAway';return equipped()!.label+' in Schublade legen'
@@ -179,8 +193,8 @@ export function lights(){
  ;(pcScreen.material as T.MeshBasicMaterial).color.set(mains()?0xffffff:0x111111)
  breakerKeys.forEach((key,i)=>{key.position.y=breakerY(i)+(electrical.breakers[i]?.043:-.043)})
 }
-export function washUse(){cancelPanSelection();if(focus==='back'&&!entered()){beginEntrance();return}if(focus.startsWith('loose')&&supplyBox(looseItem(focus))){openPackage(focus);return}if(focus==='tap'&&canWash()){player.vx=player.vz=0;startWash()}}
-export function use(){
+export function washUse(guestWash?:()=>void){cancelPanSelection();if(focus==='back'&&!entered()){beginEntrance();return}if(focus.startsWith('loose')&&supplyBox(looseItem(focus))){openPackage(focus);return}if(focus==='tap'&&canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
+export function use(guestWash?:()=>void){
  if(washActive()||kitchenBusy()||entranceActive())return
  const id=focus
  if(!id)return
@@ -197,11 +211,11 @@ export function use(){
  if(id.startsWith('loose')){useLoose(id,true);return}
  if(id==='putAway'){storeInDrawer(ray);return}
 
- if(id==='computer'){void openComputer();return}
+ if(id==='computer'){if(!guestWash)void openComputer();return}
  const o=doors.find(d=>d.id===id)
  if(o){interact(id);slide(o.x,o.z,!o.hinge);return}
  if(id.startsWith('light')){const i=Number(id.slice(5)),zone=zones[i];if(!supplied(zone))return;positions[i]=!positions[i];power[zone]=!power[zone];lights()}
- else if(id==='tap'){if(canWash()){player.vx=player.vz=0;startWash()}}
+ else if(id==='tap'){if(canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
  else cook(id,true)
  focus=''
 }

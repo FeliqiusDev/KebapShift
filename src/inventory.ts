@@ -4,6 +4,7 @@ import {scene,surfaces,collisionGroups} from './art'
 import {panels} from './environment'
 import {owned,stationAvailable,type FurnitureId} from './progression'
 import {doors,panel,deliveryGround} from './world'
+import {handoff} from './layout'
 
 export class Item{
  model=new T.Group()
@@ -19,6 +20,14 @@ let active=0
 export const equipped=()=>slots[active]??null
 export const canDropHeld=()=>!!equipped()&&equipped()?.kind!=='shopKey'
 export const carries=(kind:string)=>slots.some(item=>item?.kind===kind)
+export type Loadout={slots:(Item|null)[],active:number}
+export const emptyLoadout=():Loadout=>({slots:[null,null,null],active:0})
+export const getLoadout=():Loadout=>({slots:[...slots],active})
+export function setLoadout(loadout:Loadout){
+ equipped()?.model.removeFromParent()
+ slots.splice(0,slots.length,...loadout.slots)
+ select(loadout.active)
+}
 const free=()=>active>=0&&!slots[active]?active:slots.indexOf(null)
 export const space=()=>free()>=0
 export const roomFor=(item:Item)=>item.bulk?slots.every(s=>!s):space()
@@ -302,14 +311,33 @@ function up(hit:T.Intersection){
 }
 let placeAt:T.Vector3|null=null
 const bounds=new T.Box3(),point=new T.Vector3()
-export function trace(ray:T.Raycaster){
- let id='',distance=ray.far
+const handoffBounds=new T.Box3(
+ new T.Vector3(handoff.left-.03,handoff.top-.06,handoff.z-handoff.depth/2-.02),
+ new T.Vector3(handoff.right+.03,handoff.top+.41,handoff.z+handoff.depth/2+.02)
+)
+const handoffRay=new T.Raycaster()
+const canPass=(item:Item|null)=>item?.kind==='plate'||item?.kind==='dirtyPlate'||item?.kind==='meal'
+function crossesHandoff(ray:T.Ray){
+ if(Math.abs(ray.direction.z)<.001)return false
+ const distance=(handoff.wallZ-ray.origin.z)/ray.direction.z
+ if(distance<0||distance>handoff.reach)return false
+ const x=ray.origin.x+distance*ray.direction.x,y=ray.origin.y+distance*ray.direction.y
+ return x>handoff.left+.025&&x<handoff.right-.025&&y>handoff.top&&y<handoff.lintel-.026
+}
+export function trace(ray:T.Raycaster,allowHandoffReach=false){
+ const throughOpening=allowHandoffReach&&crossesHandoff(ray.ray)
+ const towardsShelf=allowHandoffReach&&ray.ray.intersectsBox(handoffBounds)
+ const reach=throughOpening||towardsShelf?handoff.reach:ray.far
+ let id='',distance=reach
  placeAt=null
  for(const [key,o] of world){
  if((o.fall&&o.velocity.lengthSq()>.12)||(o.drawer>=0&&doors[o.drawer].t<.5))continue
  const m=o.item.model
  m.getWorldPosition(point)
- if(point.distanceToSquared(ray.ray.origin)>12.25)continue
+ if(point.distanceToSquared(ray.ray.origin)>(reach+.45)**2)continue
+ const beyondOpening=throughOpening&&point.y>=.88&&Math.abs(point.z-handoff.wallZ)<1&&
+  (point.z-handoff.wallZ)*(ray.ray.origin.z-handoff.wallZ)<0
+ const plateReach=o.drawer<0&&canPass(o.item)&&(beyondOpening||towardsShelf&&handoffBounds.containsPoint(point))
  if(Math.abs(point.x+3.85)<.40&&Math.abs(point.z-4)<.32&&point.y>.26&&point.y<1.94){
  const cold=doors.find(d=>d.id==='cold')!
  if(!cold.open||cold.t<.85)continue
@@ -317,16 +345,21 @@ export function trace(ray:T.Raycaster){
  bounds.copy(bodyShapes.get(o.item)??measure(o.item)).applyMatrix4(m.matrixWorld).expandByScalar(.012)
  if(!ray.ray.intersectBox(bounds,point))continue
  const d=point.distanceTo(ray.ray.origin)
- if(d<distance){distance=d;id=key}
+ if(d<distance&&(d<=ray.far||plateReach)){distance=d;id=key}
  }
- if(!id&&!equipped())return {id,distance}
+ if(!id&&!equipped()&&!throughOpening)return {id,distance,throughOpening,obstruction:Infinity}
  const meshes=new Set<T.Mesh>()
- const end=ray.ray.at(ray.far,new T.Vector3()),origin=ray.ray.origin
+ const end=ray.ray.at(reach,new T.Vector3()),origin=ray.ray.origin
  for(const collider of nearby(Math.min(end.x,origin.x),Math.max(end.x,origin.x),Math.min(end.z,origin.z),Math.max(end.z,origin.z)))meshes.add(collider.mesh)
- const hit=ray.intersectObjects([...meshes],false)[0]
+ handoffRay.ray.copy(ray.ray);handoffRay.near=ray.near;handoffRay.far=reach
+ const hit=handoffRay.intersectObjects([...meshes],false)[0]
  if(hit){
  if(hit.distance+.035<distance)id=''
- if(up(hit)&&!(hit.point.x>2.2&&hit.point.z>-.32&&hit.point.z<.7))placeAt=hit.point
+ if(up(hit)){
+  const normalSurface=hit.distance<=ray.far&&!(hit.point.x>2.2&&hit.point.z>-.32&&hit.point.z<.7)
+  const extendedShelf=towardsShelf&&hit.object.userData.handoffShelf&&canPass(equipped())
+  if(normalSurface||extendedShelf)placeAt=hit.point
+ }
  }
  if(equipped()&&ray.ray.direction.y<-.01){
  for(let t=.05;t<=ray.far;t+=.035){
@@ -334,7 +367,7 @@ export function trace(ray:T.Raycaster){
  if(floor>0&&p.y<=floor){if(!hit||t<hit.distance){p.y=floor;placeAt=p}break}
  }
  }
- return {id,distance}
+ return {id,distance,throughOpening,obstruction:hit?.distance??Infinity}
 }
 export const canPlace=()=>!!placeAt&&canDropHeld()
 export function place(){
@@ -445,7 +478,7 @@ export function updateThrow(now:number){
  throwFill.style.transform='scaleX('+power+')'
  throwFill.style.backgroundColor='hsl('+Math.round(115*(1-power))+' 78% 53%)'
 }
-function drop(cam:T.Camera,power=0,charged=false){
+export function drop(cam:T.Camera,power=0,charged=false){
  if(!canDropHeld())return
  const dir=cam.getWorldDirection(new T.Vector3())
  const hit=charged?null:drawerAt(new T.Ray(cam.position,dir))

@@ -17,15 +17,17 @@ export function tutorialMarkStocked(id:string){stocked.add(id)}
 export function tutorialRoast(dt:number){roastSeconds=Math.min(5,roastSeconds+dt);return roastSeconds}
 export function resetTutorial(){stage='enter';purchased=false;roastSeconds=0;stocked.clear()}
 export function tutorialSnapshot(){return {stage,purchased,roastSeconds,stocked:[...stocked]}}
+export function normalizeTutorialStage(value:unknown):TutorialStage|undefined{
+ if(value==='furnitureDelivery')return 'install'
+ if(value==='roast')return 'bread'
+ if(value==='supplyDelivery')return 'stock'
+ if(value==='fillPans')return 'cut'
+ return tutorialStages.find(stage=>stage===value)
+}
 export function restoreTutorial(state?:ReturnType<typeof tutorialSnapshot>){
  resetTutorial()
  if(!state){stage='done';return}
- const previous=state.stage as string
- if(previous==='furnitureDelivery')stage='install'
- else if(previous==='roast')stage='bread'
- else if(previous==='supplyDelivery')stage='stock'
- else if(previous==='fillPans')stage='cut'
- else if(tutorialStages.includes(state.stage))stage=state.stage
+ stage=normalizeTutorialStage(state.stage)??stage
  purchased=!!state.purchased
  roastSeconds=Number.isFinite(state.roastSeconds)?Math.min(5,Math.max(0,state.roastSeconds)):0
  if(Array.isArray(state.stocked))state.stocked.forEach(id=>stocked.add(id))

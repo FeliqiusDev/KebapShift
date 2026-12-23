@@ -23,7 +23,7 @@ try{
  await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body})
  })
  await page.goto('https://kebap.test/')
- const app=await build({stdin:{contents:"import './main';import {player,blocked,doors,panel,interact,step} from './world';import {cook,tick,stockEntries,useLoose,startWash,cancelWash} from './cooking';import {openComputer} from './computer';import {orderSupplies,SupplyBox,openPackage} from './supply';import {balance,orderCancelled,customerIndex,orderSnapshot} from './orders';import {saveGame,loadGame} from './save';import {kitchenSnapshot} from './cooking';import {deliverySnapshot,starterProducts} from './supply';import {tutorialFrame} from './tutorial';import {tutorialStage,tutorialSnapshot} from './tutorial-state';import {equipped,take,pickup,looseId,looseItems,loose,hotkey} from './inventory';import {scene} from './art';import {introActive,collectCase,entranceActive,collectKey} from './intro';import {entered,owned,ordered,shopReady,furniture,stationFor} from './progression';import {ceiling,furniturePreview,updateFurniture,freshMarkers,ingredientMarkers} from './environment';import * as T from 'three';window.test={player,blocked,doors,orderSnapshot,startWash,cancelWash,tutorialFrame,tutorialStage,tutorialSnapshot,starterProducts,orderCancelled,customerIndex,panel,interact,step,saveGame,loadGame,kitchenSnapshot,deliverySnapshot,cook,tick,stockEntries,useLoose,openComputer,orderSupplies,SupplyBox,openPackage,balance,equipped,hotkey,take,pickup,looseId,looseItems,loose,scene,introActive,collectCase,entranceActive,collectKey,entered,owned,ordered,shopReady,furniture,stationFor,ceiling,furniturePreview,updateFurniture,freshMarkers,ingredientMarkers,T}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
+ const app=await build({stdin:{contents:"import './main';import {player,blocked,doors,panel,interact,step} from './world';import {cook,tick,stockEntries,useLoose,startWash,cancelWash} from './cooking';import {openComputer} from './computer';import {orderSupplies,SupplyBox,openPackage} from './supply';import {balance,orderCancelled,customerIndex,orderSnapshot} from './orders';import {saveGame,loadGame} from './save';import {kitchenSnapshot} from './cooking';import {deliverySnapshot,starterProducts} from './supply';import {tutorialFrame} from './tutorial';import {tutorialStage,tutorialSnapshot} from './tutorial-state';import {equipped,take,pickup,looseId,looseItems,loose,hotkey} from './inventory';import {scene} from './art';import {introActive,collectCase,entranceActive,collectKey} from './intro';import {entered,owned,ordered,shopReady,furniture,stationFor} from './progression';import {doorHandleFrame} from './door-handles';import {panels,ceiling,furniturePreview,updateFurniture,freshMarkers,ingredientMarkers} from './environment';import * as T from 'three';window.test={panels,doorHandleFrame,player,blocked,doors,orderSnapshot,startWash,cancelWash,tutorialFrame,tutorialStage,tutorialSnapshot,starterProducts,orderCancelled,customerIndex,panel,interact,step,saveGame,loadGame,kitchenSnapshot,deliverySnapshot,cook,tick,stockEntries,useLoose,openComputer,orderSupplies,SupplyBox,openPackage,balance,equipped,hotkey,take,pickup,looseId,looseItems,loose,scene,introActive,collectCase,entranceActive,collectKey,entered,owned,ordered,shopReady,furniture,stationFor,ceiling,furniturePreview,updateFurniture,freshMarkers,ingredientMarkers,T}",resolveDir:process.cwd()+'/src'},bundle:true,write:false})
  await page.addScriptTag({content:app.outputFiles[0].text})
  assert.equal(await page.locator('#start').textContent(),'New game')
  assert.equal(await page.locator('#skip').isVisible(),false)
@@ -40,6 +40,14 @@ try{
  await page.waitForTimeout(3000);await page.screenshot({path:'intro-investor.jpg'})
  await page.waitForFunction(()=>!window.test.introActive(),null,{timeout:25000});await page.waitForTimeout(300)
  assert.ok(await page.evaluate(()=>!!document.pointerLockElement&&document.querySelector('main').hidden))
+ // Exercise the real pause-menu Save action with the first snapshot of a run.
+ await page.keyboard.press('Escape')
+ await page.locator('#save').click()
+ await page.waitForFunction(()=>/^[a-f0-9]{32}$/.test(document.getElementById('saveCode').value))
+ assert.equal(await page.locator('#saveTitle').textContent(),'Spiel gespeichert')
+ await page.locator('#saveBack').click()
+ await page.locator('#start').click()
+ await page.waitForFunction(()=>!!document.pointerLockElement)
  async function aim(x,z,tx,y,tz){
  for(let i=0;i<3;i++){await page.evaluate(async ([x,z,tx,y,tz])=>{Object.assign(window.test.player,{x,z,y:0,yaw:Math.atan2(x-tx,z-tz),pitch:Math.atan2(y-1.65,Math.hypot(tx-x,tz-z)),vx:0,vz:0,vy:0,eye:1.65});await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))},[x,z,tx,y,tz])}
  return page.locator('#hud').getAttribute('data-action')
@@ -91,7 +99,28 @@ try{
  await page.waitForFunction(()=>window.test.entered()&&window.test.ceiling.every(l=>l.intensity>0),null,{timeout:7000})
  assert.equal(await page.evaluate(()=>window.test.equipped()),null)
  assert.equal(await page.evaluate(()=>window.test.scene.getObjectByName('orderBoard').material.isMeshLambertMaterial),true)
- await page.evaluate(()=>{const t=window.test,d=t.doors.find(d=>d.id==='back');d.open=false;d.t=0;t.player.z=8.6;t.interact('back');if(t.panel(d,1).z>=d.z)throw Error('outside door must swing inside');d.open=false;d.t=0;t.player.z=6.6;t.interact('back');if(t.panel(d,1).z<=d.z)throw Error('inside door must swing outside')})
+ await page.evaluate(()=>{
+  const t=window.test,i=t.doors.findIndex(d=>d.id==='back'),d=t.doors[i]
+  d.open=false;d.t=0;t.doorHandleFrame(1)
+  for(const z of [8.6,6.6]){
+   t.player.z=z
+   t.interact('back')
+   const open=t.panel(d,1)
+   if(open.z>=d.z||open.x>=d.x)throw Error('staff door must swing inward from the left hinge')
+   const handles=t.panels[i].children.filter(part=>part.name==='doorLever')
+   t.doorHandleFrame(.11)
+   if(handles.length!==2||handles.some(part=>part.rotation.z<.4))throw Error('staff lever did not press')
+   t.doorHandleFrame(.3)
+   if(handles.some(part=>Math.abs(part.rotation.z)>.001))throw Error('staff lever did not return')
+   d.t=1;t.interact('back')
+   t.step(.05,0,0,false,false)
+   t.doorHandleFrame(.105)
+   if(d.open||d.t!==1||handles.some(part=>part.rotation.z<.4))throw Error('staff lever did not press before closing')
+   t.doorHandleFrame(.3)
+   if(handles.some(part=>Math.abs(part.rotation.z)>.001))throw Error('staff lever did not return after closing')
+   d.t=0
+  }
+ })
  await page.evaluate(()=>Object.assign(window.test.player,{x:-1.58,z:1.75,yaw:Math.PI,pitch:-.2}))
  await page.waitForTimeout(250);await page.screenshot({path:'empty-shop.jpg'})
  await page.evaluate(()=>window.test.openComputer());await page.waitForFunction(()=>!document.getElementById('computerUI').hidden)
@@ -274,7 +303,7 @@ try{
  assert.notDeepEqual(await page.evaluate(()=>window.test.orderSnapshot().recipes),before.orders)
  await page.locator('#load').click();await page.locator('#saveCode').fill(code);await page.locator('#saveAction').click();await page.waitForFunction(()=>!!document.pointerLockElement,null,{timeout:5000})
  const after=await page.evaluate(()=>({orders:window.test.orderSnapshot().recipes,money:window.test.balance(),stock:window.test.stockEntries().map(r=>r.count),kitchen:window.test.kitchenSnapshot(),delivery:window.test.deliverySnapshot()}))
- assert.deepEqual(after.orders,before.orders);assert.equal(new Set(before.orders.map(r=>r.contents.join(',')+'|'+r.ayran)).size,10);assert.deepEqual(before.orders[0],{contents:[0,1,5,6],ayran:false});assert.equal(after.money,before.money);assert.deepEqual(after.stock,before.stock);assert.deepEqual(after.kitchen.tools,before.kitchen.tools);assert.deepEqual(after.kitchen.inventory.slots,before.kitchen.inventory.slots);assert.deepEqual(after.kitchen.freshCounts,before.kitchen.freshCounts)
+ assert.deepEqual(after.orders,before.orders);assert.equal(new Set(before.orders.map(r=>[...r.contents,...r.sauces,...r.extras.map(e=>e.ingredient)].sort((a,b)=>a-b).join(',')+'|'+r.ayran)).size,10);assert.deepEqual(before.orders[0],{name:'Murat',contents:[0,1,5],sauces:[6],extras:[],ayran:false});assert.equal(after.money,before.money);assert.deepEqual(after.stock,before.stock);assert.deepEqual(after.kitchen.tools,before.kitchen.tools);assert.deepEqual(after.kitchen.inventory.slots,before.kitchen.inventory.slots);assert.deepEqual(after.kitchen.freshCounts,before.kitchen.freshCounts)
  if(!process.env.SAVE_ONLY){
  await page.evaluate(()=>{const t=window.test;if(t.equipped())t.take();t.cook('knifeRack',true);if(t.equipped()?.kind==='knife')throw Error('knife pickup must be blocked')})
  }

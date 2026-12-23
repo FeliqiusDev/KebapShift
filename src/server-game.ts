@@ -18,7 +18,7 @@ export async function gameRequest<T>(path:string,data:unknown):Promise<T>{
  if(location.protocol==='file:')throw Error('Speichern und Laden sind auf der Online-Version verfügbar.')
  let response:Response
  try{response=await fetch('/api/game/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',
-  headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})}catch{throw Error('Spielserver nicht verfügbar.')}
+  headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:path.startsWith('room-')?AbortSignal.timeout(6000):undefined})}catch{throw Error('Spielserver nicht verfügbar.')}
  let result
  try{result=await response.json()}catch{throw Error('Spielserver nicht verfügbar.')}
  if(!response.ok)throw new GameRequestError(response.status,typeof result.error==='string'?result.error:'Spielserver nicht verfügbar.')
@@ -33,6 +33,7 @@ export async function startServerGame(){
  run=next
  return next.recipes
 }
+export const serverRunId=()=>run?.id
 export function recordAction(action:GameAction){if(run)actions.push(action)}
 export async function storeServerGame(state:unknown){
  if(!run)throw Error(location.protocol==='file:'?'Speichern und Laden sind auf der Online-Version verfügbar.':'Spielserver nicht verfügbar.')

@@ -1,6 +1,7 @@
+import {attachLever} from './door-handles'
 import {circuits,panelZ,breakerY} from './electricity'
 import {diningRoom,surroundings} from './restaurant'
-import {panX,sauceX,passX,drinkX} from './layout'
+import {panX,sauceX,passX,drinkX,handoff} from './layout'
 import * as T from 'three'
 import {box as b,cyl as cy,fixture as f,light,sign,shade,rand,lump,finish,group,scene,shape,canvas,surfaces,collisionGroups} from './art'
 import {attachOrderBoard} from './orders'
@@ -55,6 +56,22 @@ function wall(x:number,z:number,w:number,d:number,h=2.8,y=h/2){
  for(let i=0;i<n;i++)for(let j=0;j<m;j++)b(x+(w>d?w*((i+.5)/n-.5):0),y+h*((j+.5)/m-.5),z+(w>d?0:d*((i+.5)/n-.5)),w>d?w/n:w,h/m,w>d?d:d/n,cream,'tile')
  if(y-h/2<1)b(x,.14,z,w+.02,.25,d+.02,red)
 }
+function servicePartition(){
+ const {wallZ:z,left,right,lintel}=handoff
+ const width=right-left,x=(left+right)/2
+ const sill=1.12,height=2.9
+ wall((-6+left)/2,z,left+6,.16,height)
+ wall((right+4)/2,z,4-right,.16,height)
+ wall(x,z,width,.16,sill)
+ wall(x,z,width,.16,height-lintel,(height+lintel)/2)
+ // One continuous work surface runs through the opening and projects on both sides.
+ b(x,handoff.top-.039,handoff.z,width+.06,.078,handoff.depth,steel).userData.handoffShelf=true
+ b(x,1.047,3.46,width+.09,.034,.45,'#48534e')
+ for(const edge of [left,right]){
+  b(edge,(sill+lintel)/2,z,.05,lintel-sill,.235,'#7f8d86')
+ }
+ b(x,lintel,z,width+.05,.052,.235,'#7f8d86')
+}
 export const spit=new T.Group()
 export const meatRings:T.Group[]=[]
 export const freshStock:T.Mesh[][]=[]
@@ -70,7 +87,7 @@ function building(){
  b(0,3.015,-.2,12.25,.25,15.92,'#ada28d');b(0,3.21,-.2,12.42,.16,16,red)
  wall(-6,-.2,.16,15.6,2.9);wall(6,-.2,.16,15.6,2.9)
  wall(-5.505,7.6,.99,.16,2.9);wall(1.205,7.6,9.59,.16,2.9);wall(-4.3,7.6,1.42,.16,.7,2.55)
- wall(-1,3.5,10,.16,2.9)
+ servicePartition()
  for(const x of [-5.89,5.89]){
   b(x,.52,-.2,.06,1.04,15.46,'#25443c','wood')
   b(x,1.06,-.2,.105,.065,15.46,wood)
@@ -98,7 +115,8 @@ function building(){
  cy(u,doorLockY,side*(doorLockDepth-.004),.025,.014,'#adada0').rotation.x=Math.PI/2
  b(u,doorLockY,side*doorLockDepth,.008,.024,.004,'#343731')
  b(u,-.055,side*.085,.042,.042,.11,dark)
- b(u+o.hinge*.075,-.055,side*.134,.19,.038,.038,steel)
+ attachLever(g,u,-.055,side*.134,o.hinge,steel,()=>o.open)
+ group(g)
  for(let i=0;i<5;i++)b(0,-.43-i*.049,side*.043,.53,.024,.021,dark)
  }
  for(const y of [-.88,0,.88])cy(o.hinge*(w/2-.018),y,0,.039,.155,steel)
@@ -376,8 +394,8 @@ function kitchen(){
  b(0,.012,0,.14,.024,.10,'#eee8d8');for(let i=0;i<3;i++)b(0,.006+i*.007,.052,.13,.003,.004,'#d3cbbb')
  group(null);props.washTowel.position.set(1.31,.954,3.76)
  b(.2,1.77,3.71,.37,.45,.22,white);b(.2,1.47,3.76,.23,.22,.02,cream)
- b(1.42,1.98,3.65,1.22,.04,.06,steel)
- for(let i=0;i<5;i++){cy(.97+i*.22,1.8,3.7,.014,.36,dark);lump(.97+i*.22,1.59,3.7,.068,.11,.025,steel)}
+ b(1.42,2.16,3.65,1.22,.04,.06,steel)
+ for(let i=0;i<5;i++){cy(.97+i*.22,1.98,3.7,.014,.36,dark);lump(.97+i*.22,1.77,3.7,.068,.11,.025,steel)}
  endFurniture();makeClock(.51,1);makeClock(-1.92,-1)
  beginFurniture('veg')
  b(.38,2.13,3.35,.40,.075,.09,steel)
@@ -429,7 +447,7 @@ function fridge(x:number,z:number,front:1|-1){
  }
  }
  const o=addPanel(drinks?'drinks':'cold','Kühlschrank',x,face+.033*front,.84,1.07,1.6,front)
- movable(o,()=>{
+ const leaf=movable(o,()=>{
  face=o.z
  if(drinks)b(x,1.075,face,.78,1.6,.019,'#b3d5ec','glass')
  else{
@@ -442,8 +460,9 @@ function fridge(x:number,z:number,front:1|-1){
  cy(x-.415,1.07+s*.68,face+front*.032,.018,.115,steel)
  b(x+.315,1.07+s*.225,face+front*.052,.036,.032,.11,dark)
  }
- b(x+.315,1.07,face+front*.102,.036,.49,.038,drinks?steel:dark)
+ b(x+.315,1.07,face+front*.057,.058,.15,.025,drinks?dark:steel)
  })
+ attachLever(leaf,.315,0,front*.098,-1,drinks?steel:dark,()=>o.open)
 }
 function pantry(){
  beginFurniture('cold');fridge(-3.85,4,1);endFurniture()
@@ -682,6 +701,7 @@ function movable(o:typeof doors[number],make:()=>void){
  const inside=new T.Mesh(new T.BoxGeometry(o.w-.055,o.h-.03,.58),m.material)
  inside.position.z=-o.front*.31;inside.userData.id=o.id;g.add(inside);targets.push(inside)
  }
+ return g
 }
 function drawers(id:string,x:number,z:number,w:number,count:number,front:number){
  const width=w/count,depth=id==='prep'?.91:id==='veg'?.79:.75

@@ -1,3 +1,4 @@
+import {cartonSound} from './audio'
 import * as T from 'three'
 import {scene,group,box as b,cyl as cy,sign,canvas,forgetSign,collisionGroups} from './art'
 import {Item,loose,looseItems,space,give,looseItem,invalidateItemShape} from './inventory'
@@ -45,7 +46,8 @@ let manifest:ProductId[]=[]
 let furnitureQueue:FurnitureId[]=[]
 export class FurniturePackage extends Item{
  constructor(public furnitureId:FurnitureId){super('furniturePackage',furniture.find(f=>f.id===furnitureId)!.name);this.bulk=true;this.radius=.37;group(this.model)
- b(0,.35,0,.79,.70,.70,'#ad8550','wood');b(0,.704,0,.11,.015,.71,'#e1c99a')
+ b(0,.35,0,.79,.70,.70,'#ad8550','wood');
+ for(const y of [.026,.678])b(0,y,.354,.782,.022,.012,'#8e6539');b(0,.704,0,.11,.015,.71,'#e1c99a')
  for(const x of [-.25,.25])b(x,.35,.358,.055,.70,.02,'#dfc99e')
  sign(0,.40,.366,.63,.24,[this.label.toUpperCase(),'MÖBEL'],0,'#e8dbc1','#342d25');group(null)
  const icon=packageIcon(furnitureId);icon.position.set(.19,.708,0);icon.rotation.x=-Math.PI/2;icon.scale.setScalar(1.65);this.model.add(icon)
@@ -69,7 +71,27 @@ export function deliveryStatus(){
  if(truck.visible)return cargo.size?'LKW hinten · '+cargo.size+' Pakete':'LKW wird abgeholt'
  return 'Lieferung frei'
 }
+const movingLids=new Set<SupplyBox>()
+export function cartonFrame(dt:number){
+ for(const box of movingLids)if(box.advanceLid(dt))movingLids.delete(box)
+}
 export class SupplyBox extends Item{
+ private lidTime=1
+ private lidStart=0
+ toggle(){
+  this.opened=!this.opened
+  this.lidStart=this.lid.rotation.x
+  this.lidTime=0
+  movingLids.add(this)
+  cartonSound(this.model.position.x,this.model.position.z,this.opened)
+ }
+ advanceLid(dt:number){
+  this.lidTime=Math.min(1,this.lidTime+dt/.34)
+  const ease=T.MathUtils.smoothstep(this.lidTime,0,1)
+  this.lid.rotation.x=T.MathUtils.lerp(this.lidStart,this.opened?-1.98:0,ease)
+  if(this.lidTime===1)invalidateItemShape(this)
+  return this.lidTime===1
+ }
  opened=false
  readonly lid=new T.Group()
  readonly contents=new T.Group()
@@ -82,6 +104,8 @@ export class SupplyBox extends Item{
  const g=this.model
  group(g)
  b(0,.018,0,.43,.036,.36,'#aa804e','wood')
+ for(const x of [-.194,.194])b(x,.132,.183,.017,.24,.007,'#d5a974')
+ for(const y of [.041,.256])b(0,y,.183,.414,.012,.007,'#906a3f')
  for(const side of [-1,1]){
  b(side*.202,.14,0,.026,.26,.36,'#a67e48','wood')
  b(0,.14,side*.17,.38,.26,.022,'#b38b55','wood')
@@ -96,7 +120,7 @@ export class SupplyBox extends Item{
  if(!this.quantity)this.productId='emptyBox'
  this.label=this.quantity?product(this.productId).name+' · '+this.quantity+' Stück':'Leerer Karton'
  this.png=''
- this.lid.rotation.x=this.opened?-1.42:0
+ if(this.lidTime===1)this.lid.rotation.x=this.opened?-1.98:0
  if(this.displayedProduct!==this.productId){
  this.displayedProduct=this.productId
  if(this.topIcon){this.topIcon.removeFromParent();this.topIcon.material.dispose();this.topIcon.geometry.dispose()}
@@ -132,7 +156,7 @@ export function supplyBox(it:Item|null|undefined):it is SupplyBox{return it inst
 export function openPackage(id:string){
  const box=looseItem(id)
  if(!supplyBox(box))return false
- box.opened=!box.opened;box.refresh();return true
+ box.toggle();return true
 }
 export function orderSupplies(ids:readonly ProductId[]){
  if(!shopReady()||deliveryBusy()||!validSupplyOrder(ids,tutorialActive(),tutorialPurchased()))return false

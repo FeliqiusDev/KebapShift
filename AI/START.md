@@ -4,7 +4,7 @@ Stand: 22.12.2026. Projektordner auf Felix' PC: `C:\Users\Feliqius\KebapShift`.
 
 ## Was ist Kebap Shift?
 
-Ein eigenständiger First-Person-3D-Dönersimulator mit grober Retro-Texturierung, Low-Poly-Modellen und nächtlicher Atmosphäre. Die grafische Simulation und Interaktionen laufen im Browser. Three.js, TypeScript und Vite bilden die technische Basis. Spielstände und die wirtschaftliche Regelprüfung laufen über Cloudflare Pages Functions und D1. Es gibt keinen Login, Shop mit Echtgeld oder Online-Mehrspielermodus. Der Spieler bereitet Döner zu, bedient die Kundenschlange, kassiert und kümmert sich um das Inventar.
+Ein eigenständiger First-Person-3D-Dönersimulator mit grober Retro-Texturierung, Low-Poly-Modellen und nächtlicher Atmosphäre. Die grafische Simulation und Interaktionen laufen im Browser. Three.js, TypeScript und Vite bilden die technische Basis. Spielstände und die wirtschaftliche Regelprüfung laufen über Cloudflare Pages Functions und D1. Zwei Spieler können sich online denselben Laden teilen. Der Spieler bereitet Döner zu, bedient die Kundenschlange, kassiert und kümmert sich um das Inventar.
 
 ## Starten und bauen
 
@@ -46,6 +46,8 @@ Englisch ist die Standardsprache; Deutsch kann in Settings → Language gewählt
 | Pfeile/Mausrad, PageUp/PageDown, Home/End auf Bestand | Durch die Bestandsliste scrollen |
 
 Im Kebab OS unter Einstellungen lassen sich Helligkeit und Lichtfarbe direkt am Monitor regeln. Bei gesperrtem Licht die Sicherungen an der linken Personalraumwand prüfen. Die rote Wippe schaltet den gesamten Laden.
+
+In der Online-Version nach dem Tutorial am Laden-PC **Mehrspieler** öffnen und einschalten. Ein Gast gibt den sechsstelligen Code unter **Spiel laden / beitreten** ein. Der 32-stellige Speichercode lädt weiterhin den eigenen Spielstand.
 
 ## Arbeitsablauf
 

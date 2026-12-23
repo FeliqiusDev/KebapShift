@@ -29,16 +29,17 @@ try{
  import './main'
  import {player,blocked} from './world'
  import {cook,tick,restoreKitchen,kitchenSnapshot,tutorialKitchen,kitchenBusy,useLoose} from './cooking'
+ import {SupplyBox,openPackage} from './supply'
  import {clockHands,spit,ceiling,electricLoads,bulkSauceLevels} from './environment'
- import {lightingSnapshot} from './service'
- import {give,take,looseItems,equipped} from './inventory'
+ import {lightingSnapshot,restoreLight} from './service'
+ import {give,take,loose,removeLoose,looseItems,equipped} from './inventory'
  import {tutorialActive} from './tutorial-state'
  import {shopReady,entered} from './progression'
  import {scene} from './art'
  import {balance,customerIndex} from './orders'
  import {setLanguage} from './i18n'
  window.lang=setLanguage
- window.t={clockHands,spit,ceiling,electricLoads,bulkSauceLevels,lightingSnapshot,give,take,looseItems,player,blocked,cook,tick,restoreKitchen,kitchenSnapshot,tutorialKitchen,kitchenBusy,useLoose,equipped,tutorialActive,shopReady,entered,scene,balance,customerIndex}
+ window.t={SupplyBox,openPackage,loose,removeLoose,clockHands,spit,ceiling,electricLoads,bulkSauceLevels,lightingSnapshot,restoreLight,give,take,looseItems,player,blocked,cook,tick,restoreKitchen,kitchenSnapshot,tutorialKitchen,kitchenBusy,useLoose,equipped,tutorialActive,shopReady,entered,scene,balance,customerIndex}
  `,resolveDir:process.cwd()+'/src'},bundle:true,write:false,plugins:[{name:'dining-test',setup(b){b.onLoad({filter:/(customer|cooking)\.ts$/},({path})=>({loader:'ts',contents:readFileSync(path,'utf8')+(path.endsWith('customer.ts')?'\nwindow.guests=guests':'\nwindow.meal=()=>buildDish("plate",true,true,new Set([0,1,5,6]));window.cup=()=>item("ayran")')}))}}]})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.click('#skip')
@@ -71,6 +72,35 @@ try{
  await shot('kitchen',0)
  await aim(-4,6,2,1.1,5.6)
  await shot('staff',0)
+ assert.ok(await page.evaluate(()=>t.blocked(1.54,3.5)))
+ const plateCount=await page.evaluate(()=>t.kitchenSnapshot().plates)
+ await page.evaluate(()=>t.cook('plate',true))
+ for(const [from,to] of [[6.83,-.75],[-.75,6.83]]){
+  await aim(1.73,from,1.73,1.13,3.46)
+  assert.equal(await page.locator('#hud').getAttribute('data-action'),'place')
+  await page.keyboard.press('e');await frame(.22)
+  assert.ok(await page.evaluate(()=>!t.equipped()&&t.looseItems().some(item=>item.kind==='plate'&&
+   Math.abs(item.model.position.z-3.46)<.12&&Math.abs(item.model.position.y-1.13)<.055)))
+  if(to>3.5){
+   await aim(1.73,-1.62,1.73,1.148,3.46)
+   assert.notEqual(await page.locator('#hud').getAttribute('data-action'),'grab')
+  }
+  await aim(1.73,to,1.73,1.148,3.46)
+  await shot(to<3.5?'handoff-kitchen':'handoff-sink',0)
+  assert.equal(await page.locator('#hud').getAttribute('data-action'),'grab')
+  await page.keyboard.press('e');await frame()
+  assert.equal(await page.evaluate(()=>t.equipped()?.kind),'plate')
+ }
+ await page.evaluate(()=>t.cook('plate',true))
+ assert.equal(await page.evaluate(()=>t.kitchenSnapshot().plates),plateCount)
+ await aim(3.35,2.30,2.12,1.14,4.07)
+ assert.notEqual(await page.locator('#hud').getAttribute('data-action'),'grab','wall blocks the plate stack')
+ await aim(2.12,-.65,2.12,1.14,4.07)
+ assert.equal(await page.locator('#hud').getAttribute('data-action'),'grab','plate stack reachable through opening')
+ await page.keyboard.press('e');await frame()
+ assert.equal(await page.evaluate(()=>t.equipped()?.kind),'plate')
+ await page.evaluate(()=>t.cook('plate',true))
+ assert.equal(await page.evaluate(()=>t.kitchenSnapshot().plates),plateCount)
  for(const [x,z,a,b,label,state] of [
   [-5.36,6.17,-5.36,7.47,'Staff room lights',[false,true,true]],
   [4.67,4.18,5.87,4.18,'Staff room lights',[true,true,true]],
@@ -120,6 +150,18 @@ try{
  assert.equal(await info(),'Tomato · 6/6')
  await aim(-3.87,1.33,-3.87,1.13,.065)
  assert.equal(await info(),'Garlic sauce · 8/8 servings')
+ await page.evaluate(async()=>{
+  const crate=new t.SupplyBox('fresh0')
+  const item=t.loose(crate,new crate.model.position.constructor(4,0,6))
+  if(!t.openPackage(item.id)||!crate.opened||crate.lid.rotation.x!==0)throw Error('carton jumps')
+  t.tick(.12)
+  if(crate.lid.rotation.x>=0||crate.lid.rotation.x<=-1.98)throw Error('carton interpolation')
+  t.tick(.4)
+  if(Math.abs(crate.lid.rotation.x+1.98)>.001)throw Error('carton open')
+  t.openPackage(item.id);t.tick(.4)
+  if(crate.lid.rotation.x!==0||crate.opened)throw Error('carton close')
+  t.removeLoose(item.id)
+ })
  await page.evaluate(()=>{
   const k=t.kitchenSnapshot()
   if(t.blocked(t.player.x,t.player.z)||!t.entered()||!t.shopReady()||t.tutorialActive()||t.customerIndex()||t.balance()!==10000)throw Error('test shift')
@@ -130,6 +172,41 @@ try{
   t.restoreKitchen(k)
   t.cook('food6',true)
  })
+ const heat=()=>page.evaluate(()=>t.scene.getObjectByName('grillHeat').visible)
+ assert.equal(await heat(),false)
+ const beforeGrill=await page.evaluate(()=>t.kitchenSnapshot())
+ await page.evaluate(()=>{
+  t.restoreKitchen({...t.kitchenSnapshot(),inventory:{active:0,slots:[null,null,null],world:[]}})
+  t.cook('grill0',true);t.tick(.6)
+ })
+ await frame()
+ assert.equal(await heat(),false,'empty closed grill')
+ await page.evaluate(()=>{t.cook('grill0',true);t.tick(.6);t.cook('bread0',true);t.cook('grill0',true)})
+ await frame()
+ assert.equal(await heat(),false,'bread on open grill')
+ await page.evaluate(()=>{t.cook('grill0',true);t.tick(.15)})
+ await frame()
+ assert.equal(await heat(),false,'lid still closing')
+ await page.evaluate(()=>t.tick(.4))
+ await aim(-3.75,1.62,-3.81,1.28,2.78)
+ await page.waitForTimeout(300)
+ await shot('grill-heating',0)
+ assert.equal(await heat(),true,'active heating')
+ assert.ok(await page.evaluate(()=>t.scene.getObjectByName('grillVapor').count>0))
+ await page.evaluate(()=>{window.grillLights=t.lightingSnapshot();t.restoreLight(true,{...window.grillLights,breakers:[true,true,true,false]})})
+ await frame()
+ assert.equal(await heat(),false,'main breaker off')
+ await page.evaluate(()=>t.restoreLight(true,window.grillLights))
+ await frame()
+ assert.equal(await heat(),true,'heat resumes when powered')
+ await page.evaluate(()=>t.cook('grill0',true))
+ await frame()
+ assert.equal(await heat(),false,'heating interrupted by opening the lid')
+ await page.evaluate(()=>{t.tick(.6);t.cook('grill0',true);t.tick(16)})
+ await frame()
+ assert.equal(await heat(),false,'toast ready')
+ assert.equal(await page.evaluate(()=>t.scene.getObjectByName('grillVapor').count),0)
+ await page.evaluate(state=>t.restoreKitchen(state),beforeGrill)
  await aim(.96,2.1,.96,1.76,3.2)
  await shot('tank',0)
  assert.equal(await info(),'Garlic sauce · 9/10 refills')

@@ -1,3 +1,4 @@
+import {attachLever} from './door-handles'
 import * as T from 'three'
 import {scene,box as b,cyl as cy,lump,shade,canvas,light,sign,group,rand,collisionGroups} from './art'
 import {solid} from './world'
@@ -5,6 +6,7 @@ import {seats,tables,entranceX} from './layout'
 
 const oak='#b57240',green='#204a40',iron='#252c2e',brass='#cb9550',ivory='#fff1cd',wine='#942e23'
 export const frontDoor=new T.Group()
+export const frontDoorMotion={open:false}
 function planter(x:number,z:number){
  solid(x,z,.44,1.95)
  b(x,.32,z,.43,.64,1.91,green,'wood')
@@ -65,10 +67,11 @@ export function diningRoom(tubes:T.Mesh[]){
  for(const y of [.12,2.37])b(.78,y,0,1.56,.21,.09,green)
  b(.78,1.24,0,1.48,2.05,.04,'#97bdcd','glass')
  b(.78,1.04,0,1.56,.068,.107,brass)
- for(const s of [-1,1])cy(1.38,1.15,s*.08,.031,.54,brass)
+ for(const s of [-1,1])cy(1.41,1.04,s*.071,.036,.035,brass).rotation.x=Math.PI/2
  sign(.78,1.61,.045,.53,.165,['OPEN'],0,green)
  sign(.78,1.61,-.045,.53,.165,['OPEN'],Math.PI,green)
  group(null);frontDoor.position.set(entranceX-.78,0,-8);collisionGroups.push(frontDoor)
+ for(const side of [-1,1])attachLever(frontDoor,1.41,1.04,side*.103,-1,brass,()=>frontDoorMotion.open)
  b(entranceX,.012,-6.83,1.96,.023,2.14,wine,'wood')
  b(entranceX,.026,-6.83,1.81,.008,1.98,brass)
  b(entranceX,.033,-6.83,1.76,.008,1.93,'#74231d','wood')

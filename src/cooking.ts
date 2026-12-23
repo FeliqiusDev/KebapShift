@@ -1,3 +1,5 @@
+import {expectedContents} from './rules'
+import {grillVapor} from './kitchen-effects'
 import {mains} from './electricity'
 import {passX,drinkX,panX,sauceX} from './layout'
 import {animateRefill,animateSauce,animateTopping,animateWrap,finishServing,servingActive,tickServing} from './serving-animation'
@@ -10,12 +12,13 @@ import {Item,equipped,space,give,take,loose,clearItems,inventorySnapshot,restore
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
 import {diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget} from './customer'
-import {currentOrder,customerIndex,cancelOrder,orderDisplay,resetOrders,matches,expectedContents,finishOrder,updateMoney,moneyText,ingredients,setProductImages} from './orders'
+import {currentOrder,customerIndex,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,moneyText,ingredients,setProductImages} from './orders'
 import {owned,stationAvailable,shopReady,installFurniture,entered,type FurnitureId} from './progression'
 import {SupplyBox,FurniturePackage,supplyBox,product,type ProductId,setupDelivery,resetDelivery,deliveryTick} from './supply'
 import {tutorialActive,tutorialStage,tutorialMarkStocked,completeTutorial,tutorialServed} from './tutorial-state'
 import {makeShopKey} from './intro'
-import {registerSound,bellSound,recallSound,angrySound,transformSound} from './audio'
+import {cartonFrame} from './supply'
+import {grillClick,toastReady,kitchenAmbience,registerSound,bellSound,recallSound,angrySound,transformSound} from './audio'
 
 const list=ingredients
 // Inventory uses vegetable slots 0–5. Recipe IDs 5–8 still mean meat and sauces.
@@ -161,13 +164,16 @@ function timer(grill:typeof grills[number]){
 }
 export function tick(dt:number,ordering=false){
  deliveryTick(dt,ordering)
+ cartonFrame(dt)
  recallTime=Math.max(0,recallTime-dt)
  props.recallButton.position.y=.874-.018*Math.sin(Math.PI*recallTime/.34)
  grills.forEach((grill,i)=>{
+ const before=grill.time
  const lid=props['lid'+i].rotation
  const closingTime=lid.z/3.2
  lid.z=T.MathUtils.clamp(lid.z+(grill.closed?-1:1)*dt*3.2,0,1.36)
  if(mains()&&grill.closed&&grill.occupied)grill.time=Math.max(-grace,grill.time-Math.max(0,dt-closingTime))
+ if(grill.occupied&&before>0&&grill.time<=0)toastReady(grill.z-4.05)
  timer(grill)
  })
  bellTime=Math.max(0,bellTime-dt)
@@ -587,7 +593,7 @@ function addTopping(id:string,target:Dish,i:number,slot=-1){
 function usePan(slot:number,act:boolean){
  const type=panTypes[slot]
  if(type<0||!veg[slot])return ''
- if(tutorialActive()&&customerIndex()===0&&!currentOrder()?.contents.includes(vegetableId(type)))return 'Diese Zutat ist nicht bestellt'
+ if(tutorialActive()&&customerIndex()===0&&!expectedContents(currentOrder()!).includes(vegetableId(type)))return 'Diese Zutat ist nicht bestellt'
  const dishes=looseItems().filter(openBread) as Dish[]
  if(!dishes.length)return 'Zuerst Brot auflegen'
  if(dishes.every(it=>it.recipe!.contents.includes(vegetableId(type))))return 'Zutat bereits vorhanden'
@@ -657,7 +663,7 @@ export function useLoose(id:string,act=false){
  if(r?.onPlate&&!r.wrapped){
  const i=held?.kind==='meat'&&!cut?5:held?.kind==='sliced'||held?.kind==='portion'?vegetableId(held.variant):-1
  if(i>=0&&!contents.has(i)){
- if(tutorialActive()&&customerIndex()===0&&!currentOrder()?.contents.includes(i))return 'Diese Zutat ist nicht bestellt'
+ if(tutorialActive()&&customerIndex()===0&&!expectedContents(currentOrder()!).includes(i))return 'Diese Zutat ist nicht bestellt'
  if(act){
  take();if(i===5)give(item('tool',held!.variant))
  addTopping(id,target,i)
@@ -769,7 +775,7 @@ function serving(i:number){
 function season(current:Item|null,parts:Set<number>,act:boolean,id:string,surface:string){
  if(current?.kind!=='sauce')return ''
  const i=current.variant
- if(tutorialActive()&&customerIndex()===0&&!currentOrder()?.contents.includes(i))return 'Diese Zutat ist nicht bestellt'
+ if(tutorialActive()&&customerIndex()===0&&!expectedContents(currentOrder()!).includes(i))return 'Diese Zutat ist nicht bestellt'
  if(parts.has(i))return 'Zutat bereits vorhanden'
  if(!sauces[i-6])return 'Soßenflasche leer · an der Tube auffüllen'
  if(act){
@@ -866,7 +872,7 @@ function recallItems(){
  blink=2;message=count?count+' Gegenstände zurückgeholt':'Keine losen Gegenstände'
 }
 export function resetMeal(){
- finishServing();selectedPan=-1;carriedFood=null
+ finishServing();selectedPan=-1
  submitted=false;bellTime=recallTime=0;props.recallButton.position.y=.874;review='';carriedFood=null;recovered.length=0
  resetOrders();resetGuest();resetDelivery();ayranStock.forEach(cup=>cup.visible=false)
  spareSpits.forEach(it=>it?.model.removeFromParent());spareSpits.fill(null)
@@ -1077,8 +1083,8 @@ export function cook(id:string,act=false):string{
  if(extra.length)problems.push('Zu viel: '+extra.map(i=>ingredients[i]).join(', '))
  }
  if(!matches(contents,!!drinkPass)){
-  if((order.sauces??[6]).some(i=>!contents.includes(i)))problems.push('Soße fehlt')
-  for(const item of order.extras??[])if(contents.filter(i=>i===item.ingredient).length<(order.contents.includes(item.ingredient)?2:1))problems.push('Extra '+ingredients[item.ingredient]+' fehlt')
+  if(order.sauces.some(i=>!contents.includes(i)))problems.push('Soße fehlt')
+  for(const item of order.extras??[])if(!contents.includes(item.ingredient))problems.push('Extra '+ingredients[item.ingredient]+' fehlt')
  }
  if(order.ayran&&!drinkPass)problems.push('Ayran fehlt')
  if(!order.ayran&&drinkPass)problems.push('Ayran zurücknehmen')
@@ -1228,9 +1234,9 @@ export function cook(id:string,act=false):string{
  }
  if(id.startsWith('grill')){
  const i=Number(id.slice(5)),g=grills[i]
- if(g.closed){if(act)g.closed=false;return 'Grill öffnen'}
+ if(g.closed){if(act){g.closed=false;grillClick(g.z-4.05)}return 'Grill öffnen'}
  if(!g.occupied){
- if(held!=='raw'&&held!=='toast'){if(act)g.closed=true;return 'Grill schließen'}
+ if(held!=='raw'&&held!=='toast'){if(act){g.closed=true;grillClick(g.z-4.05)};return 'Grill schließen'}
  if(props['lid'+i].rotation.z<1.3)return ''
  if(act){g.time=held==='raw'?breadTime:0;g.occupied=true;take();timer(g)}
  return 'Brot auflegen'
@@ -1242,7 +1248,7 @@ export function cook(id:string,act=false):string{
  g.occupied=false;timer(g);return item(burnt?'burnt':'toast')
  })
  }
- if(act)g.closed=true
+ if(act){g.closed=true;grillClick(g.z-4.05)}
  return 'Grill schließen'
  }
  if(id==='tool'||id==='tool2'||id.startsWith('toolBoard')){
@@ -1299,7 +1305,7 @@ type SavedItem={
  productId?:ProductId;quantity?:number;opened?:boolean;furnitureId?:FurnitureId
  home?:{p:SavedPosition;drawer:number}
 }
-function saveItem(it:Item):SavedItem{
+export function saveItem(it:Item):SavedItem{
  const portable=it as Portable
  // Preserve the legacy one-portion encoding if all compatible pans were full on load.
  if(it.kind==='portion')return {kind:'tongs',variant:it.variant,tongSlot:it.variant,tongLoaded:true}
@@ -1357,8 +1363,21 @@ export function kitchenSnapshot(){
  submitted,submittedCorrect,review,boardSlots:[...boardItems()],inventory:inventorySnapshot(saveItem)
  }
 }
+export function washGuestPlate(){
+ if(!canWash())return
+ take();give(item('plate'))
+}
+export function syncGrillTimers(state:ReturnType<typeof kitchenSnapshot>['grills']){
+ state.forEach((g,i)=>{grills[i].time=g.time;timer(grills[i])})
+}
 export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  finishServing();selectedPan=-1
+ for(const it of [pass,drinkPass,dirtyPass])it?.model.removeFromParent()
+ carriedFood=null
+ for(const stations of [chopping,spareSpits]){
+  stations.forEach(it=>it?.model.removeFromParent())
+  stations.fill(null)
+ }
  for(const a of [state.freshCounts,state.veg])if(a.length===5)a.push(0)
  for(const a of [state.panTypes,state.freshTypes])if(a.length===5)a.push(-1)
  const arrays=[stock,veg,sauces,bulkSauces,freshCounts,freshTypes,panTypes,wasteCounts]
@@ -1453,6 +1472,11 @@ export function itemInfo(id:string):string{
 }
 export function notice(){return blink?message:equipped()?.kind==='burnt'?'Zum Abfall neben der Spüle':''}
 export function mealFrame(cam:T.Camera){
+ const powered=mains()
+ const heating=grills.map((grill,i)=>powered&&grill.occupied&&grill.closed&&grill.time>0&&props['lid'+i].rotation.z===0
+  ?grill.z-4.05:undefined)
+ kitchenAmbience(stream.visible,heating)
+ grillVapor(heating)
  stack.forEach((g,i)=>g.visible=owned('sink')&&i<plates)
  dirtyStack.forEach((g,i)=>g.visible=owned('sink')&&i<dirtyPlates)
  const slots=boardItems()
@@ -1476,7 +1500,8 @@ export function mealFrame(cam:T.Camera){
  const m=current.model
  m.position.set(.177,-.192,-.52).applyQuaternion(cam.quaternion).add(cam.position)
  m.quaternion.copy(cam.quaternion);m.rotateX(current.kind==='meal'?.93:.29)
- if(current.bulk){m.position.set(0,-.91,-.9).applyQuaternion(cam.quaternion).add(cam.position);m.rotation.set(0,cam.rotation.y,0)}
+ if(current.kind==='supplyBox')m.position.set(.35,-.34,-.81).applyQuaternion(cam.quaternion).add(cam.position)
+ if(current.bulk){m.position.set(.19,-1.06,-1.13).applyQuaternion(cam.quaternion).add(cam.position);m.rotation.set(0,cam.rotation.y,0)}
  if(current.kind==='replacementSpit'){m.position.set(.25,-.54,-.95).applyQuaternion(cam.quaternion).add(cam.position);m.rotation.set(0,cam.rotation.y,0)}
  if(current.kind==='knife'&&stabTime){const thrust=Math.sin(Math.PI*stabTime/.32);m.translateZ(-.32*thrust);m.rotateY(-.8*thrust)}
  if(current.kind==='meal'){m.position.set(.232,-.159,-.69).applyQuaternion(cam.quaternion).add(cam.position);m.rotateY(-.36)}

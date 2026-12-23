@@ -1,3 +1,4 @@
+import {expectedContents} from './rules'
 import {localized,currentLanguage} from './i18n'
 import * as T from 'three'
 import {scene} from './art'
@@ -51,7 +52,7 @@ export function tutorialFrame(now:number,visible:boolean){
  const dt=last?Math.min(.5,(now-last)/1000):0;last=now;used=0
  const k=tutorialKitchen(),held=equipped(),kind=held?.kind,stage=tutorialStage()
  const contents=k.dish?.recipe?.contents??[]
- const wanted=currentOrder()?.contents??[]
+ const order=currentOrder(),wanted=order?expectedContents(order):[]
  const plateReady=k.board.some(it=>it.kind==='plate'||it.recipe?.base==='plate')
  const preparedTypes=k.prepared.map((n,i)=>n>0||contents.includes(i))
  const rawSlot=(type:number)=>k.freshTypes.indexOf(type)
