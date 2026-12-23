@@ -91,6 +91,7 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Pflege nach jeder Änderung
 
+- 23.12.2026 – Save-Verifizierung: Pages-Function-Tutorialstages an den entfernten Roast-Schritt angepasst; Fortschrittsgrenze für Waschen/Abschluss angepasst. `git diff --check` geprüft; Build und Live-Save noch offen.
 - 22.12.2026 – Einfacher lokaler Build: `Spielen-neu-bauen.bat` ergänzt. Doppelklick prüft npm, installiert fehlende Abhängigkeiten und führt `npm run build` aus; Node.js bleibt Voraussetzung. Noch nicht auf Felix' Rechner ausgeführt.
 
 - 22.12.2026 – Küchenschubladen entfernt: Spüle, Vorbereitungszeile und Gemüsebereich haben feste Schrankfronten; Küchen-Schubladeninteraktion und entsprechende Tutorial-/Aufbauumrisse entfallen. PC-Schubladen bleiben. TypeScript/Build und Spielablauf in dieser Umgebung noch nicht geprüft.

@@ -14,7 +14,7 @@ type Context={request:Request,env:{DB?:Database},params:{operation:string}}
 type Json=Record<string,any>
 const MAX_BYTES=256*1024
 const cookieName='__Host-kebap-session'
-const stages=['enter','furniture','install','supplies','stock','roast','bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell','wash','done']
+const stages=['enter','furniture','install','supplies','stock','bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell','wash','done']
 const schema=[
  'CREATE TABLE IF NOT EXISTS game_runs (id TEXT PRIMARY KEY, owner TEXT NOT NULL, revision INTEGER NOT NULL, ledger TEXT NOT NULL, updated INTEGER NOT NULL, last_request TEXT)',
  'CREATE TABLE IF NOT EXISTS game_saves (code_hash TEXT PRIMARY KEY, run_id TEXT NOT NULL, revision INTEGER NOT NULL, ledger TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL)',
@@ -128,7 +128,7 @@ function validateState(s:Json,l:Ledger){
  assert(t.purchased===l.purchased&&stages.includes(t.stage)&&(t.stage==='done')===l.washed)
  const step=stages.indexOf(t.stage)
  assert(step===0||l.unlocked);assert(step<2||l.bought.length===furniture.length)
- assert(step<3||l.installed.length===furniture.length);assert(step<4||l.purchased);assert(step<17||l.index>=1)
+ assert(step<3||l.installed.length===furniture.length);assert(step<4||l.purchased);assert(step<16||l.index>=1)
  for(const field of ['x','y','z','yaw','pitch','eye','vx','vy','vz','phase'])assert(typeof s.player[field]==='number'&&Number.isFinite(s.player[field])&&Math.abs(s.player[field])<100000)
  if(s.lighting!==undefined){
   assert(object(s.lighting))

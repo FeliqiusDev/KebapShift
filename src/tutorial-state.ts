@@ -1,6 +1,6 @@
 export const tutorialStages=[
  'enter','furniture','install','supplies','stock',
- 'roast','bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell','wash','done'
+ 'bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell','wash','done'
 ] as const
 export type TutorialStage=typeof tutorialStages[number]
 let stage:TutorialStage='enter',purchased=false,roastSeconds=0
@@ -22,6 +22,7 @@ export function restoreTutorial(state?:ReturnType<typeof tutorialSnapshot>){
  if(!state){stage='done';return}
  const previous=state.stage as string
  if(previous==='furnitureDelivery')stage='install'
+ else if(previous==='roast')stage='bread'
  else if(previous==='supplyDelivery')stage='stock'
  else if(previous==='fillPans')stage='cut'
  else if(tutorialStages.includes(state.stage))stage=state.stage

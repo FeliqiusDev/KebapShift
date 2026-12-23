@@ -9,7 +9,7 @@ import {FurniturePackage,supplyBox,starterProducts,deliveryVisible} from './supp
 import {currentOrder,customerIndex,matches} from './orders'
 import {player,deliveryX,deliveryZ,doors,insideShop} from './world'
 import {tutorialKitchen} from './cooking'
-import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked,tutorialRoast} from './tutorial-state'
+import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked} from './tutorial-state'
 
 const panel=document.getElementById('tutorial')!
 const title=document.getElementById('tutorialTitle')!
@@ -108,10 +108,6 @@ export function tutorialFrame(now:number,visible:boolean){
  for(const box of looseItems())if(supplyBox(box)&&box.quantity&&pending.some(p=>p.id===box.productId))model(box.model)
  if(deliveryVisible())truckMarker()
  break}
- case 'roast':
- hud('Brate das Dönerfleisch');mark('spit')
- if(k.meatRemaining&&tutorialRoast(dt)>=5)advance()
- break
  case 'bread':{
  hud('Röste ein Dönerbrot')
  if(k.dish||has('toast')){advance();break}

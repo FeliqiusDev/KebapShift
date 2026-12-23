@@ -60,7 +60,7 @@ export function orderDisplay(status:string,hasMeal=false,hasDrink=false){
  if(orderBoard)orderBoard.material=powered?display:displayOff
  const order=currentOrder()
  const learning=tutorialActive()&&index===0
- const stage=tutorialStage(),emphasize=learning&&['roast','bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell'].includes(stage)
+ const stage=tutorialStage(),emphasize=learning&&['bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell'].includes(stage)
  const flash=emphasize&&Math.floor(performance.now()/450)%2===0
  const key=powered?[index,status,hasMeal,hasDrink,emphasize,flash,currentLanguage()].join('|'):'off'
  if(last===key)return
