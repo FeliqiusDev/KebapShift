@@ -282,13 +282,12 @@ function kitchen(){
  for(let row=0;row<2;row++){
  const z=1.79+row*.68
  target('bread'+row,-4,1.19,z,.6,.48,.64)
- b(-4,1.105,z,.62,.055,.59,wood,'wood')
- for(const s of [-1,1])b(-4,1.135,z+s*.294,.62,.08,.025,wood)
+ b(-4,1.0,z,.62,.095,.59,wood,'wood')
  for(let i=0;i<4;i++){
  finish()
  const loaf=new T.Group();scene.add(loaf);loaves[row].push(loaf)
- const y=1.06+i*.052
- cy(-4,y,z,.254,.051,i%2?'#e6b16b':'#d99b58').rotation.y=rand()
+  const y=1.078+i*.078
+ cy(-4,y,z,.254,.077,i%2?'#e6b16b':'#d99b58').rotation.y=rand()
  for(let n=0;n<18;n++)lump(-4+rand()*.32-.16,y+.04,z+rand()*.32-.16,.015,.006,.007,cream)
  finish(loaf)
  }
