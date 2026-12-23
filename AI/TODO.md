@@ -91,6 +91,8 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Pflege nach jeder Änderung
 
+- Version 0.9.2. Essanimation dreht den Döner zum Mund und behält die Größe bis zum Ende bei. Build und Serviertest prüfen die Menüversion, die Haltung beim ersten und letzten Bissen und den zurückbleibenden Schmutzteller.
+
 - Reichweite an der Durchreiche von 3,2 auf 4,8 Meter erhöht und direkten Zugriff auf die Tellerstapel an der Spüle freigegeben. Edge-Serviertest prüft beide Ablageseiten, den Zugriff durch die Öffnung sowie Blockierung durch die Wand und jenseits der Reichweite. Build bestanden.
 
 - Hauptmenü auf „Version 0.9.1“ aktualisiert und den Build neu erzeugt.

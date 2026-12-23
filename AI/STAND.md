@@ -18,6 +18,7 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 ## Karte & Darstellung
 
 - [x] Hauptmenü-Titel schwingt langsam und leicht seitlich mit kleiner Rotation. Bei reduzierter Bewegung bleibt er statisch.
+- [x] Gäste halten den Döner beim Essen mit der offenen Seite zum Mund. Er bleibt gleich groß und verschwindet nach dem Essen. Der dreckige Teller bleibt stehen.
 - [x] Durchreiche mit Edelstahlablage zwischen Soßenstation und Spüle. Teller lassen sich mit E aus bis zu 4,8 Metern von beiden Seiten abstellen und aufnehmen. Von der Küche aus sind auch die Tellerstapel an der Spüle durch die Öffnung erreichbar.
 - [x] Beim aktiven Toasten zeigt der Fladenbrotgrill einen kurzen Dampfschub, Glut am Grillspalt, aufsteigende Dampfschwaden und Brutzeln. Die Effekte enden beim Öffnen, bei Stromausfall oder nach Ablauf der Toastzeit.
 - [x] Türgriffe drücken sich beim Öffnen und Schließen nach unten und federn zurück. Die Personaltür ist vom Hof gesehen links angeschlagen und öffnet von beiden Seiten in den Laden.

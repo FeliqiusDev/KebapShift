@@ -10,6 +10,7 @@ try{
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
  await page.goto(pathToFileURL('Spielen.html').href)
+ assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.2')
  await page.waitForTimeout(330);await page.screenshot({path:'serve-facade.jpg'})
  await page.click('#skip')
  await page.waitForFunction(()=>!!document.pointerLockElement&&document.querySelector('main').hidden)
@@ -40,7 +41,7 @@ try{
  import {setLanguage} from './i18n'
  window.lang=setLanguage
  window.t={SupplyBox,openPackage,loose,removeLoose,clockHands,spit,ceiling,electricLoads,bulkSauceLevels,lightingSnapshot,restoreLight,give,take,looseItems,player,blocked,cook,tick,restoreKitchen,kitchenSnapshot,tutorialKitchen,kitchenBusy,useLoose,equipped,tutorialActive,shopReady,entered,scene,balance,customerIndex}
- `,resolveDir:process.cwd()+'/src'},bundle:true,write:false,plugins:[{name:'dining-test',setup(b){b.onLoad({filter:/(customer|cooking)\.ts$/},({path})=>({loader:'ts',contents:readFileSync(path,'utf8')+(path.endsWith('customer.ts')?'\nwindow.guests=guests':'\nwindow.meal=()=>buildDish("plate",true,true,new Set([0,1,5,6]));window.cup=()=>item("ayran")')}))}}]})
+ `,resolveDir:process.cwd()+'/src'},bundle:true,write:false,plugins:[{name:'dining-test',setup(b){b.onLoad({filter:/(customer|cooking)\.ts$/},({path})=>({loader:'ts',contents:readFileSync(path,'utf8')+(path.endsWith('customer.ts')?'\nwindow.guests=guests;window.poseDinner=g=>seated(g,1,1)':'\nwindow.meal=()=>buildDish("plate",true,true,new Set([0,1,5,6]));window.cup=()=>item("ayran")')}))}}]})
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.click('#skip')
  await page.waitForFunction(()=>!!document.pointerLockElement)
@@ -364,6 +365,25 @@ try{
   if(guests.filter(g=>g.root.visible).length>8)throw Error('capacity')
  })
  await aim(-1.5,-3,-1.5,1.04,-6);await shot('eating',0)
+ const bitePose=await page.evaluate(()=>{
+  const guest=guests.find(g=>g.phase==='eat'&&g.duration-g.time>3)
+  if(!guest)throw Error('missing active diner')
+  const food=guest.meal.children[1],savedTime=guest.time
+  const peak=Math.PI/(2*2.35),period=2*Math.PI/2.35
+  for(const time of [peak,peak+period*Math.floor((guest.duration-.05-peak)/period)]){
+   guest.time=time;poseDinner(guest)
+   const face=new food.position.constructor(0,0,1).applyQuaternion(food.quaternion)
+   if(face.z>-.88||food.position.y<.28||food.scale.toArray().some(axis=>Math.abs(axis-1)>.0001))
+    throw Error('kebab should face the mouth at full size')
+   if(guest.meal.children[0].position.y!==0)throw Error('plate moved with the bite')
+  }
+  guest.time=peak;poseDinner(guest)
+  const {x,z}=guest.root.position
+  return {x,z,cameraX:x+Math.sin(guest.root.rotation.y)*1.05,savedTime,index:guests.indexOf(guest)}
+ })
+ await aim(bitePose.cameraX,bitePose.z+1.18,bitePose.x,1.20,bitePose.z)
+ await shot('bite',0)
+ await page.evaluate(({index,savedTime})=>{guests[index].time=savedTime;poseDinner(guests[index])},bitePose)
  await page.evaluate(()=>{
   t.tick(44)
   const dirty=t.looseItems().filter(i=>i.kind==='dirtyPlate')

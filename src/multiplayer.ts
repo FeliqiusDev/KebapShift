@@ -5,7 +5,7 @@ import {player,doors,insideShop,blocked} from './world'
 import {aim,use,washUse,restoreLight} from './service'
 import {canDropHeld,drop,emptyLoadout,getLoadout,hotkey,loose,setLoadout} from './inventory'
 import {kitchenBusy,restoreKitchen,syncGrillTimers,washActive,washGuestPlate} from './cooking'
-import {crowdSnapshot,showCrowd} from './customer'
+import {crowdSnapshot,showCrowd,animateMirroredDiners} from './customer'
 import {orderDisplay,restoreOrders} from './orders'
 import {frontDoor,frontDoorMotion} from './restaurant'
 import {restoreDelivery,deliverySnapshot} from './supply'
@@ -67,6 +67,7 @@ function remotePose(pose:Pose|null){
  remote.root.visible=!!pose
 }
 export function multiplayerFrame(dt:number,now:number){
+ if(visiting)animateMirroredDiners(dt)
  if(guestWashing)stream.visible=true
  if(!target)return
  const p=remote.root.position,dx=target.x-p.x,dz=target.z-p.z

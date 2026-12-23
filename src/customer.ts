@@ -34,22 +34,36 @@ const guests=looks.map(look=>{
 type Guest=typeof guests[number]
 const ease=T.MathUtils.smoothstep
 let arrival=0,waiting=0,door=0
+const mirroredEating=new Set<Guest>()
 export const crowdSnapshot=()=>guests.map(g=>({
- visible:g.root.visible,x:g.root.position.x,y:g.root.position.y,z:g.root.position.z,yaw:g.root.rotation.y
+ visible:g.root.visible,x:g.root.position.x,y:g.root.position.y,z:g.root.position.z,yaw:g.root.rotation.y,
+ eating:g.phase==='eat'?g.time:null
 }))
 export function showCrowd(crowd:ReturnType<typeof crowdSnapshot>){
+ mirroredEating.clear()
  crowd.forEach((state,i)=>{
   const g=guests[i]
   g.root.visible=state.visible
   g.root.position.set(state.x,state.y,state.z)
   g.root.rotation.y=state.yaw
+  if(state.eating!=null&&g.meal){
+   g.time=state.eating
+   mirroredEating.add(g)
+  }
  })
  const current=guests[customerIndex()]
  speechAt(current?.root.visible&&current.root.position.z> -1.05?current.root.position:undefined)
 }
+export function animateMirroredDiners(dt:number){
+ for(const guest of mirroredEating){
+  guest.time+=dt
+  seated(guest,1,1)
+ }
+}
 export const diners=()=>guests.flatMap((g,index)=>g.recipe?[{index,seat:g.seat,recipe:g.recipe,remaining:g.phase==='eat'?g.duration-g.time:g.duration}]:[])
 export function resetGuest(){
  arrival=waiting=door=0;frontDoor.rotation.y=0;frontDoorMotion.open=false;speechAt()
+ mirroredEating.clear()
  for(const g of guests){
   g.meal?.removeFromParent();g.drink?.removeFromParent()
   g.meal=g.drink=g.recipe=null;g.seat=-1;g.phase='outside';g.route=[]
@@ -131,6 +145,7 @@ function hold(g:Guest,amount:number){
   reachFor(g,j,j?.32:-.3,j?1.245:1.13,.56,j===0||g.drink?amount:0)
  }
 }
+const eatingGrip=new T.Vector3()
 function seated(g:Guest,t:number,setDown:number){
  const s=seats[g.seat]
  const turn=-s.side*Math.PI/2-g.root.rotation.y
@@ -144,13 +159,18 @@ function seated(g:Guest,t:number,setDown:number){
  const sip=g.drink&&Math.sin(g.time*1.1)<-.65?(-Math.sin(g.time*1.1)-.65)/.35*setDown:0
  g.head.rotation.x=.15*t+.12*bite-.23*sip
  const y=(1.18-.39*setDown-g.root.position.y)/g.root.scale.y
- reachFor(g,0,-.3+.16*setDown,y-.04+.095*setDown+.43*bite,.56-.31*bite,1)
  reachFor(g,1,.34-.19*sip,y+.06+.475*sip,.56-.35*sip,g.drink?1:0)
  g.meal.position.set(-.3*(1-setDown),y,.57+.10*setDown)
  const food=g.meal.children[1]
  if(food){
-  food.position.set(-.084*bite,.447*bite,-.415*bite)
-  food.scale.setScalar(1-.72*ease(g.time/Math.max(.001,g.duration),.10,1))
+  // The filling faces +Z in the model. Turn that edge toward the guest
+  // as the plate comes down, then lift it slightly toward their mouth.
+  food.position.set(-.018*bite,.303*bite,-.332*bite)
+  food.rotation.set(-.3*bite,Math.PI*setDown,0,'YXZ')
+  // Grip the wrapped side and keep the hand aligned as the food tilts.
+  eatingGrip.set(.112,.042,-.042).applyQuaternion(food.quaternion)
+  eatingGrip.add(food.position).add(g.meal.position)
+  reachFor(g,0,eatingGrip.x,eatingGrip.y,eatingGrip.z,1)
  }
  if(g.drink){
   g.drink.position.set(.30-.19*sip,y+.475*sip,.60-.35*sip)
