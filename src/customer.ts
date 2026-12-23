@@ -146,6 +146,11 @@ function hold(g:Guest,amount:number){
  }
 }
 const eatingGrip=new T.Vector3()
+const biteTarget=new T.Vector3(),biteEdge=new T.Vector3()
+const mouthLocal=new T.Vector3(0,-.098,.159)
+const openEdgeLocal=new T.Vector3(0,.073,.152)
+const up=new T.Vector3(0,1,0)
+const faceMouth=new T.Quaternion(),turnAround=new T.Quaternion().setFromAxisAngle(up,Math.PI)
 function seated(g:Guest,t:number,setDown:number){
  const s=seats[g.seat]
  const turn=-s.side*Math.PI/2-g.root.rotation.y
@@ -157,16 +162,21 @@ function seated(g:Guest,t:number,setDown:number){
  if(!g.meal)return
  const bite=Math.pow(Math.max(0,Math.sin(g.time*2.35)),3)*setDown
  const sip=g.drink&&Math.sin(g.time*1.1)<-.65?(-Math.sin(g.time*1.1)-.65)/.35*setDown:0
- g.head.rotation.x=.15*t+.12*bite-.23*sip
+ g.head.rotation.x=.15*t+.035*bite-.23*sip
  const y=(1.18-.39*setDown-g.root.position.y)/g.root.scale.y
  reachFor(g,1,.34-.19*sip,y+.06+.475*sip,.56-.35*sip,g.drink?1:0)
  g.meal.position.set(-.3*(1-setDown),y,.57+.10*setDown)
  const food=g.meal.children[1]
  if(food){
-  // The filling faces +Z in the model. Turn that edge toward the guest
-  // as the plate comes down, then lift it slightly toward their mouth.
-  food.position.set(-.018*bite,.303*bite,-.332*bite)
-  food.rotation.set(-.3*bite,Math.PI*setDown,0,'YXZ')
+  // Match the exposed bread edge to a point just in front of the lips,
+  // using the animated head instead of a fixed lift height.
+  biteTarget.copy(mouthLocal)
+  g.head.localToWorld(biteTarget)
+  g.root.worldToLocal(biteTarget)
+  faceMouth.copy(g.head.quaternion).multiply(turnAround)
+  food.quaternion.setFromAxisAngle(up,Math.PI*setDown).slerp(faceMouth,bite)
+  biteEdge.copy(openEdgeLocal).applyQuaternion(food.quaternion)
+  food.position.copy(biteTarget).sub(g.meal.position).sub(biteEdge).multiplyScalar(bite)
   // Grip the wrapped side and keep the hand aligned as the food tilts.
   eatingGrip.set(.112,.042,-.042).applyQuaternion(food.quaternion)
   eatingGrip.add(food.position).add(g.meal.position)

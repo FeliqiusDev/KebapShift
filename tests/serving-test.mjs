@@ -372,8 +372,12 @@ try{
   const peak=Math.PI/(2*2.35),period=2*Math.PI/2.35
   for(const time of [peak,peak+period*Math.floor((guest.duration-.05-peak)/period)]){
    guest.time=time;poseDinner(guest)
-   const face=new food.position.constructor(0,0,1).applyQuaternion(food.quaternion)
-   if(face.z>-.88||food.position.y<.28||food.scale.toArray().some(axis=>Math.abs(axis-1)>.0001))
+   const Vector=food.position.constructor
+   const face=new Vector(0,0,1).applyQuaternion(food.quaternion)
+   const lips=guest.head.localToWorld(new Vector(0,-.098,.135))
+   const edge=food.localToWorld(new Vector(0,.073,.152))
+   const gap=edge.distanceTo(lips)
+   if(face.z>-.88||gap<.019||gap>.027||food.scale.toArray().some(axis=>Math.abs(axis-1)>.0001))
     throw Error('kebab should face the mouth at full size')
    if(guest.meal.children[0].position.y!==0)throw Error('plate moved with the bite')
   }
@@ -383,6 +387,8 @@ try{
  })
  await aim(bitePose.cameraX,bitePose.z+1.18,bitePose.x,1.20,bitePose.z)
  await shot('bite',0)
+ await aim(bitePose.cameraX,bitePose.z-1.10,bitePose.x,1.20,bitePose.z)
+ await shot('bite-other-side',0)
  await page.evaluate(({index,savedTime})=>{guests[index].time=savedTime;poseDinner(guests[index])},bitePose)
  await page.evaluate(()=>{
   t.tick(44)
