@@ -5,8 +5,7 @@ cd /d "%~dp0"
 where npm >nul 2>nul
 if errorlevel 1 (
   echo Node.js mit npm ist nicht verfuegbar. Bitte Node.js LTS installieren und erneut starten.
-  pause
-  exit /b 1
+  goto failed
 )
 
 if not exist "node_modules" (
@@ -21,7 +20,6 @@ if errorlevel 1 goto failed
 
 echo.
 echo Fertig. Spielen.html wurde aktualisiert.
-pause
 exit /b 0
 
 :failed
