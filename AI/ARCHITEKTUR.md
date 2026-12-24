@@ -7,6 +7,7 @@ Die TypeScript-Module liegen in src/, Tests in tests/, standalone.mjs in scripts
 | index.html | Layout, CSS, HUD, Hotbar, Kasse, Emote-Rad, Wasch- und Wurfbalken, Hauptmenü. Einstieg src/main.ts. |
 | main.ts | Initialisierung von build(), setup(), makeOrderImages(); Renderer, Spielschleife draw(), Einstellungen, Avatar-Editor, Pointer Lock, Eingabe-Verknüpfung. |
 | i18n.ts | Zentraler DE/EN-Textkatalog, Englisch standardmäßig, Sprache lokal gespeichert. Interaktionslogik behält interne Kennungen; DOM, Canvas-Texturen und Schilder übersetzen bei der Darstellung. |
+| legal.ts und legal-content.ts | Modale DE/EN-Rechtsansicht in Haupt- und Pausemenü. Die Ansicht steuert Fokus, Scrollen und Escape ohne Wechsel des Spielzustands. `provider` in legal-content.ts enthält die zentralen Anbieterangaben. Datenschutztexte stehen in legal-privacy-de.ts und legal-privacy-en.ts, die MIT-Lizenz in legal-licenses.ts. |
 | mobile.ts | Touch-Erkennung, Pointer-Capture für Analogstick und freie Kamera, Touch-Aktionsbuttons, Hotbar und Tablet-Tastatur. main.ts startet Touch-Sitzungen ohne Pointer Lock und blendet Kontrollen während PC-/Cutscene-Zuständen aus. |
 | input.ts | Browser-Events, gedrückte Tasten, Mausbewegung, Q/F-Release, Fokusprüfung. |
 | computer.ts | Kebab-OS-Textur auf dem echten Monitor, Navigation, Klickflächen, Kameraziel und Sitzungslebenszyklus. setupComputer(), openComputer(), closeComputer(), computerCamera(), computerView(), setComputerAccess(). |

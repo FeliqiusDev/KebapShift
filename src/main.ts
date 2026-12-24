@@ -1,3 +1,4 @@
+import {legalOpen,setupLegalMenu} from './legal'
 import {doorHandleFrame} from './door-handles'
 import {guestAction,hasRoom,isGuest,joinRoom,multiplayerFrame,stopMultiplayer} from './multiplayer'
 import {mains} from './electricity'
@@ -156,7 +157,7 @@ document.addEventListener('pointerlockerror',()=>{
  if(!requesting&&wantsLock)lockFailed()
 })
 async function requestPlay(){
- if(requesting||computerActive()||computerOpening()||playing&&document.pointerLockElement===view||document.hidden||!document.hasFocus())return
+ if(legalOpen()||requesting||computerActive()||computerOpening()||playing&&document.pointerLockElement===view||document.hidden||!document.hasFocus())return
  if(touchMode){wantsLock=true;beginPlay();return}
  requesting=true;wantsLock=true
  const version=++lockVersion
@@ -194,6 +195,7 @@ $('#start').onclick=async()=>{
  void requestPlay()
 }
 const savePanel=$('#savePanel'),saveCode=$('#saveCode') as HTMLInputElement
+setupLegalMenu(()=>!playing&&!requesting&&settings.hidden&&savePanel.hidden&&!$('main').hidden)
 let saveMode:'save'|'load'='load'
 function closeSavePanel(){savePanel.hidden=true;$('section').hidden=false;localized($('#saveMessage'),'');menuButtons()}
 $('#saveBack').onclick=closeSavePanel

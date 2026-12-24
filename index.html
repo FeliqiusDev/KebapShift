@@ -4,6 +4,43 @@
 #fx{pointer-events:none;background:radial-gradient(ellipse,transparent 42%,#14090777),repeating-linear-gradient(#0000 0 2px,#0001 3px)}
 main{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(ellipse,#100a07ad,#08091177);overflow:auto;z-index:2}
 .menu-version{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font-size:11px;color:#dac6a8;text-shadow:1px 1px #17100c;pointer-events:none}
+#legalFooter{position:absolute;inset:auto 0 max(24px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px;pointer-events:none}
+#legalFooter button,#legalBack{width:auto;min-height:36px;padding:7px 12px;background:#1c120d;color:#fff0cd;border:2px solid #ad7948;box-shadow:3px 3px #0e0908;font:700 12px monospace;text-transform:uppercase;letter-spacing:.04em;pointer-events:auto}
+#legalFooter button:hover,#legalBack:hover,#legalFooter button:focus-visible,#legalBack:focus-visible{background:#fff0cd;color:#261613;outline:2px solid #ffab41}
+#legalFooter button:active,#legalBack:active{translate:2px 2px;box-shadow:1px 1px #0e0908}
+main:has(>section[hidden]) #legalFooter,main[data-legal-open]>:not(#legalPanel){display:none}
+main[data-legal-open]{overflow:hidden}
+#legalPanel{--legal-side:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--legal-inset:max(12px,env(safe-area-inset-top),env(safe-area-inset-bottom));width:min(900px,calc(100% - 2 * var(--legal-side)));height:min(86dvh,800px,calc(100dvh - 2 * var(--legal-inset)));min-height:0;min-width:0;background:#20150f;color:#fff0cd;border:2px solid #ad7948;box-shadow:7px 7px #0e0908;grid-template-rows:auto minmax(0,1fr) auto}
+#legalPanel:not([hidden]){display:grid}
+#legalTitle{margin:0;padding:clamp(12px,3vw,24px);font:900 clamp(18px,4vw,36px)/1.12 monospace;color:#ffa537;text-transform:uppercase;overflow-wrap:anywhere;border-bottom:1px solid #805632}
+#legalContent{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#ad7948 #20150f;scrollbar-width:thin;padding:12px clamp(14px,4vw,36px) 25px;text-align:left;font:400 clamp(14px,1.9vw,16px)/1.65 monospace;overflow-wrap:anywhere;user-select:text}
+#legalContent:focus-visible{outline:2px solid #ffab41;outline-offset:-3px}
+#legalContent p,#legalContent ul,#legalContent pre{max-width:75ch;margin:0 auto 1em}
+#legalContent h3,#legalContent h4{max-width:75ch;margin:1.55em auto .55em;color:#ffbb69;font-size:1.16em;line-height:1.32}
+#legalContent h4{font-size:1em}
+#legalContent .legal-chapter{max-width:75ch;margin:0 auto}
+#legalContent .legal-callout{padding:0 12px;margin:1.25em auto;border:1px solid #ad7948;background:#2c1e15}
+#legalContent .legal-callout h3{margin-top:.65em}
+#legalContent pre{white-space:pre-wrap;background:#18100c;padding:12px;border:1px solid #805632;font:inherit}
+#legalContent a,#legalContent .legal-inline{color:#ffcb87;text-decoration:underline;text-underline-offset:.2em}
+#legalContent .legal-inline{width:auto;display:inline;margin:0;padding:0;background:none;border:0;text-align:left;font:inherit}
+#legalContent a:hover,#legalContent .legal-inline:hover{color:#fff0cd}
+#legalContent a:focus-visible,#legalContent .legal-inline:focus-visible{outline:2px solid #ffab41}
+.legal-actions{border-top:1px solid #805632;padding:9px 14px;text-align:left;background:#251710}
+main:not([data-legal-open]):has(>section:not([hidden])) > #error{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 42px)}
+@media(max-width:600px){
+ #legalFooter{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 21px);gap:8px}
+ #legalFooter button{min-height:34px;padding:6px 9px}
+ #legalPanel{height:calc(100dvh - 2 * var(--legal-inset))}
+ main:not([data-legal-open]):has(>section:not([hidden])) > #error{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 58px);font-size:12px}
+}
+@media(max-height:620px){
+ main:not([data-legal-open]):has(>section:not([hidden]))>h1{font-size:min(19vw,15vh,130px);margin-bottom:4vh}
+ main:not([data-legal-open])>section{gap:6px}
+ main:not([data-legal-open])>section>button{padding:6px 15px;font-size:clamp(14px,2.4vh,18px)}
+ #legalTitle{padding-block:10px}
+}
+@media(max-height:430px) and (min-width:601px){#legalFooter{bottom:max(10px,env(safe-area-inset-bottom))}}
 h1{font:1000 italic min(23vw,17vh,180px)/.82 Arial;letter-spacing:-.075em;margin:0 0 7vh;padding-right:.09em;text-shadow:4px 5px #782515,0 8px 26px #150600aa;transform:rotate(-4deg);pointer-events:none}strong{color:#ffa537}
 h1{transform-origin:50% 55%;animation:titleSway 2.8s ease-in-out infinite alternate}
 @keyframes titleSway{from{transform:translate(-3px,1px) rotate(-5.5deg)}to{transform:translate(3px,-3px) rotate(-2.5deg)}}
@@ -90,7 +127,17 @@ section button{font-family:monospace;text-transform:uppercase;letter-spacing:.04
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small data-translation="F loslassen">Release F</small></div><div id="emoteCursor"></div></div></div>
 <div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcUp" aria-label="Scroll up">▲</button><button id="pcDown" aria-label="Scroll down">▼</button><button id="pcClose" data-translation="Schließen">Close</button></div><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" style="top:42%" type="range" min="10" max="160" step="5" hidden><input id="warmth" style="top:69%" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
-<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.3</small></main>
+<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.4</small>
+<div id="legalFooter" role="group" aria-label="Rechtliche Informationen" data-translation-label="Rechtliche Informationen">
+<button type="button" id="privacyButton" aria-haspopup="dialog" data-translation="Datenschutz">Privacy Policy</button>
+<button type="button" id="imprintButton" aria-haspopup="dialog" data-translation="Impressum">Legal Notice</button>
+</div>
+<div id="legalPanel" role="dialog" aria-modal="true" aria-labelledby="legalTitle" hidden>
+<h2 id="legalTitle"></h2>
+<div id="legalContent" role="region" aria-label="Document content" tabindex="0"></div>
+<div class="legal-actions"><button type="button" id="legalBack" data-translation="← Zurück">← Back</button></div>
+</div>
+</main>
 <script id="local-launch">
 if(location.protocol==='file:') location.replace('./Spielen.html')
 </script>

@@ -4,6 +4,8 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
+- [x] Version 0.9.4 zeigt „Datenschutz“ und „Impressum“ unten im Haupt- und Pausemenü. Beide Dokumente sind auf Deutsch und Englisch im Spiel lesbar. Zurück und Escape bringen den Fokus ins vorherige Menü. Offene Registerdaten sind im Impressum markiert.
+
 - [x] Personaltür schwingt beim Öffnen immer vom Spieler weg: aus dem Laden nach draußen, vom Hof in den Laden. Der Kebab-OS-Bildschirm reserviert keinen unteren Steuerungshinweisbereich mehr und zeigt die Mehrspieler-Seite vollständig.
 
 - [x] Nach dem Tutorial kann der Host im Kebab OS eine Online-Runde einschalten. Ein Gast tritt mit sechs Ziffern unter „Spiel laden / beitreten“ bei. Der Host behält die Welt und den Spielstand.

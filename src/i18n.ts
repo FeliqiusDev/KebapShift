@@ -4,6 +4,8 @@ try{if(localStorage.getItem('kebap.language')==='de')language='de'}catch{}
 document.documentElement.lang=language
 export const currentLanguage=()=>language
 const translations:Record<string,string>={
+ 'Datenschutz':'Privacy Policy','Datenschutzerklärung':'Privacy Policy','Impressum':'Legal Notice',
+ 'Dokumentinhalt':'Document content','Rechtliche Informationen':'Legal information',
  'Spiel laden / beitreten':'Load / Join Game','Speicher- oder Beitrittscode':'Save or join code',
  '32 Zeichen zum Laden oder sechs Ziffern zum Beitreten.':'Enter a 32-character save code or six digits to join.',
  'Mehrspieler':'Multiplayer','Mehrspieler an':'Multiplayer on','Mehrspieler aus':'Multiplayer off',
