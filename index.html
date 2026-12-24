@@ -1,4 +1,17 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Kebap Shift</title>
+<meta name="description" content="Dein eigener Dönerladen im Retro-3D-Stil. Bereite Döner zu, bediene Gäste und spiele allein oder zu zweit direkt im Browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kebap-shift.de/">
+<meta property="og:title" content="Kebap Shift">
+<meta property="og:description" content="Dein eigener Dönerladen im Retro-3D-Stil. Bereite Döner zu, bediene Gäste und spiele allein oder zu zweit direkt im Browser.">
+<meta property="og:locale" content="de_DE">
+<meta property="og:image" content="https://kebap-shift.de/kebap-shift-share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Goldgelbe und orangefarbene Initialen KS auf einem dunklen Retro-Schild">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="256x256" href="/kebap-shift-icon.png">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111720;color:#fff0cd;font: bold 16px monospace;overflow:hidden}canvas,#fx,main{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #fx{pointer-events:none;background:radial-gradient(ellipse,transparent 42%,#14090777),repeating-linear-gradient(#0000 0 2px,#0001 3px)}
@@ -127,7 +140,7 @@ section button{font-family:monospace;text-transform:uppercase;letter-spacing:.04
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small data-translation="F loslassen">Release F</small></div><div id="emoteCursor"></div></div></div>
 <div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcUp" aria-label="Scroll up">▲</button><button id="pcDown" aria-label="Scroll down">▼</button><button id="pcClose" data-translation="Schließen">Close</button></div><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" style="top:42%" type="range" min="10" max="160" step="5" hidden><input id="warmth" style="top:69%" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
-<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.4</small>
+<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.6</small>
 <div id="legalFooter" role="group" aria-label="Rechtliche Informationen" data-translation-label="Rechtliche Informationen">
 <button type="button" id="privacyButton" aria-haspopup="dialog" data-translation="Datenschutz">Privacy Policy</button>
 <button type="button" id="imprintButton" aria-haspopup="dialog" data-translation="Impressum">Legal Notice</button>

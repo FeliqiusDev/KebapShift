@@ -70,6 +70,12 @@ async function layout(page){
  })
  assert.ok(result.ok,'layout at '+JSON.stringify(page.viewportSize()))
 }
+function verifyProvider(content,lang){
+ assert.match(content,/rezan works\s*Rezan Yalcin/)
+ assert.ok(content.includes(lang==='en'?'Sole proprietorship without a commercial register entry':'Einzelunternehmen ohne Handelsregistereintrag'))
+ assert.doesNotMatch(content,/\be\.K\.|Registergericht|Registernummer|Register Court|Registration Number|\bHRA\b/i)
+}
+const taxNumberPattern=/^\d{3}\/\d{4}\/\d{4}$/
 async function privacy(page,lang){
  const en=lang==='en'
  await open(page,'privacy',en?'Privacy Policy':'Datenschutzerklärung')
@@ -77,6 +83,8 @@ async function privacy(page,lang){
  assert.equal(await page.locator('#legalContent h4').count(),11)
  assert.equal(await page.locator('.legal-callout h3').textContent(),en?'16. Right to Object':'16. Widerspruchsrecht')
  const content=await page.locator('#legalContent').textContent()
+ verifyProvider(content,lang)
+ assert.equal(await page.locator('#legalContent p').filter({hasText:taxNumberPattern}).count(),0)
  for(const value of ['__Host-kebap-session','kebap.language','kebap.look.1','SameSite=Strict','Cloudflare D1','25','30','poststelle@ldi.nrw.de'])
   assert.ok(content.includes(value),value)
  await layout(page)
@@ -92,12 +100,15 @@ async function imprint(page,lang){
  assert.equal(license,readFileSync('node_modules/three/LICENSE','utf8').replace(/\r\n/g,'\n'))
  assert.equal(await page.locator('#legalContent a[href="tel:+491727791861"]').count(),1)
  assert.equal(await page.locator('#legalContent a[href="mailto:Work@rezan.me"]').count(),1)
- assert.ok((await page.locator('#legalContent').textContent()).includes(lang==='en'?'[ADD HRA REGISTRATION NUMBER]':'[HRA-NUMMER ERGÄNZEN]'))
+ const content=await page.locator('#legalContent').textContent()
+ verifyProvider(content,lang)
+ const taxHeading=page.getByRole('heading',{name:lang==='en'?'Tax number':'Steuernummer',exact:true})
+ assert.match(await taxHeading.locator('xpath=following-sibling::p').textContent(),taxNumberPattern)
  assert.ok(await page.locator('#legalContent a[href^="https:"]').evaluateAll(links=>links.every(link=>link.target==='_blank'&&link.rel==='noopener noreferrer')))
 }
 try{
  const page=await pages({width:1920,height:1080})
- assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.4')
+ assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.6')
  await layout(page)
  const logo=await page.locator('main>h1').evaluate(el=>el.offsetTop)
  const menu=await page.locator('main>section').evaluate(el=>el.offsetTop)
@@ -220,7 +231,7 @@ try{
  const standalone=await browser.newPage()
  observe(standalone)
  await standalone.goto(pathToFileURL('Spielen.html').href)
- assert.equal(await standalone.locator('.menu-version').textContent(),'Version 0.9.4')
+ assert.equal(await standalone.locator('.menu-version').textContent(),'Version 0.9.6')
  await open(standalone,'privacy','Privacy Policy')
  await standalone.keyboard.press('Escape')
  await imprint(standalone,'en')

@@ -6,11 +6,11 @@ import {threeLicense} from './legal-licenses'
 
 export type LegalKind='privacy'|'imprint'
 
-// Confirm the operator's legal identity, register details and privacy roles before publishing.
+// Confirm the operator's legal identity and privacy roles before publishing.
 type Provider={
  website:string
  product:string
- company:string
+ businessName:string
  proprietor:string
  street:string
  postalCode:string
@@ -21,8 +21,7 @@ type Provider={
  phone:string
  internationalPhone:string
  technicalDevelopment:string
- registerCourt?:string
- registrationNumber?:string
+ taxNumber:string
  vatId?:string
  economicId?:string
  consumerDispute?:Record<Language,string>
@@ -30,7 +29,7 @@ type Provider={
 export const provider:Provider={
  website:'https://kebap-shift.de',
  product:'Kebap Shift',
- company:'rezan works™ e.K.',
+ businessName:'rezan works',
  proprietor:'Rezan Yalcin',
  street:'Acherstraße 22',
  postalCode:'53111',
@@ -40,7 +39,8 @@ export const provider:Provider={
  email:'Work@rezan.me',
  phone:'0172 7791861',
  internationalPhone:'+49 172 7791861',
- technicalDevelopment:'Lukas Commer'
+ technicalDevelopment:'Lukas Commer',
+ taxNumber:'222/5510/5676'
 }
 
 export type LegalBlock=
@@ -54,7 +54,8 @@ const paragraph=(text:string):LegalBlock=>({kind:'text',text})
 const lines=(...values:string[]):LegalBlock=>({kind:'lines',lines:values})
 
 function address(en:boolean){
- return lines(provider.company,(en?'Proprietor ':'Inhaber ')+provider.proprietor,provider.street,
+ return lines(provider.businessName,provider.proprietor,
+  en?'Sole proprietorship without a commercial register entry':'Einzelunternehmen ohne Handelsregistereintrag',provider.street,
   provider.postalCode+' '+provider.city,en?provider.countryEN:provider.country)
 }
 function contact(en:boolean){
@@ -97,11 +98,7 @@ function imprint(language:Language):LegalBlock[]{
   lines(provider.product,en?'Information pursuant to Section 5 of the German Digital Services Act (DDG)':'Angaben gemäß § 5 DDG'),
   heading(en?'Service Provider':'Diensteanbieter'),address(en),
   heading(en?'Contact':'Kontakt'),contact(en),
-  heading(en?'Commercial Register':'Handelsregister'),
-  lines(
-   (en?'Register Court: ':'Registergericht: ')+(provider.registerCourt||(en?'[ADD REGISTER COURT]':'[REGISTERGERICHT ERGÄNZEN]')),
-   (en?'Registration Number: ':'Registernummer: ')+(provider.registrationNumber||(en?'[ADD HRA REGISTRATION NUMBER]':'[HRA-NUMMER ERGÄNZEN]'))
-  )
+  heading(en?'Tax number':'Steuernummer'),paragraph(provider.taxNumber)
  ]
  if(provider.vatId)blocks.push(heading(en?'VAT Identification Number':'Umsatzsteuer-Identifikationsnummer'),paragraph(provider.vatId))
  if(provider.economicId)blocks.push(heading(en?'Business Identification Number':'Wirtschafts-Identifikationsnummer'),paragraph(provider.economicId))

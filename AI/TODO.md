@@ -1,7 +1,17 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 24.12.2026 – Menüversion auf 0.9.6 gesetzt. Build und `node tests/legal-test.mjs` mit Versionsprüfung im Pages- und Standalone-Build bestanden.
+
+- 24.12.2026 – Impressum und Datenschutz nennen rezan works und Rezan Yalcin als Einzelunternehmen ohne Handelsregistereintrag. Die Steuernummer erscheint im Impressum. Build und `node tests/legal-test.mjs` für Deutsch und Englisch bestanden.
+
+- 24.12.2026 – Impressum und Datenschutz nennen Rezan Yalcin als Einzelunternehmer. Der frühere Geschäftsname wurde aus den gemeinsamen Anbieterangaben entfernt. Build und `node tests/legal-test.mjs` für Deutsch und Englisch bestanden.
+
+- 24.12.2026 – Version 0.9.5. Handelsregisterabschnitt aus dem Impressum und Zusatz „e.K.“ aus den gemeinsamen Anbieterangaben entfernt. Build und `node tests/legal-test.mjs` bestanden. Beide Sprachfassungen und die Version im Pages- und Standalone-Build geprüft.
+
+- 24.12.2026 – Linkvorschau für kebap-shift.de mit Titel, deutscher Beschreibung, gold-orangen KS-Initialen und passendem Favicon. Build bestanden. In Edge statische Metadaten ohne JavaScript, beide PNG-Größen, eingebettetes Favicon sowie Start und Pause der Standalone-Version geprüft. Die Live-Vorschau wird mit der Bereitstellung des Builds verfügbar.
+
 - 24.12.2026 – Version 0.9.4 mit Datenschutz und Impressum im Haupt- und Pausemenü. Edge prüfte beide Sprachen und Builds, Tastaturfokus, Scrollen, Menüwechsel, Touch im Hoch- und Querformat, Tabwechsel und identische gespeicherte Spielzustände. Build, `node tests/legal-test.mjs`, `node tests/multiplayer-test.mjs` und `npm run test:saves` bestanden. `npm run test:startup` scheitert an der Erwartung zur Öffnungsrichtung der Personaltür. Derselbe Fehler tritt auf dem unveränderten Stand b70b885 auf.
-- Vor Veröffentlichung Registergericht und HRA ergänzen, Firma und gegebenenfalls Identifikationsnummern und Streitschlichtung prüfen. Angaben zu Cloudflare-Konfiguration, Auftragsverarbeitung, Drittlandtransfers und Aufbewahrung mit dem Betreiber abgleichen. Anbieterfelder stehen in `src/legal-content.ts`.
+- Vor Veröffentlichung Anbieteridentität und gegebenenfalls Identifikationsnummern und Streitschlichtung prüfen. Angaben zu Cloudflare-Konfiguration, Auftragsverarbeitung, Drittlandtransfers und Aufbewahrung mit dem Betreiber abgleichen. Anbieterfelder stehen in `src/legal-content.ts`.
 - Datenschutztext mit dem Code abgeglichen. Der Speichercode besteht aus 32 Hex-Zeichen. Start, Laden und Beitritt setzen oder erneuern das Sitzungscookie. Ablauf und tatsächliche Bereinigung von Räumen sind getrennt. Der D1-Standorthinweis garantiert keine geografische Beschränkung.
 
 - 24.12.2026 – `environment.ts`/`layout.ts`: Spülbecken auf Arbeitsflächenhöhe abgesenkt und Bodenplatte auf das Beckeninnere verkleinert; obere Fliesenreihe über der Durchreiche mit den Seitenwänden ausgerichtet; Wandsoßen so versetzt, dass die scharfe Soße über der Öffnungsmitte bei X 1,54 sitzt. `npm run build` bestanden; Spüle und Durchreiche in Edge visuell geprüft, keine Laufzeitfehler.
