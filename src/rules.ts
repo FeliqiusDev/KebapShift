@@ -36,7 +36,13 @@ export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchas
  return ids.length===starterProducts.length&&starterProducts.every(p=>ids.includes(p.id))
 }
 
-const guestNames=['Murat','Lisa','Emre','Nina','Aylin','Jonas','Leyla','Deniz','Sophie','Meryem']
+const guestNames=['Murat','Lisa','Emre','Nina','Aylin','Jonas','LieferAli','Deniz','Sophie','Meryem','Samira']
+const shiftGuestSlots=[0,1,2,3,4,5,7,6,8,9,10]
+export const courierGuestSlot=6
+export const guestSlot=(index:number,orderCount:number)=>orderCount===guestNames.length?(shiftGuestSlots[index]??index):index
+export const isCourierOrder=(index:number,orderCount:number)=>guestSlot(index,orderCount)===courierGuestSlot
+export const orderTimeLimit=(index:number,orderCount:number)=>isCourierOrder(index,orderCount)?60:120
+export const orderPrice=(ayran:boolean,courier=false)=>(750+(ayran?200:0))*(courier?2:1)
 export const isSauce=(id:number)=>id===6||id===7||id===8
 const toppingIds=[0,1,2,3,4,5,9]
 export type OrderRecipe={
@@ -48,7 +54,7 @@ export type OrderRecipe={
 }
 type StoredOrder=Pick<OrderRecipe,'contents'|'ayran'>&Partial<Omit<OrderRecipe,'contents'|'ayran'>>
 export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
- if(!Array.isArray(recipes)||recipes.length!==guestNames.length)throw Error('Ungültige Bestellungen')
+ if(!Array.isArray(recipes)||![guestNames.length-1,guestNames.length].includes(recipes.length))throw Error('Ungültige Bestellungen')
  return recipes.map((recipe:StoredOrder,index:number)=>{
   if(!Array.isArray(recipe?.contents)||typeof recipe.ayran!=='boolean'||
    recipe.contents.some(id=>!toppingIds.includes(id)&&!isSauce(id)))throw Error('Ungültige Bestellungen')
@@ -61,7 +67,7 @@ export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
     !Number.isInteger(extra.quantity)||extra.quantity<1||extra.quantity>2))throw Error('Ungültige Bestellungen')
   // Extras add more of a topping already present in the base recipe.
   const extra=extras.find(item=>contents.includes(item.ingredient))
-  return {name:guestNames[index],contents,sauces:[...new Set(sauces)].sort((a,b)=>a-b),
+  return {name:guestNames[guestSlot(index,recipes.length)],contents,sauces:[...new Set(sauces)].sort((a,b)=>a-b),
    extras:extra?[{ingredient:extra.ingredient,quantity:extra.quantity}]:[],ayran:recipe.ayran}
  })
 }
@@ -103,7 +109,7 @@ export function generateOrders(){
     const ingredient=available[Math.floor(Math.random()*available.length)]
     extras.push({ingredient,quantity:1})
    }
-   recipe={name:guestNames[i],contents:contents.sort((a,b)=>a-b),sauces:sauces.sort((a,b)=>a-b),extras,ayran:Math.random()<.5}
+   recipe={name:guestNames[guestSlot(i,guestNames.length)],contents:contents.sort((a,b)=>a-b),sauces:sauces.sort((a,b)=>a-b),extras,ayran:Math.random()<.5}
    key=recipeKey(recipe)
   }while(seen.has(key))
   seen.add(key)

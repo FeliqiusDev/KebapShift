@@ -8,14 +8,26 @@ const api=await testApi()
 const template=readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,'')
 const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import './main'
- import {startTestShift} from './save'
+ import {startTestShift,apply,snapshot} from './save'
  import {player} from './world'
  import {openComputer} from './computer'
  import {inviteCode,isGuest,guestAction} from './multiplayer'
  import {lightingSnapshot} from './service'
  import {scene} from './art'
  import {equipped,looseItems} from './inventory'
- window.check={startTestShift,player,openComputer,inviteCode,isGuest,guestAction,lightingSnapshot,scene,equipped,looseItems}
+ import {orderSnapshot} from './orders'
+ import {cook,tick} from './cooking'
+ function prepareCourier(){
+  startTestShift()
+  const state=snapshot()
+  state.orders.index=7
+  Object.assign(state.orders.recipes[7],{contents:[0,5],sauces:[6],extras:[],ayran:true})
+  state.kitchen.pass={kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:true,contents:[0,5,6]}}
+  state.kitchen.drinkPass={kind:'ayran',variant:0}
+  apply(state)
+  tick(6)
+ }
+ window.check={prepareCourier,player,openComputer,inviteCode,isGuest,guestAction,lightingSnapshot,scene,equipped,looseItems,orderSnapshot,cook,tick}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 const errors=[]
@@ -38,7 +50,7 @@ try{
  const host=await open()
  await host.locator('#start').click()
  await host.waitForFunction(()=>document.querySelector('main').hidden)
- await host.evaluate(()=>{check.startTestShift();return check.openComputer()})
+ await host.evaluate(()=>{check.prepareCourier();return check.openComputer()})
  await host.getByRole('button',{name:'Multiplayer',exact:true}).click()
  await host.getByRole('button',{name:'Enable multiplayer',exact:true}).click()
  await host.waitForFunction(()=>/^\d{6}$/.test(check.inviteCode()))
@@ -50,6 +62,13 @@ try{
  await guest.locator('#saveAction').click()
  await guest.waitForFunction(()=>check.isGuest()&&document.querySelector('main').hidden)
  await host.waitForFunction(()=>check.scene.getObjectByName('onlinePlayer').visible)
+ await guest.waitForFunction(()=>check.orderSnapshot().index===7&&check.scene.getObjectByName('orderSpeech').visible)
+ const hostClock=await host.evaluate(()=>check.orderSnapshot().timeLeft)
+ const guestClock=await guest.evaluate(()=>check.orderSnapshot().timeLeft)
+ assert.ok(guestClock>0&&guestClock<=60&&Math.abs(hostClock-guestClock)<3)
+ await host.evaluate(()=>{check.cook('bell',true);check.tick(1.3)})
+ await guest.waitForFunction(()=>check.orderSnapshot().index===8&&check.orderSnapshot().cents===11900&&
+  check.scene.getObjectByName('LieferAli').children.length>=3)
  await guest.locator('#mobilePause').tap()
  await guest.locator('#privacyButton').tap()
  assert.ok(await guest.locator('#legalPanel').isVisible())
@@ -79,5 +98,5 @@ try{
  await guest.locator('#saveAction').click()
  await guest.waitForFunction(()=>document.querySelector('#saveMessage').textContent.includes('unavailable'))
  assert.deepEqual(errors,[])
- console.log('Multiplayer: PC invite, two browser sessions, shared light, guest hotbar and room closure passed')
+ console.log('Multiplayer: invite, mirrored courier clock and pickup, guest hotbar and room closure passed')
 }finally{await browser.close()}

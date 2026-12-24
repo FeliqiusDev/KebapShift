@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run build:pages && node scripts/standalone.mjs",
-    "build:pages": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build && node scripts/legal-pages.mjs",
     "test:startup": "node tests/startup-test.mjs",
     "test:saves": "node tests/d1-save-test.mjs"
   },

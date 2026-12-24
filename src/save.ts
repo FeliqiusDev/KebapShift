@@ -88,6 +88,8 @@ export function startTestShift(){
  state.progression={bought:ids,installed:ids,key:true,unlocked:true}
  state.intro={active:false,collected:true,openingDoor:false,elapsed:0,doorTime:0}
  state.tutorial={stage:'done',purchased:true,roastSeconds:5,stocked:starterProducts.map(p=>p.id)}
+ state.orders.index=1
+ delete state.orders.timeLeft
  state.orders.cents=10000
  state.light=true;state.lighting.power.fill(true);state.lighting.positions.fill(true)
  Object.assign(state.player,{x:-.55,y:0,z:1.55,yaw:0,pitch:-.49,eye:1.65,vy:0})

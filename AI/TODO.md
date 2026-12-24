@@ -1,5 +1,15 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 24.12.2026 – Rechtsform- und Registerhinweis unter Rezan Yalcin aus Impressum und Datenschutz entfernt. Build und `node tests/legal-test.mjs` für Deutsch und Englisch bestanden.
+
+- 24.12.2026 – Linkvorschau im Format 1200 × 630 an das Browser-Icon angeglichen. Große KS-Initialen sitzen mittig auf demselben dunkelbraunen Hintergrund. Build und Browsertest für PNG-Größe, Bild-URL und Metadaten bestanden.
+
+- 24.12.2026 – Version 0.9.7. Murat wartet im Tutorial unbegrenzt. Nach seiner Tellerwäsche erscheint die Schichtmeldung. In neuen Spielständen folgen zehn Gäste einzeln, mit einer kurzen Pause nach Abholung oder Verlassen des Ladens. LieferAli bleibt in neuen Schichten der siebte reguläre Gast. Ältere Spielstände behalten ihre Bestellliste.
+- Build, `node tests/customer-orders-test.mjs`, `npm run test:saves`, `node tests/multiplayer-test.mjs` und `node tests/legal-test.mjs` bestanden. Im Browser wurden die eingeblendete Schichtmeldung, alle zehn nacheinander eintreffenden Gäste, beide Abgangsarten und der alte Kurierindex geprüft.
+
+- 24.12.2026 – Kundenbestellungen haben einen Countdown ab Ankunft am Tresen. Bei Ablauf geht der Gast ohne Umsatz. Das Tutorial erlaubt Murat einen erneuten Versuch. LieferAli ist Gast 7, hat 60 Sekunden Zeit und bezahlt für die korrekte Abholung das Doppelte. Er nimmt sein Essen mit, der Teller bleibt an der Ausgabe. Restzeit, Ablauf und Auszahlung sind mit Spielständen und Mehrspieler synchronisiert. Die Rechtsansichten erklären die fiktive Abholung und die gestalterische Inspiration.
+- Build, `node tests/customer-orders-test.mjs`, `npm run test:saves`, `node tests/multiplayer-test.mjs` und `node tests/legal-test.mjs` bestanden. Im Browser wurden Kasse und Sprechblase, Sitzplätze, Abholung, Tutorial-Wiederholung und Speichern geprüft. Helm, Brustschriftzug und Rucksack wurden in Edge von vorne und hinten kontrolliert.
+
 - 24.12.2026 – Menüversion auf 0.9.6 gesetzt. Build und `node tests/legal-test.mjs` mit Versionsprüfung im Pages- und Standalone-Build bestanden.
 
 - 24.12.2026 – Impressum und Datenschutz nennen rezan works und Rezan Yalcin als Einzelunternehmen ohne Handelsregistereintrag. Die Steuernummer erscheint im Impressum. Build und `node tests/legal-test.mjs` für Deutsch und Englisch bestanden.

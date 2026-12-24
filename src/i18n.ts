@@ -1,9 +1,22 @@
+import {readPreference,rememberPreference} from './preferences'
+
 export type Language='en'|'de'
-let language:Language='en'
-try{if(localStorage.getItem('kebap.language')==='de')language='de'}catch{}
+const languageKey='kebap.language'
+const storedLanguage=readPreference<Language>(languageKey)
+let rememberLanguage=storedLanguage==='de'||storedLanguage==='en'
+let language:Language=storedLanguage==='de'?'de':'en'
 document.documentElement.lang=language
 export const currentLanguage=()=>language
+export const isLanguageRemembered=()=>rememberLanguage
+export function setLanguageRemembered(remember:boolean){
+ rememberLanguage=remember
+ rememberPreference(languageKey,remember?language:undefined)
+}
 const translations:Record<string,string>={
+ 'Sprache auf diesem Gerät 30 Tage merken':'Remember language on this device for 30 days',
+ 'Figur auf diesem Gerät 30 Tage merken':'Remember character on this device for 30 days',
+ 'TESTBESTELLUNG':'PRACTICE ORDER','Die Schicht beginnt':'The shift begins','Einführung abgeschlossen':'Tutorial complete',
+ 'ZEIT ABGELAUFEN':'TIME EXPIRED','Zeit abgelaufen · Gast geht':'Time expired · Guest is leaving',
  'Datenschutz':'Privacy Policy','Datenschutzerklärung':'Privacy Policy','Impressum':'Legal Notice',
  'Dokumentinhalt':'Document content','Rechtliche Informationen':'Legal information',
  'Spiel laden / beitreten':'Load / Join Game','Speicher- oder Beitrittscode':'Save or join code',
@@ -73,7 +86,7 @@ export function tr(value:string):string{
 export function setLanguage(next:Language){
  if(next!=='en'&&next!=='de')return
  language=next;document.documentElement.lang=next
- try{localStorage.setItem('kebap.language',next)}catch{}
+ if(rememberLanguage)rememberPreference(languageKey,next)
  document.dispatchEvent(new Event('language-change'))
 }
 export function localized(node:HTMLElement,text:string){

@@ -54,8 +54,7 @@ const paragraph=(text:string):LegalBlock=>({kind:'text',text})
 const lines=(...values:string[]):LegalBlock=>({kind:'lines',lines:values})
 
 function address(en:boolean){
- return lines(provider.businessName,provider.proprietor,
-  en?'Sole proprietorship without a commercial register entry':'Einzelunternehmen ohne Handelsregistereintrag',provider.street,
+ return lines(provider.businessName,provider.proprietor,provider.street,
   provider.postalCode+' '+provider.city,en?provider.countryEN:provider.country)
 }
 function contact(en:boolean){
@@ -122,6 +121,9 @@ function imprint(language:Language):LegalBlock[]{
    'Rechte Dritter und die Lizenzbedingungen eingesetzter Softwarebibliotheken bleiben unberührt.'),
   paragraph(en?'Use of protected material beyond what the law permits requires permission from the relevant rights holder.':
    'Die Verwendung geschützter Inhalte über die gesetzlich zulässigen Grenzen hinaus bedarf der Zustimmung des jeweiligen Rechteinhabers.'),
+  heading(en?'Fictional Courier':'Fiktiver Lieferdienst'),
+  paragraph(en?'LieferAli is a fictional character inspired by urban delivery couriers, including couriers seen in the public appearance of Lieferando. The character, clothing and lettering were designed for Kebap Shift independently of Lieferando. Rights to the Lieferando marks belong to their respective owners.':
+   'LieferAli ist eine fiktive Spielfigur, inspiriert von städtischen Fahrradkurieren, wie sie unter anderem im öffentlichen Auftritt von Lieferando zu sehen sind. Figur, Kleidung und Aufdrucke wurden für Kebap Shift unabhängig von Lieferando gestaltet. Die Rechte an den Kennzeichen von Lieferando liegen bei den jeweiligen Rechteinhabern.'),
   heading(en?'Software and Licenses':'Verwendete Software und Lizenzen'),
   paragraph(en?'The game uses the open-source Three.js library among its tools for rendering 3D graphics.':
    'Für die dreidimensionale Darstellung wird unter anderem die Open-Source-Bibliothek Three.js verwendet.'),

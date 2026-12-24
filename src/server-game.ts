@@ -4,8 +4,8 @@ export type GameAction=
  | {type:'claim'|'key'|'unlock'|'wash'}
  | {type:'furniture'|'install',id:FurnitureId}
  | {type:'supplies',ids:ProductId[]}
- | {type:'cancel',index:number}
- | {type:'serve',index:number,contents:number[],ayran:boolean,wrapped:boolean}
+ | {type:'cancel'|'expire',index:number}
+ | {type:'serve'|'pickup',index:number,contents:number[],ayran:boolean,wrapped:boolean}
 
 type Recipes=ReturnType<typeof generateOrders>
 type Run={id:string,revision:number,code:string,recipes:Recipes}

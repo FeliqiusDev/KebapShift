@@ -305,6 +305,8 @@ The game interface does not download external fonts from font providers.
 
 The game makes no active connection to ChatGPT or an OpenAI API during normal operation.
 
+LieferAli is a fictional courier. Order pickup is simulated within the game. The game data needed for this feature is processed as part of the game operation described in this policy.
+
 11. Contacting Us
 
 If you contact us by email or telephone, we process the information you provide to handle your inquiry.

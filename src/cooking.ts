@@ -11,8 +11,8 @@ import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRing
 import {Item,equipped,space,give,take,loose,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
-import {diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget} from './customer'
-import {currentOrder,customerIndex,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,moneyText,ingredients,setProductImages} from './orders'
+import {announceShift,diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget,type GuestMeal} from './customer'
+import {currentOrder,customerIndex,courierOrder,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,moneyText,ingredients,setProductImages} from './orders'
 import {owned,stationAvailable,shopReady,installFurniture,entered,type FurnitureId} from './progression'
 import {SupplyBox,FurniturePackage,supplyBox,product,type ProductId,setupDelivery,resetDelivery,deliveryTick} from './supply'
 import {tutorialActive,tutorialStage,tutorialMarkStocked,completeTutorial,tutorialServed} from './tutorial-state'
@@ -181,31 +181,48 @@ export function tick(dt:number,ordering=false){
  binTime=Math.max(0,binTime-dt)
  const opening=1.05*Math.min(1,binTime*4,(1.8-binTime)*4)
  outsideBinLid.rotation.x=-opening
+ expiredNotice=Math.max(0,expiredNotice-dt)
  const serving=(pass as Dish|null)?.recipe
- if(customer(dt,submitted&&pass?foodForCustomer():null,submitted?drinkPass?.model??null:null,submittedCorrect,
+ const courier=courierOrder(customerIndex())
+ const result=customer(dt,submitted&&pass?foodForCustomer(courier):null,submitted?drinkPass?.model??null:null,submittedCorrect,
  serving?{contents:serving.contents,wrapped:serving.wrapped,ayran:!!drinkPass}:null,
- (x,z)=>loose(item('dirtyPlate'),new T.Vector3(x,.79,z)))){
+ (x,z)=>loose(item('dirtyPlate'),new T.Vector3(x,.79,z)))
+ if(result==='served'){
  const servedContents=(pass as Dish|null)?.recipe?.contents??[],servedDrink=!!drinkPass,servedWrapped=!!(pass as Dish|null)?.recipe?.wrapped
  pass?.model.removeFromParent();pass=null;carriedFood=null;drinkPass=null;submitted=false;review=''
+ if(courier)loose(item('plate'),new T.Vector3(passX,1.066,.40))
  if(tutorialActive()&&submittedCorrect&&customerIndex()===0)tutorialServed()
  const amount=finishOrder(submittedCorrect,servedContents,servedDrink,servedWrapped);if(submittedCorrect)registerSound();blink=2;message=submittedCorrect?'Danke! · +'+moneyText(amount):'Kunde sauer · $0.00'
+ }else if(result==='expired'){
+  submitted=false;submittedCorrect=false;review='';expiredNotice=2.8
+  carriedFood?.removeFromParent();carriedFood=null
+  angrySound();blink=2.8;message='Zeit abgelaufen · Gast geht'
  }
  updateMoney(dt)
- const status=!shopReady()?'LADEN WIRD EINGERICHTET':!currentOrder()?'SCHICHT FERTIG':submitted?(submittedCorrect?'ABHOLBEREIT':'FALSCH · KEINE BEZAHLUNG'):review||(pass?'KLINGEL DRÜCKEN':'BESTELLUNG OFFEN')
- orderDisplay(status,!!pass,!!drinkPass)
+ orderDisplay(orderStatus(),!!pass,!!drinkPass,submitted)
  const stationModels=[...tools,...chopping,...spareSpits,knifeHome,pass,drinkPass,dirtyPass].flatMap(it=>it?[it.model]:[])
  physics(dt,projectileImpact,[...stationModels,tongRack,...utensils.slice(6),...grills.map(g=>g.bread),...preparedVisuals.filter((g):g is T.Group=>!!g)]);updateCut(dt);tickWash(dt);tickServing(dt)
  stabTime=Math.max(0,stabTime-dt);cut=Math.max(0,cut-dt);blink=Math.max(0,blink-dt)
 }
 
-let submitted=false,submittedCorrect=false,bellTime=0,recallTime=0,review=''
+let submitted=false,submittedCorrect=false,bellTime=0,recallTime=0,review='',expiredNotice=0
+export function orderStatus(){
+ if(!shopReady())return 'LADEN WIRD EINGERICHTET'
+ if(submitted)return submittedCorrect?'ABHOLBEREIT':'FALSCH · KEINE BEZAHLUNG'
+ if(expiredNotice)return 'ZEIT ABGELAUFEN'
+ return !currentOrder()?'SCHICHT FERTIG':review||(pass?'KLINGEL DRÜCKEN':'BESTELLUNG OFFEN')
+}
 let carriedFood:T.Group|null=null
-function diningMeal(source:T.Group){
+function diningMeal(source:T.Group,takeaway=false){
  const root=copy(source),food=new T.Group()
  food.add(...root.children.slice(1));root.add(food)
+ if(takeaway)root.children[0].removeFromParent()
  return root
 }
-function foodForCustomer(){return carriedFood??=diningMeal(pass!.model)}
+function foodForCustomer(takeaway:boolean){return carriedFood??=diningMeal(pass!.model,takeaway)}
+export function guestMealModels(recipe:GuestMeal,takeaway=false):[T.Group,T.Group|null]{
+ return [diningMeal(buildDish('plate',true,recipe.wrapped,recipe.contents).model,takeaway),recipe.ayran?item('ayran').model:null]
+}
 let pass:Item|null=null,drinkPass:Item|null=null
 const tools:(Item|null)[]=[null,null,null,null]
 let knifeHome:Item|null=null
@@ -297,7 +314,11 @@ function tickWash(dt:number){
  localized(washLabel,t<.72?'ABSPÜLEN':t<1.25?'SEIFE':t<2.38?'SCHRUBBEN':t<3.12?'KLARSPÜLEN':'ABTROCKNEN')
  if(washStain)washStain.opacity=1-Math.min(1,Math.max(0,(t-.72)/2.40))*.96
  washBar.style.width=(100*t/washDuration)+'%'
- if(washing===0){take();give(item('plate'));cancelWash();if(tutorialStage()==='wash'){recordAction({type:'wash'});completeTutorial()};blink=1.6;message='Teller sauber'}
+ if(washing===0){
+  take();give(item('plate'));cancelWash()
+  if(tutorialStage()==='wash'){recordAction({type:'wash'});completeTutorial();announceShift()}
+  blink=1.6;message='Teller sauber'
+ }
 }
 const lerpPath=(from:T.Vector3,to:T.Vector3,t:number)=>from.clone().lerp(to,T.MathUtils.smoothstep(t,0,1))
 function washFrame(){
@@ -894,7 +915,7 @@ function recallItems(){
 }
 export function resetMeal(){
  finishServing();selectedPan=-1
- submitted=false;bellTime=recallTime=0;props.recallButton.position.y=.874;review='';carriedFood=null;recovered.length=0
+ submitted=false;bellTime=recallTime=expiredNotice=0;props.recallButton.position.y=.874;review='';carriedFood=null;recovered.length=0
  resetOrders();resetGuest();resetDelivery();ayranStock.forEach(cup=>cup.visible=false)
  spareSpits.forEach(it=>it?.model.removeFromParent());spareSpits.fill(null)
  drinkPass?.model.removeFromParent();drinkPass=null
@@ -1095,7 +1116,7 @@ export function cook(id:string,act=false):string{
  }
  if(id==='bell'){
  if(!currentOrder())return 'Schicht fertig'
- if(!seatAvailable())return 'Kein freier Platz · Tische abräumen'
+ if(!courierOrder(customerIndex())&&!seatAvailable())return 'Kein freier Platz · Tische abräumen'
  if(submitted)return 'Bestellung wird abgeholt'
  if(act&&bellTime<=0){
  if(tutorialActive()&&tutorialStage()!=='bell'&&tutorialStage()!=='serve'){blink=2;message='Schließe zuerst die aktuelle Tutorialaufgabe ab';return 'Einführung abschließen'}
@@ -1457,7 +1478,7 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  drinkPass=at(state.drinkPass,new T.Vector3(drinkX,1.066,.04))
  dirtyPass=at(state.dirtyPass,new T.Vector3(passX,1.066,.04))
  resetGuest()
- restoreDiners(state.diners??[],r=>[diningMeal(buildDish('plate',true,r.wrapped,r.contents).model),r.ayran?item('ayran').model:null])
+ restoreDiners(state.diners??[],guestMealModels)
  // Old saves could have portable knives and loaded tongs anywhere in the shop.
  for(let i=0;i<6;i++)releasePan(i)
  function migrate(it:SavedItem|null):SavedItem|null{

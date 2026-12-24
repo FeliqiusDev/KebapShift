@@ -13,6 +13,8 @@ async function post(operation,body,cookie='',requestOrigin=origin){
 const start=await post('start',{})
 assert.equal(start.status,200)
 const {id,recipes,code}=start.data
+assert.equal(recipes.length,11)
+assert.equal(recipes[7].name,'LieferAli')
 const cookie=start.cookie
 assert.ok(cookie?.startsWith('__Host-kebap-session='))
 const zeros=(n)=>Array(n).fill(0)
@@ -65,10 +67,11 @@ assert.equal((await post('load',{code:'123456'})).status,400)
 assert.equal((await post('load',{code:'0'.repeat(32)})).status,404)
 // Seed the actual old D1 shape, where sauces lived inside contents and names
 // were omitted from the snapshot. Include a pepper order without sauce.
-const flatRecipes=recipes.map(({name,contents,sauces,extras,ayran})=>({
+const flatRecipes=recipes.slice(0,10).map(({name,contents,sauces,extras,ayran})=>({
  name,contents:[...contents,...sauces,...extras.map(extra=>extra.ingredient)],ayran
 }))
 flatRecipes[1]={name:'Lisa',contents:[0,9],ayran:false}
+flatRecipes[6]={name:'Leyla',contents:[0,5,6],ayran:true}
 const legacyRow=sqlite.prepare('SELECT code_hash,ledger,state FROM game_saves').get()
 const legacyLedger={...JSON.parse(legacyRow.ledger),recipes:flatRecipes}
 const legacyState=JSON.parse(legacyRow.state)
@@ -91,6 +94,8 @@ delivered.progression={bought:furniture,installed:furniture,key:true,unlocked:tr
 delivered.tutorial={purchased:true,stage:'done',stocked:starter,roastSeconds:0}
 delivered.orders={...delivered.orders,index:2,cents:150000-140000-9240+1500}
 delivered.kitchen.diners=[{index:1,seat:0,recipe:{contents:[0,9],wrapped:false,ayran:false},remaining:10}]
+delivered.kitchen.pass={kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:true,contents:[0,5,6]}}
+delivered.kitchen.drinkPass={kind:'ayran',variant:0}
 const restaurantSave=await post('save',{
  id:migrated.data.id,code,revision:savedAgain.data.revision,state:delivered,
  actions:[{type:'key'},{type:'unlock'},...furniture.map(id=>({type:'furniture',id})),
@@ -99,4 +104,30 @@ const restaurantSave=await post('save',{
   {type:'serve',index:1,contents:[0,9],ayran:false,wrapped:false}]
 },migrated.cookie)
 assert.equal(restaurantSave.status,200,JSON.stringify(restaurantSave.data))
-console.log('D1 save: legacy migration, ownership, CSRF, forged balance and stock, invalid purchase, replay, recovery and cross-device load passed')
+assert.equal(migrated.data.state.orders.recipes[6].name,'LieferAli')
+const awaitingPickup=structuredClone(delivered)
+const expired=[2,3,4,5]
+Object.assign(awaitingPickup.orders,{index:6,cancelled:expired,timeLeft:34.5})
+const wait={
+ id:migrated.data.id,code,revision:restaurantSave.data.revision,state:awaitingPickup,
+ actions:expired.map(index=>({type:'expire',index}))
+}
+const clockSaved=await post('save',wait,migrated.cookie)
+assert.equal(clockSaved.status,200,JSON.stringify(clockSaved.data))
+const clockLoaded=await post('load',{code})
+assert.equal(clockLoaded.data.state.orders.timeLeft,34.5)
+assert.equal(clockLoaded.data.state.orders.cents,delivered.orders.cents)
+const pickupState=structuredClone(clockLoaded.data.state)
+Object.assign(pickupState.orders,{index:7,cents:delivered.orders.cents+1900})
+delete pickupState.orders.timeLeft
+Object.assign(pickupState.kitchen,{pass:null,drinkPass:null,plates:1})
+const pickup={
+ id:clockLoaded.data.id,code,revision:clockLoaded.data.revision,state:pickupState,
+ actions:[{type:'pickup',index:6,contents:[0,5,6],wrapped:true,ayran:true}]
+}
+const pickupSaved=await post('save',pickup,clockLoaded.cookie)
+assert.equal(pickupSaved.status,200,JSON.stringify(pickupSaved.data))
+const pickupLoaded=await post('load',{code})
+assert.equal(pickupLoaded.data.state.orders.cents,delivered.orders.cents+1900)
+assert.deepEqual(pickupLoaded.data.state.orders.cancelled,expired)
+console.log('D1 save: legacy migration, save validation, recovery, timeout and courier payout passed')

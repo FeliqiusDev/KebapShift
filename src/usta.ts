@@ -85,15 +85,56 @@ function oval(c:number,x:number,y:number,z:number,w:number,h:number,d:number,rz=
 function tube(c:number,x:number,y:number,z:number,a:number,b:number,h:number,rz=0,rx=0){
  piece(new T.CylinderGeometry(a,b,h,12),c,x,y,z,rx,rz)
 }
-export function createUsta(look:Look,guest=false,female=0){
+const courierOrange=0xda702d,courierTrim=0x342c2b,courierAccent=0x7daca3
+function courierPrint(parent:T.Group,text:string,width:number,height:number,y:number,z:number,back=false){
+ const map=canvas(192,back?110:52,c=>{
+  c.fillStyle='#442c27';c.fillRect(0,0,c.canvas.width,c.canvas.height)
+  c.fillStyle='#fff9ed';c.font=back?'900 76px monospace':'900 34px Arial'
+  c.textAlign='center';c.textBaseline='middle'
+  c.fillText(text,96,c.canvas.height/2,170)
+  c.fillStyle='#9dc4b7';c.fillRect(12,c.canvas.height-7,back?168:47,3)
+ })
+ const label=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshLambertMaterial({map}))
+ label.position.set(0,y,z);label.rotation.y=back?Math.PI:0;parent.add(label)
+}
+function courierGear(head:T.Group,chest:T.Group){
+ const shell=new T.SphereGeometry(1,12,8,0,Math.PI*2,0,Math.PI*.60).scale(.177,.159,.186)
+ piece(shell,courierOrange,0,.060,-.013)
+ box(0xe38a44,0,.045,.171,.252,.024,.102,0,-.12)
+ box(courierTrim,0,.034,.176,.241,.011,.10)
+ for(const side of [-1,1]){
+  box(courierTrim,side*.138,-.054,.031,.023,.163,.024,side*-.20,-.26)
+  box(courierAccent,side*.152,.074,-.068,.022,.024,.077)
+ }
+ box(courierTrim,0,-.124,.069,.222,.015,.022)
+ flush(head)
+
+ box(courierTrim,0,1.173,-.26,.472,.50,.29)
+ box(0xbb552d,0,1.19,-.272,.438,.484,.304)
+ box(courierOrange,0,1.232,-.433,.423,.385,.037)
+ box(0xed8949,0,1.44,-.277,.436,.061,.32,0,-.07)
+ box(courierTrim,0,1.352,-.451,.368,.021,.012)
+ box(courierAccent,0,1.072,-.456,.398,.039,.013)
+ for(const side of [-1,1]){
+  box(courierTrim,side*.156,1.228,.200,.033,.326,.059,side*.08,-.24)
+  box(0xb9c2ad,side*.151,1.286,.249,.039,.057,.015,side*.08)
+  box(0xef8d4a,side*.224,1.20,-.30,.036,.246,.197)
+  box(courierTrim,side*.179,1.041,-.458,.032,.056,.018)
+ }
+ flush(chest)
+ courierPrint(chest,'LieferAli',.302,.083,1.294,.245)
+ courierPrint(chest,'LA',.292,.169,1.219,-.453,true)
+}
+export function createUsta(look:Look,guest=false,female=0,courier=false){
  const skin=tones[look.skin],shadow=skin
  let [red,apron,edge]=[[0x952429,0x202e38,0x364556],[0x3e5443,0xb79567,0x77583e],[0x324766,0x15191e,0x3b4050],[0xd1bb93,0x721d25,0x9f4338]][look.outfit]
  if(female){
  const palette=[[0x88564c,0x413033],[0x5e7184,0x343e4c],[0x7d6853,0x4c3b35],[0x496b62,0x314941],[0x79637f,0x4f4057]]
  ;[red,edge]=palette[female-1]
  }
+ if(courier){red=courierOrange;edge=courierTrim}
  const root=new T.Group(),head=new T.Group(),arms:T.Group[]=[],legs:T.Group[]=[],elbows:T.Group[]=[],knees:T.Group[]=[],wrists:T.Group[]=[],ankles:T.Group[]=[]
- root.name=guest?'Gast':'Hasan Usta'
+ root.name=courier?'LieferAli':guest?'Gast':'Hasan Usta'
  if(female){root.scale.set(.91,.97,.94);root.userData.female=true}
  head.name='head'
  const hips=new T.Group(),hipBody=new T.Group(),chest=new T.Group(),chestBody=new T.Group()
@@ -143,7 +184,7 @@ export function createUsta(look:Look,guest=false,female=0){
  box(edge,0,1.2,.226,.018,.39,.012)
  for(let j=0;j<4;j++)oval(0xc5ac86,0,1.08+j*.08,.24,.011,.011,.007)
  for(const side of [-1,1])box(edge,side*.112,1.07,.228,.11,.015,.017,side*.12)
- }else{
+ }else if(!courier){
  for(const s of [-1,1])tube(0xeee7d0,s*.066,1.31,.229,.007,.007,.178,s*.09,.11)
  box(edge,0,1.059,.237,.263,.096,.038)
  }
@@ -171,6 +212,7 @@ export function createUsta(look:Look,guest=false,female=0){
  const print=new T.Mesh(new T.PlaneGeometry(.373,.114),new T.MeshBasicMaterial({map:logo,transparent:true}))
  print.position.set(0,1.22,.266);chestBody.add(print)
  }
+ if(courier)courierGear(head,chestBody)
  // Separate pelvis and apron skirt, allowing independent hip movement.
  oval(0x303641,0,.855,-.015,.247,.165,.191)
  if(!guest){
@@ -180,8 +222,8 @@ export function createUsta(look:Look,guest=false,female=0){
  flush(hipBody)
  for(const s of [-1,1]){
  const arm=new T.Group();arms.push(arm);chestBody.add(arm);arm.position.set(.248*s,1.35,0)
- oval(red,s*.012,-.056,0,.091,.132,.104,s*.2)
- tube(red,s*.034,-.138,0,.088,.084,.144,s*.18)
+ oval(courier?courierTrim:red,s*.012,-.056,0,.091,.132,.104,s*.2)
+ tube(courier?courierTrim:red,s*.034,-.138,0,.088,.084,.144,s*.18)
  tube(edge,s*.048,-.208,0,.091,.09,.04,s*.18)
  tube(skin,s*.06,-.285,.009,.068,.061,.14,s*.12,-.14)
  oval(skin,s*.065,-.348,.027,.063,.071,.061)

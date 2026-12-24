@@ -1,6 +1,6 @@
 import type {Pose,GuestCommand} from '../../../src/room-protocol'
 import {tutorialStages, normalizeTutorialStage} from '../../../src/tutorial-state'
-import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder} from '../../../src/rules'
+import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,isCourierOrder,orderPrice,orderTimeLimit} from '../../../src/rules'
 
 // Minimal structural D1 interfaces keep the Pages build independent of Wrangler.
 interface Statement {
@@ -43,7 +43,7 @@ async function hash(value:string){return hex(new Uint8Array(await crypto.subtle.
 const token=(request:Request)=>request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1)
 function response(data:unknown,status=200,session?:string){
  const headers=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
- if(session)headers.set('Set-Cookie',cookieName+'='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000')
+ if(session)headers.set('Set-Cookie',cookieName+'='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict')
  return new Response(JSON.stringify(data),{status,headers})
 }
 async function read(request:Request){
@@ -96,14 +96,19 @@ function replay(l:Ledger,actions:unknown){
     l.purchased=true;break
    }
    case 'cancel': assert(l.washed&&integer(a.index,l.index,l.recipes.length-1)&&!l.cancelled.includes(a.index));l.cancelled.push(a.index);l.stock.spit+=58;advance(l);break
+   case 'expire': assert(l.washed&&a.index===l.index&&l.index<l.recipes.length);l.cancelled.push(l.index);advance(l);break
+   case 'pickup':
    case 'serve':{
+    // Older clients still submit regular counter sales at this position.
+    const pickup=a.type==='pickup'
+    assert(!pickup||isCourierOrder(l.index,l.recipes.length))
     assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&l.index<l.recipes.length&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
     assert(l.stock.plates>0);if(!l.washed)assert(a.wrapped);use(l,'bread');if(a.wrapped)use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
     if(a.ayran)use(l,'ayran')
     const r=l.recipes[l.index],correct=matchesOrder(r,a.contents,a.ayran)
     assert(l.washed||correct)
-    if(correct)l.cents+=750+(r.ayran?200:0)
+    if(correct)l.cents+=orderPrice(r.ayran,pickup)
     l.index++;advance(l);break
    }
    case 'wash': assert(l.index>=1&&!l.washed);l.washed=true;break
@@ -115,6 +120,7 @@ function validateState(s:Json,l:Ledger){
  assert(object(s)&&s.version===1&&object(s.player)&&Array.isArray(s.doors)&&object(s.progression)&&object(s.intro)&&object(s.orders)&&object(s.kitchen)&&object(s.delivery)&&typeof s.light==='boolean'&&object(s.tutorial))
  const o=s.orders,p=s.progression,t=s.tutorial,k=s.kitchen
  assert(o.cents===l.cents&&o.index===l.index&&same(o.cancelled,l.cancelled)&&same(normalizeOrders(o.recipes),l.recipes))
+ if(o.timeLeft!==undefined)assert(l.index<l.recipes.length&&Number.isFinite(o.timeLeft)&&o.timeLeft>=0&&o.timeLeft<=orderTimeLimit(l.index,l.recipes.length))
  assert(same(p.bought,l.bought)&&same(p.installed,l.installed)&&p.key===l.key&&p.unlocked===l.unlocked&&s.intro.collected===l.claimed)
  const stage=normalizeTutorialStage(t.stage)
  assert(t.purchased===l.purchased&&stage!==undefined&&(stage==='done')===l.washed)

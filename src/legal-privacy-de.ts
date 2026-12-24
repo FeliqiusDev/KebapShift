@@ -426,6 +426,11 @@ Schriftarten von Schriftartenanbietern nachgeladen.
 Es besteht während des regulären Spielbetriebs keine aktive
 Verbindung zu ChatGPT oder einer OpenAI-Programmierschnittstelle.
 
+LieferAli ist eine fiktive Kurierfigur. Die Abholung einer Bestellung
+wird innerhalb des Spiels simuliert. Die dafür benötigten Spieldaten
+werden im Rahmen des in dieser Erklärung beschriebenen Spielbetriebs
+verarbeitet.
+
 11. Kontaktaufnahme
 
 Wenn du uns per E-Mail oder telefonisch kontaktierst, verarbeiten

@@ -2,7 +2,8 @@ import {legalOpen,setupLegalMenu} from './legal'
 import {doorHandleFrame} from './door-handles'
 import {guestAction,hasRoom,isGuest,joinRoom,multiplayerFrame,stopMultiplayer} from './multiplayer'
 import {mains} from './electricity'
-import {tr,localized,currentLanguage,setLanguage,refreshLanguage,type Language} from './i18n'
+import {tr,localized,currentLanguage,setLanguage,refreshLanguage,isLanguageRemembered,setLanguageRemembered,type Language} from './i18n'
+import {readPreference,rememberPreference} from './preferences'
 import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
 import {servingFrame,servingAppearance,servingActive} from './serving-animation'
 import {tutorialFrame} from './tutorial'
@@ -40,10 +41,9 @@ handPart(.103,-.012,.077,.022,.021,.051).rotation.y=.34
 scene.add(grip);grip.visible=false
 const look:Look={outfit:0,skin:1,hair:0,facial:0,glasses:0}
 const fields=Object.keys(choices) as (keyof Look)[]
-try{
- const data=JSON.parse(localStorage.getItem('kebap.look.1')||'{}')
- for(const k of fields)if(Number.isInteger(data[k])&&choices[k][data[k]])look[k]=data[k]
-}catch{}
+const lookKey='kebap.look.1',savedLook=readPreference<Look>(lookKey)
+let rememberLook=!!savedLook
+if(savedLook)for(const k of fields)if(Number.isInteger(savedLook[k])&&choices[k][savedLook[k]])look[k]=savedLook[k]
 let usta=createUsta(look)
 const portrait=new T.Scene(),lens=new T.PerspectiveCamera(33,1,.05,12)
 portrait.background=new T.Color('#222a2e')
@@ -56,6 +56,14 @@ scene.add(usta.root)
 const opts:Record<string,number>={}
 const settings=$('aside')
 const game=$('#game'),editor=$('#editor')
+function rememberRow(id:string,description:string,checked:boolean,change:(remember:boolean)=>void){
+ const row=document.createElement('label'),caption=document.createElement('b'),checkbox=document.createElement('input')
+ localized(caption,description);caption.style.fontWeight='inherit'
+ checkbox.id=id;checkbox.type='checkbox';checkbox.checked=checked
+ checkbox.onchange=()=>change(checkbox.checked)
+ row.append(caption,checkbox)
+ return row
+}
 function tab(character:boolean){
  game.hidden=character;editor.hidden=!character
  $('#gameTab').setAttribute('aria-pressed',String(!character))
@@ -71,10 +79,13 @@ for(const k of fields){
  select.onchange=()=>{
  look[k]=select.selectedIndex
  usta.dispose();usta=createUsta(look);portrait.add(usta.root)
- try{localStorage.setItem('kebap.look.1',JSON.stringify(look))}catch{}
+ if(rememberLook)rememberPreference(lookKey,look)
  }
  const caption=document.createElement('b');localized(caption,captions[k]);caption.style.fontWeight='inherit';row.append(caption,select);editor.append(row)
 }
+editor.append(rememberRow('remember-look','Figur auf diesem Gerät 30 Tage merken',rememberLook,remember=>{
+ rememberLook=remember;rememberPreference(lookKey,remember?look:undefined)
+}))
 tab(false)
 for(const [key,min,max,value] of [['Sensitivity',1,30,10],['FOV',55,105,80],['Volume',0,100,55],['Resolution',30,100,68],['High quality',0,1,1],['Head bob',0,1,1],['Retro FX',0,1,1]] as const){
  const l=document.createElement('label'),i=document.createElement('input'),s=document.createElement('output')
@@ -85,7 +96,8 @@ for(const [key,min,max,value] of [['Sensitivity',1,30,10],['FOV',55,105,80],['Vo
  s.value=max===1?'':i.value
 }
 const languageRow=document.createElement('label'),languageLabel=document.createElement('b'),languageSelect=document.createElement('select')
- languageLabel.style.fontWeight='inherit';localized(languageLabel,'Sprache');languageSelect.id='language';languageSelect.add(new Option('English','en'));languageSelect.add(new Option('Deutsch','de'));languageSelect.value=currentLanguage();languageSelect.onchange=()=>setLanguage(languageSelect.value as Language);languageRow.append(languageLabel,languageSelect);game.prepend(languageRow)
+ languageLabel.style.fontWeight='inherit';localized(languageLabel,'Sprache');languageSelect.id='language';languageSelect.add(new Option('English','en'));languageSelect.add(new Option('Deutsch','de'));languageSelect.value=currentLanguage();languageSelect.onchange=()=>setLanguage(languageSelect.value as Language);languageRow.append(languageLabel,languageSelect)
+game.prepend(languageRow,rememberRow('remember-language','Sprache auf diesem Gerät 30 Tage merken',isLanguageRemembered(),setLanguageRemembered))
 const back=document.createElement('button');localized(back,'← Zurück');settings.append(back)
 function options(show:boolean){
  document.body.classList.toggle('portrait',show)
