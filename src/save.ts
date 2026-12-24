@@ -20,8 +20,46 @@ export function snapshot(){
  kitchen:kitchenSnapshot(),delivery:deliverySnapshot(),light:lightSnapshot(),tutorial:tutorialSnapshot()}
 }
 export type GameSave=ReturnType<typeof snapshot>
+function migrateRemovedCabinetDrawers(state:GameSave){
+ const oldDoorIds=state.doors.map(door=>door.id)
+ const drawerIndex=(oldIndex:number)=>{
+  const id=oldDoorIds[oldIndex]
+  return id?doors.findIndex(door=>door.id===id&&door.travel):-1
+ }
+ let spills=0
+ for(const entry of state.kitchen.inventory.world){
+  if(entry.drawer<0)continue
+  const oldId=oldDoorIds[entry.drawer],current=drawerIndex(entry.drawer)
+  if(current>=0){entry.drawer=current;continue}
+  const match=oldId?.match(/^(prep|veg|sink)(\d+)$/)
+  const slot=Number(match?.[2]??0),kind=match?.[1]
+  let x=state.player.x+.45,z=state.player.z+.8
+  if(kind==='prep'){x=-4.12+(slot+.5)*(9.98/12);z=-.85}
+  else if(kind==='veg'){x=-.30+(slot+.5)*.52;z=1.82}
+  else if(kind==='sink'){x=.61*(slot+.5);z=5.20}
+  const spread=spills++
+  entry.drawer=-1;entry.p=[x+(spread%3-1)*.14,.36+Math.floor(spread/12)*.18,z+Math.floor(spread/3)%3*.14]
+  entry.r=[0,0,0];entry.v=[0,0,0];entry.fall=true;entry.settled=false;entry.projectile=false
+ }
+ const migrateHomes=(value:unknown):void=>{
+  if(!value||typeof value!=='object')return
+  if(Array.isArray(value)){value.forEach(migrateHomes);return}
+  const record=value as Record<string,unknown>,home=record.home
+  if(home&&typeof home==='object'){
+   const savedHome=home as {drawer?:number}
+   if(typeof savedHome.drawer==='number'&&savedHome.drawer>=0){
+    const current=drawerIndex(savedHome.drawer)
+    if(current<0)delete record.home
+    else savedHome.drawer=current
+   }
+  }
+  Object.values(record).forEach(migrateHomes)
+ }
+ migrateHomes(state.kitchen)
+}
 export function apply(state:GameSave){
  resetKitchen()
+ migrateRemovedCabinetDrawers(state)
  // Older starter deliveries had no pepper crate. Don't block their stocking task.
  if(state.kitchen.freshCounts.length===5&&state.tutorial?.purchased&&!state.tutorial.stocked.includes('fresh5'))state.tutorial.stocked.push('fresh5')
  restoreTutorial(state.tutorial)
@@ -35,14 +73,11 @@ export function apply(state:GameSave){
  }
  if(!state.lighting){
   // The former shop used different walls, truck coordinates and drawer indices.
-  const migrateDrawer=(n:number)=>doors.findIndex(d=>d.id===state.doors[n]?.id)
   const inventory=state.kitchen.inventory
   for(const entry of inventory.world){
-   if(entry.drawer>=0)entry.drawer=migrateDrawer(entry.drawer)
-   else if(Math.abs(entry.p[2]+12.35)<1.25)entry.p[2]+=25.45
+   if(Math.abs(entry.p[2]+12.35)<1.25)entry.p[2]+=25.45
    else if(entry.p[2]<-1.4)entry.p[2]+=7
   }
-  for(const it of [...inventory.slots,...inventory.world.map(e=>e.item)])if(it?.home)it.home.drawer=migrateDrawer(it.home.drawer)
   Object.assign(player,state.progression.unlocked?{x:3.85,z:5.7,y:0}:{x:-4.55,z:11.38,y:0})
  }
  restoreKitchen(state.kitchen);restoreDelivery(state.delivery);restoreLight(state.light,state.lighting)

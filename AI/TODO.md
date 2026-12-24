@@ -1,5 +1,10 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 24.12.2026 – `environment.ts`/`layout.ts`: Spülbecken auf Arbeitsflächenhöhe abgesenkt und Bodenplatte auf das Beckeninnere verkleinert; obere Fliesenreihe über der Durchreiche mit den Seitenwänden ausgerichtet; Wandsoßen so versetzt, dass die scharfe Soße über der Öffnungsmitte bei X 1,54 sitzt. `npm run build` bestanden; Spüle und Durchreiche in Edge visuell geprüft, keine Laufzeitfehler.
+- 24.12.2026 – `environment.ts`: Wandfliesen auch auf dem schmalen Abschnitt hinter dem Ayran-Kühlschrank mit denselben Ziegelmaßen gerendert; fünf Wandbürsten auf X 1,54, die Mitte der Durchreiche, ausgerichtet. Die Küchenmöbel unter Spüle, Vorbereitungszeile und Gemüsebereich sind als rundum geschlossene Holzblöcke ohne Griffe oder Hohlräume modelliert und auf die Arbeitsplattenkanten ausgerichtet. Der Beckenboden füllt die Innenöffnung fast vollständig. `npm run build` und Edge-Sichtprüfung bestanden; Browserkonsole ohne Laufzeitfehler.
+
+- 24.12.2026 – `environment.ts`: helle Platten unter den drei Soßenflaschen entfernt; Flaschen bündig auf die schwarzen Ablageplatten abgesenkt. `npm run build` bestanden und die Station in Edge per Screenshot geprüft. Der vorhandene `prep-test.mjs` hängt schon vor der Soßenprüfung am Pointer Lock.
+
 Stand 22.12.2026.
 
 ## Offene Vorhaben aus bisherigen Wünschen

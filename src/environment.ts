@@ -55,8 +55,15 @@ export const panels:T.Group[]=[]
 export const targets:T.Mesh[]=[]
 function wall(x:number,z:number,w:number,d:number,h=2.8,y=h/2){
  if(y-h/2<1)solid(x,z,w,d)
- const n=Math.ceil(Math.max(w,d)/1.65),m=Math.ceil(h/1.6)
- for(let i=0;i<n;i++)for(let j=0;j<m;j++)b(x+(w>d?w*((i+.5)/n-.5):0),y+h*((j+.5)/m-.5),z+(w>d?0:d*((i+.5)/n-.5)),w>d?w/n:w,h/m,w>d?d:d/n,cream,'tile')
+ const panel=shape(new T.BoxGeometry(w,h,d),x,y,z,1,1,1,cream,'tile')
+ const wallMaterial=(panel.material as T.MeshLambertMaterial).clone()
+ if(wallMaterial.map){
+  const map=wallMaterial.map.clone(),span=Math.max(w,d),start=w>d?x-w/2:z-d/2
+  map.repeat.set(span/1.6,h/1.45)
+  map.offset.set(((start/1.6)%1+1)%1,(((y-h/2)/1.45)%1+1)%1)
+  wallMaterial.map=map
+ }
+ panel.material=wallMaterial
  if(y-h/2<1)b(x,.14,z,w+.02,.25,d+.02,red)
 }
 function servicePartition(){
@@ -364,7 +371,7 @@ function kitchen(){
  // Cold prep under the strip windows
  solid(1,3,2.6,.76);shade(1,3,2.6,.76)
  b(1,.93,3,2.64,.067,.79,steel)
- drawers('veg',1,2.59,2.6,5,-1)
+ closedCabinet(1,2.59,2.6,.79,.895,-1)
  b(.32,.984,2.97,.78,.038,.49,'#b67b45','wood')
  bulkSauceStation()
  endFurniture();beginFurniture('sink')
@@ -396,8 +403,9 @@ function kitchen(){
  b(0,.012,0,.14,.024,.10,'#eee8d8');for(let i=0;i<3;i++)b(0,.006+i*.007,.052,.13,.003,.004,'#d3cbbb')
  group(null);props.washTowel.position.set(1.31,.954,3.76)
  b(.2,1.77,3.71,.37,.45,.22,white);b(.2,1.47,3.76,.23,.22,.02,cream)
- b(1.42,2.16,3.65,1.22,.04,.06,steel)
- for(let i=0;i<5;i++){cy(.97+i*.22,1.98,3.7,.014,.36,dark);lump(.97+i*.22,1.77,3.7,.068,.11,.025,steel)}
+ const brushRackX=(handoff.left+handoff.right)/2-sinkOffsetX
+ b(brushRackX,2.16,3.65,1.22,.04,.06,steel)
+ for(let i=0;i<5;i++){const x=brushRackX+(i-2)*.22;cy(x,1.98,3.7,.014,.36,dark);lump(x,1.77,3.7,.068,.11,.025,steel)}
  endFurniture(sinkOffsetX);makeClock(.51+sinkOffsetX,1);makeClock(-1.92,-1)
  beginFurniture('veg')
  b(.38,2.13,3.35,.40,.075,.09,steel)
@@ -547,7 +555,7 @@ function island(){
  const bed=new T.Group();group(bed)
  b(x,1,.04,.67,.03,.345,c);group(null)
  vegetables[i].add(bed)
- }else b(x,1,.04,.67,.018,.345,steel)
+ }
  if(i<6)for(let j=0;j<60;j++){
  const a=i<6?x+(j%10-4.5)*.062+rand()*.01-.005:x+rand()*.19-.095
  const d=i<6?-.1+Math.floor(j/10)*.056+rand()*.01-.005:-.09+rand()*.26
@@ -574,6 +582,7 @@ function island(){
  for(let i=0;i<3;i++){
  const x=sauceX(i)
  group(props['sauce'+i]=new T.Group())
+ props['sauce'+i].position.y=-.014
  const shell=new T.Mesh(new T.CylinderGeometry(.047,.047,.165,12),new T.MeshLambertMaterial({color:0xe9eddd,transparent:true,opacity:.32,depthWrite:false}))
  shell.position.set(x,1.098,.065);props['sauce'+i].add(shell)
  cy(x,1.195,.065,.037,.028,cream).name='cap'
@@ -585,13 +594,13 @@ function island(){
  group(null)
 
  }
- drawers('prep',.87,.703,9.98,12,1)
+ closedCabinet(.87,.703,9.98,.91,.878,1)
 }
 
 function bulkSauceStation(){
  for(let i=0;i<3;i++){
  // Bulk sauce tubes on the wall over the vegetable station.
- const sx=.96+i*.41
+ const sx=(handoff.left+handoff.right)/2+(i-1)*.41
  b(sx,1.82,3.35,.27,.39,.22,steel)
  b(sx,1.82,3.436,.35,.035,.095,steel)
  group(props['bulkSauce'+i]=new T.Group())
@@ -702,41 +711,25 @@ function movable(o:typeof doors[number],make:()=>void){
  }
  return g
 }
-function drawers(id:string,x:number,z:number,w:number,count:number,front:number){
- const width=w/count,depth=id==='prep'?.91:id==='veg'?.79:.75
- const top=id==='sink'?.73:id==='prep'?.878:.895
- const h=top-.114,y=.095+h/2
- b(x,.045,z-front*depth/2,w,.09,depth,dark)
- b(x,top/2,z-front*(depth-.015),w,top,.03,wood,'wood')
- for(let j=0;j<=count;j++)b(x-w/2+.014+j*(w-.028)/count,top/2,z-front*(depth+.032)/2,.026,top,depth-.032,wood,'wood')
- for(let i=0;i<count;i++){
-  const a=x-w/2+width*(i+.5)
-  const o=addPanel(id+i,'Schublade',a,z,width-.031,y,h,front,.5)
-  movable(o,()=>{
-   b(a,y,z,o.w,h,.039,'#855036','wood')
-   b(a,top-.128,z+front*.06,.24,.033,.036,steel)
-   for(const s of [-1,1]){
-    b(a+s*.105,top-.128,z+front*.036,.025,.025,.052,steel)
-    b(a+s*(width/2-.055),y,z-front*.31,.023,h-.026,.58,wood,'wood')
-   }
-   b(a,.121,z-front*.31,width-.129,.025,.58,dark)
-   b(a,y,z-front*.61,width-.09,h-.026,.02,wood)
-   b(a,.37,z-front*.29,width-.132,.026,.53,wood,'wood')
-  })
- }
+function closedCabinet(x:number,z:number,w:number,depth:number,top:number,front:number){
+ const centerZ=z-front*depth/2
+ b(x,.045,centerZ,w,.09,depth,dark)
+ // One sealed wood body closes both sides and both ends; there is no cavity
+ // behind the visible facade for the player or camera to see through.
+ b(x,(top+.09)/2,centerZ,w,top-.09,depth,wood,'wood')
 }
 function wash(){
  solid(1.22,4,2.44,.72)
  shade(1.22,4,2.44,.72)
  b(1.73,.844,4,1.42,.206,.72,steel)
- b(.51,.76,4,1.02,.04,.72,'#717c7c')
+ b(.51,.747,4,.89,.04,.56,'#717c7c')
  for(const s of [-1,1]){
- b(.51+s*.48,.86,4,.06,.2,.72,steel)
- b(.51,.86,4+s*.321,.92,.2,.078,steel)
+ b(.51+s*.48,.847,4,.06,.2,.72,steel)
+ b(.51,.847,4+s*.321,.92,.2,.078,steel)
  }
- cy(.51,.785,4,.059,.009,dark)
- for(let i=-2;i<=2;i++)b(.51+i*.016,.791,4,.006,.003,.085,steel)
- drawers('sink',1.22,4.39,2.44,4,1)
+ cy(.51,.772,4,.059,.009,dark)
+ for(let i=-2;i<=2;i++)b(.51+i*.016,.778,4,.006,.003,.085,steel)
+ closedCabinet(1.22,4.39,2.44,.75,.73,1)
  stream.position.set(.51,1.333,4)
  scene.add(stream);stream.visible=false
  target('tap',.51,1.12,4,.9,.72,.68)

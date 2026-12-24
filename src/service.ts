@@ -6,7 +6,7 @@ import {cancelPanSelection,cook,itemInfo,mealFrame,resetMeal,useLoose,canWash,st
 import * as T from 'three'
 import {controls,targets,stream,props,switches,ceiling,tubes,clockHands} from './environment'
 import {doors,interact,player,insideShop} from './world'
-import {trace,place,canPlace,equipped,drawerTarget,storeInDrawer,looseItem,take} from './inventory'
+import {trace,place,canPlace,equipped,looseItem,take} from './inventory'
 import {waterFrame} from './water'
 import {guestTarget} from './customer'
 import {slide} from './audio'
@@ -51,7 +51,7 @@ export function hoverInfo(){
 }
 let hint=''
 const stationNames:Record<string,string>={
- trash:'Mülleimer',trash1:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',sink:'Schublade',prep:'Schublade',veg:'Schublade',
+ trash:'Mülleimer',trash1:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',
  cold:'Kühlschrank',drinks:'Getränkekühlschrank',recall:'Rückholknopf',computer:'Kebab OS',
  spitRack:'Spießhalter',supplyShelf:'Trockenlager',coldShelf:'Kühlschrank',woodShelf:'Holzregal',dirtyStack:'Schmutzige Teller',
  chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',drinkPass:'Ayran',grill:'Grill'
@@ -135,9 +135,6 @@ export function aim(cam:T.PerspectiveCamera){
    if(label){focus=id;hint=label;return label}
   }
  }
- if(equipped()&&drawerTarget(ray)){
-  focus='putAway';return equipped()!.label+' in Schublade legen'
- }
  for(const hit of hits){
  const id=hit.object.userData.id
  if(!stationAvailable(id))continue
@@ -220,7 +217,6 @@ export function use(guestWash?:()=>void){
  if(id.startsWith('guest')){const guest=reachableGuest();if(guest&&id==='guest'+guest.index)strikeGuest(guest.index,true);return}
  if(id==='place'){place();return}
  if(id.startsWith('loose')){useLoose(id,true);return}
- if(id==='putAway'){storeInDrawer(ray);return}
 
  if(id==='computer'){if(!guestWash)void openComputer();return}
  const o=doors.find(d=>d.id===id)
