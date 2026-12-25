@@ -1,11 +1,12 @@
 import {electrical,mains,supplied,circuits,breakerY,panelZ} from './electricity'
+import {dimDownlight} from './art'
 import {fuseCover,breakerKeys,electricLoads,pcScreen} from './environment'
 import {tr} from './i18n'
 import {resetTutorial} from './tutorial-state'
 import {cancelPanSelection,cook,itemInfo,mealFrame,resetMeal,useLoose,canWash,startWash,washActive,kitchenBusy,strikeGuest} from './cooking'
 import * as T from 'three'
 import {controls,targets,stream,props,switches,ceiling,tubes,clockHands} from './environment'
-import {doors,interact,player,insideShop} from './world'
+import {doors,interact,player,insideShop,staffDoorClosing} from './world'
 import {trace,place,canPlace,equipped,looseItem,take} from './inventory'
 import {waterFrame} from './water'
 import {guestTarget} from './customer'
@@ -38,7 +39,7 @@ export function hoverInfo(){
  if(focus==='bell')return tr(cook('bell'))
  const id=passiveItem||focus
  if(id==='outdoorTrash'&&equipped()?.kind!=='trashBag')return tr('Müllcontainer')+' · '+tr('Restmüll · Müllsack bringen')
- if(id==='trash'||id==='trash1'){
+ if(/^trash[12]?$/.test(id)){
   if(hint&&hint!=='Müll voll · Sack entnehmen'&&!hint.endsWith(' entsorgen'))return tr('Mülleimer')+' · '+tr(hint)
   const action=hint==='Müll voll · Sack entnehmen'?hint:'Wegwerfen'
   return tr('Mülleimer')+' · '+tr('Linksklick')+' · '+tr(action)
@@ -51,7 +52,7 @@ export function hoverInfo(){
 }
 let hint=''
 const stationNames:Record<string,string>={
- trash:'Mülleimer',trash1:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',
+ trash:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',
  cold:'Kühlschrank',drinks:'Getränkekühlschrank',recall:'Rückholknopf',computer:'Kebab OS',
  spitRack:'Spießhalter',supplyShelf:'Trockenlager',coldShelf:'Kühlschrank',woodShelf:'Holzregal',dirtyStack:'Schmutzige Teller',
  chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',drinkPass:'Ayran',grill:'Grill'
@@ -85,7 +86,11 @@ export function aim(cam:T.PerspectiveCamera){
  if(held instanceof FurniturePackage){
  focus=''
  const doorHit=ray.intersectObjects(targets.filter(target=>target.userData.id==='back'),false)[0]
- if(entered()&&doorHit){focus='back';return doors.find(d=>d.id==='back')!.open?'Personaltür schließen':'Personaltür öffnen'}
+ if(entered()&&doorHit){
+  const door=doors.find(d=>d.id==='back')!
+  if(staffDoorClosing(door))return ''
+  focus='back';return door.open?'Personaltür schließen':'Personaltür öffnen'
+ }
  const preview=furniturePreview(held.furnitureId);preview.root.visible=true
  const point=ray.ray.intersectBox(preview.bounds,new T.Vector3())
  if(entered()&&point&&(point.z-3.5)*(player.z-3.5)>=0&&point.distanceTo(ray.ray.origin)<3.0&&insideShop(player.x,player.z)){
@@ -141,6 +146,7 @@ export function aim(cam:T.PerspectiveCamera){
  if(!entered()&&id!=='back')continue
  if(id==='back'&&!entered()){focus=id;return equipped()?.kind==='shopKey'?'E/LMB · Aufschließen':'Abgeschlossen'}
  const o=doors.find(d=>d.id===id)
+ if(o&&staffDoorClosing(o))return ''
  if(o?.travel&&(player.z-o.z)*o.front<0)continue
  if(id==='fuseCover'||id.startsWith('breaker')){
   if(!insideShop(player.x,player.z)||!electrical.open&&id!=='fuseCover')continue
@@ -150,7 +156,7 @@ export function aim(cam:T.PerspectiveCamera){
   if(!insideShop(player.x,player.z))continue
   focus=id;return 'Licht'}
  if(/^(tap|plate|sink|dirtyStack|cold|supplyShelf|spitRack|fresh|computer|recall|trash$)/.test(id)&&player.z<3.5)continue
- if(/^(veg|chop|knifeRack|sauceRefill|tool|grill|spit$|trash1|bread|paper|drinks|ayran)/.test(id)&&player.z>3.5)continue
+ if(/^(veg|chop|knifeRack|sauceRefill|tool|grill|spit$|trash[12]|bread|paper|drinks|ayran)/.test(id)&&player.z>3.5)continue
  if((id==='cold'||id==='drinks')&&(player.z-o!.z)*o!.front<0)continue
  if(id!=='back'&&!id.startsWith('outdoorTrash')&&!insideShop(player.x,player.z))continue
  if(!mains()&&['computer','recall','bell'].includes(id)){focus='noPower';return 'Kein Strom'}
@@ -193,7 +199,7 @@ export function powerOn(){restoreLight(true)}
 export function lights(){
  const lit=(i:number)=>power[i]&&supplied(i)
  const tint=new T.Color('#c6e3ff').lerp(new T.Color('#ffcb88'),electrical.warmth/100)
- ceiling.forEach(l=>{l.userData.power??=l.intensity;l.intensity=lit(l.userData.zone)?l.userData.power*electrical.brightness/100:0;l.color.copy(tint)})
+ ceiling.forEach(l=>{dimDownlight(l,lit(l.userData.zone)?electrical.brightness/100:0);l.color.copy(tint)})
  tubes.forEach(t=>{const c=(t.material as T.MeshBasicMaterial).color
   if(lit(t.userData.zone))c.copy(tint).multiplyScalar(electrical.brightness/100)
   else c.set('#535355')})
@@ -220,7 +226,7 @@ export function use(guestWash?:()=>void){
 
  if(id==='computer'){if(!guestWash)void openComputer();return}
  const o=doors.find(d=>d.id===id)
- if(o){interact(id);slide(o.x,o.z,!o.hinge);return}
+ if(o){if(interact(id))slide(o.x,o.z,!o.hinge);return}
  if(id.startsWith('light')){const i=Number(id.slice(5)),zone=zones[i];if(!supplied(zone))return;positions[i]=!positions[i];power[zone]=!power[zone];lights()}
  else if(id==='tap'){if(canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
  else cook(id,true)

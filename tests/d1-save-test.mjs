@@ -55,6 +55,7 @@ assert.equal(loaded.data.code,code)
 assert.equal(loaded.data.revision,2)
 const resumed={id:loaded.data.id,code,revision:loaded.data.revision,actions:[],state:structuredClone(loaded.data.state)}
 resumed.state.player.x=2
+resumed.state.kitchen.wasteCounts=[0,0,3]
 assert.equal((await post('save',resumed,cookie)).status,403)
 assert.equal((await post('save',{...resumed,code:'0'.repeat(32)},loaded.cookie)).status,403)
 const third=await post('save',resumed,loaded.cookie)
@@ -63,6 +64,7 @@ assert.deepEqual((await post('save',resumed,loaded.cookie)).data,third.data)
 assert.equal((await post('save',{...claimed,revision:2,actions:[]},cookie)).status,409)
 const latest=await post('load',{code})
 assert.equal(latest.data.state.player.x,2)
+assert.deepEqual(latest.data.state.kitchen.wasteCounts,[0,0,3])
 assert.equal((await post('load',{code:'123456'})).status,400)
 assert.equal((await post('load',{code:'0'.repeat(32)})).status,404)
 // Seed the actual old D1 shape, where sauces lived inside contents and names

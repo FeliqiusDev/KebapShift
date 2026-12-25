@@ -44,14 +44,16 @@ export function blocked(x:number,z:number){
 }
 export const insideShop=(x:number,z:number)=>Math.abs(x)<5.92&&z>-7.92&&z<7.52
 const unlatching=new WeakMap<Door,number>()
+export const staffDoorClosing=(door:Door)=>door.id==='back'&&!door.open&&door.t>0
 export function interact(id:string){
- if(!stationAvailable(id)||id==='back'&&!entered())return
+ if(!stationAvailable(id)||id==='back'&&!entered())return false
  const door=doors.find(d=>d.id===id)
- if(!door)return
+ if(!door||staffDoorClosing(door))return false
  if(door.id==='back'&&!door.open)door.swingSide=player.z<door.z?-1:1
  door.open=!door.open
  if(door.hinge&&door.t===(door.open?0:1))unlatching.set(door,.09)
  else unlatching.delete(door)
+ return true
 }
 export function jump(){
  if(player.y<=deliveryGround(player.x,player.z)+.005&&player.vy===0)player.vy=2.92

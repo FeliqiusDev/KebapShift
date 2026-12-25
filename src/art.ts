@@ -1,6 +1,7 @@
 import {tr} from './i18n'
 import * as T from 'three'
 import {solid} from './world'
+import {lightVolume,type LightFace} from './light-volume'
 export const scene=new T.Scene()
 scene.background=new T.Color(0x192941)
 scene.fog=new T.FogExp2(0x192941,.036)
@@ -86,10 +87,17 @@ export function sign(x:number,y:number,z:number,w:number,h:number,lines:string[]
 export function light(x:number,y:number,z:number,power:number,range:number,c=0xffd799){
  const l=new T.PointLight(c,power,range,1.65);l.position.set(x,y,z);scene.add(l);return l
 }
-export function downlight(x:number,y:number,z:number,zone:number,power:number,range:number,angle:number){
+export function downlight(x:number,y:number,z:number,zone:number,power:number,range:number,angle:number,throwZ=0,face?:LightFace){
  const lamp=new T.SpotLight(0xffe6c6,power,range,angle,.62,1.25)
- lamp.position.set(x,y,z);lamp.target.position.set(x,0,z)
+ lamp.position.set(x,y,z);lamp.target.position.set(x,0,z+throwZ)
  lamp.userData.zone=zone;lamp.userData.power=power
+ lamp.userData.beam=lightVolume(lamp.color,lamp.position,lamp.target.position,angle,throwZ?.42:.28,face)
  scene.add(lamp,lamp.target)
  return lamp
+}
+export function dimDownlight(lamp:T.SpotLight,level:number){
+ const beam=lamp.userData.beam as ReturnType<typeof lightVolume>
+ lamp.intensity=lamp.userData.power*level
+ beam.visible=level>0
+ beam.material.uniforms.strength.value=.28*level
 }

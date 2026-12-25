@@ -1,5 +1,15 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 25.12.2026 – Version 0.9.9.1 mit zufälligen Passanten und getrennter Gehspur pro Richtung. Build, Karten-, Rechts- und SEO-Browsertests bestanden. Begegnung vor dem Schaufenster im Screenshot geprüft.
+
+- 25.12.2026 – Volumetrische Lichtkegel an die realen Leuchtflächen von Röhren, Hof- und Fassadenlampen sowie Autos angepasst. Build und Map-Browsertest bestanden, Innen- und Außenbeleuchtung anhand von Screenshots geprüft.
+
+- 25.12.2026 – Version 0.9.9. Straße um 50 Prozent verlängert und Nebel ab dem alten Straßenende. Autos mit weißen Scheinwerfern und roten Rücklichtern erscheinen und verschwinden im Nebel. Gäste gehen nach links oder rechts auf dem Gehweg weiter, während der nächste Gast bereits eintreten kann. Build sowie Karten-, Bestellungs-, Mehrspieler-, Rechts- und SEO-Tests bestanden. Fahrzeuglicht im Screenshot aus dem Gastraum geprüft.
+
+- 25.12.2026 – Personaltür während des Schließens gesperrt. Lichtvolumen mit weichem radialem Abfall und Verdeckung durch die Szene. Build und Map-Browsertest bestanden, Innen- und Außenbeleuchtung anhand von Screenshots geprüft.
+
+- 25.12.2026 – Version 0.9.8.2 mit drittem Mülleimer, Wandventilator und sichtbaren Innen- und Außenlichtkegeln. Build, Map-Browsertest, D1-Speichertest sowie Rechts- und SEO-Browsertests bestanden. Bildschirmfotos von Hof, Gastraum, Mülleimer und Ventilator geprüft.
+
 - 25.12.2026 – Menüversion auf 0.9.8.1 gesetzt. Build und Versionsprüfung in der generierten Spielen.html bestanden.
 
 - 25.12.2026 – Map überarbeitet. Deckenlampen strahlen von den Leuchtflächen nach unten. Die Röhren direkt über den Tischen wurden entfernt. Balken und seitliche Holzleisten reichen bis zur Rückwand. Straßennebel ersetzt den dunklen Hintergrund. Fahrzeuge fahren gelegentlich auf getrennten Spuren. Ayran-Griff vereinfacht, sichtbaren Menü-Infotext entfernt und Fladenbrot mit passender Papierkontur neu modelliert.

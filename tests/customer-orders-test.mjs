@@ -19,7 +19,7 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
- const page=await browser.newPage({viewport:{width:1366,height:840}})
+ const page=await browser.newPage({viewport:{width:1366,height:840},hasTouch:true})
  const errors=[]
  page.on('pageerror',error=>errors.push(error.message))
  await page.route('http://localhost:5173/',route=>route.fulfill({
@@ -27,14 +27,15 @@ try{
  }))
  await page.goto('http://localhost:5173/')
  await page.addScriptTag({content:app.outputFiles[0].text})
- await page.locator('#skip').click()
- await page.waitForFunction(()=>document.pointerLockElement&&document.querySelector('main').hidden)
+ await page.locator('#skip').tap()
+ await page.waitForFunction(()=>document.querySelector('main').hidden)
  await page.evaluate(()=>{
   const raf=window.requestAnimationFrame.bind(window)
   let time=performance.now()
   window.requestAnimationFrame=callback=>raf(()=>callback(time))
   window.frame=()=>new Promise(resolve=>raf(()=>raf(resolve)))
   window.addEventListener('mousemove',event=>event.stopPropagation(),true)
+  document.getElementById('mobileControls').style.display='none'
   window.initial=check.snapshot()
   window.configure=({index=1,dish=false,ayran=false,full=false,lesson=false,legacy=false}={})=>{
    const state=structuredClone(initial)
@@ -86,8 +87,16 @@ try{
  assert.ok(state.crowd[1].leaving?.upset)
  assert.equal(state.crowd[2].visible,false)
  assert.match(state.notice,/Zeit abgelaufen/)
- await step(10)
- assert.equal((await inspect()).crowd[1].visible,false)
+ await page.evaluate(()=>{
+  const random=Math.random
+  try{Math.random=()=>.1;check.tick(10)}finally{Math.random=random}
+ })
+ state=await inspect()
+ assert.ok(state.crowd[1].visible&&state.crowd[1].z===-9.61&&state.crowd[1].x<0)
+ assert.ok(state.crowd[2].visible)
+ await step(26)
+ state=await inspect()
+ assert.ok(!state.crowd[1].visible&&state.crowd[1].x<=-43)
 
  await page.evaluate(()=>configure({dish:true}))
  await step(6)
@@ -194,8 +203,16 @@ try{
  assert.equal(state.kitchen.drinkPass,null)
  assert.equal(state.kitchen.inventory.world.filter(entry=>entry.item.kind==='plate').length,1)
  assert.equal(state.kitchen.inventory.world.filter(entry=>entry.item.kind==='dirtyPlate').length,8)
- await step(9)
- assert.equal((await inspect()).crowd[7].visible,false)
+ await page.evaluate(()=>{
+  const random=Math.random
+  try{Math.random=()=>.9;check.tick(10)}finally{Math.random=random}
+ })
+ state=await inspect()
+ assert.ok(state.crowd[7].visible&&state.crowd[7].z===-9.61&&state.crowd[7].x>4.75)
+ assert.ok(state.crowd[7].leaving?.recipe.ayran)
+ await step(23)
+ state=await inspect()
+ assert.ok(!state.crowd[7].visible&&state.crowd[7].x>=43)
 
  await page.evaluate(()=>configure({index:7,dish:true,ayran:true}))
  await step(6)

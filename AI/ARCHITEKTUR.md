@@ -23,7 +23,9 @@ Die TypeScript-Module liegen in src/, Tests in tests/, standalone.mjs in scripts
 | world.ts | player, walls, solid(), doors, panel(), blocked(), swing(), step(), jump(), insideShop(). Spielerphysik und bewegliche Tür-Hitboxen. |
 | art.ts | scene, box(), cyl(), lump(), group(), finish(), sign(), canvas(), light(), downlight(), surfaces. Prozedurale Materialien, gerichtete Deckenbeleuchtung und Instancing. |
 | environment.ts | build(), building(), kitchen(), island(), fridge(), pantry(), wash(), outside(), grounds(). Karte, Modelle, Hitbox-Registrierung, Stationen und Vorratsmodelle. |
-| restaurant.ts / traffic.ts | Gastraum, Außenbereich und Straßennebel. Zwei wiederverwendete, rein visuelle Straßenfahrzeuge fahren auf getrennten Spuren. |
+| restaurant.ts / traffic.ts | Gastraum und Straßenkulisse. Zwei wiederverwendete Fahrzeuge fahren mit eigenen Leuchten auf getrennten Spuren. Straßengrenzen und Gehweg liegen in layout.ts. |
+| pedestrians.ts | Lokale Gehweganimation mit wiederverwendeten Figuren und einer festen Spur je Richtung. |
+| light-volume.ts | Gemeinsame volumetrische Beleuchtung und Nebel an den Straßenenden. Die Szenentiefe verdeckt Lichtkegel und bestimmt den Nebel pro Bildpunkt. |
 | flatbread.ts | Gemeinsames Brotprofil für Vorrat, Grill und belegten Döner. Die Papierkontur verwendet denselben Brotrand. |
 | electricity.ts | Sicherungen 0–2 für Lichtzonen, 3 für Netzstrom. service.ts kombiniert Netz, Zone und Wandschalter. computer.ts aktualisiert die Lichtwerte per lighting-change. |
 | service.ts | aim(), use(), washUse(), serviceFrame(), resetKitchen(). Raycast, Interaktionsprioritäten, Licht, Uhr, Zugang zum Kunden. |

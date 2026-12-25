@@ -3,7 +3,7 @@ import * as T from 'three'
 import {scene,box as b,cyl as cy,lump,shade,canvas,light,downlight,sign,group,rand,collisionGroups} from './art'
 import {buildTraffic} from './traffic'
 import {solid} from './world'
-import {seats,tables,entranceX} from './layout'
+import {seats,tables,entranceX,street} from './layout'
 
 const oak='#b57240',green='#204a40',iron='#252c2e',brass='#cb9550',ivory='#fff1cd',wine='#942e23'
 export const frontDoor=new T.Group()
@@ -89,13 +89,20 @@ export function diningRoom(tubes:T.Mesh[],ceiling:T.SpotLight[]){
  }
  sign(3.21,3.235,-8.28,5.13,.702,['KEBAP SHIFT'],Math.PI,'#93261d','#fff3b1')
  sign(-2.87,3.22,-8.28,4.25,.37,['DÖNER   ✦   AYRAN'],Math.PI,'#93261d')
- for(const x of [-4,0,4.78])light(x,2.32,-8.48,1.6,3.5)
+ for(const x of [-4,0,4.78])exteriorLamp(x,2.58,-8.56,-1.16,'facadeDownlight')
+}
+function exteriorLamp(x:number,y:number,z:number,throwZ:number,name:string){
+ const face={width:.53,depth:.18}
+ b(x,y+.07,z,.57,.11,.21,iron)
+ b(x,y,z,face.width,.04,face.depth,ivory,'lit')
+ const lamp=downlight(x,y-.021,z,-1,8.5,5.6,.72,throwZ,face)
+ lamp.name=name
 }
 export function surroundings(){
- b(0,-.11,0,64,.18,64,'#262c35')
- b(0,-.062,-9.6,36,.12,3.3,'#514f50','tile')
- b(0,-.067,-14,64,.09,5.5,'#161b25')
- for(let x=-30;x<31;x+=4)b(x,-.018,-14,1.65,.006,.12,'#756a59')
+ b(0,-.11,0,street.halfLength*2,.18,64,'#262c35')
+ b(0,-.062,-9.6,street.halfLength*2,.12,3.3,'#514f50','tile')
+ b(0,-.067,-14,street.halfLength*2,.09,5.5,'#161b25')
+ for(let x=-street.halfLength+2;x<street.halfLength;x+=4)b(x,-.018,-14,1.65,.006,.12,'#756a59')
  for(let i=0;i<16;i++){
   const x=-24+i*3.1,z=-18-rand()*3
   cy(x,1.36,z,.19,2.72,'#30252a')
@@ -121,8 +128,7 @@ export function surroundings(){
  }
  b(0,-.052,11.8,12,.10,8.4,'#55514b','tile')
  for(const z of [11.42,14.78])for(let i=0;i<8;i++)b(-5+i*1.35,.006,z,.82,.008,.072,'#c99c4e')
- for(const x of [-2.08,1.6,5]){b(x,2.55,7.77,.57,.11,.21,iron);b(x,2.48,7.78,.53,.04,.18,ivory,'lit')}
- for(const x of [-2.08,3])light(x,2.46,8.17,4.7,6)
+ for(const x of [-2.08,1.6,5])exteriorLamp(x,2.48,7.78,1.23,'yardDownlight')
  const mesh=canvasFence()
  function fence(x:number,z:number,w:number,angle=0){
   const panel=new T.Mesh(new T.PlaneGeometry(w,2.05),mesh)

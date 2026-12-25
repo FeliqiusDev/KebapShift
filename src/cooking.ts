@@ -38,7 +38,7 @@ const bulkSauces=[0,0,0]
 let papers=0
 const stockImages:Record<string,string>={}
 export type StockEntry={id:string,name:string,count:number,detail:string,icon:string}
-const freshCounts=Array<number>(6).fill(0),wasteCounts=[0,0]
+const freshCounts=Array<number>(6).fill(0),wasteCounts=[0,0,0]
 const freshTypes=Array<number>(6).fill(-1),panTypes=Array<number>(6).fill(-1)
 const preparedVisuals:(T.Group|null)[]=Array(6).fill(null)
 const displayedTypes=Array<number>(6).fill(-2)
@@ -1240,8 +1240,8 @@ export function cook(id:string,act=false):string{
  if(act){take();binTime=1.8;blink=2;message='Müllsack entsorgt'}
  return 'Müllsack einwerfen'
  }
- if(id==='trash'||id==='trash1'){
- const index=id==='trash'?0:1
+ if(/^trash[12]?$/.test(id)){
+ const index=Number(id.slice(5))
  if(wasteCounts[index]>=8)return receive('Müll voll · Sack entnehmen',()=>{wasteCounts[index]=0;showWaste();return item('trashBag')})
  if(supplyBox(current)){if(current.quantity)return 'Kiste zuerst leeren';if(act){take();wasteCounts[index]++;showWaste()}return 'Leere Kiste entsorgen'}
  if(!['raw','toast','burnt','meat','meal','fresh','sliced','ayran'].includes(held))return ''
@@ -1452,9 +1452,10 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  }
  for(const a of [state.freshCounts,state.veg])if(a.length===5)a.push(0)
  for(const a of [state.panTypes,state.freshTypes])if(a.length===5)a.push(-1)
- const arrays=[stock,veg,sauces,bulkSauces,freshCounts,freshTypes,panTypes,wasteCounts]
- const values=[state.stock,state.veg,state.sauces,state.bulkSauces,state.freshCounts,state.freshTypes,state.panTypes,state.wasteCounts]
+ const arrays=[stock,veg,sauces,bulkSauces,freshCounts,freshTypes,panTypes]
+ const values=[state.stock,state.veg,state.sauces,state.bulkSauces,state.freshCounts,state.freshTypes,state.panTypes]
  arrays.forEach((arr,i)=>arr.splice(0,arr.length,...values[i]))
+ wasteCounts.forEach((_,i)=>wasteCounts[i]=state.wasteCounts[i]??0)
  ;({papers,meatRemaining,plates,dirtyPlates,submitted,submittedCorrect,review,chopTime,chopFromX}=state)
  ayranStock.forEach((cup,i)=>cup.visible=state.ayran[i])
  const restoredSauceSlots=state.sauceSlots??[0,1,2].map(flavor=>state.utensils[flavor+6]?flavor:null)

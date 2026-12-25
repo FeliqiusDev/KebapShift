@@ -137,14 +137,15 @@ function building(){
  target.userData.id=o.id;g.add(target);targets.push(target)
  }
  for(const [zone,z] of [[0,5.45],[1,1.42],[2,-2.38],[2,-6.12]]){
+  const tubeFace={width:1.34,depth:.058,spacing:.128},tubeY=2.81,tubeHeight=.045
   for(const x of [-3.6,.48,4.52]){
    if(z===-6.12&&x!==4.52)continue
    b(x,2.86,z,1.43,.065,.26,steel)
    const pair=new T.Group();group(pair)
-   for(const side of [-1,1])b(x,2.81,z+side*.064,1.34,.045,.058,white,'lit')
+   for(const side of [-1,1])b(x,tubeY,z+side*tubeFace.spacing/2,tubeFace.width,tubeHeight,tubeFace.depth,white,'lit')
    group(null)
    for(const tube of pair.children){tube.userData.zone=zone;tubes.push(tube as T.Mesh)}
-   const lamp=downlight(x,2.785,z+.064,zone,zone===2?6.7:8.3,5.1,.94)
+   const lamp=downlight(x,tubeY-tubeHeight/2,z,zone,zone===2?6.7:8.3,5.1,.94,0,tubeFace)
    lamp.name='tubeDownlight';ceiling.push(lamp)
   }
  }
@@ -157,6 +158,24 @@ function building(){
   target('light'+i,x,1.43,z,i?.15:.27,.3,i?.26:.15)
  }
  const z=panelZ
+ const vent=new T.Group();group(vent)
+ b(0,0,0,.68,.59,.19,'#616b66','wood')
+ cy(0,0,.105,.254,.025,'#202824').rotation.x=half
+ group(ventRotor)
+ for(let i=0;i<5;i++){
+  const angle=i*2*Math.PI/5
+  const blade=b(Math.cos(angle)*.14,Math.sin(angle)*.14,0,.175,.076,.027,'#89948d')
+  blade.rotation.set(.34,0,angle+.31)
+ }
+ cy(0,0,.015,.065,.044,steel).rotation.x=half
+ vent.add(ventRotor);ventRotor.position.z=.133
+ group(vent)
+ for(let i=-3;i<=3;i++){
+  const y=i*.066,width=2*Math.sqrt(.251**2-y*y)
+  b(0,y,.163,width,.014,.017,'#49544f')
+ }
+ for(const x of [-.29,.29])for(const y of [-.25,.25])cy(x,y,.10,.018,.018,steel).rotation.x=half
+ group(null);vent.position.set(-5.814,2.52,z+.69);vent.rotation.y=half
  b(-5.82,1.46,z,.18,1.08,.94,'#505856')
  b(-5.72,1.46,z,.04,1.01,.88,'#9b9e91')
  for(const side of [-1,1])b(-5.68,1.46,z+side*.44,.13,1.08,.035,steel)
@@ -180,7 +199,7 @@ function building(){
  group(null);fuseCover.position.set(-5.55,1.46,z+.47)
  target('fuseCover',-5.67,1.46,z,.14,1.09,.96)
 }
-export const fuseCover=new T.Group(),breakerKeys:T.Group[]=[],electricLoads:T.Object3D[]=[]
+export const fuseCover=new T.Group(),ventRotor=new T.Group(),breakerKeys:T.Group[]=[],electricLoads:T.Object3D[]=[]
 function poweredStrip(x:number,y:number,z:number,w:number,h:number,d:number,color:string){
  const housing=new T.Group();group(housing)
  b(x,y,z,w,h,d,color,'lit')
@@ -340,8 +359,9 @@ function kitchen(){
  }
  target('paper',paperX,1.016,paperZ,.32,.115,.30)
  endFurniture()
- indoorBin(2.94,4.02,'trash',0)
- indoorBin(-5.57,2.98,'trash1',Math.PI)
+ indoorBin(2.94,4.02,0)
+ indoorBin(-5.57,2.98,1)
+ indoorBin(-.73,3.10,2)
  beginFurniture('drinks');fridge(3.21,3,-1);endFurniture()
  f(4.67,7.07,2.12,.755,.765,wood,'wood')
  b(4.67,.78,7.07,2.19,.065,.8,'#be8854','wood')
@@ -616,7 +636,7 @@ function bulkSauceStation(){
  }
 }
 
-function indoorBin(x:number,z:number,id:string,angle:number){
+function indoorBin(x:number,z:number,index:number){
  const g=new T.Group();group(g)
  b(0,.045,0,.49,.09,.49,dark)
  for(const side of [-1,1]){
@@ -625,7 +645,7 @@ function indoorBin(x:number,z:number,id:string,angle:number){
  b(side*.235,.708,0,.075,.055,.52,'#202722')
  b(0,.708,side*.235,.49,.055,.075,'#202722')
  }
- group(null);g.position.set(x,0,z);g.rotation.y=angle;collisionGroups.push(g)
+ group(null);g.position.set(x,0,z);collisionGroups.push(g)
  solid(x,z,.52,.52)
  const levels:T.Group[]=[]
  for(let n=0;n<8;n++){
@@ -634,8 +654,8 @@ function indoorBin(x:number,z:number,id:string,angle:number){
  for(let j=0;j<7;j++)lump(Math.sin(j*5+n)*.16,.144+n*.075,Math.cos(j*2.7+n)*.15,.048,.032,.054,['#8d633d','#bda878','#76894c','#a95637','#d5ba91'][((j+n)%5)])
  group(null);g.add(layer);layer.visible=false;levels.push(layer)
  }
- wasteLayers[id==='trash'?0:1]=levels
- target(id,x,.49,z,.55,.53,.55)
+ wasteLayers[index]=levels
+ target(index?'trash'+index:'trash',x,.49,z,.55,.53,.55)
 }
 function produceRack(){
  const x=1.77,z=7.21

@@ -19,8 +19,10 @@ import {equipped,canDropHeld,cancelThrow,updateThrow,beginThrow,finishThrow} fro
 import {createUsta,tones,choices,type Look} from './usta'
 import * as T from 'three'
 import {scene,canvas} from './art'
-import {build,spit,panels,targets,hideFurniturePreviews} from './environment'
+import {renderWithLightVolumes} from './light-volume'
+import {build,spit,ventRotor,panels,targets,hideFurniturePreviews} from './environment'
 import {trafficFrame} from './traffic'
+import {pedestrianFrame} from './pedestrians'
 import {player as p,jump,step,doors,interact,panel} from './world'
 import {input,keys} from './input'
 import {audio,slide,listen} from './audio'
@@ -364,8 +366,12 @@ function draw(now:number){
  let dt=Math.min(.09,elapsed);last=now
  doorHandleFrame(dt)
  trafficFrame(dt)
+ pedestrianFrame(dt)
  multiplayerFrame(dt,now)
- if((playing||menu)&&mains())spit.rotation.y+=dt*.68
+ if((playing||menu)&&mains()){
+  spit.rotation.y+=dt*.68
+  ventRotor.rotation.z+=dt*.85
+ }
  if(playing){
  if(washActive()&&moving())cancelWash()
  if(touchMode&&!introActive()&&!entranceActive()&&!computerFocused()&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()){p.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6;p.pitch=T.MathUtils.clamp(p.pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.6,-1.52,1.52)}
@@ -469,7 +475,7 @@ function draw(now:number){
  }
  animateCharacter(usta)
  if(emotePlaying())animateCamera(cam)
- renderer.render(scene,cam)
+ renderWithLightVolumes(renderer,scene,cam)
  }
 }
 requestAnimationFrame(draw)

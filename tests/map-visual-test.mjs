@@ -7,14 +7,21 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import './main'
  import {Vector3,Raycaster} from 'three'
  import {scene} from './art'
- import {ceiling,loaves,panels} from './environment'
- import {player,doors} from './world'
+ import {ceiling,tubes,loaves,panels,ventRotor,wasteLayers} from './environment'
+ import {player,doors,interact,step} from './world'
  import {lightingSnapshot,restoreLight} from './service'
  import {trafficFrame} from './traffic'
+ import {pedestrianFrame} from './pedestrians'
+ import {street} from './layout'
  import {cook,tick,kitchenBusy} from './cooking'
  import {apply,snapshot} from './save'
  import {equipped,looseItems} from './inventory'
- window.mapTest={Vector3,Raycaster,scene,ceiling,loaves,panels,player,doors,lightingSnapshot,restoreLight,trafficFrame,cook,tick,kitchenBusy,apply,snapshot,equipped,looseItems}
+ const beamFace=beam=>{
+  const {crossSection,sourceHalf,sourceOffset}=beam.material.uniforms
+  const radius=beam.scale.x/crossSection.value.x
+  return {width:sourceHalf.value.x*2*radius,depth:sourceHalf.value.y*2*radius,spacing:sourceOffset.value*2*radius}
+ }
+ window.mapTest={Vector3,Raycaster,scene,ceiling,tubes,beamFace,loaves,panels,player,doors,interact,step,lightingSnapshot,restoreLight,trafficFrame,pedestrianFrame,street,cook,tick,kitchenBusy,apply,snapshot,equipped,looseItems,ventRotor,wasteLayers}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -29,6 +36,8 @@ try{
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.locator('#skip').tap()
  await page.waitForFunction(()=>document.querySelector('main').hidden)
+ const fanAngle=await page.evaluate(()=>mapTest.ventRotor.rotation.z)
+ await page.waitForFunction(angle=>mapTest.ventRotor.rotation.z>angle,fanAngle)
  await page.evaluate(()=>{
   const raf=window.requestAnimationFrame.bind(window),time=performance.now()
   window.requestAnimationFrame=callback=>raf(()=>callback(time))
@@ -36,43 +45,129 @@ try{
   window.addEventListener('mousemove',event=>event.stopPropagation(),true)
   document.getElementById('mobileControls').style.display='none'
  })
+ assert.deepEqual(await page.evaluate(()=>{
+  const {player,doors,interact,step}=mapTest
+  const door=doors.find(door=>door.id==='back')
+  Object.assign(player,{x:0,z:6})
+  const initial={...door}
+  door.open=true;door.t=1
+  const close=interact('back')
+  const duringHandle=interact('back')
+  step(.10,0,0,false,false)
+  step(.10,0,0,false,false)
+  const midSwing=door.t>0&&door.t<1
+  const duringSwing=interact('back')
+  for(let i=0;i<8;i++)step(.10,0,0,false,false)
+  const reopen=door.t===0&&interact('back')
+  Object.assign(door,initial)
+  return {close,duringHandle,midSwing,duringSwing,reopen}
+ }),{close:true,duringHandle:false,midSwing:true,duringSwing:false,reopen:true})
  const lighting=await page.evaluate(()=>{
-  const {ceiling,lightingSnapshot,restoreLight}=mapTest
+  const {ceiling,tubes,beamFace,lightingSnapshot,restoreLight}=mapTest
   const initial=lightingSnapshot()
   const tube=ceiling.filter(lamp=>lamp.name==='tubeDownlight'),pendants=ceiling.filter(lamp=>lamp.name==='pendantDownlight')
   const downward=ceiling.every(lamp=>lamp.isSpotLight&&lamp.target.position.y===0&&
    lamp.target.position.x===lamp.position.x&&lamp.target.position.z===lamp.position.z&&lamp.penumbra>0)
   const tubesOverTables=tube.filter(lamp=>lamp.position.z < -5.8&&lamp.position.x < 3)
+  const tubeFaces=tube.every(lamp=>{
+   const sources=tubes.filter(m=>Math.abs(m.position.x-lamp.position.x)<.001&&Math.abs(m.position.z-lamp.position.z)<.1)
+   const {width,depth,spacing}=beamFace(lamp.userData.beam)
+   return sources.length===2&&sources.every(m=>Math.abs(m.scale.x-width)<.001&&Math.abs(m.scale.z-depth)<.001&&
+    Math.abs(m.position.y-m.scale.y/2-lamp.position.y)<.001)&&Math.abs(Math.abs(sources[0].position.z-sources[1].position.z)-spacing)<.001
+  })
+  const roundUnchanged=pendants.every(lamp=>beamFace(lamp.userData.beam).width===0)
   restoreLight(true,{...initial,brightness:50,breakers:[true,true,false,true]})
-  const zoned=ceiling.every(lamp=>lamp.intensity===(lamp.userData.zone===2?0:lamp.userData.power*.5))
+  const zoned=ceiling.every(lamp=>lamp.intensity===(lamp.userData.zone===2?0:lamp.userData.power*.5)&&
+   lamp.userData.beam.visible===(lamp.userData.zone!==2)&&lamp.userData.beam.material.uniforms.tint.value===lamp.color)
   restoreLight(true,{...initial,breakers:[true,true,true,false]})
-  const off=ceiling.every(lamp=>lamp.intensity===0)
+  const off=ceiling.every(lamp=>lamp.intensity===0&&!lamp.userData.beam.visible)
   restoreLight(true,initial)
-  return {tube:tube.length,pendants:pendants.length,downward,overTables:tubesOverTables.length,zoned,off}
+  return {tube:tube.length,pendants:pendants.length,downward,overTables:tubesOverTables.length,zoned,off,tubeFaces,roundUnchanged}
  })
- assert.deepEqual(lighting,{tube:10,pendants:2,downward:true,overTables:0,zoned:true,off:true})
+ assert.deepEqual(lighting,{tube:10,pendants:2,downward:true,overTables:0,zoned:true,off:true,tubeFaces:true,roundUnchanged:true})
+ for(const [name,xs,direction] of [['yardDownlight',[-2.08,1.6,5],1],['facadeDownlight',[-4,0,4.78],-1]]){
+  const lamps=await page.evaluate(({name,direction})=>mapTest.scene.children.filter(lamp=>lamp.name===name).map(lamp=>({
+   x:lamp.position.x,
+   lit:lamp.intensity>0&&lamp.userData.beam.visible&&lamp.target.position.y===0&&
+    Math.abs(mapTest.beamFace(lamp.userData.beam).width-.53)<.001&&Math.abs(mapTest.beamFace(lamp.userData.beam).depth-.18)<.001&&
+    (lamp.target.position.z-lamp.position.z)*direction>0&&
+    lamp.userData.beam.position.distanceTo(lamp.position.clone().lerp(lamp.target.position,.5))<.001
+  })),{name,direction})
+  assert.deepEqual(lamps,xs.map(x=>({x,lit:true})))
+ }
+ await page.evaluate(()=>{
+  Object.assign(mapTest.player,{x:1.55,z:13,y:0,eye:1.67,yaw:0,pitch:.055})
+  return renderMap()
+ })
+ await page.screenshot({path:'map-yard-lights-review.jpg'})
+ await page.evaluate(()=>{
+  Object.assign(mapTest.player,{x:-2.7,z:6.9,y:0,eye:1.55,yaw:-.58,pitch:.16})
+  return renderMap()
+ })
+ await page.screenshot({path:'map-tube-lights-review.jpg'})
 
  const traffic=await page.evaluate(()=>{
-  const {scene,trafficFrame}=mapTest
+  const {scene,trafficFrame,street,beamFace,Vector3}=mapTest
   const cars=scene.children.filter(object=>object.name==='streetCar')
   const before=cars.every(car=>!car.visible),random=Math.random
-  try{Math.random=()=>.1;trafficFrame(15.1)}finally{Math.random=random}
-  const start=cars.map(car=>({x:car.position.x,z:car.position.z,visible:car.visible}))
-  trafficFrame(2.85)
-  return cars.map((car,i)=>({before,start:start[i],moving:Math.abs(car.position.x)<10}))
+  let draws=0
+  try{Math.random=()=>draws++===0?.9:.1;trafficFrame(15.1)}finally{Math.random=random}
+  const start=cars.map(car=>({x:car.position.x,z:car.position.z,hiddenByFog:Math.abs(car.position.x)>street.fogEnd&&!car.userData.beams.visible}))
+  trafficFrame(4.65)
+  return cars.map((car,i)=>{
+   const beams=car.userData.beams
+   const head=car.getObjectByName('headlight'),tail=car.getObjectByName('taillight')
+   const fitted=beams.children.every(beam=>{
+    const front=beam.name==='headlightVolume'
+    const {width,depth}=beamFace(beam)
+    const origin=new Vector3(0,beam.scale.y/2,0).applyQuaternion(beam.quaternion).add(beam.position)
+    return car.children.some(lens=>lens.isMesh&&Math.abs(lens.scale.y-width)<.001&&Math.abs(lens.scale.z-depth)<.001&&
+     Math.abs(lens.position.x+(front?1:-1)*lens.scale.x/2-origin.x)<.001&&
+     Math.abs(lens.position.y-origin.y)<.001&&Math.abs(lens.position.z-origin.z)<.001)
+   })
+   const lit=beams.visible&&beams.position.equals(car.position)&&beams.quaternion.equals(car.quaternion)&&
+    head.intensity>0&&tail.intensity>0&&head.target.position.x>head.position.x&&tail.target.position.x<tail.position.x&&
+    beams.children.filter(beam=>beam.name==='headlightVolume').length===2&&beams.children.filter(beam=>beam.name==='taillightVolume').length===2
+   return {before,start:start[i],moving:Math.abs(car.position.x)<10,lit,fitted}
+  })
  })
  assert.deepEqual(traffic,[
-  {before:true,start:{x:28,z:-15.35,visible:true},moving:true},
-  {before:true,start:{x:-28,z:-12.65,visible:true},moving:true}
+  {before:true,start:{x:45,z:-15.35,hiddenByFog:true},moving:true,lit:true,fitted:true},
+  {before:true,start:{x:-45,z:-12.65,hiddenByFog:true},moving:true,lit:true,fitted:true}
  ])
  await page.evaluate(()=>{
   Object.assign(mapTest.player,{x:-.25,z:-3.52,y:0,eye:1.55,yaw:0,pitch:-.02})
   return renderMap()
  })
  await page.screenshot({path:'map-light-and-traffic-review.jpg'})
- await page.evaluate(()=>mapTest.trafficFrame(5))
- assert.ok(await page.evaluate(()=>mapTest.scene.children.filter(object=>object.name==='streetCar').every(car=>!car.visible)))
+ await page.evaluate(()=>mapTest.trafficFrame(6.3))
+ assert.ok(await page.evaluate(()=>mapTest.scene.children.filter(object=>object.name==='streetCar').every(car=>!car.visible&&!car.userData.beams.visible&&Math.abs(car.position.x)>mapTest.street.fogEnd)))
  assert.equal(await page.evaluate(()=>mapTest.scene.children.filter(object=>object.name==='streetFog').length),2)
+
+ const pedestrians=await page.evaluate(()=>{
+  const {scene,pedestrianFrame,street}=mapTest
+  const visible=()=>scene.children.filter(object=>object.name==='sidewalkPedestrian'&&object.visible)
+  const before=visible().length
+  const random=Math.random
+  try{
+   Math.random=()=>.1
+   pedestrianFrame(21)
+   const starts=visible().map(walker=>({walker,x:walker.position.x,z:walker.position.z})).sort((a,b)=>a.x-b.x)
+   for(let i=0;i<99;i++)pedestrianFrame(.09)
+   return {before,count:visible().length,paths:starts.map(({walker,x,z})=>({
+    start:Math.abs(x)>=11&&Math.abs(x)<=16,
+    alongShop:z>street.sidewalkZ,
+    straight:walker.position.z===z&&walker.rotation.y===-Math.sign(x)*Math.PI/2&&walker.getObjectByName('head').rotation.y===0,
+    crossed:Math.sign(walker.position.x)!==Math.sign(x)
+   }))}
+  }finally{Math.random=random}
+ })
+ assert.deepEqual(pedestrians,{before:0,count:2,paths:[
+  {start:true,alongShop:true,straight:true,crossed:true},
+  {start:true,alongShop:false,straight:true,crossed:true}
+ ]})
+ await page.evaluate(()=>renderMap())
+ await page.screenshot({path:'map-pedestrians-review.jpg'})
 
  const fridge=await page.evaluate(()=>{
   const {panels,doors,loaves}=mapTest
@@ -94,6 +189,28 @@ try{
    browning:raw.material.color.getHex()!==model?.children[0].material.color.getHex(),marks:cooked?.model.children[1]?.visible}
  })
  assert.deepEqual(toast,{kind:'toast',sameGeometry:true,browning:true,marks:true})
+ const waste=await page.evaluate(()=>{
+  const {cook,snapshot,apply,wasteLayers,equipped}=mapTest
+  const old=snapshot()
+  old.kitchen.wasteCounts=[1,2]
+  apply(old)
+  const migrated=snapshot().kitchen.wasteCounts
+  cook('trash2',true)
+  const saved=snapshot()
+  apply(saved)
+  return {migrated,counts:saved.kitchen.wasteCounts,visible:wasteLayers[2].filter(layer=>layer.visible).length,used:!equipped()}
+ })
+ assert.deepEqual(waste,{migrated:[1,2,0],counts:[1,2,1],visible:1,used:true})
+ await page.evaluate(()=>{
+  Object.assign(mapTest.player,{x:-.73,z:1.32,y:0,eye:1.55,yaw:Math.PI,pitch:-.37})
+  return renderMap()
+ })
+ await page.screenshot({path:'map-prep-bin-review.jpg'})
+ await page.evaluate(()=>{
+  Object.assign(mapTest.player,{x:-3.70,z:5.5,y:0,eye:1.65,yaw:1.93,pitch:.19})
+  return renderMap()
+ })
+ await page.screenshot({path:'map-staff-vent-review.jpg'})
 
  await page.evaluate(()=>{
   const state=mapTest.snapshot()
@@ -139,5 +256,5 @@ try{
  })
  await page.screenshot({path:'map-wrapped-flatbread-review.jpg'})
  assert.deepEqual(errors,[])
- console.log('Map: directional lighting and switches, both traffic lanes, fridge handle and flatbread wrap coverage passed')
+ console.log('Map: light beams and switches, exterior fixtures, ventilation, bin migration and disposal, traffic, fridge and bread passed')
 }finally{await browser.close()}

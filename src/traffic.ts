@@ -1,11 +1,37 @@
 import * as T from 'three'
 import {box,cyl,group,shape} from './art'
+import {street} from './layout'
+import {lightVolume,lightVolumeGroup} from './light-volume'
 
 const colors=['#8c4d44','#487565','#8d7643','#596f90','#8d8a82','#664c67']
-const carLimit=28
-const cars:{root:T.Group;body:T.MeshLambertMaterial;velocity:number}[]=[]
+const carLimit=street.halfLength-3
+const cars:{root:T.Group;body:T.MeshLambertMaterial;beams:T.Group;spots:T.SpotLight[];velocity:number}[]=[]
 const nextInterval=()=>10+Math.random()*5
+const headLens={offset:.012,y:.46,thickness:.043,height:.144,width:.28,color:'#fff0c8'}
+const tailLens={offset:.015,y:.45,thickness:.045,height:.111,width:.24,color:'#ed5a44'}
 let arrival=nextInterval()
+
+function carLights(root:T.Group,beams:T.Group,end:number,width:number,front:boolean){
+ const direction=front?1:-1
+ const lens=front?headLens:tailLens
+ const color=new T.Color(front?'#fff0c8':'#ed4029')
+ const x=direction*(end+lens.offset+lens.thickness/2),y=lens.y
+ const distance=front?6.2:1.75,angle=front?.24:.42
+ const spot=new T.SpotLight(color,front?19:3.2,distance+2,angle+.12,.8,1.35)
+ spot.name=front?'headlight':'taillight'
+ spot.userData.power=spot.intensity
+ spot.position.set(x,y,0)
+ spot.target.position.set(x+direction*distance,.008,0)
+ root.add(spot,spot.target)
+ for(const side of [-1,1]){
+  const z=side*width*.38
+  const origin=new T.Vector3(x,y,z),aim=new T.Vector3(x+direction*distance,.008,z)
+  const beam=lightVolume(color,origin,aim,angle,front?.46:.36,{width:lens.height,depth:lens.width},beams)
+  beam.name=front?'headlightVolume':'taillightVolume'
+  beam.userData.strength=beam.material.uniforms.strength.value
+ }
+ return spot
+}
 
 export function buildTraffic(){
  for(const hatchback of [true,false]){
@@ -31,13 +57,18 @@ export function buildTraffic(){
     cyl(x,.234,z+zSide*.093,.132,.022,'#7c8086').rotation.x=Math.PI/2
    }
    box(.36,.67,z*.92,.17,.07,.14,'#32343c')
-   box(end+.012,.46,z*.76,.043,.144,.28,'#fff0c8','lit')
-   box(-end-.015,.45,z*.76,.045,.111,.24,'#ed5a44','lit')
+   for(const [direction,lens] of [[1,headLens],[-1,tailLens]] as const){
+    box(direction*(end+lens.offset),lens.y,z*.76,lens.thickness,lens.height,lens.width,lens.color,'lit')
+   }
   }
   box(end+.008,.36,0,.045,.118,width*.41,'#292d34')
   box(-end-.022,.42,0,.041,.087,.33,'#bbb69b')
   group(null)
-  cars.push({root,body,velocity:0})
+  const beams=lightVolumeGroup()
+  beams.visible=false
+  const spots=[carLights(root,beams,end,width,true),carLights(root,beams,end,width,false)]
+  root.userData.beams=beams
+  cars.push({root,body,beams,spots,velocity:0})
  }
 }
 
@@ -55,9 +86,24 @@ export function trafficFrame(dt:number){
   if(car.root.position.x*car.velocity>=carLimit*Math.abs(car.velocity))car.root.visible=false
  }
  arrival-=dt
- if(arrival>0||cars.length<2)return
- arrival=nextInterval()
- const first=Math.random()<.5?0:1,direction=Math.random()<.5?-1:1
- enter(cars[first],direction)
- if(Math.random()<.26)enter(cars[1-first],-direction)
+ if(arrival<=0&&cars.length===2){
+  arrival=nextInterval()
+  const first=Math.random()<.5?0:1,direction=Math.random()<.5?-1:1
+  const available=[cars[first],cars[1-first]].filter(car=>!car.root.visible)
+  const occupied=cars.find(car=>car.root.visible)
+  if(available.length)enter(available[0],occupied?-Math.sign(occupied.velocity):direction)
+  if(available.length===2&&Math.random()<.26)enter(available[1],-direction)
+ }
+ for(const {root,beams,spots} of cars){
+  const level=root.visible?1-T.MathUtils.smoothstep(Math.abs(root.position.x),street.fogStart,street.fogEnd-2):0
+  for(const spot of spots)spot.intensity=spot.userData.power*level
+  beams.visible=level>0
+  if(beams.visible){
+   beams.position.copy(root.position);beams.quaternion.copy(root.quaternion)
+   for(const child of beams.children){
+    const beam=child as ReturnType<typeof lightVolume>
+    beam.material.uniforms.strength.value=beam.userData.strength*level
+   }
+  }
+ }
 }

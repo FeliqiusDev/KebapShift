@@ -21,11 +21,11 @@ const looks:(Look&{female?:number})[]=[
 ]
 
 import {frontDoor,frontDoorMotion} from './restaurant'
-import {seats,counterX,entranceX} from './layout'
+import {seats,counterX,entranceX,street} from './layout'
 import {entryChime} from './audio'
 import {looseItems} from './inventory'
 
-type Phase='outside'|'line'|'carry'|'sit'|'eat'|'rise'|'exit'|'gone'
+type Phase='outside'|'line'|'carry'|'sit'|'eat'|'rise'|'exit'|'sidewalk'|'gone'
 type Point=[number,number]
 export type GuestMeal={contents:number[],wrapped:boolean,ayran:boolean}
 const guestModels=looks.map((look,index)=>{
@@ -53,7 +53,7 @@ const speechHeight=(index:number)=>courierOrder(index)?1.94:1.87
 export const crowdSnapshot=()=>guests.map(g=>({
  visible:g.root.visible,x:g.root.position.x,y:g.root.position.y,z:g.root.position.z,yaw:g.root.rotation.y,
  eating:g.phase==='eat'?g.time:null,ordering:atCounter(g),
- leaving:g.phase==='exit'&&(g.upset||g.recipe)?{time:g.time,upset:g.upset,recipe:g.recipe}:undefined
+ leaving:g.phase==='exit'||g.phase==='sidewalk'?{time:g.time,upset:g.upset,recipe:g.recipe}:undefined
 }))
 export function showCrowd(crowd:ReturnType<typeof crowdSnapshot>,makeTakeaway:(r:GuestMeal)=>[T.Group,T.Group|null]){
  mirroredEating.clear()
@@ -156,9 +156,9 @@ function chooseSeat(){
  return best
 }
 export const seatAvailable=()=>chooseSeat()>=0
-function go(g:Guest,dt:number,x:number,z:number){
+function go(g:Guest,dt:number,x:number,z:number,speed=1.72){
  const p=g.root.position,dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)
- const step=Math.min(d,dt*1.72)
+ const step=Math.min(d,dt*speed)
  if(d>.001){
   p.x+=dx*step/d;p.z+=dz*step/d
   const diff=Math.atan2(dx,dz)-g.root.rotation.y
@@ -228,7 +228,7 @@ function seated(g:Guest,t:number,setDown:number){
 }
 function leaveCounter(g:Guest,upset:boolean){
  g.phase='exit';g.time=0;g.upset=upset
- g.route=[[2.46,-1.59],[2.46,-3.25],[3.55,-4.03],[3.55,-7.39],[entranceX,-7.39],[entranceX,-9.61]]
+ g.route=[[2.46,-1.59],[2.46,-3.25],[3.55,-4.03],[3.55,-7.39],[entranceX,-7.39],[entranceX,street.sidewalkZ]]
 }
 function exitPose(g:Guest){
  if(g.meal){
@@ -253,7 +253,7 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
  let event:GuestEvent|undefined
  const index=customerIndex()
  const next=guests[index]
- const active=guests.filter(g=>g.phase!=='outside'&&g.phase!=='gone')
+ const active=guests.filter(g=>g.phase!=='outside'&&g.phase!=='gone'&&g.phase!=='sidewalk')
  const awaitingDeparture=active.some(g=>g.phase==='exit'&&(g.upset||g.recipe))
  if(!awaitingDeparture)arrival=Math.max(0,arrival-dt)
  announcementTime=Math.max(0,announcementTime-dt)
@@ -305,12 +305,21 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
    }
    return
   }
+  if(g.phase==='sidewalk'){
+   exitPose(g)
+   if(go(g,dt,...g.route[0],2.08)){
+    clearGuestMeal(g);g.root.visible=false;g.phase='gone';g.upset=false
+   }
+   return
+  }
   if(g.phase==='carry'||g.phase==='exit'){
    if(!exitPose(g))return
    if(go(g,dt,...g.route[0]))g.route.shift()
    if(g.route.length)return
    if(g.phase==='exit'){
-    clearGuestMeal(g);g.root.visible=false;g.phase='gone';g.upset=false
+    const direction=Math.random()<.5?-1:1
+    g.route=[[direction*(street.fogEnd+.5),street.sidewalkZ]]
+    g.phase='sidewalk'
     return
    }
    g.phase='sit';g.time=0
@@ -329,7 +338,7 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
    hold(g,0);seated(g,1-ease(g.time,0,.65),0)
    if(g.time>.68){
     const s=seats[g.seat]
-    g.route=[[s.x,s.approach],[3.55,s.approach],[3.55,-7.39],[4.75,-7.39],[4.75,-9.61]]
+    g.route=[[s.x,s.approach],[3.55,s.approach],[3.55,-7.39],[entranceX,-7.39],[entranceX,street.sidewalkZ]]
     g.phase='exit';g.seat=-1;g.head.rotation.set(0,0,0)
    }
   }

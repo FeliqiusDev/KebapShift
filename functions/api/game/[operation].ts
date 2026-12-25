@@ -155,7 +155,7 @@ function validateState(s:Json,l:Ledger){
   assert(Array.isArray(value)&&value.length===length&&value.every(n=>integer(n,min,max)));return value as number[]
  }
  array(k.stock,2,0,4).forEach(n=>add('bread',n))
- array(k.wasteCounts,2,0,8)
+ array(k.wasteCounts,k.wasteCounts?.length===2?2:3,0,8)
  const size=k.freshCounts?.length===5?5:6
  const raw=array(k.freshCounts,size,0,6),veg=array(k.veg,size,0,6),fresh=array(k.freshTypes,size,-1,size-1),pans=array(k.panTypes,size,-1,size-1)
  raw.forEach((n,i)=>{if(n)add('fresh'+fresh[i],n*2)})

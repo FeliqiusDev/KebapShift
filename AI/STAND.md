@@ -4,7 +4,7 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
-- [x] Version 0.9.8.1 zeigt „Datenschutz“ und „Impressum“ unten im Haupt- und Pausemenü. Beide Dokumente sind auf Deutsch und Englisch im Spiel lesbar. Zurück und Escape bringen den Fokus ins vorherige Menü.
+- [x] Version 0.9.9.1 zeigt „Datenschutz“ und „Impressum“ unten im Haupt- und Pausemenü. Beide Dokumente sind auf Deutsch und Englisch im Spiel lesbar. Zurück und Escape bringen den Fokus ins vorherige Menü.
 
 - [x] Personaltür schwingt beim Öffnen immer vom Spieler weg: aus dem Laden nach draußen, vom Hof in den Laden. Der Kebab-OS-Bildschirm reserviert keinen unteren Steuerungshinweisbereich mehr und zeigt die Mehrspieler-Seite vollständig.
 
@@ -20,6 +20,19 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 - [x] Kompakte Einführung mit 18 Aufgaben, kurzen Titeln ohne Zähler, gelb pulsierenden Zielen und blinkender Bestellanzeige. Einstieg, alle Möbel kaufen/aufbauen, 14 Starterprodukte bestellen/einräumen, Fleisch rösten, Brot toasten, Teller und Brot aufs Brett, Fleisch holen, Tomate und Salat einzeln schneiden und direkt in ein Zutatenfach einräumen, Knoblauchsoße füllen, nach Murats Rezept belegen, einwickeln, ausgeben, klingeln und den dreckigen Teller vollständig spülen. Tutorialfortschritt und Bestellungen werden gespeichert. Ältere Rezepte mit Soßen in der Zutatenliste werden beim Laden in das aktuelle Bestellformat übernommen. Ältere Tutorialstufen werden beim Laden zugeordnet.
 
 ## Karte & Darstellung
+
+- [x] Gelegentliche Passanten starten 5–10 Meter seitlich vom Laden, gehen am Schaufenster vorbei und laufen bis zum Nebel weiter. Von links nach rechts gehen sie auf der Ladenseite des Gehwegs, von rechts nach links auf der Straßenseite.
+
+- [x] Bei den Deckenröhren verteilt sich der Lichtkegel über beide Röhren in voller Länge. Hof- und Fassadenleuchten sowie Scheinwerfer und Rücklichter verwenden die Maße ihrer Leuchtflächen.
+
+- [x] Die Straße und der Gehweg reichen zu beiden Seiten weiter. Ab dem alten Straßenende wird der Nebel dichter. Autos erscheinen und verschwinden darin und tragen helle Scheinwerfer sowie rote Rücklichter mit weichen Lichtkegeln.
+- [x] Gäste biegen nach dem Ausgang zufällig links oder rechts ab und laufen auf dem Gehweg bis in den dichten Nebel. Die Gehzeit zählt weder zum Limit im Laden noch zur Wartezeit bis zum nächsten Gast.
+
+- [x] Die Personaltür ist ab Betätigung der Klinke bis zum vollständigen Schließen gesperrt. Danach kann sie wieder geöffnet werden.
+- [x] Volumetrische Lichtkegel laufen weich aus. Die Tiefenwerte der Szene begrenzen den Effekt an Wänden, am Boden und an Möbeln.
+
+- [x] Sichtbare, weich auslaufende Lichtkegel an den Röhren, den Hängelampen, den drei Hofleuchten und den Leuchten unter der Markise. Innen folgen die Kegel Lichtfarbe, Helligkeit und Sicherungen. Außen beginnen sie an den Leuchtflächen und zeigen schräg auf den Boden.
+- [x] Dritter benutzbarer Mülleimer in der Lücke zwischen Fladenbroten und Soßenstation. Bestehende Spielstände laden mit leerem drittem Eimer. Ein Wandventilator nahe dem Sicherungskasten dreht sich langsam, solange der Hauptstrom an ist.
 
 - [x] Röhren und Hängelampen leuchten mit nach unten gerichteten Kegeln. Über den Tischen bleiben die Hängelampen. Die vier Deckenbalken und die Holzleisten an beiden Seitenwänden reichen bis zur Rückwand. Hinter den Bäumen liegt dichter Straßennebel. Autos fahren alle 10–15 Sekunden auf zwei getrennten Spuren, gelegentlich in beiden Richtungen gleichzeitig.
 - [x] Ayran-Kühlschrank mit Griff und kleinem Gelenk. Das Fladenbrot hat eine unregelmäßige Kruste, Poren und Röststellen. Die Papierfalten folgen dem Brotprofil.
