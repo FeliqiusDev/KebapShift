@@ -118,7 +118,7 @@ export function collectCase(){
  if(!caseAvailable())return false
  collected=true;grantStartingFunds();caseModel.visible=false
  if(!hasKey())placeIntroKey()
- localized(prompt,hasKey()?'Personaleingang · Schlüssel + Rechtsklick':'Schlüssel aufnehmen');prompt.hidden=false
+ localized(prompt,hasKey()?'Personaleingang · Schlüssel + E/LMB':'Schlüssel aufnehmen');prompt.hidden=false
  return true
 }
 export function keyTarget(ray:T.Ray){
@@ -137,7 +137,7 @@ export function collectKey(){
  const key=makeShopKey()
  if(!give(key))return false
  grantKey();keyModel.visible=false
- localized(prompt,collected?'Personaleingang · Schlüssel + Rechtsklick':'Koffer · Linksklick')
+ localized(prompt,collected?'Personaleingang · Schlüssel + E/LMB':'Koffer · Linksklick')
  return true
 }
 export function beginEntrance(){
@@ -186,5 +186,5 @@ export function restoreIntro(state:ReturnType<typeof introSnapshot>){
  placeIntroKey();keyModel.visible=!active&&!hasKey();if(openingDoor){keyModel.scale.setScalar(1);keyModel.visible=false}
  blink.style.opacity=active?'1':'0'
  prompt.hidden=active||entered()||openingDoor
- localized(prompt,!collected?'Koffer · Linksklick':!hasKey()?'Schlüssel aufnehmen':'Personaleingang · Schlüssel + Rechtsklick')
+ localized(prompt,!collected?'Koffer · Linksklick':!hasKey()?'Schlüssel aufnehmen':'Personaleingang · Schlüssel + E/LMB')
 }

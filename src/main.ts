@@ -412,7 +412,7 @@ function draw(now:number){
  if(playing){updateThrow(now);drawBelt(renderer)}
  const blocked=introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()
  if(blocked)hideFurniturePreviews()
- const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked?'':choosingDish()?'Döner auswählen':action==='Abgeschlossen'||action==='Rechtsklick · Aufschließen'?action:action?'':notice()||deliveryHint()
+ const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked?'':choosingDish()?'Döner auswählen':action==='Abgeschlossen'||action==='E/LMB · Aufschließen'?action:action?'':notice()||deliveryHint()
  if(previousIcon!==icon){previousIcon=icon;$('#hud').dataset.action=icon;iconImage.hidden=!icon;if(icon)iconImage.src=icons[icon]}
  const info=blocked?'':hoverInfo()
  if(itemInfo.textContent!==info)itemInfo.textContent=info

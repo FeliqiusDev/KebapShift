@@ -39,7 +39,7 @@ export const provider:Provider={
  email:'Work@rezan.me',
  phone:'0172 7791861',
  internationalPhone:'+49 172 7791861',
- technicalDevelopment:'Lukas Commer',
+ technicalDevelopment:'Lukas Commer, Felix Mertens',
  taxNumber:'222/5510/5676'
 }
 

@@ -1,5 +1,8 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 25.12.2026 – Version 0.9.8: Felix Mertens unter Technical Development and Maintenance ergänzt; Personaltür mit Schlüssel über E/Linksklick statt Alternative Action. `npm run build` und `node tests/legal-test.mjs` bestanden. Im Startup-Test funktionierten RMB-Sperre und LMB-Aufschließen; der Lauf scheiterte später an der bereits bekannten, separaten Erwartung zum Türschwenk.
+
+
 - 24.12.2026 – Rechtsform- und Registerhinweis unter Rezan Yalcin aus Impressum und Datenschutz entfernt. Build und `node tests/legal-test.mjs` für Deutsch und Englisch bestanden.
 
 - 24.12.2026 – Linkvorschau im Format 1200 × 630 an das Browser-Icon angeglichen. Große KS-Initialen sitzen mittig auf demselben dunkelbraunen Hintergrund. Build und Browsertest für PNG-Größe, Bild-URL und Metadaten bestanden.

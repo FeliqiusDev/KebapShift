@@ -31,7 +31,7 @@ Englisch ist die Standardsprache; Deutsch kann in Settings → Language gewählt
 | Shift / Ctrl / Space | Sprinten / ducken / springen |
 | E oder Linksklick | Objekt benutzen, aufnehmen, ablegen |
 | Linksklick auf Koffer / Schlüssel | Startkapital erhalten / Schlüssel in Hotbar aufnehmen |
-| Rechtsklick auf Personaltür | Mit ausgerüstetem Schlüssel einmalig aufschließen |
+| E oder Linksklick auf Personaltür | Mit ausgerüstetem Schlüssel einmalig aufschließen |
 | E/Linksklick auf gefülltes Gemüsefach | Offenen Döner auf dem Brett direkt belegen. Bei mehreren offenen Dönern oder frei stehendem Teller anschließend den gewünschten Döner anklicken. Rechtsklick bricht die Auswahl ab. |
 | Rechtsklick auf abgelegte Warenkiste | Öffnen/schließen; E/LMB entnimmt aus geöffneter Kiste eine Einheit |
 | E/Linksklick am Spülbecken | Dreckigen Teller automatisch in vier Sekunden spülen (auch Rechtsklick möglich), Bewegung bricht ab |

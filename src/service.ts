@@ -139,7 +139,7 @@ export function aim(cam:T.PerspectiveCamera){
  const id=hit.object.userData.id
  if(!stationAvailable(id))continue
  if(!entered()&&id!=='back')continue
- if(id==='back'&&!entered()){focus=id;return equipped()?.kind==='shopKey'?'Rechtsklick · Aufschließen':'Abgeschlossen'}
+ if(id==='back'&&!entered()){focus=id;return equipped()?.kind==='shopKey'?'E/LMB · Aufschließen':'Abgeschlossen'}
  const o=doors.find(d=>d.id===id)
  if(o?.travel&&(player.z-o.z)*o.front<0)continue
  if(id==='fuseCover'||id.startsWith('breaker')){
@@ -201,7 +201,7 @@ export function lights(){
  ;(pcScreen.material as T.MeshBasicMaterial).color.set(mains()?0xffffff:0x111111)
  breakerKeys.forEach((key,i)=>{key.position.y=breakerY(i)+(electrical.breakers[i]?.043:-.043)})
 }
-export function washUse(guestWash?:()=>void){cancelPanSelection();if(focus==='back'&&!entered()){beginEntrance();return}if(focus.startsWith('loose')&&supplyBox(looseItem(focus))){openPackage(focus);return}if(focus==='tap'&&canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
+export function washUse(guestWash?:()=>void){cancelPanSelection();if(focus.startsWith('loose')&&supplyBox(looseItem(focus))){openPackage(focus);return}if(focus==='tap'&&canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
 export function use(guestWash?:()=>void){
  if(washActive()||kitchenBusy()||entranceActive())return
  const id=focus
@@ -213,7 +213,7 @@ export function use(guestWash?:()=>void){
  if(id==='introCase'){collectCase();return}
  if(id==='introKey'){collectKey();return}
  if(id==='installFurniture'){const it=equipped();if(it instanceof FurniturePackage&&ray.ray.intersectBox(furniturePreview(it.furnitureId).bounds,new T.Vector3())&&installFurniture(it.furnitureId)){take();hideFurniturePreviews();updateFurniture();indexSurfaces()}return}
- if(id==='back'&&!entered())return
+ if(id==='back'&&!entered()){beginEntrance();return}
  if(id.startsWith('guest')){const guest=reachableGuest();if(guest&&id==='guest'+guest.index)strikeGuest(guest.index,true);return}
  if(id==='place'){place();return}
  if(id.startsWith('loose')){useLoose(id,true);return}
