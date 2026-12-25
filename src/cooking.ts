@@ -1,7 +1,7 @@
 import {expectedContents} from './rules'
 import {flatbread,flatbreadMarks,flatbreadRadius,flatbreadRim} from './flatbread'
 import {grillVapor} from './kitchen-effects'
-import {mains} from './electricity'
+import {mains,spitPowered} from './electricity'
 import {passX,drinkX,panX,sauceX} from './layout'
 import {animateRefill,animateSauce,animateTopping,animateWrap,finishServing,servingActive,tickServing} from './serving-animation'
 import {recordAction} from './server-game'
@@ -12,12 +12,13 @@ import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRing
 import {Item,equipped,space,give,take,loose,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
-import {announceShift,diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget,type GuestMeal} from './customer'
+import {announceShift,diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget,guestOrdering,type GuestMeal} from './customer'
+import {dayFrame,sleepActive} from './day'
 import {currentOrder,customerIndex,courierOrder,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,moneyText,ingredients,setProductImages} from './orders'
 import {owned,stationAvailable,shopReady,installFurniture,entered,type FurnitureId} from './progression'
 import {SupplyBox,FurniturePackage,supplyBox,product,type ProductId,setupDelivery,resetDelivery,deliveryTick} from './supply'
 import {tutorialActive,tutorialStage,tutorialMarkStocked,completeTutorial,tutorialServed} from './tutorial-state'
-import {makeShopKey} from './intro'
+import {introActive,makeShopKey} from './intro'
 import {cartonFrame} from './supply'
 import {grillClick,toastReady,kitchenAmbience,registerSound,bellSound,recallSound,angrySound,transformSound} from './audio'
 
@@ -44,10 +45,16 @@ const preparedVisuals:(T.Group|null)[]=Array(6).fill(null)
 const displayedTypes=Array<number>(6).fill(-2)
 const tongHandles:T.Mesh[][]=[]
 const markerMaps:T.Texture[]=[]
+export const assignedPanHint='Diese Zutat hat bereits ein Fach'
+export const unpoweredSpitHint='Dönerspieß ohne Strom'
 function accepts(types:number[],slot:number,type:number){return types[slot]===-1||types[slot]===type}
 function availableSlot(types:number[],counts:number[],type:number,amount:number,max:number){
  const assigned=types.findIndex((value,i)=>value===type&&counts[i]+amount<=max)
  return assigned>=0?assigned:types.indexOf(-1)
+}
+function availablePan(type:number,amount:number){
+ if(!panTypes.includes(type))return panTypes.indexOf(-1)
+ return panTypes.findIndex((value,i)=>value===type&&veg[i]+amount<=capacity)
 }
 function releasePan(slot:number){if(!veg[slot])panTypes[slot]=-1}
 function fillFresh(slot:number,type:number,amount:number){freshTypes[slot]=type;freshCounts[slot]+=amount}
@@ -156,6 +163,7 @@ function timer(grill:typeof grills[number]){
  if(!clock.material.map){clock.material.map=map;clock.material.needsUpdate=true}
 }
 export function tick(dt:number,ordering=false){
+ if(dayFrame(introActive()?0:dt))return
  deliveryTick(dt,ordering)
  cartonFrame(dt)
  recallTime=Math.max(0,recallTime-dt)
@@ -174,7 +182,6 @@ export function tick(dt:number,ordering=false){
  binTime=Math.max(0,binTime-dt)
  const opening=1.05*Math.min(1,binTime*4,(1.8-binTime)*4)
  outsideBinLid.rotation.x=-opening
- expiredNotice=Math.max(0,expiredNotice-dt)
  const serving=(pass as Dish|null)?.recipe
  const courier=courierOrder(customerIndex())
  const result=customer(dt,submitted&&pass?foodForCustomer(courier):null,submitted?drinkPass?.model??null:null,submittedCorrect,
@@ -187,24 +194,18 @@ export function tick(dt:number,ordering=false){
  if(tutorialActive()&&submittedCorrect&&customerIndex()===0)tutorialServed()
  const amount=finishOrder(submittedCorrect,servedContents,servedDrink,servedWrapped);if(submittedCorrect)registerSound();blink=2;message=submittedCorrect?'Danke! · +'+moneyText(amount):'Kunde sauer · $0.00'
  }else if(result==='expired'){
-  submitted=false;submittedCorrect=false;review='';expiredNotice=2.8
+  submitted=false;submittedCorrect=false;review=''
   carriedFood?.removeFromParent();carriedFood=null
   angrySound();blink=2.8;message='Zeit abgelaufen · Gast geht'
  }
  updateMoney(dt)
- orderDisplay(orderStatus(),!!pass,!!drinkPass,submitted)
+ orderDisplay((pass as Dish|null)?.recipe?.contents,!!drinkPass,submitted,guestOrdering())
  const stationModels=[...tools,...chopping,...spareSpits,knifeHome,pass,drinkPass,dirtyPass].flatMap(it=>it?[it.model]:[])
  physics(dt,projectileImpact,[...stationModels,tongRack,...utensils.slice(6),...grills.map(g=>g.bread),...preparedVisuals.filter((g):g is T.Group=>!!g)]);updateCut(dt);tickWash(dt);tickServing(dt)
  stabTime=Math.max(0,stabTime-dt);cut=Math.max(0,cut-dt);blink=Math.max(0,blink-dt)
 }
 
-let submitted=false,submittedCorrect=false,bellTime=0,recallTime=0,review='',expiredNotice=0
-export function orderStatus(){
- if(!shopReady())return 'LADEN WIRD EINGERICHTET'
- if(submitted)return submittedCorrect?'ABHOLBEREIT':'FALSCH · KEINE BEZAHLUNG'
- if(expiredNotice)return 'ZEIT ABGELAUFEN'
- return !currentOrder()?'SCHICHT FERTIG':review||(pass?'KLINGEL DRÜCKEN':'BESTELLUNG OFFEN')
-}
+let submitted=false,submittedCorrect=false,bellTime=0,recallTime=0,review=''
 let carriedFood:T.Group|null=null
 function diningMeal(source:T.Group,takeaway=false){
  const root=copy(source),food=new T.Group()
@@ -246,7 +247,7 @@ const washBar=document.getElementById('washBar')!
 const washLabel=document.getElementById('washLabel')!
 export const washActive=()=>washing>0
 export const cuttingKnife=()=>chopTime>0
-export const kitchenBusy=()=>cuttingKnife()||servingActive()
+export const kitchenBusy=()=>cuttingKnife()||servingActive()||sleepActive()
 export function canWash(){return equipped()?.kind==='dirtyPlate'}
 export function startWash(){
  if(washActive()||!canWash())return false
@@ -874,7 +875,7 @@ function recallItems(){
  if(it.kind==='sauce'&&it.variant>=6&&it.variant<=8&&!utensils[it.variant].visible){utensils[it.variant].visible=true;return}
  if(it.kind==='raw'&&stock[it.variant]<4){stock[it.variant]++;return}
  if(it.kind==='fresh'){const slot=availableSlot(freshTypes,freshCounts,it.variant,1,6);if(slot>=0){fillFresh(slot,it.variant,1);return}}
- if(it.kind==='sliced'){const slot=availableSlot(panTypes,veg,it.variant,2,capacity);if(slot>=0){fillPan(slot,it.variant,2);return}}
+ if(it.kind==='sliced'){const slot=availablePan(it.variant,2);if(slot>=0){fillPan(slot,it.variant,2);return}}
  if(it.kind==='ayran'){
  const cup=ayranStock.find(c=>!c.visible)
  if(cup){cup.visible=true;return}
@@ -909,7 +910,7 @@ function recallItems(){
 }
 export function resetMeal(){
  finishServing();selectedPan=-1
- submitted=false;bellTime=recallTime=expiredNotice=0;props.recallButton.position.y=.874;review='';carriedFood=null;recovered.length=0
+ submitted=false;bellTime=recallTime=0;props.recallButton.position.y=.874;review='';carriedFood=null;recovered.length=0
  resetOrders();resetGuest();resetDelivery();ayranStock.forEach(cup=>cup.visible=false)
  spareSpits.forEach(it=>it?.model.removeFromParent());spareSpits.fill(null)
  drinkPass?.model.removeFromParent();drinkPass=null
@@ -1109,7 +1110,7 @@ export function cook(id:string,act=false):string{
  return list[i+6]+' auffüllen'
  }
  if(id==='bell'){
- if(!currentOrder())return 'Schicht fertig'
+ if(!guestOrdering())return 'Keine aktive Bestellung'
  if(!courierOrder(customerIndex())&&!seatAvailable())return 'Kein freier Platz · Tische abräumen'
  if(submitted)return 'Bestellung wird abgeholt'
  if(act&&bellTime<=0){
@@ -1330,6 +1331,7 @@ export function cook(id:string,act=false):string{
  return 'Dönerspieß aufhängen'
  }
  if(id==='spit'&&held==='tool'){
+ if(!spitPowered())return unpoweredSpitHint
  if(!meatRemaining)return 'Spieß leer'
  if(act){take();give(item('meat',current!.variant));cut=.52;meatRemaining--;showStock()}
  return 'Fleisch abschneiden'
@@ -1339,10 +1341,12 @@ export function cook(id:string,act=false):string{
  if(slot<6){
  if(held==='sliced'||held==='portion'){
  const amount=held==='portion'?1:2
- if(!accepts(panTypes,slot,current!.variant))return 'Andere Zutat im Fach'
+ const type=current!.variant
+ if(!accepts(panTypes,slot,type))return 'Andere Zutat im Fach'
+ if(panTypes[slot]===-1&&panTypes.includes(type))return assignedPanHint
  if(veg[slot]+amount>capacity)return 'Fach voll · direkt aufs Brot legen'
- if(act){fillPan(slot,current!.variant,amount);take();showStock()}
- return vegName(current!.variant)+' auffüllen'
+ if(act){fillPan(slot,type,amount);take();showStock()}
+ return vegName(type)+' auffüllen'
  }
  return usePan(slot,act)
  }
@@ -1480,7 +1484,7 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
   if(!it||it.kind==='knife')return null
   if(it.kind!=='tongs')return it
   if(!it.tongLoaded)return null
-  const slot=availableSlot(panTypes,veg,it.variant,1,capacity)
+  const slot=availablePan(it.variant,1)
   if(slot<0)return {kind:'portion',variant:it.variant}
   fillPan(slot,it.variant,1)
   return null

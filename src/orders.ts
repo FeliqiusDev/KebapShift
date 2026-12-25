@@ -6,138 +6,187 @@ import {tutorialActive,tutorialStage} from './tutorial-state'
 import {shopReady} from './progression'
 
 export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße','Gelbe Paprika']
-import {generateOrders,normalizeOrders,expectedContents,matchesOrder,isCourierOrder,orderPrice,orderTimeLimit,type OrderRecipe} from './rules'
+import {generateOrders,normalizeOrders,expectedContents,matchesOrder,courierRecipe,orderPrice,recipeAt,recipeTime,type OrderRecipe} from './rules'
 import {recordAction} from './server-game'
-export const orders=generateOrders()
-export const orderCount=()=>orders.length
-export const courierOrder=(i:number)=>isCourierOrder(i,orders.length)
-export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:OrderRecipe[];timeLeft?:number}
+import {acceptingGuests,recordExpense,recordMiss,recordSale} from './day'
+const orders=generateOrders(true)
+let seed=Math.floor(Math.random()*4294967296)
+let cachedIndex=-1,cachedRecipe:OrderRecipe
+function recipe(i:number){
+ if(i!==cachedIndex){cachedIndex=i;cachedRecipe=recipeAt(orders,i,seed)}
+ return cachedRecipe
+}
+export const courierOrder=(i:number)=>courierRecipe(recipe(i))
+export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:OrderRecipe[];timeLeft?:number;seed?:number}
 const startingBalance=0
 export function grantStartingFunds(){recordAction({type:'claim'});cents=150000;payment.textContent='+$1,500.00';payment.hidden=false;payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid');paymentAge=0}
 let index=0, cents=startingBalance, shown=startingBalance
 let timeLeft:number|undefined
 export function advanceOrderClock(dt:number){
  if(index===0)return false
- timeLeft=timeLeft===undefined?orderTimeLimit(index,orders.length):Math.max(0,timeLeft-dt)
+ timeLeft=timeLeft===undefined?recipeTime(recipe(index)):Math.max(0,timeLeft-dt)
  return timeLeft===0
 }
 export function syncOrderClock(seconds?:number){
- timeLeft=index>0&&currentOrder()&&typeof seconds==='number'&&Number.isFinite(seconds)?T.MathUtils.clamp(seconds,0,orderTimeLimit(index,orders.length)):undefined
+ timeLeft=index>0&&typeof seconds==='number'&&Number.isFinite(seconds)?T.MathUtils.clamp(seconds,0,recipeTime(recipe(index))):undefined
 }
 export const balance=()=>cents
 export function spend(amount:number){
  if(!Number.isSafeInteger(amount)||amount<=0||amount>cents)return false
- cents-=amount;shown=cents;money.textContent=moneyText(cents);return true
+ cents-=amount;recordExpense(amount);shown=cents;money.textContent=moneyText(cents);return true
 }
 const cancelled=new Set<number>()
 export const orderCancelled=(i:number)=>cancelled.has(i)
-function advance(){while(cancelled.has(index))index++}
-function updateOrderCount(){served.textContent=Math.max(0,index-1)+' / '+(orders.length-1)}
+function advance(){while(cancelled.has(index))index++;for(const past of cancelled)if(past<index-128)cancelled.delete(past)}
 export function cancelOrder(i:number,reason:'cancel'|'expire'='cancel'){
- if(i<index||i>=orders.length||cancelled.has(i))return false
+ if(i!==index||cancelled.has(i))return false
  if(i===index)syncOrderClock()
- recordAction({type:reason,index:i});cancelled.add(i);advance();last='';updateOrderCount();return true
+ recordAction({type:reason,index:i});recordMiss();cancelled.add(i);advance();last='';return true
 }
 let paymentAge=2
 const money=document.getElementById('moneyTotal')!
 const payment=document.getElementById('moneyPlus')!
-const served=document.getElementById('servedCount')!
 const display=new T.MeshBasicMaterial()
 const displayOff=new T.MeshLambertMaterial({color:'#111918'})
 let orderBoard:T.Mesh|undefined
-export const currentOrder=()=>orders[index]
+export const currentOrder=()=>recipe(index)
+export const recipeForGuest=recipe
 export const customerIndex=()=>index
 export const moneyText=(value:number)=>'$'+(value/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
-export const price=(order:OrderRecipe)=>orderPrice(order.ayran,courierOrder(orders.indexOf(order)))
+export const price=(order:OrderRecipe)=>orderPrice(order.ayran,courierRecipe(order))
 let last=''
-const productImages=new Map<string,HTMLImageElement>()
+type ProductImage={img:HTMLImageElement;bounds?:[number,number,number,number]}
+const productImages=new Map<string,ProductImage>()
 let renderMeal:((contents:number[])=>string)|undefined
-let drinkImage:HTMLImageElement|null=null
+let drinkImage:ProductImage|undefined
+function productImage(url:string):ProductImage{
+ const img=new Image(),image:ProductImage={img}
+ img.onload=()=>{
+  const {naturalWidth:w,naturalHeight:h}=img,preview=document.createElement('canvas')
+  preview.width=w;preview.height=h
+  const c=preview.getContext('2d')!
+  c.drawImage(img,0,0)
+  const {data}=c.getImageData(0,0,w,h)
+  let left=w,right=-1,top=h,bottom=-1
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   if(data[(y*w+x)*4+3]<28)continue
+   left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
+  }
+  if(right>=left)image.bounds=[left,top,right-left+1,bottom-top+1]
+  last=''
+ }
+ img.src=url
+ return image
+}
 export function setProductImages(meal:(contents:number[])=>string,drink:string){
  renderMeal=meal;productImages.clear()
- drinkImage=new Image();drinkImage.onload=()=>{last=''};drinkImage.src=drink
+ drinkImage=productImage(drink)
 }
 function mealImage(contents:number[]){
  const key=contents.join(',')
  let img=productImages.get(key)
- if(!img&&renderMeal){img=new Image();img.onload=()=>{last=''};img.src=renderMeal(contents);productImages.set(key,img)}
+ if(!img&&renderMeal){
+  img=productImage(renderMeal(contents));productImages.set(key,img)
+  if(productImages.size>48)productImages.delete(productImages.keys().next().value!)
+ }
  return img
 }
-export function orderDisplay(status:string,hasMeal=false,hasDrink=false,submitted=false){
+const cardWidth=640,boardHeight=378,headerHeight=70,footerHeight=55,countdownSize=112
+const headerColor=(courier:boolean)=>courier?'#52372a':'#29463b'
+const accent=(courier:boolean)=>courier?'#f7b578':'#e4be78'
+type TicketRow={label:string;done:boolean}
+function drawProduct(c:CanvasRenderingContext2D,image:ProductImage|undefined,x:number,y:number,width:number,height:number){
+ if(!image?.bounds)return
+ const [sx,sy,sw,sh]=image.bounds,k=Math.min(width/sw,height/sh)
+ const w=sw*k,h=sh*k
+ c.imageSmoothingEnabled=false
+ c.drawImage(image.img,sx,sy,sw,sh,Math.round(x+(width-w)/2),Math.round(y+(height-h)/2),Math.round(w),Math.round(h))
+}
+function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readonly number[],hasDrink:boolean,courier:boolean,flash:boolean){
+ const footer=boardHeight-footerHeight
+ c.fillStyle='#182f28';c.fillRect(0,0,cardWidth,boardHeight)
+ c.fillStyle=headerColor(courier);c.fillRect(0,0,cardWidth,headerHeight)
+ c.fillStyle='#fff0cd';c.font='bold 44px monospace';c.textBaseline='middle'
+ c.fillText(order.name,16,35,470)
+ const counts=new Map<number,number>()
+ for(const id of contents)counts.set(id,(counts.get(id)??0)+1)
+ const items=(ids:readonly number[])=>ids.map(id=>({label:tr(ingredients[id]),done:(counts.get(id)??0)>0}))
+ const ingredientsFirst=[...order.contents].sort((a,b)=>(a===5?-1:b===5?1:a-b))
+ const extras:TicketRow[]=order.extras.map(({ingredient,quantity})=>({
+  label:'+'+quantity+' '+tr(ingredients[ingredient]),done:(counts.get(ingredient)??0)>=1+quantity
+ }))
+ if(order.ayran)extras.push({label:'Ayran',done:hasDrink})
+ const groups=[
+  {label:'Zutaten',x:16,width:202,rows:items(ingredientsFirst)},
+  {label:'Soßen',x:227,width:195,rows:items(order.sauces)},
+  {label:'Extras / Beilagen',x:432,width:192,rows:extras}
+ ]
+ for(const {label,x,width,rows} of groups){
+  c.fillStyle='#30473a';c.fillRect(x,80,width,30)
+  c.fillStyle=label==='Extras / Beilagen'?'#ffce87':'#e8cd93'
+  c.font='bold 23px monospace';c.fillText(tr(label),x+8,95,width-16)
+  if(!rows.length){c.fillStyle='#92aa96';c.fillText('–',x+8,131)}
+  for(const [i,row] of rows.entries()){
+   const y=130+i*27
+   c.strokeStyle=row.done?'#b9ffcf':'#c3a773';c.lineWidth=2;c.strokeRect(x+4,y-8,16,16)
+   if(row.done){
+    c.beginPath();c.moveTo(x+7,y);c.lineTo(x+11,y+4);c.lineTo(x+18,y-5);c.stroke()
+   }
+   c.font='bold 27px monospace'
+   c.fillStyle=row.done?'#b9ffcf':flash?'#ffde49':label==='Extras / Beilagen'?'#ffdeaa':'#f1e4c4'
+   c.fillText(row.label,x+27,y,width-29)
+  }
+ }
+
+ const productTop=141+Math.max(1,order.sauces.length,extras.length)*27
+ const productHeight=footer-productTop-3
+ const meal=mealImage(expectedContents(order))
+ if(order.ayran){
+  drawProduct(c,meal,290,productTop,228,productHeight)
+  drawProduct(c,drinkImage,524,productTop-4,86,productHeight+4)
+ }else drawProduct(c,meal,340,productTop-5,238,productHeight+5)
+
+ c.fillStyle='#243b31';c.fillRect(0,footer,cardWidth,footerHeight)
+ c.fillStyle=accent(courier);c.fillRect(16,footer+11,3,32)
+ c.fillStyle='#ffde9a';c.font='bold 35px monospace'
+ c.fillText(moneyText(price(order)),29,footer+27)
+}
+export function orderDisplay(contents:readonly number[]|undefined=undefined,hasDrink=false,submitted=false,atCounter=false){
  const ready=shopReady(),powered=ready&&mains()
  if(orderBoard)orderBoard.material=powered?display:displayOff
  const training=index===0,finishingTutorial=tutorialActive()&&!training
- const order=finishingTutorial?undefined:currentOrder()
+ const order=(training||atCounter)&&!finishingTutorial?currentOrder():undefined
  const learning=tutorialActive()&&training
  const stage=tutorialStage(),emphasize=learning&&['bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell'].includes(stage)
  const flash=emphasize&&Math.floor(performance.now()/450)%2===0
- const key=ready?[index,status,hasMeal,hasDrink,submitted,finishingTutorial,emphasize,flash,currentLanguage()].join('|'):'off'
+ const key=ready?[index,contents?.join(','),hasDrink,submitted,!!order,acceptingGuests(),finishingTutorial,flash,currentLanguage()].join('|'):'off'
  if(last===key){drawOrderClock();return}
  last=key
  clockKey=''
  clockStopped=submitted
+ clockActive=!!order&&index>0
  display.map?.dispose()
  display.map=null
- speech.material.map?.dispose()
- speech.material.map=null
+ speech.visible=clockActive&&hasSpeechAnchor
  if(!ready){speech.visible=false;return}
- const lines=order?Math.ceil(order.contents.length/2)+order.extras.length+1:0
- const height=order?Math.max(344,298+lines*24):320
- const courier=!!order&&courierOrder(index),total=orders.length-1
- display.map=canvas(512,height,c=>{
-  c.fillStyle='#132b25';c.fillRect(0,0,512,height)
-  c.fillStyle=courier?'#503024':'#213c33';c.fillRect(0,0,512,64)
-  c.font='bold 24px monospace';c.textAlign='left';c.fillStyle='#b9ffcf'
-  if(courier)c.fillStyle='#ffcb91'
-  const heading=order?training?tr('TESTBESTELLUNG'):tr(courier?'ABHOLUNG':'BESTELLUNG')+' '+index+' / '+total
-   :tr(finishingTutorial?'EINFÜHRUNG':'SCHICHT FERTIG')
-  c.fillText(heading,18,40,354)
-  if(!order){
-   c.fillText(finishingTutorial?tr('Spüle den dreckigen Teller'):total+' / '+total+' '+tr(cancelled.size?'erledigt':'abgeholt'),18,112,476)
-   c.fillText(tr('GUTHABEN')+' '+moneyText(cents),18,162)
-   if(status==='ZEIT ABGELAUFEN'){c.fillStyle='#ff9f70';c.fillText(tr(status),18,225)}
-   return
-  }
-  c.fillStyle=flash?'#ffde49':'#fff0c1';c.font='bold 30px monospace';c.fillText(tr('DÖNER')+' · '+order.name,18,100,320)
-  c.font='20px monospace';c.fillStyle=flash?'#ffde49':'#b9ffcf'
-  const names=order.contents.filter(i=>i!==5).map(i=>tr(ingredients[i]))
-  if(order.contents.includes(5))names.unshift(tr(ingredients[5]))
-  let line=0
-  for(let i=0;i<names.length;i+=2){c.fillText(names.slice(i,i+2).join(' + '),18,132+line*24,322);line++}
-  for(const extra of order.extras){c.fillStyle='#ffe0a6';c.fillText(tr('EXTRA')+' · '+tr(ingredients[extra.ingredient])+' +'+extra.quantity,18,132+line*24,322);line++}
-  c.fillStyle='#ffc170'
-  c.fillText(order.sauces.map(i=>tr(ingredients[i])).join(' + '),18,132+line*24,322)
-  const img=mealImage(expectedContents(order))
-  if(img?.complete&&img.naturalWidth)c.drawImage(img,342,78,158,142)
-  const footer=height-82
-  if(order.ayran&&drinkImage?.complete&&drinkImage.naturalWidth)c.drawImage(drinkImage,285,footer-91,74,68)
-  c.font='bold 24px monospace';c.fillStyle=order.ayran?'#ffe5a0':'#b9ffcf'
-  c.fillText(order.ayran?'AYRAN  + 1':tr('OHNE GETRÄNK'),18,footer-36)
-  c.fillStyle=courier?'#ffd090':'#fff0c1';c.fillText(moneyText(price(order)),360,footer-36)
-  c.fillStyle='#1f392f';c.fillRect(0,footer,512,82)
-  c.fillStyle=hasMeal?'#b9ffcf':'#dabd82';c.font='20px monospace'
-  c.fillText((hasMeal?'✓':'□')+' '+tr('Döner')+(order.ayran?'     '+(hasDrink?'✓':'□')+' Ayran':''),18,footer+27)
-  c.fillStyle='#ffc170';c.font='bold 21px monospace';c.fillText(tr(status),18,footer+58,345)
- })
- if(!order){speech.visible=false;display.needsUpdate=true;return}
- const speechHeight=display.map.image.height
- speech.material.map=canvas(524,speechHeight+37,c=>{
-  c.beginPath();c.roundRect(6,6,512,speechHeight,16)
-  c.save();c.clip();c.drawImage(display.map!.image as HTMLCanvasElement,6,6);c.restore()
-  c.strokeStyle=courier?'#ff9b4a':'#ffcf79';c.lineWidth=5;c.stroke()
-  c.beginPath();c.moveTo(234,speechHeight+5);c.lineTo(262,speechHeight+31);c.lineTo(290,speechHeight+5)
-  c.fillStyle='#1f392f';c.fill();c.stroke()
- })
- speech.scale.set(1.47,Math.min(.84,1.47*(speechHeight+37)/524),1)
- speech.material.needsUpdate=true
+ if(!order){
+  display.map=canvas(cardWidth,boardHeight,c=>{
+   c.fillStyle='#182f28';c.fillRect(0,0,cardWidth,boardHeight)
+   c.fillStyle='#e3cf9d';c.font='bold 35px monospace';c.textAlign='center'
+   c.fillText(tr(finishingTutorial?'Spüle den dreckigen Teller':acceptingGuests()?'Warte auf Gäste':'Keine neuen Gäste'),cardWidth/2,174,460)
+  })
+  speech.visible=false;display.needsUpdate=true;return
+ }
+ const courier=courierOrder(index)
+ display.map=canvas(cardWidth,boardHeight,c=>drawTicket(c,order,contents??[],hasDrink,courier,flash))
  display.needsUpdate=true
  drawOrderClock()
 }
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
-let clockKey='',clockStopped=false
+let clockKey='',clockStopped=false,clockActive=false
 function drawOrderClock(){
- if(index===0||!currentOrder()||!display.map||!speech.material.map)return
- const limit=orderTimeLimit(index,orders.length),seconds=Math.ceil(timeLeft??limit)
+ if(!clockActive||!display.map)return
+ const limit=recipeTime(recipe(index)),seconds=Math.ceil(timeLeft??limit)
  const ratio=Math.ceil(720*(timeLeft??limit)/limit)/720
  const courier=courierOrder(index),now=performance.now()
  const pulse=courier&&!reducedMotion.matches?Math.floor(now/85)%28:8
@@ -145,58 +194,65 @@ function drawOrderClock(){
  if(key===clockKey)return
  clockKey=key
  const ink=`hsl(${Math.round(4+ratio*120)} 82% 66%)`
- const label=clockStopped?'✓':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
- const board=display.map.image as HTMLCanvasElement,bubble=speech.material.map.image as HTMLCanvasElement
- const paint=(image:HTMLCanvasElement,x:number,y:number,background:string,aspect:number)=>{
-  const c=image.getContext('2d')!
-  c.fillStyle=background;c.fillRect(x-91,y-29,122,58)
-  if(courier){
-   c.fillStyle=pulse>5?'#834523':'#a95325';c.fillRect(x-88,y-12,44,24)
-   c.fillStyle='#fff0d6';c.font='bold 18px monospace';c.textAlign='center';c.fillText('×2',x-66,y+6)
-   if(pulse<6){c.fillStyle='#fff0d66b';c.fillRect(x-88+pulse*7,y-12,3,24)}
-  }
-  c.save();c.translate(x,y);c.scale(aspect,1)
+ const label=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+ const paint=(c:CanvasRenderingContext2D)=>{
   c.lineWidth=4;c.lineCap='round';c.strokeStyle='#899c815d'
   c.beginPath();c.arc(0,0,24,0,Math.PI*2);c.stroke()
   if(ratio>0){
    c.strokeStyle=clockStopped?'#b9ffcf':ink
    c.beginPath();c.arc(0,0,24,-Math.PI/2,-Math.PI/2+ratio*Math.PI*2);c.stroke()
   }
-  c.fillStyle=clockStopped?'#b9ffcf':ink;c.font='bold 16px monospace';c.textAlign='center';c.fillText(label,0,5,44)
-  c.restore()
+  c.fillStyle=clockStopped?'#b9ffcf':ink;c.font='bold 16px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText(label,0,1,44)
  }
- paint(board,471,32,courier?'#503024':'#213c33',512/board.height*.565/.902)
- paint(bubble,477,bubble.height-71,'#1f392f',524/bubble.height*speech.scale.y/speech.scale.x)
- display.map.needsUpdate=true;speech.material.map.needsUpdate=true
+ const x=cardWidth-39,y=35
+ const board=(display.map.image as HTMLCanvasElement).getContext('2d')!
+ board.fillStyle=headerColor(courier);board.fillRect(x-91,y-29,122,58)
+ if(courier){
+  board.fillStyle=pulse>5?'#834523':'#a95325';board.fillRect(x-88,y-12,44,24)
+  board.fillStyle='#fff0d6';board.font='bold 18px monospace';board.textAlign='center';board.textBaseline='middle';board.fillText('×2',x-66,y)
+  if(pulse<6){board.fillStyle='#fff0d66b';board.fillRect(x-88+pulse*7,y-12,3,24)}
+ }
+ board.save();board.translate(x,y);board.scale(cardWidth/boardHeight*orderBoardAspect,1);paint(board);board.restore()
+ const badge=(countdown.image as HTMLCanvasElement).getContext('2d')!
+ badge.clearRect(0,0,countdownSize,countdownSize)
+ badge.save();badge.translate(countdownSize/2,countdownSize/2);badge.scale(1.8,1.8)
+ badge.fillStyle='#132620f0';badge.beginPath();badge.arc(0,0,29,0,Math.PI*2);badge.fill()
+ paint(badge);badge.restore()
+ display.map.needsUpdate=true;countdown.needsUpdate=true
 }
 export function animateMirroredOrderClock(dt:number){
  if(timeLeft!==undefined&&!clockStopped)timeLeft=Math.max(0,timeLeft-dt)
  drawOrderClock()
 }
-// Keep the till's checklist at the register. A sprite faces each rendering camera.
-const speech=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false}))
+// The countdown badge faces each rendering camera. Only the till shows the ticket.
+const countdown=canvas(countdownSize,countdownSize,()=>{})
+const speech=new T.Sprite(new T.SpriteMaterial({map:countdown,transparent:true,depthWrite:false}))
+let hasSpeechAnchor=false
 speech.name='orderSpeech'
-speech.center.set(.5,0);speech.scale.set(1.47,.815,1)
+speech.center.set(.5,0);speech.scale.set(.42,.42,1)
 scene.add(speech);speech.visible=false
 export function speechAt(p?:T.Vector3,height=1.87){
- speech.visible=!!p&&!!display.map&&!!currentOrder()
+ hasSpeechAnchor=!!p
+ speech.visible=hasSpeechAnchor&&clockActive
  if(p)speech.position.set(p.x,height,p.z)
 }
-export function attachOrderBoard(mesh:T.Mesh){mesh.name='orderBoard';orderBoard=mesh;orderDisplay('BESTELLUNG OFFEN')}
+let orderBoardAspect=.565/.902
+export function attachOrderBoard(mesh:T.Mesh,aspect:number){mesh.name='orderBoard';orderBoard=mesh;orderBoardAspect=aspect;orderDisplay()}
 export function resetOrders(){
- orders.splice(0,orders.length,...generateOrders());productImages.clear()
+ orders.splice(0,orders.length,...generateOrders(true));seed=Math.floor(Math.random()*4294967296);cachedIndex=-1;productImages.clear()
  index=0;syncOrderClock();cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
- money.textContent=moneyText(cents);updateOrderCount();payment.hidden=true
- orderDisplay('BESTELLUNG OFFEN')
+ money.textContent=moneyText(cents);payment.hidden=true
+ orderDisplay()
 }
 export function orderSnapshot():OrderSnapshot{
- return {index,cents,cancelled:[...cancelled],recipes:normalizeOrders(orders),...(timeLeft===undefined?{}:{timeLeft})}
+ return {index,cents,cancelled:[...cancelled],recipes:normalizeOrders(orders),...(orders.length===1?{seed}:{}),...(timeLeft===undefined?{}:{timeLeft})}
 }
 export function restoreOrders(state:OrderSnapshot){
  orders.splice(0,orders.length,...normalizeOrders(state.recipes));productImages.clear()
+ seed=state.seed??1;cachedIndex=-1
  index=state.index;syncOrderClock(state.timeLeft);cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
- money.textContent=moneyText(cents);updateOrderCount();payment.hidden=true
- orderDisplay('BESTELLUNG OFFEN')
+ money.textContent=moneyText(cents);payment.hidden=true
+ orderDisplay()
 }
 export function matches(contents:number[]|undefined,drink:boolean){
  const order=currentOrder()
@@ -208,13 +264,13 @@ export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrappe
  if(!order)return 0
  recordAction({type:courierOrder(index)?'pickup':'serve',index,contents:[...contents],ayran,wrapped})
  const amount=correct?price(order):0
- cents+=amount;index++;advance();syncOrderClock()
+ cents+=amount;recordSale(amount);index++;advance();syncOrderClock()
  payment.textContent='+'+moneyText(amount);payment.hidden=!correct
  if(correct){
  payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid')
  money.parentElement!.classList.remove('cash-pulse');void money.offsetWidth;money.parentElement!.classList.add('cash-pulse')
  }
- paymentAge=correct?0:2;updateOrderCount()
+ paymentAge=correct?0:2
  return amount
 }
 export function updateMoney(dt:number){

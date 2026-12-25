@@ -9,13 +9,14 @@ export function input(look:(x:number,y:number)=>void,use:()=>void,jump:()=>void,
  document.addEventListener('keydown',e=>{
  if(!active()&&!keyboardMode())return
  e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!e.repeat)jump()
- if(!e.repeat&&/^(Digit[123]|KeyQ|KeyF)$/.test(e.code))hotkey(e.code)
+ if(!e.repeat&&/^(Digit[123]|KeyQ|KeyF|KeyT)$/.test(e.code))hotkey(e.code)
  if(e.code==='KeyE'&&!e.repeat)use()
  if(e.code==='KeyR'&&!e.repeat)rightUse()
  })
  document.addEventListener('keyup',e=>{
  keys.delete(e.code)
  if(e.code==='KeyF'&&(active()||keyboardMode()))hotkey('ReleaseF')
+ if(e.code==='KeyT'&&(active()||keyboardMode()))hotkey('ReleaseT')
  if(e.code==='KeyQ'&&(active()||keyboardMode()))hotkey('ReleaseQ')
  })
  document.addEventListener('mousemove',e=>{if(active()&&Number.isFinite(e.movementX)&&Number.isFinite(e.movementY))look(e.movementX,e.movementY)})

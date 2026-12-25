@@ -2,8 +2,9 @@ import * as T from 'three'
 import {scene} from './art'
 import {createUsta,type Look} from './usta'
 import {shopReady} from './progression'
-import {customerIndex,orderCount,courierOrder,speechAt,advanceOrderClock,cancelOrder} from './orders'
-import {courierGuestSlot,guestSlot} from './rules'
+import {customerIndex,recipeForGuest,courierOrder,speechAt,advanceOrderClock,cancelOrder} from './orders'
+import {courierGuestSlot,recipeSlot} from './rules'
+import {acceptingGuests} from './day'
 import {tutorialActive} from './tutorial-state'
 
 const looks:(Look&{female?:number})[]=[
@@ -23,6 +24,7 @@ const looks:(Look&{female?:number})[]=[
 import {frontDoor,frontDoorMotion} from './restaurant'
 import {seats,counterX,entranceX,street} from './layout'
 import {entryChime} from './audio'
+import {showArrival} from './arrival-notice'
 import {looseItems} from './inventory'
 
 type Phase='outside'|'line'|'carry'|'sit'|'eat'|'rise'|'exit'|'sidewalk'|'gone'
@@ -33,12 +35,13 @@ const guestModels=looks.map((look,index)=>{
  scene.add(character.root)
  return {...character,phase:'outside' as Phase,elapsed:0,seat:-1,time:0,duration:0,
  route:[] as Point[],meal:null as T.Group|null,drink:null as T.Group|null,recipe:null as GuestMeal|null,
- upset:false}
+ upset:false,index:-1}
 })
-let guests=guestModels
+const guests=guestModels
 type Guest=typeof guests[number]
 const ease=T.MathUtils.smoothstep
-const guestInterval=2.4,announcementDuration=3.2
+const guestInterval=()=>10+Math.random()*50
+const announcementDuration=3.2
 const announcement=document.getElementById('shiftStart')!
 let arrival=0,waiting=0,door=0,announcementTime=0
 export function announceShift(){
@@ -48,14 +51,20 @@ export function announceShift(){
 }
 const mirroredEating=new Set<Guest>()
 const mirroredExits=new Set<Guest>()
+let mirroredOccupancy:boolean|undefined
 const atCounter=(g:Guest)=>g.phase==='line'&&Math.abs(g.root.position.x-counterX)<.015&&Math.abs(g.root.position.z+.79)<.015
+export const guestOrdering=()=>guests.some(g=>g.index===customerIndex()&&atCounter(g))
+export const guestsInside=()=>mirroredOccupancy??guests.some(g=>
+ g.root.visible&&g.phase!=='sidewalk'&&(g.phase!=='exit'||g.root.position.z>=-8)
+)
 const speechHeight=(index:number)=>courierOrder(index)?1.94:1.87
 export const crowdSnapshot=()=>guests.map(g=>({
- visible:g.root.visible,x:g.root.position.x,y:g.root.position.y,z:g.root.position.z,yaw:g.root.rotation.y,
+ index:g.index,visible:g.root.visible,x:g.root.position.x,y:g.root.position.y,z:g.root.position.z,yaw:g.root.rotation.y,
  eating:g.phase==='eat'?g.time:null,ordering:atCounter(g),
  leaving:g.phase==='exit'||g.phase==='sidewalk'?{time:g.time,upset:g.upset,recipe:g.recipe}:undefined
 }))
-export function showCrowd(crowd:ReturnType<typeof crowdSnapshot>,makeTakeaway:(r:GuestMeal)=>[T.Group,T.Group|null]){
+export function showCrowd(crowd:ReturnType<typeof crowdSnapshot>,makeTakeaway:(r:GuestMeal)=>[T.Group,T.Group|null],occupied?:boolean){
+ mirroredOccupancy=occupied??crowd.some(g=>g.visible&&g.z>=-8)
  mirroredEating.clear()
  crowd.forEach((state,i)=>{
   const g=guests[i]
@@ -80,9 +89,8 @@ export function showCrowd(crowd:ReturnType<typeof crowdSnapshot>,makeTakeaway:(r
    for(const leg of g.legs)leg.rotation.x=0
   }
  })
- const index=customerIndex(),current=guests[index]
- const show=crowd[index]?.ordering??(current?.root.visible&&current.root.position.z> -1.05)
- speechAt(show?current.root.position:undefined,speechHeight(index))
+ const index=customerIndex(),slot=crowd.findIndex(state=>state.index===index&&state.ordering)
+ speechAt(slot>=0?guests[slot].root.position:undefined,speechHeight(index))
 }
 export function animateMirroredGuests(dt:number){
  for(const guest of mirroredEating){
@@ -94,7 +102,7 @@ export function animateMirroredGuests(dt:number){
   if(exitPose(guest))guest.legs.forEach((leg,j)=>leg.rotation.x=(j?1:-1)*.34*Math.sin(guest.time*11))
  }
 }
-export const diners=()=>guests.flatMap((g,index)=>g.recipe&&g.seat>=0?[{index,seat:g.seat,recipe:g.recipe,remaining:g.phase==='eat'?g.duration-g.time:g.duration}]:[])
+export const diners=()=>guests.flatMap((g,slot)=>g.recipe&&g.seat>=0?[{index:g.index,slot,seat:g.seat,recipe:g.recipe,remaining:Math.max(0,g.phase==='eat'?g.duration-g.time:g.duration)}]:[])
 function clearGuestMeal(g:Guest){
  g.meal?.removeFromParent();g.drink?.removeFromParent()
  g.meal=g.drink=g.recipe=null
@@ -103,19 +111,31 @@ export function resetGuest(){
  arrival=waiting=door=announcementTime=0;announcement.hidden=true
  frontDoor.rotation.y=0;frontDoorMotion.open=false;speechAt()
  mirroredEating.clear();mirroredExits.clear()
- guests=Array.from({length:orderCount()},(_,i)=>guestModels[guestSlot(i,orderCount())])
+ mirroredOccupancy=undefined
  for(const g of guestModels){
-  clearGuestMeal(g);g.seat=-1;g.phase='outside';g.route=[];g.upset=false
+  clearGuestMeal(g);g.seat=-1;g.phase='outside';g.route=[];g.upset=false;g.index=-1
   g.root.visible=false;g.root.position.set(entranceX,0,-9.6);g.root.rotation.y=0
   g.elapsed=g.time=0
   for(const part of [g.head,...g.legs,...g.arms,...g.elbows,...g.knees])part.rotation.set(0,0,0)
  }
 }
 resetGuest()
+function assignGuest(index:number,preferred=recipeSlot(recipeForGuest(index))){
+ const free=(g:Guest)=>g.phase==='outside'||g.phase==='gone'
+ const match=guests[preferred]
+ const guest=match&&free(match)?match:preferred!==courierGuestSlot?guests.find((g,i)=>i!==courierGuestSlot&&free(g)):undefined
+ if(!guest)return
+ guest.index=index;guest.time=guest.elapsed=0;guest.upset=false
+ guest.root.position.set(entranceX,0,-9.6);guest.root.rotation.y=0
+ for(const part of [guest.head,...guest.legs,...guest.arms,...guest.elbows,...guest.knees])part.rotation.set(0,0,0)
+ return guest
+}
 export function restoreDiners(saved:ReturnType<typeof diners>,make:(r:GuestMeal)=>[T.Group,T.Group|null]){
  for(const d of saved){
-  const g=guests[d.index],s=seats[d.seat]
-  if(!g||!s||d.index>=customerIndex()||!d.recipe)continue
+  const s=seats[d.seat]
+  if(!s||d.index>=customerIndex()||!d.recipe)continue
+  const g=assignGuest(d.index,d.slot)
+  if(!g)continue
   g.seat=d.seat;g.recipe=d.recipe;g.duration=d.remaining;g.time=0
   ;[g.meal,g.drink]=make(d.recipe)
   g.root.visible=true;g.root.position.set(s.x,0,s.z);g.root.rotation.y=-s.side*Math.PI/2
@@ -126,19 +146,19 @@ export function restoreDiners(saved:ReturnType<typeof diners>,make:(r:GuestMeal)
 export function guestTarget(ray:T.Ray,range=1.65){
  let best=-1,distance=range
  const box=new T.Box3(),hit=new T.Vector3()
- guests.forEach((g,i)=>{
-  if(g.phase!=='line'||i<customerIndex())return
+ guests.forEach(g=>{
+  if(g.phase!=='line'||g.index!==customerIndex())return
   const p=g.root.position
   box.min.set(p.x-.28,.12,p.z-.28);box.max.set(p.x+.28,1.79,p.z+.28)
-  if(ray.intersectBox(box,hit)&&hit.distanceTo(ray.origin)<distance){best=i;distance=hit.distanceTo(ray.origin)}
+  if(ray.intersectBox(box,hit)&&hit.distanceTo(ray.origin)<distance){best=g.index;distance=hit.distanceTo(ray.origin)}
  })
  return best<0?null:{index:best,distance}
 }
 export function transformGuest(i:number){
- const g=guests[i]
+ const g=guests.find(g=>g.index===i&&g.phase==='line')
  if(!g||g.phase!=='line')return null
  g.phase='gone';g.root.visible=false
- if(i===customerIndex()){waiting=0;arrival=guestInterval}
+ if(i===customerIndex()){waiting=0;arrival=guestInterval()}
  return g.root.position.clone()
 }
 function chooseSeat(){
@@ -252,22 +272,23 @@ type GuestEvent='served'|'expired'
 function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,recipe:GuestMeal|null,dirty:(x:number,z:number)=>void){
  let event:GuestEvent|undefined
  const index=customerIndex()
- const next=guests[index]
+ const hasOrder=guests.some(g=>g.index===index&&g.phase==='line')
  const active=guests.filter(g=>g.phase!=='outside'&&g.phase!=='gone'&&g.phase!=='sidewalk')
  const awaitingDeparture=active.some(g=>g.phase==='exit'&&(g.upset||g.recipe))
  if(!awaitingDeparture)arrival=Math.max(0,arrival-dt)
  announcementTime=Math.max(0,announcementTime-dt)
  const goingOut=active.some(g=>g.phase==='exit'&&g.root.position.z< -7&&g.root.position.x>3)
- const canAdmit=index===0||!tutorialActive()&&!announcementTime
- if(next?.phase==='outside'&&canAdmit&&!arrival&&active.length<8&&!awaitingDeparture&&!goingOut){
-  next.phase='line';next.root.visible=true
+ const canAdmit=acceptingGuests()&&(index===0||!tutorialActive()&&!announcementTime)
+ if(!hasOrder&&canAdmit&&!arrival&&active.length<8&&!awaitingDeparture&&!goingOut){
+  const next=assignGuest(index)
+  if(next){next.phase='line';next.root.visible=true}
  }
  const opening=guests.some(g=>g.root.visible&&g.root.position.x>3.6&&g.root.position.z< -6.95&&g.root.position.z> -9.14)
  frontDoorMotion.open=opening
  door=T.MathUtils.clamp(door+dt*(opening?2.45:-1.55),0,1)
  frontDoor.rotation.y=ease(door,0,1)*1.51
  speechAt()
- guests.forEach((g,i)=>{
+ guests.forEach(g=>{
   if(!g.root.visible)return
   const p=g.root.position
   g.time+=dt;g.elapsed+=dt
@@ -275,14 +296,18 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
    const x=p.z>=-2.44?counterX:entranceX
    const old=p.z
    const reached=go(g,dt,x,x===entranceX?-2.4:-.79)
-   if(old< -8&&p.z>=-8)entryChime()
+   if(old< -8&&p.z>=-8){
+    entryChime()
+    const order=recipeForGuest(g.index)
+    showArrival(g.index,order.name,courierOrder(g.index))
+   }
    if(p.z< -7.25)g.arms[1].rotation.x=-1.17*door
    else hold(g,0)
-   if(i!==index||!reached||x!==counterX)return
-   g.root.rotation.y=0;speechAt(p,speechHeight(i))
-   if(!meal&&i>0&&advanceOrderClock(dt)){
-    cancelOrder(i,'expire')
-    leaveCounter(g,true);waiting=0;arrival=guestInterval;speechAt();event='expired';return
+   if(g.index!==index||!reached||x!==counterX)return
+   g.root.rotation.y=0;speechAt(p,speechHeight(index))
+   if(!meal&&index>0&&advanceOrderClock(dt)){
+    cancelOrder(index,'expire')
+    leaveCounter(g,true);waiting=0;arrival=guestInterval();speechAt();event='expired';return
    }
    waiting=meal?waiting+dt:0
    const reach=ease(waiting,.22,1.05)
@@ -290,12 +315,12 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
    g.head.rotation.x=.18*reach
    reachFor(g,0,-.30,1.035,.74,reach);reachFor(g,1,.30,1.14,.74,drink?reach:0)
    if(meal&&recipe&&waiting>=1.15){
-    const courier=courierOrder(i),seat=courier?-1:chooseSeat()
+    const courier=courierOrder(index),seat=courier?-1:chooseSeat()
     if(!courier&&seat<0)return
     g.seat=seat;g.meal=meal;g.drink=drink;g.recipe=recipe
     g.root.add(meal);meal.position.set(-.3,1.06,.83);meal.rotation.set(0,0,0)
     if(drink){g.root.add(drink);drink.position.set(.30,1.06,.83);drink.rotation.set(0,0,0)}
-    g.time=waiting=0;arrival=guestInterval;event='served';speechAt()
+    g.time=waiting=0;arrival=guestInterval();event='served';speechAt()
     if(courier){leaveCounter(g,false);return}
     g.duration=Math.min(30,10+recipe.contents.length*1.12+(drink?4:0)+Math.random()*7)
     const s=seats[seat]

@@ -1,14 +1,14 @@
 import type {generateOrders,FurnitureId,ProductId} from './rules'
 
 export type GameAction=
- | {type:'claim'|'key'|'unlock'|'wash'}
+ | {type:'claim'|'key'|'unlock'|'wash'|'sleep'}
  | {type:'furniture'|'install',id:FurnitureId}
  | {type:'supplies',ids:ProductId[]}
  | {type:'cancel'|'expire',index:number}
  | {type:'serve'|'pickup',index:number,contents:number[],ayran:boolean,wrapped:boolean}
 
 type Recipes=ReturnType<typeof generateOrders>
-type Run={id:string,revision:number,code:string,recipes:Recipes}
+type Run={id:string,revision:number,code:string,recipes:Recipes,seed?:number}
 let run:Run|undefined,actions:GameAction[]=[]
 let session=0
 let pending:{id:string,revision:number,code:string,actions:GameAction[],state:unknown}|undefined
@@ -28,10 +28,10 @@ export function clearServerGame(){session++;run=undefined;actions=[];pending=und
 export async function startServerGame(){
  clearServerGame()
  const version=session
- const next=await gameRequest<Run>('start',{})
+ const next=await gameRequest<Run>('start',{days:true})
  if(version!==session)throw Error('Spiel wurde gewechselt.')
  run=next
- return next.recipes
+ return {recipes:next.recipes,seed:next.seed}
 }
 export const serverRunId=()=>run?.id
 export function recordAction(action:GameAction){if(run)actions.push(action)}

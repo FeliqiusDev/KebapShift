@@ -1,14 +1,14 @@
 import {legalOpen,setupLegalMenu} from './legal'
 import {doorHandleFrame} from './door-handles'
 import {guestAction,hasRoom,isGuest,joinRoom,multiplayerFrame,stopMultiplayer} from './multiplayer'
-import {mains} from './electricity'
+import {mains,spitPowered} from './electricity'
 import {tr,localized,currentLanguage,setLanguage,refreshLanguage,isLanguageRemembered,setLanguageRemembered,type Language} from './i18n'
 import {readPreference,rememberPreference} from './preferences'
 import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
 import {servingFrame,servingAppearance,servingActive} from './serving-animation'
 import {tutorialFrame} from './tutorial'
-import {startTestShift,saveGame,loadGame,startAutosave,stopAutosave,autosaveError} from './save'
-import {startServerGame,clearServerGame} from './server-game'
+import {startTestShift,saveGame,loadGame,startAutosave,stopAutosave,autosaveError,saveAfterDay} from './save'
+import {startServerGame,clearServerGame,serverRunId} from './server-game'
 import {orderSnapshot,restoreOrders} from './orders'
 import {deliveryHint} from './supply'
 import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,washAppearance,cutCameraPosition,cutCameraTarget} from './cooking'
@@ -23,6 +23,8 @@ import {renderWithLightVolumes} from './light-volume'
 import {build,spit,ventRotor,panels,targets,hideFurniturePreviews} from './environment'
 import {trafficFrame} from './traffic'
 import {pedestrianFrame} from './pedestrians'
+import {presentDay,setClockMinutes,sleepActive,recapPhase} from './day'
+import {guestsInside} from './customer'
 import {player as p,jump,step,doors,interact,panel} from './world'
 import {input,keys} from './input'
 import {audio,slide,listen} from './audio'
@@ -153,6 +155,7 @@ function releaseMouse(){
 }
 function lockFailed(){
  if(document.pointerLockElement===view&&playing)return
+ if(sleepActive()&&playing){requesting=wantsLock=false;clearLockTimeout();return}
  releaseMouse()
  localized($('#error'),'Mausbindung fehlgeschlagen. Klicke erneut auf Fortsetzen.')
 }
@@ -173,7 +176,7 @@ document.addEventListener('pointerlockerror',()=>{
 })
 async function requestPlay(){
  if(legalOpen()||requesting||computerActive()||computerOpening()||playing&&document.pointerLockElement===view||document.hidden||!document.hasFocus())return
- if(touchMode){wantsLock=true;beginPlay();return}
+ if(touchMode||recapPhase()==='review'&&!isGuest()){wantsLock=true;beginPlay();return}
  requesting=true;wantsLock=true
  const version=++lockVersion
  $('#error').textContent=''
@@ -202,7 +205,7 @@ $('#start').onclick=async()=>{
   try{
    resetKitchen();doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})
    if(location.protocol==='file:')clearServerGame()
-   else{const recipes=await startServerGame();restoreOrders({...orderSnapshot(),recipes})}
+   else{const orderSetup=await startServerGame();restoreOrders({...orderSnapshot(),...orderSetup})}
    sessionStarted=true;menuButtons();startAutosave()
   }catch(e){localized($('#error'),'Spielserver nicht verfügbar.');return}
   finally{button.disabled=false;($('#skip') as HTMLButtonElement).disabled=false}
@@ -285,7 +288,7 @@ document.onpointerlockchange=()=>{
  if(!document.pointerLockElement&&pcReturn){window.setTimeout(resumeComputer,0);return}
  if(!document.pointerLockElement&&requesting)return
  if(document.pointerLockElement===view)beginPlay()
- else releaseMouse()
+ else if(!sleepActive())releaseMouse()
 }
 $('#return').onclick=()=>{stopMultiplayer();menu=true;sessionStarted=testShift=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
  cancelAnimation();resetKitchen()
@@ -294,6 +297,19 @@ document.addEventListener('multiplayer-ended',()=>{
  releaseMouse()
  $('#return').click()
  localized($('#error'),'Die Mehrspielerrunde ist beendet.')
+})
+document.addEventListener('day-ended',()=>{
+ if(serverRunId()&&!isGuest())void saveAfterDay().catch(()=>{})
+})
+document.addEventListener('day-recap-open',()=>{
+ keys.clear();clearMobile();p.vx=p.vz=0
+ if(document.pointerLockElement===view)document.exitPointerLock()
+})
+document.addEventListener('day-recap-continue',()=>{
+ if(playing&&!touchMode)void requestPlay()
+})
+document.addEventListener('day-recap-finished',()=>{
+ if(playing&&!touchMode&&!requesting&&document.pointerLockElement!==view)releaseMouse()
 })
 function interactAtCamera(){
  if(guestAction('use'))return
@@ -314,6 +330,9 @@ function selectOrDrop(key:string){
 document.addEventListener('emote-select',event=>{
  if(playing&&!introActive()&&!entranceActive()&&!washActive()&&!kitchenBusy())startEmote((event as CustomEvent<{id:number}>).detail.id)
 })
+document.addEventListener('time-select',event=>{
+ if(localTesting&&playing&&!isGuest())setClockMinutes((event as CustomEvent<{id:number}>).detail.id)
+})
 input((x,y)=>{
  if(introActive()||entranceActive()||emotePlaying()||washActive()||kitchenBusy())return
  if(emoteWheelOpen()){moveEmoteCursor(x,y);return}
@@ -323,10 +342,12 @@ input((x,y)=>{
  if(washActive())cancelWash()
  else if(!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!kitchenBusy())jump()
 },key=>{
- if(key==='ReleaseF'){closeEmoteWheel(playing&&(touchMode||document.pointerLockElement===view));return}
+ if((key==='KeyT'||key==='ReleaseT')&&(!localTesting||isGuest()))return
+ if(key==='ReleaseF'||key==='ReleaseT'){closeEmoteWheel(playing&&(touchMode||document.pointerLockElement===view),key==='ReleaseT'?'T':'F');return}
  if(!playing||introActive()||entranceActive()||washActive()||kitchenBusy()){cancelThrow();return}
  cancelPanSelection()
  if(key==='KeyF'){cancelThrow();if(emoteReady())openEmoteWheel();return}
+ if(key==='KeyT'){if(!emotePlaying()){cancelThrow();openEmoteWheel('T')}return}
  if(!emoteWheelOpen()&&!emotePlaying()&&!washActive())selectOrDrop(key)
 },()=>{if(playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()&&!kitchenBusy()){cancelThrow();alternateAtCamera()}},()=>!computerFocused(),()=>{
  if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy())return
@@ -368,9 +389,9 @@ function draw(now:number){
  trafficFrame(dt)
  pedestrianFrame(dt)
  multiplayerFrame(dt,now)
- if((playing||menu)&&mains()){
-  spit.rotation.y+=dt*.68
-  ventRotor.rotation.z+=dt*.85
+ if(playing||menu){
+  if(spitPowered())spit.rotation.y+=dt*.68
+  if(mains())ventRotor.rotation.z+=dt*.85
  }
  if(playing){
  if(washActive()&&moving())cancelWash()
@@ -430,6 +451,7 @@ function draw(now:number){
  tutorialFrame(now,playing&&!introActive()&&!entranceActive()&&!servingActive())
  computerView(cam,pcBlend)
  $('#hud').hidden=!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
+ presentDay(playing&&!introActive()&&!entranceActive()&&!computerFocused(),guestsInside())
  $('#introBlink').hidden=!playing||!introActive();if(!playing||computerFocused())$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()
  if(held)held.model.visible=!computerFocused()&&!emotePlaying()&&!kitchenBusy()

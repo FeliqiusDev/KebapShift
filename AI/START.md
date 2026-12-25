@@ -47,6 +47,10 @@ Englisch ist die Standardsprache; Deutsch kann in Settings → Language gewählt
 
 Im Kebab OS unter Einstellungen lassen sich Helligkeit und Lichtfarbe direkt am Monitor regeln. Bei gesperrtem Licht die Sicherungen an der linken Personalraumwand prüfen. Die rote Wippe schaltet den gesamten Laden.
 
+Das Schild an der Vordertür mit E wenden. Zwischen 07:00 und 20:00 kommen bei geöffnetem Laden Gäste. Ab 20:00 zeigt die Checkliste nach dem letzten Gast den Zustand von Ladenschild und Sicherungen. Zum Tageswechsel den Laden schließen, alle Lichtkreise trennen und am Schlafsack rechts vom Container E drücken. Im Rückblick „Nächsten Tag starten“ wählen.
+
+Lokal auf localhost oder in Spielen.html öffnet gehaltenes T das Entwickler-Uhrzeitrad. Mit der Maus 07:00, 12:00, 16:00 oder 20:00 wählen und T loslassen.
+
 In der Online-Version nach dem Tutorial am Laden-PC **Mehrspieler** öffnen und einschalten. Ein Gast gibt den sechsstelligen Code unter **Spiel laden / beitreten** ein. Der 32-stellige Speichercode lädt weiterhin den eigenen Spielstand.
 
 ## Arbeitsablauf

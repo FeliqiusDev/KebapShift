@@ -92,7 +92,7 @@ try{
  assert.deepEqual(offsite,[])
  await page.goto(pathToFileURL(process.cwd()+'/Spielen.html').href)
  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),official)
- assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.9.1')
+ assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.9.5')
  console.log('SEO: crawlable HTML, canonical, sitemap, robots, VideoGame, cards, legal links and responsive DE/EN menu passed')
 }finally{
  await browser.close()

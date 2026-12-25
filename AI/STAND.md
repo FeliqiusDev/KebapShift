@@ -4,7 +4,7 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
-- [x] Version 0.9.9.1 zeigt „Datenschutz“ und „Impressum“ unten im Haupt- und Pausemenü. Beide Dokumente sind auf Deutsch und Englisch im Spiel lesbar. Zurück und Escape bringen den Fokus ins vorherige Menü.
+- [x] Version 0.9.9.5 zeigt „Datenschutz“ und „Impressum“ unten im Haupt- und Pausemenü. Beide Dokumente sind auf Deutsch und Englisch im Spiel lesbar. Zurück und Escape bringen den Fokus ins vorherige Menü.
 
 - [x] Personaltür schwingt beim Öffnen immer vom Spieler weg: aus dem Laden nach draußen, vom Hof in den Laden. Der Kebab-OS-Bildschirm reserviert keinen unteren Steuerungshinweisbereich mehr und zeigt die Mehrspieler-Seite vollständig.
 
@@ -20,6 +20,10 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 - [x] Kompakte Einführung mit 18 Aufgaben, kurzen Titeln ohne Zähler, gelb pulsierenden Zielen und blinkender Bestellanzeige. Einstieg, alle Möbel kaufen/aufbauen, 14 Starterprodukte bestellen/einräumen, Fleisch rösten, Brot toasten, Teller und Brot aufs Brett, Fleisch holen, Tomate und Salat einzeln schneiden und direkt in ein Zutatenfach einräumen, Knoblauchsoße füllen, nach Murats Rezept belegen, einwickeln, ausgeben, klingeln und den dreckigen Teller vollständig spülen. Tutorialfortschritt und Bestellungen werden gespeichert. Ältere Rezepte mit Soßen in der Zutatenliste werden beim Laden in das aktuelle Bestellformat übernommen. Ältere Tutorialstufen werden beim Laden zugeordnet.
 
 ## Karte & Darstellung
+
+- [x] Spießmotor, Heizglühen und Fleischabschneiden brauchen Küchenstrom. Die Küchensicherung und der Hauptschalter können den Spieß abschalten. Der Wandschalter schaltet das Deckenlicht.
+
+- [x] Am Salattresen kann jede Sorte nur ein Gemüsefach neu belegen. Das vorhandene Fach lässt sich auffüllen. Nach dem Leeren steht es wieder für eine andere Sorte zur Verfügung.
 
 - [x] Gelegentliche Passanten starten 5–10 Meter seitlich vom Laden, gehen am Schaufenster vorbei und laufen bis zum Nebel weiter. Von links nach rechts gehen sie auf der Ladenseite des Gehwegs, von rechts nach links auf der Straßenseite.
 
@@ -50,7 +54,7 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 - [x] Bestandsseite: 21 Zeilen mit Name, numerischer Menge und PNG aus den echten 3D-Modellen. Vier Zeilen gleichzeitig, Mausrad/Pfeile/PageUp/PageDown/Home/End zum Scrollen; Zahlen werden bei offenem PC binnen 100 ms aktualisiert. Soßen zeigen verfügbare Portionen plus Tankladungen/Flascheninhalt; weitere Einträge: Fladenbrot, nutzbare Dönerspieße, Lagerkühlschrank, alle Teller inkl. sauber/schmutzig/belegt, unbenutztes Papier, Ayran und je sechs rohe/geschnittene Gemüsesorten. Umlegen zwischen Stationen, Hotbar und loser Welt zählt Items nicht doppelt.
 - [x] Animierte Kühlschranktüren, Türschwenk und Wegdrücken des Spielers. Spüle, Vorbereitungszeile und Gemüsebereich bestehen aus geschlossenen, durchgehenden Holzkörpern ohne Griffe, offene Rückseiten oder Einblick in Innenräume; alte Gegenstände aus früheren Küchenschubladen werden beim Laden frei vor dem jeweiligen Möbel abgelegt.
 - [x] Front mit großen Scheiben, Markise und Logo. Hinterhof mit Drahtzaun, LKW-Zufahrt und Container rechts neben dem Personaleingang. Im Lager stehen schräge Gemüsekisten und Regale. Im aufklappbaren Sicherungskasten sperren drei Sicherungen die Wandschalter ihrer Zone. Der Hauptschalter unterbricht zusätzlich Spießantrieb, Heizung, Grillzeiten, PC, Rückholknopf und Kasse.
-- [x] Zwei Uhren über Spüle und Brot. Helligkeit und Lichtfarbe der Deckenlampen sind im Kebab OS regelbar und werden mitgespeichert. Zwei unabhängige Wippen schalten dasselbe Personallicht. Zwei weitere schalten Küche und Gastraum einzeln. Der Hovertext zeigt Zone und Zustand.
+- [x] Zwei Uhren über Spüle und Brot. Helligkeit von 50 bis 150 Prozent und Lichtfarbe der Deckenlampen sind im Kebab OS regelbar und werden mitgespeichert. Ältere Helligkeitswerte außerhalb des Bereichs werden beim Laden auf die nächste Grenze gesetzt. Zwei unabhängige Wippen schalten dasselbe Personallicht. Zwei weitere schalten Küche und Gastraum einzeln. Der Hovertext zeigt Zone und Zustand.
 - [x] Die rote Dose hinter dem PC-Monitor ist entfernt. Roter Rückholknopf rechts vom PC im Grundriss: E/LMB mit kurzem Druckhub und Positionssound holt lose bzw. fliegende Items zurück. Messer und Kellen ans Rack, Vorräte an ihre Quelle, Schmutzteller bleiben schmutzig. Alle Hotbar-Slots, belegte Grills, Ausgabe, Schnitt-/Spatelbrett und Belegbrett bleiben erhalten. Gerichte behalten Rezept und Teller; sie kommen auf freie Belegbrettplätze, sonst unbeschädigt auf die beschriftete Rückholablage im Trockenlager. Volle Vorratsablagen nutzen ebenfalls diese Ablage. Mehrfachklicks erzeugen keine neuen Items.
 
 ## Küche und Vorräte
@@ -85,11 +89,13 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Kunden & Wirtschaft
 
-- [x] Murat ist der Testkunde und wartet unbegrenzt. Er bestellt fest Tomate, Salat, Fleisch und Knoblauchsoße ohne Ayran. Nach dem Spülen seines Tellers erscheint „Die Schicht beginnt“. In neuen Spielständen folgen zehn Gäste mit verschiedenen Zufallsrezepten. LieferAli ist Gast 7. Ältere Spielstände behalten ihre gespeicherte Kundenliste.
-- [x] Ein neuer Gast kommt jeweils nach Abholung oder nachdem der vorige unbezahlte Gast den Laden verlassen hat. Dazwischen liegen 2,4 Sekunden. Sitzende Gäste können weiter essen. Türanimation, Eintrittsgong und kamerazugewandte Sprechblase zeigen den Einlass und die Bestellung.
-- [x] Sobald ein regulärer Gast am Tresen steht, zählt die Wartezeit von 120 Sekunden herunter. Kasse und Sprechblase zeigen Restzeit und einen farbigen Ring. Abgelaufene Bestellungen bringen kein Geld. Der Gast verlässt den Laden, bereitgestelltes Essen kann zurückgenommen werden.
+- [x] Murat ist der Testkunde und wartet unbegrenzt. Er bestellt fest Tomate, Salat, Fleisch und Knoblauchsoße ohne Ayran. Nach dem Spülen seines Tellers erscheint „Die Schicht beginnt“. Bei geöffnetem Laden folgen bis 20:00 Gäste mit zufälligen Ankunftsabständen und Rezepten. Neue Spiele erzeugen auch Name und Kurierstatus aus dem Bestellindex und dem Spielstand-Seed. Alte Spielstände spielen ihre vorhandenen Rezepte weiter und erzeugen danach weitere.
+- [x] Die Kasse hat ein abgerundetes, texturiertes Gehäuse, beschriftete Tasten und einen gewölbten Bon. Auf dem Bildschirm stehen Gastname, getrennte Spalten für Zutaten, Soßen und Extras/Beilagen, Produktbilder und Preis. Grundzutaten und Extramengen werden einzeln abgehakt. Über dem Kopf steht nur der Countdown. Das Tages-HUD zeigt die Uhr oben rechts, Geld unten rechts und den Öffnungsstatus unten links.
+- [x] Tag 1 beginnt um 07:00. Eine Sekunde entspricht einer Minute im Spiel. Ab 20:00 bleiben neue Gäste aus. Sobald der letzte Gast draußen ist, zeigt die Feierabend-Checkliste Ladenschild, Lichtkreise und optionales Auffüllen. Am Schlafsack rechts vom Container beginnt der Rückblick, sobald der Laden geschlossen ist und kein Lichtkreis Strom hat. Tageszahl und Statistik blenden sich nacheinander ein. „Nächsten Tag starten“ führt über Schwarz zu 07:00 mit geschlossenem Laden. Tag, Uhr, Ladenschild und Tageswerte werden mitgespeichert.
+- [x] Zwischen regulären Gästen liegt eine zufällige Pause von 10 bis 60 Sekunden. Sitzende Gäste können dabei weiter essen. Türanimation und Eintrittsgong zeigen den Einlass an.
+- [x] Sobald ein regulärer Gast am Tresen steht, zählt die Wartezeit von vier Minuten herunter. Kasse und Countdown über dem Kopf zeigen Restzeit und einen farbigen Ring. Abgelaufene Bestellungen bringen kein Geld. Der Gast verlässt den Laden, bereitgestelltes Essen kann zurückgenommen werden.
 - [x] Preise $7.50 für Döner und $2.00 für Ayran. Extras beziehen sich auf Zutaten des Grundrezepts und benötigen zusätzliche Portionen. Ausgaberinge markieren Döner und ggf. Ayran neben der Kasse. Erst bei Abholung gibt es Geld. Ein falsches Rezept bringt keinen Umsatz. Das HUD zeigt das Guthaben.
-- [x] LieferAli hat 60 Sekunden Wartezeit und bezahlt für die korrekte Abholung das Doppelte. Er nimmt Döner und gegebenenfalls Ayran mit und geht über die Vordertür. Sein Teller bleibt an der Ausgabe.
+- [x] LieferAli hat bei neu erzeugten Bestellungen eine Chance von 1 zu 10, zwei Minuten Wartezeit und bezahlt für die korrekte Abholung das Doppelte. Er nimmt Döner und gegebenenfalls Ayran mit. Alle Gastmeldungen erscheinen oben links. LieferAlis Abholmeldung ist orange.
 - [x] Gäste, die im Laden essen, reservieren einen eigenen Stuhl, bevorzugt an einem weniger belegten Tisch, essen 10–30 Sekunden und gehen zur Vordertür. Dreckige Teller blockieren den Platz bis zum Abräumen. Das Tutorial endet nach dem Spülen. Beim Laden sitzen bereits bediente Gäste mit verbleibender Essenszeit am Tisch.
 - [x] Arcade-Transformation auch durch einen geladenen Messerwurf mit Treffer; Messer bleibt aufhebbar. Mit gehaltenem Messer und E/LMB am erreichbaren Kunden. Dieser verschwindet, ein aufhebbarer Dönerspieß erscheint, Bestellung fällt aus. Neuer Spieß kann nur eingesetzt werden, wenn der alte vollständig verbraucht wurde.
 

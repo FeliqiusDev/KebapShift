@@ -1,9 +1,25 @@
 import {insideShop} from './world'
-let ctx:AudioContext,master:GainNode
+let ctx:AudioContext,master:GainNode,sleepMix:GainNode
+let sleeping=false
 export function audio(){
  if(ctx)return ctx.resume()
- ctx=new AudioContext();master=ctx.createGain();master.connect(ctx.destination)
+ ctx=new AudioContext();master=ctx.createGain();sleepMix=ctx.createGain()
+ sleepMix.gain.value=sleeping?0:1
+ sleepMix.connect(ctx.destination);master.connect(sleepMix)
  for(const [x,z,f,v] of [[3,3,63,.055],[-4,0,350,.085],[1,1,118,.016],[0,13,170,.34],[7,-6,580,.13],[-8,4,420,.15]])sound(x,z,f,v,0,f>150)
+}
+export function fadeSleepAudio(muted:boolean){
+ if(sleeping===muted)return
+ sleeping=muted
+ if(!ctx)return
+ const now=ctx.currentTime,gain=sleepMix.gain
+ if(typeof gain.cancelAndHoldAtTime==='function')gain.cancelAndHoldAtTime(now)
+ else{
+  const level=gain.value
+  gain.cancelScheduledValues(now)
+  gain.setValueAtTime(level,now)
+ }
+ gain.linearRampToValueAtTime(muted?0:1,now+(muted?.65:.95))
 }
 let noiseBuffer:AudioBuffer|undefined
 function noiseBufferSource(){

@@ -4,8 +4,8 @@ import {gameRequest,serverRunId} from './server-game'
 import {player,doors,insideShop,blocked} from './world'
 import {aim,use,washUse,restoreLight} from './service'
 import {canDropHeld,drop,emptyLoadout,getLoadout,hotkey,loose,setLoadout} from './inventory'
-import {guestMealModels,kitchenBusy,orderStatus,restoreKitchen,syncGrillTimers,washActive,washGuestPlate} from './cooking'
-import {crowdSnapshot,showCrowd,animateMirroredGuests} from './customer'
+import {guestMealModels,kitchenBusy,restoreKitchen,syncGrillTimers,washActive,washGuestPlate} from './cooking'
+import {crowdSnapshot,showCrowd,animateMirroredGuests,guestsInside} from './customer'
 import {animateMirroredOrderClock,orderDisplay,restoreOrders,syncOrderClock} from './orders'
 import {frontDoor,frontDoorMotion} from './restaurant'
 import {restoreDelivery,deliverySnapshot} from './supply'
@@ -13,10 +13,12 @@ import {stream} from './environment'
 import {scene} from './art'
 import {createUsta} from './usta'
 import {tutorialActive} from './tutorial-state'
+import {restoreDay,sleepActive,mirrorSleep,recapPhase} from './day'
+import {arrivalSnapshot,mirrorArrival} from './arrival-notice'
 import type {GuestAction,GuestCommand,GuestPresence,Pose} from './room-protocol'
 
 type RoomState={game:GameSave,crowd:ReturnType<typeof crowdSnapshot>,door:number,frontDoorOpen?:boolean,host:Pose,member:string|null,
- ack:string|null,washing:boolean,orderStatus?:string}
+ ack:string|null,washing:boolean,sleeping?:boolean,recap?:ReturnType<typeof recapPhase>,occupied?:boolean,arrival?:ReturnType<typeof arrivalSnapshot>}
 type Hosting={id:string,code:string}
 type Visiting={id:string,code:string,command?:GuestCommand}
 let hosting:Hosting|undefined,visiting:Visiting|undefined
@@ -81,8 +83,8 @@ export function multiplayerFrame(dt:number,now:number){
 }
 function roomState():RoomState{
  return {
-  game:withGuest(snapshot),crowd:crowdSnapshot(),door:frontDoor.rotation.y,frontDoorOpen:frontDoorMotion.open,host:playerPose(),
-  member,ack,washing:washActive()||guestWashing>0,orderStatus:orderStatus()
+  game:withGuest(snapshot),crowd:crowdSnapshot(),door:frontDoor.rotation.y,frontDoorOpen:frontDoorMotion.open,host:playerPose(),sleeping:sleepActive(),
+  member,ack,washing:washActive()||guestWashing>0,arrival:arrivalSnapshot(),recap:recapPhase(),occupied:guestsInside()
  }
 }
 function applyMirror(state:RoomState,first=false){
@@ -96,6 +98,8 @@ function applyMirror(state:RoomState,first=false){
  const orders=JSON.stringify(order)
  if(orders!==ordersKey){ordersKey=orders;restoreOrders(game.orders)}
  syncOrderClock(timeLeft)
+ restoreDay(game.day,true)
+ mirrorSleep(state.recap??(state.sleeping?'review':null))
  const kitchen=structuredClone(game.kitchen)
  if(visiting?.id!==state.member)kitchen.inventory.slots=[null,null,null]
  const kitchenKey=JSON.stringify({
@@ -115,8 +119,9 @@ function applyMirror(state:RoomState,first=false){
  frontDoor.rotation.y=state.door
  frontDoorMotion.open=state.frontDoorOpen??state.door>.001
  stream.visible=state.washing
- orderDisplay(state.orderStatus??(game.kitchen.pass?'KLINGEL DRÜCKEN':'BESTELLUNG OFFEN'),!!game.kitchen.pass,!!game.kitchen.drinkPass,game.kitchen.submitted)
- showCrowd(state.crowd,recipe=>guestMealModels(recipe,true))
+ orderDisplay(game.kitchen.pass?.recipe?.contents,!!game.kitchen.drinkPass,game.kitchen.submitted,state.crowd.some(guest=>guest.ordering))
+ showCrowd(state.crowd,recipe=>guestMealModels(recipe,true),state.occupied)
+ mirrorArrival(state.arrival)
  remotePose(state.host)
 }
 function execute(command:GuestCommand){

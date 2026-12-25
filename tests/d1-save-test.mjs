@@ -109,7 +109,7 @@ assert.equal(restaurantSave.status,200,JSON.stringify(restaurantSave.data))
 assert.equal(migrated.data.state.orders.recipes[6].name,'LieferAli')
 const awaitingPickup=structuredClone(delivered)
 const expired=[2,3,4,5]
-Object.assign(awaitingPickup.orders,{index:6,cancelled:expired,timeLeft:34.5})
+Object.assign(awaitingPickup.orders,{index:6,cancelled:expired,timeLeft:104.5})
 const wait={
  id:migrated.data.id,code,revision:restaurantSave.data.revision,state:awaitingPickup,
  actions:expired.map(index=>({type:'expire',index}))
@@ -117,7 +117,7 @@ const wait={
 const clockSaved=await post('save',wait,migrated.cookie)
 assert.equal(clockSaved.status,200,JSON.stringify(clockSaved.data))
 const clockLoaded=await post('load',{code})
-assert.equal(clockLoaded.data.state.orders.timeLeft,34.5)
+assert.equal(clockLoaded.data.state.orders.timeLeft,104.5)
 assert.equal(clockLoaded.data.state.orders.cents,delivered.orders.cents)
 const pickupState=structuredClone(clockLoaded.data.state)
 Object.assign(pickupState.orders,{index:7,cents:delivered.orders.cents+1900})
@@ -132,4 +132,32 @@ assert.equal(pickupSaved.status,200,JSON.stringify(pickupSaved.data))
 const pickupLoaded=await post('load',{code})
 assert.equal(pickupLoaded.data.state.orders.cents,delivered.orders.cents+1900)
 assert.deepEqual(pickupLoaded.data.state.orders.cancelled,expired)
-console.log('D1 save: legacy migration, save validation, recovery, timeout and courier payout passed')
+const continuous=await post('start',{days:true})
+assert.equal(continuous.status,200)
+assert.equal(continuous.data.recipes.length,1)
+assert.ok(Number.isInteger(continuous.data.seed))
+const missed=Array.from({length:18},(_,i)=>i+1)
+const night=structuredClone(delivered)
+night.kitchen=structuredClone(state.kitchen)
+night.orders={index:19,cents:150000-140000-9240+750,cancelled:missed,recipes:continuous.data.recipes,seed:continuous.data.seed}
+night.day={number:1,minute:1200,open:false,sales:750,expenses:149240,served:1,missed:18}
+const continuousRequest={
+ id:continuous.data.id,code:continuous.data.code,revision:0,state:night,
+ actions:[{type:'claim'},{type:'key'},{type:'unlock'},...furniture.map(id=>({type:'furniture',id})),
+  ...furniture.map(id=>({type:'install',id})),{type:'supplies',ids:starter},
+  {type:'serve',index:0,contents:[0,1,5,6],ayran:false,wrapped:true},{type:'wash'},
+  ...missed.map(index=>({type:'expire',index}))]
+}
+const forgedRecap=structuredClone(continuousRequest);forgedRecap.state.day.sales++
+assert.equal((await post('save',forgedRecap,continuous.cookie)).status,422)
+const firstNight=await post('save',continuousRequest,continuous.cookie)
+assert.equal(firstNight.status,200,JSON.stringify(firstNight.data))
+const dawn=structuredClone(night)
+dawn.day={number:2,minute:420,open:false,sales:0,expenses:0,served:0,missed:0}
+const slept=await post('save',{...continuousRequest,revision:firstNight.data.revision,state:dawn,actions:[{type:'sleep'}]},continuous.cookie)
+assert.equal(slept.status,200,JSON.stringify(slept.data))
+const loadedDawn=await post('load',{code:slept.data.code})
+assert.deepEqual(loadedDawn.data.state.day,dawn.day)
+assert.equal(loadedDawn.data.state.orders.index,19)
+assert.equal(loadedDawn.data.state.orders.seed,continuous.data.seed)
+console.log('D1 save: legacy migration, courier payout, unlimited orders, validated day totals and next-day recovery passed')

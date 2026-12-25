@@ -1,5 +1,31 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 25.12.2026 – Dönerspieß stoppt ohne Küchensicherung oder Hauptstrom. Motor, Heizglühen und Fleischabschneiden verwenden denselben Stromzustand. Build und Karten-Browsertest für beide Sicherungen und das separat schaltbare Küchenlicht bestanden.
+
+- 25.12.2026 – Spielton blendet zum Tagesrückblick aus und am nächsten Morgen wieder ein. Build und Tagesablauf-Browsertest mit Prüfung der Audiopegel und der Lautstärkeeinstellung bestanden.
+
+- 25.12.2026 – Helligkeit im Kebab OS auf 50–150 Prozent begrenzt. Ältere Werte werden beim Laden auf die nächste Grenze gesetzt. Build, PC-Browsertest und Karten-Browsertest bestanden.
+
+- 25.12.2026 – Version 0.9.9.5. Die Feierabend-Checkliste erscheint ab 20:00 nach dem letzten Gast. Ladenstatus und Sicherungen werden laufend geprüft. Der grüne Vollbild-Rückblick animiert die Tageszahl und wartet vor dem nächsten Morgen auf den Button. Build, Versionsanzeige im Standalone- und Pages-Build, Tagesablauf per Maus und Touch, Mehrspieler und D1-Speichertests geprüft.
+
+- 25.12.2026 – Lokales Uhrzeitrad über gehaltenes T mit 07:00, 12:00, 16:00 und 20:00. Build und Browsertest für alle vier Zeiten, Emotes und die Sperre auf der offiziellen Domain bestanden.
+
+- 25.12.2026 – Zufallspause zwischen regulären Gästen auf 10 bis 60 Sekunden verlängert. Build und Kundentest für beide Randfälle bestanden.
+
+- 25.12.2026 – Schwarze Blöcke über und unter dem Griff des Mitarbeiterkühlschranks entfernt. Build und Karten-Browsertest für beide Kühlschrankgriffe bestanden.
+
+- 25.12.2026 – Doppelte Sortenbelegung am Salattresen gesperrt, auch beim automatischen Einräumen. Vorhandene Fächer bleiben auffüllbar. Build und Karten-Browsertest mit allen sechs Sorten und alten Zangenportionen bestanden.
+
+- 25.12.2026 – Version 0.9.9.4. LieferAlis orange Abholmeldung steht wie alle Gastmeldungen oben links. Build, Versionsanzeige im Standalone- und Pages-Build sowie Position im Tagesablauf-Browsertest geprüft.
+
+- 25.12.2026 – LieferAli belegt einen von zehn gleich gewichteten Plätzen der reproduzierbaren Kundenauswahl. Eintritt meldet reguläre Gäste oben links und LieferAli oben rechts. Build, Tagesablauf und Mehrspieler geprüft. Die Stichprobe über 10.000 erzeugte Bestellungen lag im erwarteten Bereich.
+
+- 25.12.2026 – Version 0.9.9.3 mit vier Minuten Wartezeit für reguläre Gäste und zwei Minuten für LieferAli. Kassenanzeige in Zutaten, Soßen und Extras/Beilagen gegliedert. Kasse mit abgerundetem Pixelgehäuse, Tastenbeschriftung und gewölbtem Bon verfeinert. Build, Tagesablauf-, Kunden-, Mehrspieler-, Rechts-, SEO- und D1-Tests bestanden. Darstellung im Browser geprüft.
+
+- 25.12.2026 – Kassenmodell und Bestellanzeige überarbeitet. Zutaten, Extras, Produktbilder und Preis erscheinen nur an der Kasse. Über wartenden Gästen steht ein reiner Countdown-Ring. Build sowie Tagesablauf-, Kunden- und Mehrspieler-Browsertests bestanden. Bildschirmaufnahme von Kasse und Ring geprüft.
+
+- 25.12.2026 – Version 0.9.9.2 mit fortlaufenden Spieltagen, Öffnungszeiten 07:00–20:00, wendbarem Schild, kompakten Bestellchecklisten, Schlafsack und gespeichertem Tagesrückblick. Im Browser Ladenschild und Schlafsack über die Interaktion erreicht. Tageswechsel mit ausgeschalteten Lichtkreisen und eingeschaltetem Hauptschalter getestet. D1 prüft Tagesbuchungen und speichert laufende Bestellindizes auch jenseits der alten Kundenliste. Build und Versionsprüfung für Standalone und Pages bestanden.
+
 - 25.12.2026 – Version 0.9.9.1 mit zufälligen Passanten und getrennter Gehspur pro Richtung. Build, Karten-, Rechts- und SEO-Browsertests bestanden. Begegnung vor dem Schaufenster im Screenshot geprüft.
 
 - 25.12.2026 – Volumetrische Lichtkegel an die realen Leuchtflächen von Röhren, Hof- und Fassadenlampen sowie Autos angepasst. Build und Map-Browsertest bestanden, Innen- und Außenbeleuchtung anhand von Screenshots geprüft.

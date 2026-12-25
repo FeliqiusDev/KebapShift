@@ -200,23 +200,110 @@ function building(){
  target('fuseCover',-5.67,1.46,z,.14,1.09,.96)
 }
 export const fuseCover=new T.Group(),ventRotor=new T.Group(),breakerKeys:T.Group[]=[],electricLoads:T.Object3D[]=[]
+export const spitHeating=new T.Group()
 function poweredStrip(x:number,y:number,z:number,w:number,h:number,d:number,color:string){
  const housing=new T.Group();group(housing)
  b(x,y,z,w,h,d,color,'lit')
  group(null);electricLoads.push(housing)
 }
 export const switches:T.Group[]=[]
+function terminalHousing(width:number,height:number,depth:number,material:T.Material){
+ const x=width/2,y=height/2,r=.047
+ const outline=new T.Shape()
+ outline.moveTo(-x+r,-y);outline.lineTo(x-r,-y);outline.quadraticCurveTo(x,-y,x,-y+r)
+ outline.lineTo(x,y-r);outline.quadraticCurveTo(x,y,x-r,y);outline.lineTo(-x+r,y)
+ outline.quadraticCurveTo(-x,y,-x,y-r);outline.lineTo(-x,-y+r);outline.quadraticCurveTo(-x,-y,-x+r,-y)
+ const body=new T.ExtrudeGeometry(outline,{depth,bevelEnabled:true,bevelSegments:2,bevelThickness:.017,bevelSize:.014,curveSegments:2})
+ body.translate(0,0,-depth/2)
+ return new T.Mesh(body,material)
+}
 function register(){
  b(4.02,1.00,.17,3.66,.116,1.03,steel)
  for(const [id,x,r] of [['pass',passX,.202],['drinkPass',drinkX,.114]] as const){
   cy(x,1.06,.04,r,.008,'#214037')
   target(id,x,1.142,.04,r*2.15,.22,r*2.15)
  }
- b(5.15,1.148,.18,.96,.177,.63,dark)
- b(5.15,1.49,.12,.95,.6,.11,dark)
- attachOrderBoard(sign(5.15,1.49,.18,.902,.565,['ORDER']))
- for(let i=0;i<7;i++)for(let j=0;j<3;j++)b(4.895+i*.085,1.25,.25+j*.077,.067,.027,.059,i===6?red:cream)
- sign(5.15,1.49,.058,.86,.27,['KEBAP SHIFT'],Math.PI,'#244438')
+ const tillX=5.16,tillZ=.185,caseColor='#555d58',bezel='#222b28',trim='#a4875f'
+ b(tillX,1.105,tillZ,1.10,.09,.63,dark)
+ b(tillX,1.184,tillZ,1.13,.124,.65,caseColor,'wood')
+ b(tillX,1.168,.52,1.05,.081,.017,bezel)
+ b(tillX,1.181,.533,.98,.054,.013,'#55655e')
+ b(tillX,1.194,.543,.26,.014,.021,dark)
+ cy(5.57,1.171,.544,.018,.014,trim).rotation.x=half
+ b(5.57,1.171,.552,.019,.004,.004,dark)
+ for(const side of [-1,1]){
+  b(tillX+side*.48,1.244,tillZ,.055,.018,.57,'#6b7369')
+  b(tillX+side*.42,1.095,.405,.16,.044,.12,'#2d3430')
+ }
+
+ b(tillX-.16,1.28,.074,.46,.066,.30,bezel)
+ b(tillX-.16,1.357,.075,.28,.14,.123,caseColor)
+ cy(tillX-.16,1.417,.075,.094,.035,trim).rotation.z=half
+ const terminal=new T.Group();group(terminal)
+ const grain=canvas(128,128,c=>{
+  c.fillStyle='#c2c1b6';c.fillRect(0,0,128,128)
+  let wear=71
+  for(let i=0;i<3200;i++){
+   wear=(Math.imul(wear,1664525)+1013904223)>>>0
+   c.fillStyle=i%3?'#3e42353b':'#ffecd03e'
+   c.fillRect(wear&127,(wear>>>16)&127,i%9===0?2:1,1)
+  }
+  for(let i=0;i<17;i++){c.fillStyle='#41382920';c.fillRect(i*67%124,i*41%128,4+i%6,1)}
+ })
+ const housing=terminalHousing(1.105,.705,.128,new T.MeshLambertMaterial({color:'#666e65',map:grain}))
+ housing.position.z=-.043;terminal.add(housing)
+ const frame=terminalHousing(1.095,.695,.032,new T.MeshLambertMaterial({color:bezel,map:grain}))
+ frame.position.z=.044;terminal.add(frame)
+ b(0,.01,.078,1.052,.647,.028,'#464d43')
+ const screenWidth=1.025,screenHeight=.620
+ const screen=new T.Mesh(new T.PlaneGeometry(screenWidth,screenHeight))
+ screen.position.set(0,.012,.0955);terminal.add(screen)
+ attachOrderBoard(screen,screenHeight/screenWidth)
+ b(0,-.325,.079,.97,.009,.021,'#6f7569')
+ b(.489,-.328,.093,.016,.008,.010,'#94d59d','lit')
+ for(const side of [-1,1])for(const y of [-.276,.276]){
+  cy(side*.485,y,-.119,.011,.014,steel).rotation.x=half
+  b(side*.485,y,-.127,.014,.002,.003,dark).rotation.z=side*.51
+ }
+ sign(0,.011,-.132,.65,.225,['KEBAP SHIFT'],Math.PI,'#28463d','#ffdc9b')
+ for(let i=0;i<11;i++)b((i-5)*.063,-.233,-.115,.039,.011,.010,dark)
+ const cable=new T.CatmullRomCurve3([
+  new T.Vector3(.26,-.252,-.117),new T.Vector3(.28,-.35,-.179),
+  new T.Vector3(.23,-.44,-.165),new T.Vector3(.11,-.48,-.10)
+ ])
+ terminal.add(new T.Mesh(new T.TubeGeometry(cable,8,.009,5,false),new T.MeshLambertMaterial({color:'#252824'})))
+ group(null)
+ terminal.position.set(tillX-.075,1.735,.02);terminal.rotation.x=-.19;terminal.rotation.y=-.095
+
+ // Raised keys and the thermal printer are separate modules on the operator's side.
+ b(4.995,1.262,.366,.49,.038,.234,bezel)
+ for(let i=0;i<6;i++)for(let j=0;j<3;j++)
+  b(4.816+i*.072,1.291,.292+j*.067,.057,.024,.048,i===5?(j===2?'#b4854a':'#5d886d'):'#c8c0a3')
+ const keyPrint=canvas(192,96,c=>{
+  c.font='bold 14px monospace';c.textAlign='center';c.textBaseline='middle'
+  const keys=['7','8','9','–','×','↶','4','5','6','+','÷','□','1','2','3','0','.','↵']
+  keys.forEach((key,i)=>{c.fillStyle=i%6===5?'#eee8cd':'#45483f';c.fillText(key,16+i%6*32,16+Math.floor(i/6)*32)})
+ })
+ const legends=new T.Mesh(new T.PlaneGeometry(.432,.201),new T.MeshLambertMaterial({map:keyPrint,transparent:true,depthWrite:false}))
+ legends.position.set(4.996,1.304,.359);legends.rotation.x=-half;scene.add(legends)
+ b(5.57,1.27,.316,.25,.08,.28,caseColor)
+ b(5.57,1.315,.286,.185,.009,.093,bezel)
+ const receiptMap=canvas(64,96,c=>{
+  c.fillStyle='#e2d9be';c.fillRect(0,0,64,96)
+  c.fillStyle='#6b695e';c.fillRect(9,12,35,3)
+  for(let i=0;i<5;i++){c.fillRect(9,24+i*9,19+(i%3)*5,2);c.fillRect(46,24+i*9,9,2)}
+  for(let i=0;i<8;i++)c.fillRect(12+i*5,74,2+i%2,11)
+ })
+ const paper=new T.PlaneGeometry(.15,.16,1,7)
+ paper.rotateX(-half)
+ const vertices=paper.attributes.position
+ for(let i=0;i<vertices.count;i++){
+  const t=(vertices.getZ(i)+.08)/.16
+  vertices.setY(i,Math.sin(t*2.35)*.051+t*.019)
+ }
+ paper.computeVertexNormals()
+ const receipt=new T.Mesh(paper,new T.MeshLambertMaterial({map:receiptMap,side:T.DoubleSide}))
+ receipt.position.set(5.57,1.32,.342);scene.add(receipt)
 
  cy(4.34,1.083,.35,.105,.032,'#343630')
  cy(4.34,1.104,.35,.094,.014,steel)
@@ -266,7 +353,7 @@ function kitchen(){
  counter(-3.95,.07,.87,2.52)
  const z=-.62
  b(-4.29,1.52,z,.17,1.16,.94,dark)
- const glow=new T.Group();group(glow);electricLoads.push(glow)
+ group(spitHeating)
  for(let i=0;i<10;i++)b(-4.18,1.53,z-.36+i*.08,.05,.97,.046,i%2?'#ff842e':'#c53b14','lit')
  group(null)
  cy(-3.82,1,z,.395,.06,steel);cy(-3.82,1.62,z,.022,1.31,steel)
@@ -295,7 +382,7 @@ function kitchen(){
  }
  b(-3.498,.77,.069,.042,.183,2.5,steel)
  for(let i=0;i<3;i++)b(-3.497,.366,-.76+i*.83,.05,.54,.79,'#736d61')
- const heater=light(-3.43,1.62,-.69,.75,1.55,0xff6826);heater.decay=1.05;electricLoads.push(heater)
+ const heater=light(-3.43,1.62,-.69,.75,1.55,0xff6826);heater.decay=1.05;spitHeating.add(heater)
  // Rotate the square before scaling so its corners line up with the fascia.
  const hood=new T.CylinderGeometry(.39,Math.SQRT1_2,.36,4,1,false,Math.PI/4)
  shape(hood,-3.84,2.49,.05,1.10,1,2.56,'#919793')
@@ -488,7 +575,6 @@ function fridge(x:number,z:number,front:1|-1){
  b(x+s*.404,1.07,face,.035,1.6,.05,dark)
  b(x,1.07+s*.785,face,.83,.03,.05,dark)
  cy(x-.415,1.07+s*.68,face+front*.032,.018,.115,steel)
- if(!drinks)b(x+.315,1.07+s*.225,face+front*.052,.036,.032,.11,dark)
  }
  if(drinks)cy(x+.315,1.07,face+front*.049,.022,.097,steel).rotation.x=half
  else b(x+.315,1.07,face+front*.057,.058,.15,.025,steel)
@@ -695,6 +781,22 @@ function outdoorBins(){
  b(0,.074,1.15,.51,.06,.11,dark)
  group(null);outsideBinLid.position.set(x,1.07,z-.55);collisionGroups.push(outsideBinLid)
  target('outdoorTrash',x,.76,z,2.14,1.13,1.18)
+ const bedX=.37,bedZ=8.24
+ b(bedX,.036,bedZ,1.92,.072,.85,'#373d37','wood')
+ b(bedX,.093,bedZ,1.83,.07,.78,'#b09a76','wood')
+ b(bedX+.66,.169,bedZ,.39,.09,.63,'#dad0b1','wood').rotation.y=.065
+ const blanket=new T.Shape()
+ blanket.moveTo(-.91,-.388);blanket.lineTo(.38,-.388);blanket.lineTo(.38,-.045)
+ blanket.lineTo(.14,.388);blanket.lineTo(-.91,.388);blanket.closePath()
+ const cover=new T.ExtrudeGeometry(blanket,{depth:.054,bevelEnabled:false})
+ cover.rotateX(-half)
+ shape(cover,bedX,.124,bedZ,1,1,1,'#456354','wood')
+ for(let i=0;i<5;i++)b(bedX-.77+i*.19,.182,bedZ,.008,.005,.72,'#617e6b')
+ const fold=new T.Shape()
+ fold.moveTo(.14,.388);fold.lineTo(.38,-.045);fold.lineTo(-.10,.14);fold.closePath()
+ const foldGeo=new T.ShapeGeometry(fold);foldGeo.rotateX(-half)
+ shape(foldGeo,bedX,.182,bedZ,1,1,1,'#b6ad89','wood')
+ target('sleepBag',bedX,.16,bedZ,1.94,.28,.88)
 }
 function makeClock(x:number,side:number){
  const y=2.47,z=3.5+side*.115

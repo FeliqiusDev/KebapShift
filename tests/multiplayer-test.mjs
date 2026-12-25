@@ -17,10 +17,12 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import {equipped,looseItems} from './inventory'
  import {orderSnapshot} from './orders'
  import {cook,tick} from './cooking'
+ import {generateOrders} from './rules'
  function prepareCourier(){
   startTestShift()
   const state=snapshot()
   state.orders.index=7
+  state.orders.recipes=generateOrders();delete state.orders.seed
   Object.assign(state.orders.recipes[7],{contents:[0,5],sauces:[6],extras:[],ayran:true})
   state.kitchen.pass={kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:true,contents:[0,5,6]}}
   state.kitchen.drinkPass={kind:'ayran',variant:0}
@@ -51,6 +53,15 @@ try{
  await host.locator('#start').click()
  await host.waitForFunction(()=>document.querySelector('main').hidden)
  await host.evaluate(()=>{check.prepareCourier();return check.openComputer()})
+ await host.locator('#computerUI').getByRole('button',{name:'Settings',exact:true}).click()
+ const brightness=host.locator('#brightness')
+ assert.equal(await brightness.getAttribute('min'),'50')
+ assert.equal(await brightness.getAttribute('max'),'150')
+ for(const [input,expected] of [[10,50],[160,150],[100,100]]){
+  await brightness.evaluate((slider,value)=>{slider.value=String(value);slider.dispatchEvent(new Event('input',{bubbles:true}))},input)
+  assert.equal(await host.evaluate(()=>check.lightingSnapshot().brightness),expected)
+ }
+ await host.locator('#pcBack').tap()
  await host.getByRole('button',{name:'Multiplayer',exact:true}).click()
  await host.getByRole('button',{name:'Enable multiplayer',exact:true}).click()
  await host.waitForFunction(()=>/^\d{6}$/.test(check.inviteCode()))
@@ -65,7 +76,7 @@ try{
  await guest.waitForFunction(()=>check.orderSnapshot().index===7&&check.scene.getObjectByName('orderSpeech').visible)
  const hostClock=await host.evaluate(()=>check.orderSnapshot().timeLeft)
  const guestClock=await guest.evaluate(()=>check.orderSnapshot().timeLeft)
- assert.ok(guestClock>0&&guestClock<=60&&Math.abs(hostClock-guestClock)<3)
+ assert.ok(guestClock>100&&guestClock<=120&&Math.abs(hostClock-guestClock)<3)
  await host.evaluate(()=>{check.cook('bell',true);check.tick(1.3)})
  await guest.waitForFunction(()=>check.orderSnapshot().index===8&&check.orderSnapshot().cents===11900&&
   check.scene.getObjectByName('LieferAli').children.length>=3)

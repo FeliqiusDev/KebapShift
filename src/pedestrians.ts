@@ -1,6 +1,7 @@
 import {scene} from './art'
 import {street} from './layout'
 import {createUsta,type Look} from './usta'
+import {secondsToClosing,workHours} from './day'
 
 const outfits:[Look,number][]=[
  [{outfit:1,skin:3,hair:1,facial:3,glasses:0},2],
@@ -16,16 +17,19 @@ const walkers=outfits.map(([look,hair])=>{
  return {...walker,direction:0,speed:0,phase:0}
 })
 const nextInterval=()=>8+Math.random()*12
+const sidewalkEnd=street.fogEnd+.5
 let arrival=nextInterval()
 
 function enter(direction:number){
  const available=walkers.filter(walker=>!walker.root.visible)
  const walker=available[Math.floor(Math.random()*available.length)]
  const startFromCenter=6+5+Math.random()*5
+ const speed=1.35+Math.random()*.32
+ if((sidewalkEnd+startFromCenter)/speed>=secondsToClosing())return
  walker.root.position.set(-direction*startFromCenter,0,street.sidewalkZ+direction*.9)
  walker.root.rotation.y=direction*Math.PI/2
  walker.direction=direction
- walker.speed=1.35+Math.random()*.32
+ walker.speed=speed
  walker.phase=0
  walker.root.visible=true
 }
@@ -36,7 +40,7 @@ export function pedestrianFrame(dt:number){
   const {root,legs,arms,knees,elbows}=walker
   const distance=walker.speed*dt
   root.position.x+=distance*walker.direction
-  if(Math.abs(root.position.x)>=street.fogEnd+.5){root.visible=false;continue}
+  if(Math.abs(root.position.x)>=sidewalkEnd){root.visible=false;continue}
   walker.phase+=distance*7.3
   root.position.y=.018*(1-Math.cos(walker.phase*2))
   for(let i=0;i<2;i++){
@@ -47,6 +51,7 @@ export function pedestrianFrame(dt:number){
    elbows[i].rotation.x=-.09-.12*Math.max(0,stride)
   }
  }
+ if(!workHours())return
  arrival-=dt
  if(arrival>0)return
  arrival=nextInterval()

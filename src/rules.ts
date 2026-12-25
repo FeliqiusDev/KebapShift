@@ -28,6 +28,10 @@ export const products=[
 export type ProductId=typeof products[number]['id']
 export const product=(id:ProductId)=>products.find(p=>p.id===id)!
 export const deliveryLimit=14
+export const morning=7*60,closingTime=20*60
+export type DayTotals={sales:number,expenses:number,served:number,missed:number}
+export type DayState=DayTotals&{number:number,minute:number,open:boolean}
+export const emptyTotals=():DayTotals=>({sales:0,expenses:0,served:0,missed:0})
 export const starterProducts=products.filter(p=>p.id!=='emptyBox')
 export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchased:boolean){
  if(!ids.length||ids.length>deliveryLimit||ids.some(id=>!products.some(p=>p.id===id)))return false
@@ -39,9 +43,9 @@ export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchas
 const guestNames=['Murat','Lisa','Emre','Nina','Aylin','Jonas','LieferAli','Deniz','Sophie','Meryem','Samira']
 const shiftGuestSlots=[0,1,2,3,4,5,7,6,8,9,10]
 export const courierGuestSlot=6
+// One courier slot and nine regular slots. Keep the bucket order stable for saved recipes.
+const arrivalSlots=[1,2,3,4,5,courierGuestSlot,7,8,9,10]
 export const guestSlot=(index:number,orderCount:number)=>orderCount===guestNames.length?(shiftGuestSlots[index]??index):index
-export const isCourierOrder=(index:number,orderCount:number)=>guestSlot(index,orderCount)===courierGuestSlot
-export const orderTimeLimit=(index:number,orderCount:number)=>isCourierOrder(index,orderCount)?60:120
 export const orderPrice=(ayran:boolean,courier=false)=>(750+(ayran?200:0))*(courier?2:1)
 export const isSauce=(id:number)=>id===6||id===7||id===8
 const toppingIds=[0,1,2,3,4,5,9]
@@ -54,7 +58,7 @@ export type OrderRecipe={
 }
 type StoredOrder=Pick<OrderRecipe,'contents'|'ayran'>&Partial<Omit<OrderRecipe,'contents'|'ayran'>>
 export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
- if(!Array.isArray(recipes)||![guestNames.length-1,guestNames.length].includes(recipes.length))throw Error('Ungültige Bestellungen')
+ if(!Array.isArray(recipes)||![1,guestNames.length-1,guestNames.length].includes(recipes.length))throw Error('Ungültige Bestellungen')
  return recipes.map((recipe:StoredOrder,index:number)=>{
   if(!Array.isArray(recipe?.contents)||typeof recipe.ayran!=='boolean'||
    recipe.contents.some(id=>!toppingIds.includes(id)&&!isSauce(id)))throw Error('Ungültige Bestellungen')
@@ -86,30 +90,15 @@ export function matchesOrder(order:OrderRecipe,contents:readonly number[],ayran:
  }
  return true
 }
-export function generateOrders(){
+export function generateOrders(practiceOnly=false){
  const orders:OrderRecipe[]=[{name:guestNames[0],contents:[0,1,5],sauces:[6],extras:[],ayran:false}]
+ if(practiceOnly)return orders
  const recipeKey=(recipe:OrderRecipe)=>expectedContents(recipe).sort((a,b)=>a-b).join(',')+'|'+recipe.ayran
  const seen=new Set([recipeKey(orders[0])])
  for(let i=1;i<guestNames.length;i++){
   let recipe:OrderRecipe,key:string
   do{
-   const vegetables=[0,1,2,3,4,9]
-   for(let j=vegetables.length-1;j>0;j--){
-    const k=Math.floor(Math.random()*(j+1))
-    ;[vegetables[j],vegetables[k]]=[vegetables[k],vegetables[j]]
-   }
-   const contents=vegetables.slice(0,1+Math.floor(Math.random()*vegetables.length))
-   if(Math.random()<.8)contents.push(5)
-   const sauces=[6]
-   const otherSauces=Math.random()<.5?[7,8]:[8,7]
-   for(const id of otherSauces){if(Math.random()>=.28)break;sauces.push(id)}
-   const available=[...new Set(contents)].filter(id=>toppingIds.includes(id))
-   const extras:OrderRecipe['extras']=[]
-   if(i>=2&&available.length&&Math.random()<.28){
-    const ingredient=available[Math.floor(Math.random()*available.length)]
-    extras.push({ingredient,quantity:1})
-   }
-   recipe={name:guestNames[guestSlot(i,guestNames.length)],contents:contents.sort((a,b)=>a-b),sauces:sauces.sort((a,b)=>a-b),extras,ayran:Math.random()<.5}
+   recipe=randomRecipe(guestNames[guestSlot(i,guestNames.length)],Math.random,i>=2)
    key=recipeKey(recipe)
   }while(seen.has(key))
   seen.add(key)
@@ -117,3 +106,32 @@ export function generateOrders(){
  }
  return orders
 }
+function randomRecipe(name:string,random:()=>number,extraAllowed=true):OrderRecipe{
+   const vegetables=[0,1,2,3,4,9]
+   for(let j=vegetables.length-1;j>0;j--){
+    const k=Math.floor(random()*(j+1))
+    ;[vegetables[j],vegetables[k]]=[vegetables[k],vegetables[j]]
+   }
+   const contents=vegetables.slice(0,1+Math.floor(random()*vegetables.length))
+   if(random()<.8)contents.push(5)
+   const sauces=[6]
+   const otherSauces=random()<.5?[7,8]:[8,7]
+   for(const id of otherSauces){if(random()>=.28)break;sauces.push(id)}
+   const available=[...new Set(contents)].filter(id=>toppingIds.includes(id))
+   const extras:OrderRecipe['extras']=[]
+   if(extraAllowed&&available.length&&random()<.28){
+    const ingredient=available[Math.floor(random()*available.length)]
+    extras.push({ingredient,quantity:1})
+   }
+   return {name,contents:contents.sort((a,b)=>a-b),sauces:sauces.sort((a,b)=>a-b),extras,ayran:random()<.5}
+}
+export function recipeAt(recipes:readonly OrderRecipe[],index:number,seed=1):OrderRecipe{
+ if(recipes[index])return recipes[index]
+ let state=(seed+Math.imul(index,1664525))>>>0
+ const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
+ const slot=arrivalSlots[Math.floor(random()*arrivalSlots.length)]
+ return randomRecipe(guestNames[slot],random)
+}
+export const recipeSlot=(recipe:OrderRecipe)=>guestNames.indexOf(recipe.name)
+export const courierRecipe=(recipe:OrderRecipe)=>recipeSlot(recipe)===courierGuestSlot
+export const recipeTime=(recipe:OrderRecipe)=>courierRecipe(recipe)?120:240

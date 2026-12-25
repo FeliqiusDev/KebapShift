@@ -1,9 +1,9 @@
-import {electrical,mains,supplied,circuits,breakerY,panelZ} from './electricity'
+import {electrical,mains,supplied,spitPowered,circuits,breakerY,panelZ} from './electricity'
 import {dimDownlight} from './art'
-import {fuseCover,breakerKeys,electricLoads,pcScreen} from './environment'
+import {fuseCover,breakerKeys,electricLoads,pcScreen,spitHeating} from './environment'
 import {tr} from './i18n'
 import {resetTutorial} from './tutorial-state'
-import {cancelPanSelection,cook,itemInfo,mealFrame,resetMeal,useLoose,canWash,startWash,washActive,kitchenBusy,strikeGuest} from './cooking'
+import {cancelPanSelection,cook,itemInfo,mealFrame,resetMeal,useLoose,canWash,startWash,washActive,kitchenBusy,strikeGuest,assignedPanHint,unpoweredSpitHint} from './cooking'
 import * as T from 'three'
 import {controls,targets,stream,props,switches,ceiling,tubes,clockHands} from './environment'
 import {doors,interact,player,insideShop,staffDoorClosing} from './world'
@@ -18,6 +18,10 @@ import {indexSurfaces} from './inventory'
 import {supplyBox,openPackage,FurniturePackage} from './supply'
 import {openComputer,computerHint,resetShop} from './computer'
 import {handoff} from './layout'
+import {beginSleep,clockMinutes,restoreDay,shopOpen,sleepHint,toggleShop} from './day'
+import {guestsInside} from './customer'
+import {openingSignHit,shopSignFrame} from './restaurant'
+import {resetArrival} from './arrival-notice'
 
 const ray=new T.Raycaster()
 ray.far=2.16
@@ -26,6 +30,8 @@ stackRay.far=handoff.reach
 const center=new T.Vector2()
 let focus='',passiveItem=''
 export function hoverInfo(){
+ if(hint===assignedPanHint||hint===unpoweredSpitHint)return tr(hint)
+ if(focus==='shopSign'||focus==='sleepBag')return tr(focus==='shopSign'?'Ladenschild':'Schlafsack')+' · '+tr(hint)
  if(focus==='fuseCover')return tr('Sicherungskasten')+' · '+tr(electrical.open?'Schließen':'Öffnen')
  if(focus.startsWith('breaker')){
   const i=Number(focus.slice(7))
@@ -72,6 +78,7 @@ export function interactionIcon(label:string):InteractionIcon{
  if(focus==='introKey')return 'grab'
  if(doors.some(door=>door.id===focus))return 'use'
  if(focus.startsWith('outdoorTrash')&&equipped()?.kind!=='trashBag')return ''
+ if(label===assignedPanHint||label===unpoweredSpitHint)return ''
  if(focus.startsWith('loose')&&supplyBox(looseItem(focus))&&label.includes('Hotbar voll'))return 'use'
  if(/Alle drei Slots leeren|Zutat bereits vorhanden|Hotbar voll|Fach voll|Vorrat voll|Brett voll|Freier Soßenplatz|behälter leer|aufgebraucht|Bereits entnommen|Spieß leer|Spieß noch nicht leer|Schicht fertig|Platz belegt|Haken belegt|Andere Zutat|nicht bestellt|wird abgeholt|wird benutzt|zuerst|erst schneiden|Tür öffnen|Kühlschrank öffnen|Regalplatz belegt|Flasche voll|Messer wird|voll ·|belegt|leer ·|Papier aufgebraucht/i.test(label)&&!label.includes('Sack entnehmen'))return ''
  if(/nehmen|entnehmen|aufnehmen|holen/.test(label)&&focus!=='recall')return 'grab'
@@ -101,10 +108,17 @@ export function aim(cam:T.PerspectiveCamera){
  return ''
  }
  const object=trace(ray,entered()&&insideShop(player.x,player.z))
- const hits=ray.intersectObjects([...targets,...controls],false)
+ const hits=ray.intersectObjects([...targets,...controls,openingSignHit],false)
  focus=''
  if(keyTarget(ray.ray)){focus='introKey';return 'Schlüssel nehmen'}
  if(caseTarget(ray.ray)){focus='introCase';return 'Koffer öffnen'}
+ const dayHit=hits.find(hit=>hit.object.userData.id==='shopSign'&&insideShop(player.x,player.z)||
+  hit.object.userData.id==='sleepBag'&&player.z>7.7)
+ if(dayHit&&entered()&&(!object.id||dayHit.distance<object.distance)){
+  focus=dayHit.object.userData.id
+  hint=focus==='shopSign'?(shopOpen()?'Laden schließen':'Laden öffnen'):sleepHint(guestsInside())
+  return hint
+ }
  const knifeHit=hits.find(hit=>hit.object.userData.id==='knifeRack')
  if(knifeHit&&entered()&&stationAvailable('knifeRack')&&player.z<3.5&&(!object.id||knifeHit.distance<object.distance)){
   const label=cook('knifeRack')
@@ -189,7 +203,7 @@ export const lightingSnapshot=()=>({power:[...power],positions:[...positions],br
 export function restoreLight(on:boolean,state?:ReturnType<typeof lightingSnapshot>){
  electrical.open=false;fuseCover.rotation.y=0
  electrical.breakers=state?.breakers?.slice()??[true,true,true,true]
- electrical.brightness=state?.brightness??100;electrical.warmth=state?.warmth??68
+ electrical.brightness=T.MathUtils.clamp(state?.brightness??100,50,150);electrical.warmth=state?.warmth??68
  power.forEach((_,i)=>power[i]=state?.power?.[i]??on)
  positions.forEach((_,i)=>positions[i]=state?.positions?.[i]??on)
  lights()
@@ -204,6 +218,7 @@ export function lights(){
   if(lit(t.userData.zone))c.copy(tint).multiplyScalar(electrical.brightness/100)
   else c.set('#535355')})
  electricLoads.forEach(o=>o.visible=mains())
+ spitHeating.visible=spitPowered()
  ;(pcScreen.material as T.MeshBasicMaterial).color.set(mains()?0xffffff:0x111111)
  breakerKeys.forEach((key,i)=>{key.position.y=breakerY(i)+(electrical.breakers[i]?.043:-.043)})
 }
@@ -218,6 +233,8 @@ export function use(guestWash?:()=>void){
  if(id==='noPower')return
  if(id==='introCase'){collectCase();return}
  if(id==='introKey'){collectKey();return}
+ if(id==='shopSign'){toggleShop();return}
+ if(id==='sleepBag'){if(!guestWash)beginSleep(guestsInside());return}
  if(id==='installFurniture'){const it=equipped();if(it instanceof FurniturePackage&&ray.ray.intersectBox(furniturePreview(it.furnitureId).bounds,new T.Vector3())&&installFurniture(it.furnitureId)){take();hideFurniturePreviews();updateFurniture();indexSurfaces()}return}
  if(id==='back'&&!entered()){beginEntrance();return}
  if(id.startsWith('guest')){const guest=reachableGuest();if(guest&&id==='guest'+guest.index)strikeGuest(guest.index,true);return}
@@ -232,18 +249,18 @@ export function use(guestWash?:()=>void){
  else cook(id,true)
  focus=''
 }
-let lastClock=0,clockTime=0
+let lastClock=0
 export function serviceFrame(cam:T.Camera,now:number){
  const dt=lastClock?Math.min(.10,Math.max(0,(now-lastClock)/1000)):0
- lastClock=now;clockTime+=dt
- const phase=clockTime%23
- const speed=phase<6?1:phase<9?120:phase<12?-90:phase<17?1:phase<19?250:-35
- clockHands.forEach((hand,i)=>hand.rotation.z-=dt*speed*Math.PI*2/(Math.abs(speed)>1?[480,120,60]:[43200,3600,60])[i%3])
+ lastClock=now
+ const minutes=clockMinutes()
+ clockHands.forEach((hand,i)=>hand.rotation.z=-minutes*Math.PI*2/[720,60,1][i%3])
+ shopSignFrame(dt)
  fuseCover.rotation.y=T.MathUtils.lerp(fuseCover.rotation.y,electrical.open?-1.77:0,1-Math.exp(-dt*12))
  switches.forEach((key,i)=>key.rotation.x=T.MathUtils.lerp(key.rotation.x,positions[i]?.22:-.22,1-Math.exp(-dt*20)))
  waterFrame(now,washActive())
  mealFrame(cam)
 }
 export function resetKitchen(){
- resetTutorial();resetIntro();hideFurniturePreviews();restoreLight(false);stream.visible=false;focus='';resetShop();resetMeal();updateFurniture();indexSurfaces()
+ resetArrival();restoreDay();resetTutorial();resetIntro();hideFurniturePreviews();restoreLight(false);stream.visible=false;focus='';resetShop();resetMeal();updateFurniture();indexSurfaces()
 }

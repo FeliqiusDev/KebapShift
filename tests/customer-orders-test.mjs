@@ -12,10 +12,11 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import {cook,tick,notice,startWash} from './cooking'
  import {pickup,looseId,looseItems} from './inventory'
  import {crowdSnapshot,seatAvailable} from './customer'
- import {balance,orderSnapshot,syncOrderClock} from './orders'
+ import {balance,orderSnapshot,syncOrderClock,courierOrder} from './orders'
+ import {generateOrders} from './rules'
  import {restoreTutorial} from './tutorial-state'
  import {seats} from './layout'
- window.check={Vector3,scene,player,apply,snapshot,cook,tick,notice,startWash,pickup,looseId,looseItems,crowdSnapshot,seatAvailable,balance,orderSnapshot,syncOrderClock,restoreTutorial,seats}
+ window.check={Vector3,scene,player,apply,snapshot,cook,tick,notice,startWash,pickup,looseId,looseItems,crowdSnapshot,seatAvailable,balance,orderSnapshot,syncOrderClock,courierOrder,generateOrders,restoreTutorial,seats}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -40,6 +41,7 @@ try{
   window.configure=({index=1,dish=false,ayran=false,full=false,lesson=false,legacy=false}={})=>{
    const state=structuredClone(initial)
    Object.assign(state.orders,{index,cents:10000,cancelled:[],timeLeft:undefined})
+   state.orders.recipes=check.generateOrders();delete state.orders.seed
    if(legacy)state.orders.recipes.pop()
    if(lesson){state.tutorial.stage='stock';state.tutorial.stocked=[];state.kitchen.stock.fill(0)}
    if(index===1||index===7)Object.assign(state.orders.recipes[index],{contents:[0,5],sauces:[6],extras:[],ayran})
@@ -51,24 +53,30 @@ try{
    check.apply(state)
   }
  })
- const inspect=()=>page.evaluate(()=>({
-  orders:check.orderSnapshot(),crowd:check.crowdSnapshot(),kitchen:check.snapshot().kitchen,balance:check.balance(),notice:check.notice()
- }))
+ const inspect=()=>page.evaluate(()=>{
+  const orders=check.orderSnapshot(),models=check.crowdSnapshot()
+  const crowd=Array.from({length:Math.max(14,orders.index+2)},(_,i)=>models.find(model=>model.index===i)??{visible:false})
+  return {orders,crowd,kitchen:check.snapshot().kitchen,balance:check.balance(),notice:check.notice(),courier:check.courierOrder(orders.index)}
+ })
  const step=seconds=>page.evaluate(seconds=>check.tick(seconds),seconds)
+ const stepWithRandom=(seconds,value)=>page.evaluate(([seconds,value])=>{
+  const random=Math.random
+  try{Math.random=()=>value;check.tick(seconds)}finally{Math.random=random}
+ },[seconds,value])
  await page.evaluate(()=>configure())
  await step(2)
  assert.equal((await inspect()).orders.timeLeft,undefined)
  await step(4)
  let state=await inspect()
  assert.ok(state.crowd[1].ordering)
- assert.ok(state.orders.timeLeft>118&&state.orders.timeLeft<=120)
+ assert.ok(state.orders.timeLeft>238&&state.orders.timeLeft<=240)
  const timerPixels=()=>page.evaluate(()=>{
   const board=check.scene.getObjectByName('orderBoard').material.map.image
   const bubble=check.scene.getObjectByName('orderSpeech').material.map.image
-  return [board,bubble].map(image=>{
-   const x=image===board?471:477,y=image===board?32:image.height-71
-   return Array.from(image.getContext('2d').getImageData(x-25,y-26,50,52).data)
-  })
+  return [
+   Array.from(board.getContext('2d').getImageData(board.width-64,9,50,52).data),
+   Array.from(bubble.getContext('2d').getImageData(4,4,104,104).data)
+  ]
  })
  const green=await timerPixels()
  const colorCounts=(pixels,channel)=>pixels.filter((value,i)=>i%4===channel&&value>135&&value>pixels[i-channel+(channel===0?1:0)]+20).length
@@ -93,7 +101,6 @@ try{
  })
  state=await inspect()
  assert.ok(state.crowd[1].visible&&state.crowd[1].z===-9.61&&state.crowd[1].x<0)
- assert.ok(state.crowd[2].visible)
  await step(26)
  state=await inspect()
  assert.ok(!state.crowd[1].visible&&state.crowd[1].x<=-43)
@@ -101,17 +108,25 @@ try{
  await page.evaluate(()=>configure({dish:true}))
  await step(6)
  await page.evaluate(()=>check.cook('bell',true))
- await step(1.3)
+ await stepWithRandom(1.3,.999)
  state=await inspect()
  assert.equal(state.balance,10750)
  assert.equal(state.kitchen.diners[0].index,1)
  assert.equal(state.crowd[2].visible,false)
- await step(2)
+ await step(59)
  assert.equal((await inspect()).crowd[2].visible,false)
- await step(.5)
+ await step(1.2)
  assert.ok((await inspect()).crowd[2].visible)
- await step(38)
  assert.equal((await inspect()).kitchen.inventory.world.filter(entry=>entry.item.kind==='dirtyPlate').length,1)
+
+ await page.evaluate(()=>configure({dish:true}))
+ await step(6)
+ await page.evaluate(()=>check.cook('bell',true))
+ await stepWithRandom(1.3,0)
+ await step(9.8)
+ assert.equal((await inspect()).crowd[2].visible,false)
+ await step(.4)
+ assert.ok((await inspect()).crowd[2].visible)
 
  await page.evaluate(()=>configure({index:0,lesson:true,dish:true}))
  await step(6)
@@ -124,8 +139,7 @@ try{
  assert.equal(state.orders.index,0)
  assert.deepEqual(state.orders.cancelled,[])
  assert.ok(state.crowd.slice(1).every(guest=>!guest.visible))
- const practice=await timerPixels()
- for(const pixels of practice)assert.equal(colorCounts(pixels,1),0)
+ assert.equal(await page.evaluate(()=>check.scene.getObjectByName('orderSpeech').visible),false)
  await page.evaluate(()=>check.cook('bell',true))
  await step(1.3)
  await step(36)
@@ -150,25 +164,32 @@ try{
  assert.equal(await page.locator('#shiftStart').isVisible(),false)
  assert.ok((await inspect()).crowd[1].visible)
  assert.ok((await inspect()).crowd.slice(2).every(guest=>!guest.visible))
- for(let i=1;i<=10;i++){
-  for(let second=0;second<22&&!(await inspect()).crowd[i].ordering;second++)await step(1)
+ for(let i=1;i<=13;i++){
+  for(let second=0;second<80;second++){
+   const state=await inspect()
+   if(state.crowd[i].ordering&&state.orders.timeLeft!==undefined)break
+   await step(1)
+  }
   state=await inspect()
   assert.ok(state.crowd[i].ordering,'guest '+i+' reached the counter')
   assert.ok(state.crowd.slice(i+1).every(guest=>!guest.visible))
-  assert.ok(state.orders.timeLeft>(i===7?58:118))
+  assert.ok(state.orders.timeLeft>(state.courier?118:238))
   await page.evaluate(()=>check.syncOrderClock(.04))
-  await step(.2)
+  await stepWithRandom(.2,.25)
   assert.equal((await inspect()).orders.index,i+1)
   assert.ok((await inspect()).crowd.slice(i+1).every(guest=>!guest.visible))
  }
- assert.equal(await page.locator('#servedCount').textContent(),'10 / 10')
+ assert.equal(await page.locator('#servedCount').count(),0)
 
  await page.evaluate(()=>configure({index:7,dish:true,ayran:true,full:true}))
  await step(6)
  state=await inspect()
  assert.equal(state.orders.recipes[7].name,'LieferAli')
+ assert.equal(await page.locator('#courierArrival strong').textContent(),'LieferAli')
+ assert.ok(await page.locator('#courierArrival').isVisible())
+ assert.equal((await page.locator('#courierArrival').boundingBox()).x,24)
  assert.ok(state.crowd[7].ordering)
- assert.ok(state.orders.timeLeft>58&&state.orders.timeLeft<=60)
+ assert.ok(state.orders.timeLeft>118&&state.orders.timeLeft<=120)
  assert.equal(await page.evaluate(()=>check.seatAvailable()),false)
  await page.evaluate(()=>{
   check.syncOrderClock(41.3)
@@ -227,10 +248,10 @@ try{
  await page.evaluate(()=>configure({index:6,legacy:true}))
  await step(6)
  state=await inspect()
- assert.equal(state.crowd.length,10)
+ assert.equal(state.orders.recipes.length,10)
  assert.equal(state.orders.recipes[6].name,'LieferAli')
- assert.ok(state.orders.timeLeft>58&&state.orders.timeLeft<=60)
+ assert.ok(state.orders.timeLeft>118&&state.orders.timeLeft<=120)
  assert.ok(await page.evaluate(()=>check.scene.getObjectByName('LieferAli').visible))
  assert.deepEqual(errors,[])
- console.log('Customer orders: unlimited practice, shift announcement, sequential ten guests, timeout, save/restore and courier pickup passed')
+ console.log('Customer orders: unlimited practice, arrivals beyond ten guests, timeout, save/restore and courier pickup passed')
 }finally{await browser.close()}

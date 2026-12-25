@@ -12,12 +12,13 @@ import {lightingSnapshot,lightSnapshot,restoreLight,resetKitchen} from './servic
 import {updateFurniture} from './environment'
 import {indexSurfaces,type Item,type SavedPosition} from './inventory'
 import {resetGuest} from './customer'
+import {daySnapshot,restoreDay} from './day'
 
 // Persist gameplay data only. Reconstruct the scene from its existing models.
 export function snapshot(){
  return {version:1,lighting:lightingSnapshot(),player:{...player,vx:0,vz:0},doors:doors.map(({id,open,t,swingSide})=>({id,open,t,swingSide})),
  progression:progressionSnapshot(),intro:introSnapshot(),orders:orderSnapshot(),
- kitchen:kitchenSnapshot(),delivery:deliverySnapshot(),light:lightSnapshot(),tutorial:tutorialSnapshot()}
+ kitchen:kitchenSnapshot(),delivery:deliverySnapshot(),light:lightSnapshot(),tutorial:tutorialSnapshot(),day:daySnapshot()}
 }
 export type GameSave=ReturnType<typeof snapshot>
 function migrateRemovedCabinetDrawers(state:GameSave){
@@ -59,6 +60,7 @@ function migrateRemovedCabinetDrawers(state:GameSave){
 }
 export function apply(state:GameSave){
  resetKitchen()
+ restoreDay(state.day)
  migrateRemovedCabinetDrawers(state)
  // Older starter deliveries had no pepper crate. Don't block their stocking task.
  if(state.kitchen.freshCounts.length===5&&state.tutorial?.purchased&&!state.tutorial.stocked.includes('fresh5'))state.tutorial.stocked.push('fresh5')
@@ -144,6 +146,11 @@ export function saveGame(){
   return code
  }).finally(()=>{if(generation===saveGeneration)saving=undefined})
  return saving
+}
+export async function saveAfterDay(){
+ const generation=saveGeneration
+ if(saving)await saving.catch(()=>{})
+ if(generation===saveGeneration)return saveGame()
 }
 export async function loadGame(code:string){
  if(!/^[a-f0-9]{32}$/i.test(code))throw Error('Bitte einen gültigen Speicher-Code eingeben.')

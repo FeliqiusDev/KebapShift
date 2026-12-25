@@ -7,7 +7,7 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import './main'
  import {Vector3,Raycaster} from 'three'
  import {scene} from './art'
- import {ceiling,tubes,loaves,panels,ventRotor,wasteLayers} from './environment'
+ import {ceiling,tubes,loaves,panels,ventRotor,wasteLayers,spit,spitHeating} from './environment'
  import {player,doors,interact,step} from './world'
  import {lightingSnapshot,restoreLight} from './service'
  import {trafficFrame} from './traffic'
@@ -21,7 +21,7 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
   const radius=beam.scale.x/crossSection.value.x
   return {width:sourceHalf.value.x*2*radius,depth:sourceHalf.value.y*2*radius,spacing:sourceOffset.value*2*radius}
  }
- window.mapTest={Vector3,Raycaster,scene,ceiling,tubes,beamFace,loaves,panels,player,doors,interact,step,lightingSnapshot,restoreLight,trafficFrame,pedestrianFrame,street,cook,tick,kitchenBusy,apply,snapshot,equipped,looseItems,ventRotor,wasteLayers}
+ window.mapTest={Vector3,Raycaster,scene,ceiling,tubes,beamFace,loaves,panels,player,doors,interact,step,lightingSnapshot,restoreLight,trafficFrame,pedestrianFrame,street,cook,tick,kitchenBusy,apply,snapshot,equipped,looseItems,ventRotor,wasteLayers,spit,spitHeating}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -36,6 +36,33 @@ try{
  await page.addScriptTag({content:app.outputFiles[0].text})
  await page.locator('#skip').tap()
  await page.waitForFunction(()=>document.querySelector('main').hidden)
+ const spitPower=await page.evaluate(async()=>{
+  const {apply,snapshot,cook,equipped,spit,spitHeating,lightingSnapshot,restoreLight,ceiling}=mapTest
+  const initial=snapshot(),state=structuredClone(initial)
+  state.kitchen.inventory.slots=[{kind:'tool',variant:0},null,null]
+  state.kitchen.inventory.active=0
+  apply(state)
+  const lighting=lightingSnapshot(),meat=state.kitchen.meatRemaining
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  const blocked=[]
+  for(const breakers of [[true,false,true,true],[true,true,true,false]]){
+   restoreLight(true,{...lighting,breakers})
+   const rotation=spit.rotation.y
+   const hint=cook('spit',true)
+   await frame()
+   blocked.push(hint==='Dönerspieß ohne Strom'&&equipped()?.kind==='tool'&&snapshot().kitchen.meatRemaining===meat&&
+    spit.rotation.y===rotation&&!spitHeating.visible)
+  }
+  restoreLight(true,{...lighting,power:[true,false,true]})
+  const rotation=spit.rotation.y
+  cook('spit',true)
+  await frame()
+  const restored=equipped()?.kind==='meat'&&snapshot().kitchen.meatRemaining===meat-1&&
+   spit.rotation.y!==rotation&&spitHeating.visible&&ceiling.every(lamp=>lamp.userData.zone!==1||lamp.intensity===0)
+  apply(initial)
+  return {blocked,restored}
+ })
+ assert.deepEqual(spitPower,{blocked:[true,true],restored:true})
  const fanAngle=await page.evaluate(()=>mapTest.ventRotor.rotation.z)
  await page.waitForFunction(angle=>mapTest.ventRotor.rotation.z>angle,fanAngle)
  await page.evaluate(()=>{
@@ -79,12 +106,16 @@ try{
   restoreLight(true,{...initial,brightness:50,breakers:[true,true,false,true]})
   const zoned=ceiling.every(lamp=>lamp.intensity===(lamp.userData.zone===2?0:lamp.userData.power*.5)&&
    lamp.userData.beam.visible===(lamp.userData.zone!==2)&&lamp.userData.beam.material.uniforms.tint.value===lamp.color)
+  restoreLight(true,{...initial,brightness:10})
+  const clampedLow=lightingSnapshot().brightness===50
+  restoreLight(true,{...initial,brightness:160})
+  const clampedHigh=lightingSnapshot().brightness===150
   restoreLight(true,{...initial,breakers:[true,true,true,false]})
   const off=ceiling.every(lamp=>lamp.intensity===0&&!lamp.userData.beam.visible)
   restoreLight(true,initial)
-  return {tube:tube.length,pendants:pendants.length,downward,overTables:tubesOverTables.length,zoned,off,tubeFaces,roundUnchanged}
+  return {tube:tube.length,pendants:pendants.length,downward,overTables:tubesOverTables.length,zoned,off,tubeFaces,roundUnchanged,clampedLow,clampedHigh}
  })
- assert.deepEqual(lighting,{tube:10,pendants:2,downward:true,overTables:0,zoned:true,off:true,tubeFaces:true,roundUnchanged:true})
+ assert.deepEqual(lighting,{tube:10,pendants:2,downward:true,overTables:0,zoned:true,off:true,tubeFaces:true,roundUnchanged:true,clampedLow:true,clampedHigh:true})
  for(const [name,xs,direction] of [['yardDownlight',[-2.08,1.6,5],1],['facadeDownlight',[-4,0,4.78],-1]]){
   const lamps=await page.evaluate(({name,direction})=>mapTest.scene.children.filter(lamp=>lamp.name===name).map(lamp=>({
    x:lamp.position.x,
@@ -171,13 +202,44 @@ try{
 
  const fridge=await page.evaluate(()=>{
   const {panels,doors,loaves}=mapTest
-  const leaf=panels[doors.findIndex(door=>door.id==='drinks')]
-  const brackets=leaf.children.filter(object=>Math.abs(object.position.x-.315)<.001&&Math.abs(Math.abs(object.position.y)-.225)<.001)
-  return {handle:!!leaf.getObjectByName('doorLever'),brackets:brackets.length,breadGeometry:loaves[0][0].children[0].geometry.attributes.uv.count}
+  const fridges=['drinks','cold'].map(id=>{
+   const leaf=panels[doors.findIndex(door=>door.id===id)]
+   const brackets=leaf.children.filter(object=>Math.abs(object.position.x-.315)<.001&&Math.abs(Math.abs(object.position.y)-.225)<.001)
+   return {id,handle:!!leaf.getObjectByName('doorLever'),brackets:brackets.length}
+  })
+  return {fridges,breadGeometry:loaves[0][0].children[0].geometry.attributes.uv.count}
  })
- assert.equal(fridge.handle,true)
- assert.equal(fridge.brackets,0)
+ assert.deepEqual(fridge.fridges,[{id:'drinks',handle:true,brackets:0},{id:'cold',handle:true,brackets:0}])
  assert.ok(fridge.breadGeometry>200)
+ const pans=await page.evaluate(()=>{
+  const {cook,snapshot,apply,equipped}=mapTest
+  const original=snapshot(),results=[]
+  for(let type=0;type<6;type++){
+   for(const kind of ['sliced','portion']){
+    const state=structuredClone(original)
+    state.kitchen.panTypes=[-1,type,-1,-1,-1,-1]
+    state.kitchen.veg=[0,2,0,0,0,0]
+    state.kitchen.inventory.slots=[{kind,variant:type},null,null]
+    state.kitchen.inventory.active=0
+    apply(state)
+    const rejected=cook('food3',true)==='Diese Zutat hat bereits ein Fach'&&equipped()?.variant===type&&snapshot().kitchen.veg[3]===0
+    cook('food1',true)
+    const refilled=!equipped()&&snapshot().kitchen.veg[1]===(kind==='portion'?3:4)
+    results.push(rejected&&refilled)
+   }
+  }
+  const old=structuredClone(original)
+  old.kitchen.panTypes=[-1,0,-1,-1,-1,-1]
+  old.kitchen.veg=[0,6,0,0,0,0]
+  old.kitchen.inventory.slots=[{kind:'tongs',variant:0,tongLoaded:true},null,null]
+  old.kitchen.inventory.active=0
+  apply(old)
+  const recovered=equipped()?.kind==='portion'&&snapshot().kitchen.panTypes.filter(type=>type===0).length===1
+  apply(original)
+  return {results,recovered}
+ })
+ assert.deepEqual(pans,{results:Array(12).fill(true),recovered:true})
+
  const toast=await page.evaluate(()=>{
   const {cook,tick,equipped}=mapTest
   cook('bread0',true)

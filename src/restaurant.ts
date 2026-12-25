@@ -4,10 +4,21 @@ import {scene,box as b,cyl as cy,lump,shade,canvas,light,downlight,sign,group,ra
 import {buildTraffic} from './traffic'
 import {solid} from './world'
 import {seats,tables,entranceX,street} from './layout'
+import {shopOpen} from './day'
 
 const oak='#b57240',green='#204a40',iron='#252c2e',brass='#cb9550',ivory='#fff1cd',wine='#942e23'
 export const frontDoor=new T.Group()
 export const frontDoorMotion={open:false}
+export const openingSign=new T.Group()
+export const openingSignHit=new T.Mesh(new T.BoxGeometry(.74,.32,.13),new T.MeshBasicMaterial({visible:false}))
+let signAngle=0
+export function shopSignFrame(dt:number){
+ const target=shopOpen()?0:Math.PI
+ signAngle+=Math.sign(target-signAngle)*Math.min(Math.abs(target-signAngle),dt*6.4)
+ openingSign.rotation.y=signAngle
+ openingSign.rotation.z=.10*Math.sin(signAngle*2)
+ frontDoor.updateMatrixWorld(true)
+}
 function planter(x:number,z:number){
  solid(x,z,.44,1.95)
  b(x,.32,z,.43,.64,1.91,green,'wood')
@@ -71,9 +82,16 @@ export function diningRoom(tubes:T.Mesh[],ceiling:T.SpotLight[]){
  b(.78,1.24,0,1.48,2.05,.04,'#97bdcd','glass')
  b(.78,1.04,0,1.56,.068,.107,brass)
  for(const s of [-1,1])cy(1.41,1.04,s*.071,.036,.035,brass).rotation.x=Math.PI/2
- sign(.78,1.61,.045,.53,.165,['OPEN'],0,green)
- sign(.78,1.61,-.045,.53,.165,['OPEN'],Math.PI,green)
  group(null);frontDoor.position.set(entranceX-.78,0,-8);collisionGroups.push(frontDoor)
+ openingSign.position.set(.78,1.94,0)
+ group(openingSign)
+ b(0,0,0,.043,.043,.10,brass)
+ for(const side of [-1,1])b(side*.13,-.11,0,.013,.34,.013,oak).rotation.z=side*.87
+ b(0,-.31,0,.66,.23,.058,oak,'wood')
+ sign(0,-.31,.031,.61,.189,['CLOSED'],0,'#8e2924','#fff0da')
+ sign(0,-.31,-.031,.61,.189,['OPEN'],Math.PI,green,'#e1ffe4')
+ openingSignHit.position.y=-.31;openingSignHit.userData.id='shopSign';openingSign.add(openingSignHit)
+ group(null);frontDoor.add(openingSign)
  for(const side of [-1,1])attachLever(frontDoor,1.41,1.04,side*.103,-1,brass,()=>frontDoorMotion.open)
  b(entranceX,.012,-6.83,1.96,.023,2.14,wine,'wood')
  b(entranceX,.026,-6.83,1.81,.008,1.98,brass)

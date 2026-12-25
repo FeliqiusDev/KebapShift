@@ -13,6 +13,21 @@ export function setLanguageRemembered(remember:boolean){
  rememberPreference(languageKey,remember?language:undefined)
 }
 const translations:Record<string,string>={
+ 'Dönerspieß ohne Strom':'Kebab spit has no power',
+ 'Es ist 20:00':'It is 20:00','Licht am Sicherungskasten ausschalten':'Switch off lights at the breaker box',
+ 'Küche auffüllen (optional)':'Restock the kitchen (optional)','Am Schlafsack übernachten':'Sleep at the sleeping bag',
+ 'Nächsten Tag starten':'Start Next Day','Der Host startet den nächsten Tag.':'The host starts the next day.',
+ 'Uhrzeit':'Time of day','T loslassen':'Release T',
+ 'Diese Zutat hat bereits ein Fach':'This ingredient already has a tray',
+ 'Neuer Gast':'New guest','Eilige Abholung':'Express pickup',
+ 'Zutaten':'Ingredients','Soßen':'Sauces','Extras / Beilagen':'Extras / Sides',
+ 'Tag':'Day','Geöffnet':'Open','Geschlossen':'Closed','Ladenschild':'Shop sign','Schlafsack':'Sleeping bag',
+ 'Laden öffnen':'Open shop','Laden schließen':'Close shop','Schlafen':'Sleep','Schlafen ab 20:00':'Sleep after 20:00',
+ 'Erst den Laden schließen':'Close the shop first','Licht im Sicherungskasten ausschalten':'Switch off the light circuits at the breaker box',
+ 'Warte, bis die Gäste draußen sind':'Wait for the guests to leave',
+ 'Einnahmen':'Sales','Ausgaben':'Expenses','Tagesergebnis':'Net for the day',
+ 'Bediente Gäste':'Guests served','Verpasste Bestellungen':'Missed orders','Warte auf Gäste':'Waiting for guests',
+ 'Keine neuen Gäste':'No new guests','Keine aktive Bestellung':'No active order',
  'Sprache auf diesem Gerät 30 Tage merken':'Remember language on this device for 30 days',
  'Figur auf diesem Gerät 30 Tage merken':'Remember character on this device for 30 days',
  'TESTBESTELLUNG':'PRACTICE ORDER','Die Schicht beginnt':'The shift begins','Einführung abgeschlossen':'Tutorial complete',
