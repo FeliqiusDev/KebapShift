@@ -1,5 +1,7 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 25.12.2026 – SEO für kebap-shift.de. Statische Robots- und Sitemap-Dateien, kanonische Startseite, deutscher Titel und Beschreibung, Social Cards mit bestehendem KS-Bild und VideoGame-JSON-LD ergänzt. Die sichtbare Menübeschreibung folgt der Spielsprache. Auf der Live-Domain antworteten die bisherigen Robots- und Sitemap-Pfade mit HTML. Der lokale Build liefert die vorgesehenen Dateitypen. Build, `node tests/seo-test.mjs`, `node tests/legal-test.mjs` und `node tests/customer-orders-test.mjs` bestanden. Keine Veröffentlichung vorgenommen.
+
 - 25.12.2026 – Version 0.9.8: Felix Mertens unter Technical Development and Maintenance ergänzt; Personaltür mit Schlüssel über E/Linksklick statt Alternative Action. `npm run build` und `node tests/legal-test.mjs` bestanden. Im Startup-Test funktionierten RMB-Sperre und LMB-Aufschließen; der Lauf scheiterte später an der bereits bekannten, separaten Erwartung zum Türschwenk.
 
 
