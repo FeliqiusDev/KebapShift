@@ -1,21 +1,46 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Kebap Shift</title>
-<meta name="description" content="Dein eigener Dönerladen im Retro-3D-Stil. Bereite Döner zu, bediene Gäste und spiele allein oder zu zweit direkt im Browser.">
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Kebap Shift – Kostenloser 3D-Dönerladen-Simulator</title>
+<meta name="description" content="Eröffne deinen eigenen Dönerladen, bediene Kunden und spiele kostenlos alleine oder mit Freunden direkt im Browser.">
+<link rel="canonical" href="https://kebap-shift.de/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kebap-shift.de/">
+<meta property="og:site_name" content="Kebap Shift">
 <meta property="og:title" content="Kebap Shift">
-<meta property="og:description" content="Dein eigener Dönerladen im Retro-3D-Stil. Bereite Döner zu, bediene Gäste und spiele allein oder zu zweit direkt im Browser.">
+<meta property="og:description" content="Eröffne deinen eigenen Dönerladen, bediene Kunden und spiele kostenlos alleine oder mit Freunden direkt im Browser.">
 <meta property="og:locale" content="de_DE">
+<meta property="og:locale:alternate" content="en_US">
 <meta property="og:image" content="https://kebap-shift.de/kebap-shift-share.png?v=2">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Goldgelbe und orangefarbene Initialen KS auf dunkelbraunem Hintergrund">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Kebap Shift">
+<meta name="twitter:description" content="Eröffne deinen eigenen Dönerladen, bediene Kunden und spiele kostenlos alleine oder mit Freunden direkt im Browser.">
+<meta name="twitter:image" content="https://kebap-shift.de/kebap-shift-share.png?v=2">
+<meta name="twitter:image:alt" content="Goldgelbe und orangefarbene Initialen KS auf dunkelbraunem Hintergrund">
 <link rel="icon" type="image/png" sizes="256x256" href="/kebap-shift-icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Kebap Shift",
+  "url": "https://kebap-shift.de/",
+  "description": "Eröffne deinen eigenen Dönerladen, bediene Kunden und spiele kostenlos alleine oder mit Freunden direkt im Browser.",
+  "image": "https://kebap-shift.de/kebap-shift-share.png?v=2",
+  "gamePlatform": "Web browser",
+  "applicationCategory": "GameApplication",
+  "inLanguage": ["de", "en"],
+  "playMode": ["https://schema.org/SinglePlayer", "https://schema.org/MultiPlayer"],
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": 0, "priceCurrency": "EUR" }
+}
+</script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111720;color:#fff0cd;font: bold 16px monospace;overflow:hidden}canvas,#fx,main{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #fx{pointer-events:none;background:radial-gradient(ellipse,transparent 42%,#14090777),repeating-linear-gradient(#0000 0 2px,#0001 3px)}
 main{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(ellipse,#100a07ad,#08091177);overflow:auto;z-index:2}
+#gameDescription{max-width:min(90vw,53ch);margin:clamp(8px,2vh,18px) 0 0;color:#ffe9c3;font:400 clamp(12px,1.8vh,15px)/1.45 monospace;text-shadow:1px 2px #0e0908;text-wrap:balance}
+main:has(>section[hidden],#return:not([hidden]),>#error:not(:empty)) > #gameDescription{display:none}
 .menu-version{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font-size:11px;color:#dac6a8;text-shadow:1px 1px #17100c;pointer-events:none}
 #legalFooter{position:absolute;inset:auto 0 max(24px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px;pointer-events:none}
 #legalFooter a,#legalBack{width:auto;min-height:36px;padding:7px 12px;background:#1c120d;color:#fff0cd;border:2px solid #ad7948;box-shadow:3px 3px #0e0908;font:700 12px monospace;text-transform:uppercase;letter-spacing:.04em;pointer-events:auto}
@@ -55,6 +80,9 @@ main:not([data-legal-open]):has(>section:not([hidden])) > #error{bottom:calc(max
  #legalTitle{padding-block:10px}
 }
 @media(max-height:430px) and (min-width:601px){#legalFooter{bottom:max(10px,env(safe-area-inset-bottom))}}
+@media(max-height:430px){
+ main:not([data-legal-open]):has(>section:not([hidden]) > #return[hidden]){padding-bottom:40px}
+}
 h1{font:1000 italic min(23vw,17vh,180px)/.82 Arial;letter-spacing:-.075em;margin:0 0 7vh;padding-right:.09em;text-shadow:4px 5px #782515,0 8px 26px #150600aa;transform:rotate(-4deg);pointer-events:none}strong{color:#ffa537}
 h1{transform-origin:50% 55%;animation:titleSway 2.8s ease-in-out infinite alternate}
 @keyframes titleSway{from{transform:translate(-3px,1px) rotate(-5.5deg)}to{transform:translate(3px,-3px) rotate(-2.5deg)}}
@@ -150,10 +178,12 @@ section button{font-family:monospace;text-transform:uppercase;letter-spacing:.04
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small data-translation="F loslassen">Release F</small></div><div id="emoteCursor"></div></div></div>
 <div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcUp" aria-label="Scroll up">▲</button><button id="pcDown" aria-label="Scroll down">▼</button><button id="pcClose" data-translation="Schließen">Close</button></div><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" style="top:42%" type="range" min="10" max="160" step="5" hidden><input id="warmth" style="top:69%" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
 <div id="shiftStart" role="status" hidden><div><strong data-translation="Die Schicht beginnt">The shift begins</strong><p data-translation="Einführung abgeschlossen">Tutorial complete</p><i aria-hidden="true"></i></div></div>
-<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.7</small>
+<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section>
+<p id="gameDescription" data-translation="Eröffne deinen eigenen Dönerladen, bediene Kunden und spiele kostenlos alleine oder mit Freunden direkt im Browser.">Eröffne deinen eigenen Dönerladen, bediene Kunden und spiele kostenlos alleine oder mit Freunden direkt im Browser.</p>
+<aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.7</small>
 <div id="legalFooter" role="group" aria-label="Rechtliche Informationen" data-translation-label="Rechtliche Informationen">
-<a href="./privacy-policy.html" id="privacyButton" data-translation="Datenschutz">Privacy Policy</a>
-<a href="./legal-notice.html" id="imprintButton" data-translation="Impressum">Legal Notice</a>
+<a href="./datenschutz.html" id="privacyButton" data-translation="Datenschutz">Datenschutz</a>
+<a href="./impressum.html" id="imprintButton" data-translation="Impressum">Impressum</a>
 </div>
 <div id="legalPanel" role="dialog" aria-modal="true" aria-labelledby="legalTitle" hidden>
 <h2 id="legalTitle"></h2>

@@ -1,5 +1,7 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 25.12.2026 – SEO für kebap-shift.de. Statische Robots- und Sitemap-Dateien, kanonische Startseite, deutscher Titel und Beschreibung, Social Cards mit bestehendem KS-Bild und VideoGame-JSON-LD ergänzt. Die sichtbare Menübeschreibung folgt der Spielsprache. Auf der Live-Domain antworteten die bisherigen Robots- und Sitemap-Pfade mit HTML. Der lokale Build liefert die vorgesehenen Dateitypen. Build, `node tests/seo-test.mjs`, `node tests/legal-test.mjs` und `node tests/customer-orders-test.mjs` bestanden. Keine Veröffentlichung vorgenommen.
+
 - 24.12.2026 – Rechtsform- und Registerhinweis unter Rezan Yalcin aus Impressum und Datenschutz entfernt. Build und `node tests/legal-test.mjs` für Deutsch und Englisch bestanden.
 
 - 24.12.2026 – Linkvorschau im Format 1200 × 630 an das Browser-Icon angeglichen. Große KS-Initialen sitzen mittig auf demselben dunkelbraunen Hintergrund. Build und Browsertest für PNG-Größe, Bild-URL und Metadaten bestanden.
