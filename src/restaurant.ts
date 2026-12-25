@@ -1,6 +1,7 @@
 import {attachLever} from './door-handles'
 import * as T from 'three'
-import {scene,box as b,cyl as cy,lump,shade,canvas,light,sign,group,rand,collisionGroups} from './art'
+import {scene,box as b,cyl as cy,lump,shade,canvas,light,downlight,sign,group,rand,collisionGroups} from './art'
+import {buildTraffic} from './traffic'
 import {solid} from './world'
 import {seats,tables,entranceX} from './layout'
 
@@ -19,7 +20,7 @@ function planter(x:number,z:number){
   if(j%3===0)lump(x,.94+h*.55,pz,.063,.071,.064,j%2?'#ee9063':'#f1cb73')
  }
 }
-export function diningRoom(tubes:T.Mesh[]){
+export function diningRoom(tubes:T.Mesh[],ceiling:T.SpotLight[]){
  for(const x of tables){
   const z=-5.8
   solid(x,z,1.21,2.1);shade(x,z,1.2,2.1)
@@ -36,6 +37,8 @@ export function diningRoom(tubes:T.Mesh[]){
   const shadeLight=new T.Group();group(shadeLight)
   const lamp=cy(x,2.19,z,.275,.025,'#ffdb85','lit')
   lamp.userData.zone=2;tubes.push(lamp);group(null)
+  const pendant=downlight(x,2.173,z,2,7.2,3.8,.76)
+  pendant.name='pendantDownlight';ceiling.push(pendant)
  }
  for(const {x,z,side} of seats){
   solid(x,z,.5,.5);shade(x,z,.5,.5)
@@ -91,14 +94,27 @@ export function diningRoom(tubes:T.Mesh[]){
 export function surroundings(){
  b(0,-.11,0,64,.18,64,'#262c35')
  b(0,-.062,-9.6,36,.12,3.3,'#514f50','tile')
- b(0,-.067,-14,50,.09,5.5,'#161b25')
- for(let x=-22;x<23;x+=4)b(x,-.018,-14,1.65,.006,.12,'#756a59')
+ b(0,-.067,-14,64,.09,5.5,'#161b25')
+ for(let x=-30;x<31;x+=4)b(x,-.018,-14,1.65,.006,.12,'#756a59')
  for(let i=0;i<16;i++){
   const x=-24+i*3.1,z=-18-rand()*3
   cy(x,1.36,z,.19,2.72,'#30252a')
   for(let j=0;j<3;j++)lump(x,2.7+j*.85,z,1.45-j*.26,1.37,1.35-j*.25,'#142d27')
-  b(x,2,-23,3.12,4+rand()*5,3,'#111522')
  }
+ // Match the night sky and keep the denser haze outside, beyond the road.
+ for(const [z,density] of [[-25,.94],[-17.45,.56]]){
+  const map=canvas(16,128,c=>{
+   const fog=c.createLinearGradient(0,0,0,128)
+   fog.addColorStop(0,'rgba(25,41,65,0)')
+   fog.addColorStop(.35,'rgba(25,41,65,'+density*.33+')')
+   fog.addColorStop(.72,'rgba(25,41,65,'+density+')')
+   fog.addColorStop(1,'rgba(25,41,65,'+density+')')
+   c.fillStyle=fog;c.fillRect(0,0,16,128)
+  })
+  const haze=new T.Mesh(new T.PlaneGeometry(105,10),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,fog:false}))
+  haze.position.set(0,4.35,z);haze.renderOrder=-2;haze.name='streetFog';scene.add(haze)
+ }
+ buildTraffic()
  for(const x of [-10,-3,6,14]){
   cy(x,1.82,-11,.064,3.64,iron);cy(x,3.65,-11,.24,.14,'#ffd991','lit')
   light(x,3.53,-11,6,7)

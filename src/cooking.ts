@@ -1,4 +1,5 @@
 import {expectedContents} from './rules'
+import {flatbread,flatbreadMarks,flatbreadRadius,flatbreadRim} from './flatbread'
 import {grillVapor} from './kitchen-effects'
 import {mains} from './electricity'
 import {passX,drinkX,panX,sauceX} from './layout'
@@ -108,16 +109,8 @@ function toastColor(g:T.Group,time:number){
 }
 export function setup(){
  setupDelivery()
- group(pita)
- cy(0,0,0,.148,.055,'#e1ac68')
- for(let i=0;i<32;i++)lump(Math.cos(i*13)*.116,.028,Math.sin(i*17)*.075,.008,.003,.004,'#ffde99')
- group(marks)
- for(let i=-3;i<=3;i++)b(0,.029,i*.036,2*Math.sqrt(.14**2-(i*.036)**2),.003,.009,'#6d3116')
- group(lower)
- cy(0,0,0,.147,.025,'#bd7336')
- group(upper)
- cy(0,0,0,.147,.025,'#bd7336')
- for(let i=-3;i<=3;i++)b(0,.014,i*.036,2*Math.sqrt(.14**2-(i*.036)**2),.003,.009,'#6d3116')
+ pita.add(flatbread(true));marks.add(flatbreadMarks(true))
+ lower.add(flatbread(false));upper.add(flatbread(false),flatbreadMarks(false))
  for(let i=0;i<list.length;i++){
  const g=new T.Group();food.push(g);group(g)
  for(let j=0;j<7;j++){
@@ -738,23 +731,24 @@ const wrapMaterial=new T.MeshLambertMaterial({
 function paperWrap(top:T.Group){
  const g=new T.Group()
  const positions:number[]=[],uvs:number[]=[]
- const radius=.157
+ const radius=flatbreadRadius+.010
  // Follow the rear arc of the flatbread and leave the front open.
  const start=-Math.asin(.058/radius),end=Math.PI-start,segments=18
  const upperEdge:T.Vector3[]=[],lowerEdge:T.Vector3[]=[]
  const coordinates:{x:number,z:number}[]=[]
  for(let i=0;i<=segments;i++){
  const a=start+(end-start)*i/segments
- const x=radius*Math.cos(a),z=-radius*Math.sin(a)
+ const edge=flatbreadRim(-a)+.010
+ const x=edge*Math.cos(a),z=i===0||i===segments?.058:-edge*Math.sin(a)
  coordinates.push({x,z})
- upperEdge.push(new T.Vector3(x,.019,z).applyQuaternion(top.quaternion).add(top.position))
+ upperEdge.push(new T.Vector3(x,.020,z).applyQuaternion(top.quaternion).add(top.position))
  lowerEdge.push(new T.Vector3(x,.024,z))
  }
  function vertex(p:T.Vector3,x:number,z:number,mirror=false){
  positions.push(p.x,p.y,p.z)
  uvs.push(.5+(mirror?-x:x)/.35,.5-(z+.048)/.25)
  }
- const upperCenter=new T.Vector3(0,.019,.058).applyQuaternion(top.quaternion).add(top.position)
+ const upperCenter=new T.Vector3(0,.020,.058).applyQuaternion(top.quaternion).add(top.position)
  const lowerCenter=new T.Vector3(0,.024,.058)
  for(let i=0;i<segments;i++){
  const a=coordinates[i],b=coordinates[i+1]

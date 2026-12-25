@@ -112,7 +112,7 @@ async function imprint(page,lang){
 }
 try{
  const page=await pages({width:1920,height:1080})
- assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.8')
+ assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.8.1')
  await layout(page)
  const logo=await page.locator('main>h1').evaluate(el=>el.offsetTop)
  const menu=await page.locator('main>section').evaluate(el=>el.offsetTop)
@@ -235,7 +235,7 @@ try{
  const standalone=await browser.newPage()
  observe(standalone)
  await standalone.goto(pathToFileURL('Spielen.html').href)
- assert.equal(await standalone.locator('.menu-version').textContent(),'Version 0.9.8')
+ assert.equal(await standalone.locator('.menu-version').textContent(),'Version 0.9.8.1')
  await open(standalone,'privacy','Privacy Policy')
  await standalone.keyboard.press('Escape')
  await imprint(standalone,'en')

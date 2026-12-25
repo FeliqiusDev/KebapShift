@@ -3,7 +3,7 @@ import * as T from 'three'
 import {solid} from './world'
 export const scene=new T.Scene()
 scene.background=new T.Color(0x192941)
-scene.fog=new T.FogExp2(0x203048,.036)
+scene.fog=new T.FogExp2(0x192941,.036)
 scene.add(new T.HemisphereLight(0xcadfff,0x927678,1.05))
 const sun=new T.DirectionalLight(0xabcaff,.72)
 sun.position.set(6,9,3);scene.add(sun)
@@ -85,4 +85,11 @@ export function sign(x:number,y:number,z:number,w:number,h:number,lines:string[]
 }
 export function light(x:number,y:number,z:number,power:number,range:number,c=0xffd799){
  const l=new T.PointLight(c,power,range,1.65);l.position.set(x,y,z);scene.add(l);return l
+}
+export function downlight(x:number,y:number,z:number,zone:number,power:number,range:number,angle:number){
+ const lamp=new T.SpotLight(0xffe6c6,power,range,angle,.62,1.25)
+ lamp.position.set(x,y,z);lamp.target.position.set(x,0,z)
+ lamp.userData.zone=zone;lamp.userData.power=power
+ scene.add(lamp,lamp.target)
+ return lamp
 }

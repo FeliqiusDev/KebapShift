@@ -7,7 +7,6 @@ import {preview} from 'vite'
 const official='https://kebap-shift.de/'
 const title='Kebap Shift – Kostenloser 3D-Dönerladen-Simulator'
 const description='Eröffne deinen eigenen Dönerladen, bediene Kunden und spiele kostenlos alleine oder mit Freunden direkt im Browser.'
-const english='Open your own kebab shop, serve customers and play for free solo or with friends right in your browser.'
 const server=await preview({preview:{host:'127.0.0.1',port:0,strictPort:true}})
 const local='http://127.0.0.1:'+server.httpServer.address().port
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
@@ -35,8 +34,7 @@ try{
  assert.equal(await crawler.title(),title)
  const meta=(attr,key)=>crawler.locator('meta['+attr+'="'+key+'"]').getAttribute('content')
  assert.equal(await meta('name','description'),description)
- assert.equal(await crawler.locator('#gameDescription').textContent(),description)
- assert.ok(await crawler.locator('#gameDescription').isVisible())
+ assert.equal(await crawler.locator('#gameDescription').count(),0)
  assert.equal(await crawler.locator('link[rel="canonical"]').getAttribute('href'),official)
  assert.equal(await crawler.locator('meta[name=robots][content*="noindex" i]').count(),0)
 
@@ -76,27 +74,25 @@ try{
   if(/^https?:/.test(req.url())&&new URL(req.url()).origin!==local)offsite.push(req.url())
  })
  await page.goto(local)
- await page.waitForFunction(()=>document.querySelector('#gameDescription').textContent.startsWith('Open your own'))
- assert.equal(await page.locator('#gameDescription').textContent(),english)
+ await page.waitForFunction(()=>document.querySelector('#start').textContent==='New game')
  for(const [width,height] of [[1366,768],[844,390],[390,844],[320,568]]){
   await page.setViewportSize({width,height})
   const reflows=await page.evaluate(()=>{
-   const text=document.getElementById('gameDescription').getBoundingClientRect()
+   const buttons=document.querySelector('main > section').getBoundingClientRect()
    const footer=document.getElementById('legalFooter').getBoundingClientRect()
-   return text.width>0&&text.left>=0&&text.right<=innerWidth&&text.bottom<=footer.top-6
+   return buttons.width>0&&buttons.left>=0&&buttons.right<=innerWidth&&buttons.bottom<=footer.top
   })
-  assert.ok(reflows,'description and legal links at '+width+'x'+height)
+  assert.ok(reflows,'menu and legal links at '+width+'x'+height)
  }
  await page.locator('#options').click()
- assert.equal(await page.locator('#gameDescription').isVisible(),false)
  await page.locator('#language').selectOption('de')
  await page.locator('aside > button').click()
- assert.equal(await page.locator('#gameDescription').textContent(),description)
+ assert.equal(await page.locator('#start').textContent(),'Neues Spiel')
  assert.equal(await page.locator('html').getAttribute('lang'),'de')
  assert.deepEqual(offsite,[])
  await page.goto(pathToFileURL(process.cwd()+'/Spielen.html').href)
  assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),official)
- assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.8')
+ assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.8.1')
  console.log('SEO: crawlable HTML, canonical, sitemap, robots, VideoGame, cards, legal links and responsive DE/EN menu passed')
 }finally{
  await browser.close()

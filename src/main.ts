@@ -19,7 +19,8 @@ import {equipped,canDropHeld,cancelThrow,updateThrow,beginThrow,finishThrow} fro
 import {createUsta,tones,choices,type Look} from './usta'
 import * as T from 'three'
 import {scene,canvas} from './art'
-import {build,ceiling,spit,panels,targets,hideFurniturePreviews} from './environment'
+import {build,spit,panels,targets,hideFurniturePreviews} from './environment'
+import {trafficFrame} from './traffic'
 import {player as p,jump,step,doors,interact,panel} from './world'
 import {input,keys} from './input'
 import {audio,slide,listen} from './audio'
@@ -109,7 +110,7 @@ function resize(){
  cam.aspect=innerWidth/innerHeight;cam.fov=opts.FOV;cam.updateProjectionMatrix()
  const k=Math.min(opts.Resolution/100,(touchMode?960:opts['High quality']?1600:900)/innerWidth)
  renderer.setSize(innerWidth*k,innerHeight*k,false)
- lamps.forEach((v,i)=>v.visible=!!opts['High quality']||ceiling.includes(v)||i<4)
+ lamps.forEach((v,i)=>v.visible=!!opts['High quality']||i<4)
  $('#fx').hidden=!opts['Retro FX']
 }
 const grain=canvas(128,128,c=>{for(let i=0;i<16384;i++){c.fillStyle=Math.random()>.5?'#ffffff06':'#00000009';c.fillRect(i%128,i>>7,1,1)}})
@@ -362,6 +363,7 @@ function draw(now:number){
  const elapsed=Math.max(0,(now-last)/1000)
  let dt=Math.min(.09,elapsed);last=now
  doorHandleFrame(dt)
+ trafficFrame(dt)
  multiplayerFrame(dt,now)
  if((playing||menu)&&mains())spit.rotation.y+=dt*.68
  if(playing){

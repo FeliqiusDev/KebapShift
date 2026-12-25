@@ -1,9 +1,10 @@
 import {attachLever} from './door-handles'
 import {circuits,panelZ,breakerY} from './electricity'
 import {diningRoom,surroundings} from './restaurant'
+import {flatbread,flatbreadRadius} from './flatbread'
 import {panX,sauceX,passX,drinkX,handoff} from './layout'
 import * as T from 'three'
-import {box as b,cyl as cy,fixture as f,light,sign,shade,rand,lump,finish,group,scene,shape,canvas,surfaces,collisionGroups} from './art'
+import {box as b,cyl as cy,fixture as f,light,downlight,sign,shade,rand,lump,finish,group,scene,shape,canvas,surfaces,collisionGroups} from './art'
 import {attachOrderBoard} from './orders'
 import {doors,solid,addPanel,walls,doorLockX,doorLockY,doorLockDepth} from './world'
 import {owned,entered,type FurnitureId} from './progression'
@@ -101,15 +102,15 @@ function building(){
  for(const x of [-5.89,5.89]){
   b(x,.52,-.2,.06,1.04,15.46,'#25443c','wood')
   b(x,1.06,-.2,.105,.065,15.46,wood)
-  for(let i=0;i<24;i++)b(x,.52,-7.75+i*.31,.08,.91,.032,'#88673d')
+  for(let z=-7.75;z<7.53;z+=.31)b(x,.52,z,.08,.91,.032,'#88673d','wood')
   for(const z of [-5.8,-2.36]){
    const angle=x<0?half:-half
    b(x,1.9,z,.07,.87,1.44,wood,'wood')
    sign(x-Math.sign(x)*.04,1.9,z,1.34,.77,z===-5.8?['KEBAP','★ SHIFT ★']:['DÖNER   $7.50','AYRAN   $2.00'],angle,'#193d34')
   }
  }
- for(const x of [-5.6,-1.45,2.69,5.56])b(x,2.83,-4,.17,.13,7.93,wood,'wood')
- diningRoom(tubes)
+ for(const x of [-5.6,-1.45,2.69,5.56])b(x,2.83,-.2,.17,.13,15.6,wood,'wood')
+ diningRoom(tubes,ceiling)
 
  for(const o of doors){
  const g=new T.Group();panels.push(g);group(g)
@@ -137,13 +138,14 @@ function building(){
  }
  for(const [zone,z] of [[0,5.45],[1,1.42],[2,-2.38],[2,-6.12]]){
   for(const x of [-3.6,.48,4.52]){
+   if(z===-6.12&&x!==4.52)continue
    b(x,2.86,z,1.43,.065,.26,steel)
    const pair=new T.Group();group(pair)
-   for(const dz of [-.064,.064])b(x,2.81,z+dz,1.34,.045,.058,white,'lit')
+   for(const side of [-1,1])b(x,2.81,z+side*.064,1.34,.045,.058,white,'lit')
    group(null)
    for(const tube of pair.children){tube.userData.zone=zone;tubes.push(tube as T.Mesh)}
-   const lamp=light(x,2.45,z,zone===2?3.9:4.7,5.15,zone===0?0xfff1de:0xffddaa)
-   lamp.userData.zone=zone;lamp.decay=1.18;ceiling.push(lamp)
+   const lamp=downlight(x,2.785,z+.064,zone,zone===2?6.7:8.3,5.1,.94)
+   lamp.name='tubeDownlight';ceiling.push(lamp)
   }
  }
  for(const [i,x,z,a] of [[0,-5.36,7.47,Math.PI],[1,5.87,4.18,-half],[2,5.87,2.65,-half],[3,5.87,2.29,-half]]){
@@ -312,12 +314,10 @@ function kitchen(){
  target('bread'+row,-4,1.19,z,.6,.48,.64)
  b(-4,1.0,z,.62,.095,.59,wood,'wood')
  for(let i=0;i<4;i++){
- finish()
- const loaf=new T.Group();scene.add(loaf);loaves[row].push(loaf)
-  const y=1.078+i*.078
- cy(-4,y,z,.254,.077,i%2?'#e6b16b':'#d99b58').rotation.y=rand()
- for(let n=0;n<18;n++)lump(-4+rand()*.32-.16,y+.04,z+rand()*.32-.16,.015,.006,.007,cream)
- finish(loaf)
+ const loaf=new T.Group(),bread=flatbread(true)
+ bread.scale.set(.254/flatbreadRadius,1.44,.254/flatbreadRadius)
+ loaf.position.set(-4,1.078+i*.073,z);loaf.rotation.y=i*1.7+row*.43
+ loaf.add(bread);scene.add(loaf);loaves[row].push(loaf)
  }
  }
  endFurniture()
@@ -468,9 +468,10 @@ function fridge(x:number,z:number,front:1|-1){
  b(x+s*.404,1.07,face,.035,1.6,.05,dark)
  b(x,1.07+s*.785,face,.83,.03,.05,dark)
  cy(x-.415,1.07+s*.68,face+front*.032,.018,.115,steel)
- b(x+.315,1.07+s*.225,face+front*.052,.036,.032,.11,dark)
+ if(!drinks)b(x+.315,1.07+s*.225,face+front*.052,.036,.032,.11,dark)
  }
- b(x+.315,1.07,face+front*.057,.058,.15,.025,drinks?dark:steel)
+ if(drinks)cy(x+.315,1.07,face+front*.049,.022,.097,steel).rotation.x=half
+ else b(x+.315,1.07,face+front*.057,.058,.15,.025,steel)
  })
  attachLever(leaf,.315,0,front*.098,-1,drinks?steel:dark,()=>o.open)
 }
@@ -692,7 +693,7 @@ function makeClock(x:number,side:number){
 }
 export const controls:T.Mesh[]=[]
 export const tubes:T.Mesh[]=[]
-export const ceiling:T.PointLight[]=[]
+export const ceiling:T.SpotLight[]=[]
 export const stream=new T.Group()
 export const props:Record<string,T.Group>={}
 export let pcScreen:T.Mesh

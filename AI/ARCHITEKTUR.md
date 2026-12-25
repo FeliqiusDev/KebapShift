@@ -4,7 +4,7 @@ Die TypeScript-Module liegen in src/, Tests in tests/, standalone.mjs in scripts
 
 | Datei | Aufgabe und wichtige Symbole |
 |---|---|
-| index.html | Layout, CSS, HUD, Hotbar, Kasse, Emote-Rad, Wasch- und Wurfbalken, Hauptmenü und statische SEO-Daten. Kanonische URL, Open Graph, Twitter Cards und VideoGame-JSON-LD stehen im HTML. Die Spielbeschreibung wird über i18n übersetzt. Vorschaubild, Favicon, robots.txt und sitemap.xml liegen in `public/`. Einstieg src/main.ts. |
+| index.html | Layout, CSS, HUD, Hotbar, Kasse, Emote-Rad, Wasch- und Wurfbalken, Hauptmenü und statische SEO-Daten. Kanonische URL, Open Graph, Twitter Cards und VideoGame-JSON-LD stehen im HTML. Vorschaubild, Favicon, robots.txt und sitemap.xml liegen in `public/`. Einstieg src/main.ts. |
 | main.ts | Initialisierung von build(), setup(), makeOrderImages(); Renderer, Spielschleife draw(), Einstellungen, Avatar-Editor, Pointer Lock, Eingabe-Verknüpfung. |
 | i18n.ts | Zentraler DE/EN-Textkatalog, Englisch standardmäßig, Sprache lokal gespeichert. Interaktionslogik behält interne Kennungen; DOM, Canvas-Texturen und Schilder übersetzen bei der Darstellung. |
 | legal.ts und legal-content.ts | Modale DE/EN-Rechtsansicht in Haupt- und Pausemenü. Die Ansicht steuert Fokus, Scrollen und Escape ohne Wechsel des Spielzustands. `provider` in legal-content.ts enthält die zentralen Anbieterangaben. Datenschutztexte stehen in legal-privacy-de.ts und legal-privacy-en.ts, die MIT-Lizenz in legal-licenses.ts. |
@@ -21,8 +21,10 @@ Die TypeScript-Module liegen in src/, Tests in tests/, standalone.mjs in scripts
 | kitchen-effects.ts, water.ts, audio.ts | Gepoolte Grill- und Wasserpartikel; Positionssounds. `water.ts` erkennt Wasserstrahl-Übergänge und steuert Hahn-Dreh-Sound sowie den kontinuierlichen Fließsound in `audio.ts`. |
 | save.ts | Versionierte JSON-Snapshots über Server-API, stabiler 32-stelliger Wiederherstellungscode je Welt, Autosave-Intervall fünf Minuten, gemeinsamer Restore-Ablauf. Datenquellen in progression, intro, orders, cooking, inventory, supply und service. |
 | world.ts | player, walls, solid(), doors, panel(), blocked(), swing(), step(), jump(), insideShop(). Spielerphysik und bewegliche Tür-Hitboxen. |
-| art.ts | scene, box(), cyl(), lump(), group(), finish(), sign(), canvas(), light(), surfaces. Prozedurale Materialien und Instancing. |
+| art.ts | scene, box(), cyl(), lump(), group(), finish(), sign(), canvas(), light(), downlight(), surfaces. Prozedurale Materialien, gerichtete Deckenbeleuchtung und Instancing. |
 | environment.ts | build(), building(), kitchen(), island(), fridge(), pantry(), wash(), outside(), grounds(). Karte, Modelle, Hitbox-Registrierung, Stationen und Vorratsmodelle. |
+| restaurant.ts / traffic.ts | Gastraum, Außenbereich und Straßennebel. Zwei wiederverwendete, rein visuelle Straßenfahrzeuge fahren auf getrennten Spuren. |
+| flatbread.ts | Gemeinsames Brotprofil für Vorrat, Grill und belegten Döner. Die Papierkontur verwendet denselben Brotrand. |
 | electricity.ts | Sicherungen 0–2 für Lichtzonen, 3 für Netzstrom. service.ts kombiniert Netz, Zone und Wandschalter. computer.ts aktualisiert die Lichtwerte per lighting-change. |
 | service.ts | aim(), use(), washUse(), serviceFrame(), resetKitchen(). Raycast, Interaktionsprioritäten, Licht, Uhr, Zugang zum Kunden. |
 | inventory.ts | Item, give(), take(), equipped(), space(), pickup(), loose(), replaceLoose(), trace(), place(), hotkey(), updateThrow(), physics(). Drei Slots, PNGs, freie Ablage und Wurfphysik. Aus Mesh-Geometrie berechnete Item-Bounds, räumliches Raster für statische und bewegliche Kollisionskörper, lageabhängige Auflage und Reibung. collisionGroups in art.ts registriert bewegliche Weltobjekte; cooking.ts übergibt zusätzlich belegte Stationen an physics(). canDropHeld() sperrt alle Ablage- und Wurfwege für den Personalschlüssel. |

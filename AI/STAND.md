@@ -4,7 +4,7 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
-- [x] Version 0.9.8 zeigt „Datenschutz“ und „Impressum“ unten im Haupt- und Pausemenü. Beide Dokumente sind auf Deutsch und Englisch im Spiel lesbar. Zurück und Escape bringen den Fokus ins vorherige Menü.
+- [x] Version 0.9.8.1 zeigt „Datenschutz“ und „Impressum“ unten im Haupt- und Pausemenü. Beide Dokumente sind auf Deutsch und Englisch im Spiel lesbar. Zurück und Escape bringen den Fokus ins vorherige Menü.
 
 - [x] Personaltür schwingt beim Öffnen immer vom Spieler weg: aus dem Laden nach draußen, vom Hof in den Laden. Der Kebab-OS-Bildschirm reserviert keinen unteren Steuerungshinweisbereich mehr und zeigt die Mehrspieler-Seite vollständig.
 
@@ -20,6 +20,9 @@ Stand 22.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 - [x] Kompakte Einführung mit 18 Aufgaben, kurzen Titeln ohne Zähler, gelb pulsierenden Zielen und blinkender Bestellanzeige. Einstieg, alle Möbel kaufen/aufbauen, 14 Starterprodukte bestellen/einräumen, Fleisch rösten, Brot toasten, Teller und Brot aufs Brett, Fleisch holen, Tomate und Salat einzeln schneiden und direkt in ein Zutatenfach einräumen, Knoblauchsoße füllen, nach Murats Rezept belegen, einwickeln, ausgeben, klingeln und den dreckigen Teller vollständig spülen. Tutorialfortschritt und Bestellungen werden gespeichert. Ältere Rezepte mit Soßen in der Zutatenliste werden beim Laden in das aktuelle Bestellformat übernommen. Ältere Tutorialstufen werden beim Laden zugeordnet.
 
 ## Karte & Darstellung
+
+- [x] Röhren und Hängelampen leuchten mit nach unten gerichteten Kegeln. Über den Tischen bleiben die Hängelampen. Die vier Deckenbalken und die Holzleisten an beiden Seitenwänden reichen bis zur Rückwand. Hinter den Bäumen liegt dichter Straßennebel. Autos fahren alle 10–15 Sekunden auf zwei getrennten Spuren, gelegentlich in beiden Richtungen gleichzeitig.
+- [x] Ayran-Kühlschrank mit Griff und kleinem Gelenk. Das Fladenbrot hat eine unregelmäßige Kruste, Poren und Röststellen. Die Papierfalten folgen dem Brotprofil.
 
 - [x] Hauptmenü-Titel schwingt langsam und leicht seitlich mit kleiner Rotation. Bei reduzierter Bewegung bleibt er statisch.
 - [x] Gäste halten den Döner beim Essen mit der offenen Seite zum Mund. Er bleibt gleich groß und verschwindet nach dem Essen. Der dreckige Teller bleibt stehen.

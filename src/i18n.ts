@@ -13,7 +13,6 @@ export function setLanguageRemembered(remember:boolean){
  rememberPreference(languageKey,remember?language:undefined)
 }
 const translations:Record<string,string>={
- 'Eröffne deinen eigenen Dönerladen, bediene Kunden und spiele kostenlos alleine oder mit Freunden direkt im Browser.':'Open your own kebab shop, serve customers and play for free solo or with friends right in your browser.',
  'Sprache auf diesem Gerät 30 Tage merken':'Remember language on this device for 30 days',
  'Figur auf diesem Gerät 30 Tage merken':'Remember character on this device for 30 days',
  'TESTBESTELLUNG':'PRACTICE ORDER','Die Schicht beginnt':'The shift begins','Einführung abgeschlossen':'Tutorial complete',
