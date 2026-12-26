@@ -103,7 +103,7 @@ export function drawBelt(renderer:T.WebGLRenderer){
  })
 }
 
-type Loose={id:string,item:Item,velocity:T.Vector3,fall:boolean,drawer:number,recalled?:boolean,projectile?:boolean,settled?:boolean}
+type Loose={spin?:T.Vector3,id:string,item:Item,velocity:T.Vector3,fall:boolean,drawer:number,recalled?:boolean,projectile?:boolean,settled?:boolean}
 const world=new Map<string,Loose>()
 let next=0
 export function loose(item:Item,p:T.Vector3,drawer=-1){
@@ -118,6 +118,13 @@ export function loose(item:Item,p:T.Vector3,drawer=-1){
 }
 export const looseItem=(id:string)=>world.get(id)?.item
 export const looseId=(item:Item)=>[...world.values()].find(o=>o.item===item)?.id
+export function emptyContainer(x:number,z:number,top:number,onRemove:(item:Item)=>void){
+ for(const o of [...world.values()]){
+  if(o.drawer>=0)continue
+  const center=shapeAt(o.item).getCenter(worldBox.min).add(o.item.model.position)
+  if(Math.abs(center.x-x)<.94&&Math.abs(center.z-z)<.46&&center.y>.1&&center.y<top){removeLoose(o.id);onRemove(o.item)}
+ }
+}
 export function removeLoose(id:string){const o=world.get(id);if(o){o.item.model.removeFromParent();world.delete(id)}return o?.item}
 export const looseItems=()=>[...world.values()].map(o=>o.item)
 export type SavedPosition=[number,number,number]
@@ -229,9 +236,29 @@ function measure(item:Item){
  if(box.isEmpty())box.setFromCenterAndSize(new T.Vector3(),new T.Vector3(item.radius*2,.05,item.radius*2))
  bodyShapes.set(item,box);return box
 }
+const discs=new Set(['plate','dirtyPlate','raw','toast','burnt'])
+const cylinders=new Set([...discs,'ayran','replacementSpit'])
+const profileCenter=new T.Vector3(),halfSize=new T.Vector3(),extent=new T.Vector3()
+const profileMatrix=new T.Matrix4(),origin=new T.Vector3()
+
+// Project each elliptical cylinder onto the world axes without rotating its enclosing cube.
+function cylinderBounds(item:Item,local:T.Box3){
+ const m=item.model
+ profileMatrix.compose(origin,m.quaternion,m.scale)
+ local.getCenter(profileCenter).applyMatrix4(profileMatrix)
+ local.getSize(halfSize).multiplyScalar(.5)
+ const a=profileMatrix.elements
+ for(let i=0;i<3;i++){
+  extent.setComponent(i,Math.hypot(a[i]*halfSize.x,a[i+8]*halfSize.z)+Math.abs(a[i+4])*halfSize.y)
+ }
+ bodyBox.min.copy(profileCenter).sub(extent)
+ bodyBox.max.copy(profileCenter).add(extent)
+ return bodyBox
+}
 const bodyBox=new T.Box3()
 function shapeAt(item:Item){
  const model=item.model
+ if(cylinders.has(item.kind))return cylinderBounds(item,bodyShapes.get(item)??measure(item))
  return bodyBox.copy(bodyShapes.get(item)??measure(item)).applyMatrix4(shapeMatrix.compose(new T.Vector3(),model.quaternion,model.scale))
 }
 function dropStart(item:Item,cam:T.Camera,dir:T.Vector3){
@@ -509,6 +536,8 @@ export function drop(cam:T.Camera,power=0,charged=false){
  const max=item.bulk?12:item.kind==='supplyBox'?14:item.kind==='replacementSpit'?11:maxThrowSpeed
  o.velocity.copy(dir).multiplyScalar(charged?T.MathUtils.lerp(1.45,max,power):item.bulk?.7:1.15)
  if(charged)o.velocity.y+=.75*power
+ const turn=discs.has(item.kind)?.75:item.bulk?.4:item.kind==='replacementSpit'?.8:item.kind==='knife'?.18:1.55
+ o.spin=new T.Vector3(o.velocity.z,0,-o.velocity.x).multiplyScalar(turn).clampLength(0,12)
  o.fall=true;o.projectile=charged
 }
 export function beginThrow(source:'q'|'mouse'){
@@ -548,9 +577,9 @@ function land(o:Loose,floor:number,step:number){
  const drag=Math.exp(-9*step);v.x*=drag;v.z*=drag
  return
  }
- v.set(0,0,0);o.fall=false;o.projectile=false;o.settled=true
+ o.spin=undefined;v.set(0,0,0);o.fall=false;o.projectile=false;o.settled=true
 }
-type ProjectileImpact=(item:Item,id:string,from:T.Vector3,to:T.Vector3,landing:boolean,bounds?:T.Box3)=>boolean
+type ProjectileImpact=(item:Item,id:string,from:T.Vector3,to:T.Vector3,landing:boolean,bounds?:T.Box3,velocity?:T.Vector3)=>boolean
 const projectileFrom=new T.Vector3()
 const worldBox=new T.Box3()
 const skin=.0015
@@ -596,6 +625,10 @@ function moveHorizontal(o:Loose,shape:T.Box3,axis:'x'|'z',step:number,list:Obsta
    const other=hit.loose
    other.velocity[axis]+=v[axis]*.35;other.fall=true
   }
+  if(o.spin){
+   const torque=axis==='x'?'z':'x'
+   o.spin[torque]=T.MathUtils.clamp(o.spin[torque]*.38+(axis==='x'?1:-1)*v[axis]*.55,-12,12)
+  }
   v[axis]*=-.19
   if(o.item.kind==='knife')o.projectile=false
  }
@@ -621,14 +654,97 @@ function pushFromMoving(o:Loose){
   return
  }
 }
+// Box corners share three local axes. Align the nearest face with the
+// floor, or rotate around the support edge when the centre overhangs.
+const upAxis=new T.Vector3(0,1,0)
+const boxAxes=[new T.Vector3(1,0,0),upAxis,new T.Vector3(0,0,1)]
+const faceNormal=new T.Vector3(),axis=new T.Vector3(),pivot=new T.Vector3()
+const rotationStep=new T.Quaternion(),oldOrientation=new T.Quaternion()
+const bodySpin=new WeakMap<Item,number>()
+function tipBody(o:Loose,shape:T.Box3,list:Obstacle[],dx:number,dz:number,dt:number){
+ const model=o.item.model,p=model.position
+ const overhang=Math.hypot(dx,dz)
+ let angle=0
+ if(overhang>.002){
+  axis.set(dz,0,-dx).normalize()
+  angle=Math.PI/2
+ }else{
+  // A thin disc cannot stand on its curved rim. Tall cylinders can rest on their side.
+  let best=-1
+  for(const local of discs.has(o.item.kind)?[upAxis]:boxAxes){
+   axis.copy(local).applyQuaternion(model.quaternion)
+   if(Math.abs(axis.y)>best){
+    best=Math.abs(axis.y)
+    faceNormal.copy(axis).multiplyScalar(Math.sign(axis.y))
+   }
+  }
+  angle=Math.acos(Math.min(1,best))
+  if(angle<.0001){bodySpin.delete(o.item);return false}
+  axis.crossVectors(faceNormal,upAxis).normalize()
+ }
+ const size=shape.getSize(new T.Vector3())
+ const radius=Math.max(.05,Math.hypot(size.x,size.y,size.z)*.5)
+ const acceleration=(2.5+9.81*overhang/radius)/radius
+ const initial=Math.min(6,Math.abs(o.spin?.dot(axis)??0)+Math.abs(o.velocity.y)*.65)
+ const speed=Math.min(10,(bodySpin.get(o.item)??initial)+dt*(acceleration+22))
+ o.spin=undefined
+ rotationStep.setFromAxisAngle(axis,Math.min(angle,speed*dt))
+ oldOrientation.copy(model.quaternion)
+ const oldPosition=p.clone()
+ const center=shape.getCenter(new T.Vector3()).add(p)
+ pivot.set(center.x-dx,p.y+shape.min.y,center.z-dz)
+ model.quaternion.premultiply(rotationStep).normalize()
+ const rotated=shapeAt(o.item)
+ p.copy(center.sub(pivot).applyQuaternion(rotationStep).add(pivot)).sub(rotated.getCenter(new T.Vector3()))
+ p.y=Math.max(p.y,-rotated.min.y)
+ // Lift the lowest corner only over surfaces already under the body.
+ for(const {box} of list){
+  worldBox.copy(rotated).translate(p)
+  if(box.max.y<=pivot.y+.005&&overlap(worldBox,box,'x')&&overlap(worldBox,box,'z')){
+   p.y=Math.max(p.y,box.max.y-rotated.min.y)
+  }
+ }
+ worldBox.copy(rotated).translate(p)
+ if(list.some(({box})=>overlap(worldBox,box,'x')&&overlap(worldBox,box,'y')&&overlap(worldBox,box,'z'))){
+  model.quaternion.copy(oldOrientation)
+  p.copy(oldPosition)
+  bodySpin.delete(o.item)
+  return false
+ }
+ // Slide down the tilted face until the trailing edge clears the support.
+ if(overhang>.002){
+  const slide=Math.min(.012,dt*speed*radius*.55)
+  const sx=dx/overhang*slide,sz=dz/overhang*slide
+  worldBox.translate(extent.set(sx,0,sz))
+  if(!list.some(({box})=>overlap(worldBox,box,'x')&&overlap(worldBox,box,'y')&&overlap(worldBox,box,'z'))){
+   p.x+=sx;p.z+=sz
+  }
+  o.spin=axis.clone().multiplyScalar(speed)
+ }
+ bodySpin.set(o.item,speed)
+ o.velocity.y=0
+ o.velocity.x*=Math.exp(-8*dt)
+ o.velocity.z*=Math.exp(-8*dt)
+ return true
+}
 function fallFloor(o:Loose,shape:T.Box3,list:Obstacle[],nextY:number){
  const p=o.item.model.position
  const bottom=p.y+shape.min.y,nextBottom=nextY+shape.min.y
  let height=0
  const contacts=new T.Box3()
+ // Clip the support to the actual footprint. Keep separate patches for narrow rims.
+ const patches:number[]=[]
+ const centerX=p.x+(shape.min.x+shape.max.x)*.5,centerZ=p.z+(shape.min.z+shape.max.z)*.5
+ const round=cylinders.has(o.item.kind)&&1-2*(o.item.model.quaternion.x**2+o.item.model.quaternion.z**2)>.98
  const contact=(x0:number,x1:number,z0:number,z1:number,y:number)=>{
+  if(round){
+   const rx=(shape.max.x-shape.min.x)*.5,rz=(shape.max.z-shape.min.z)*.5
+   const x=p.x+shape.min.x+rx,z=p.z+shape.min.z+rz
+   if(rx>0&&rz>0&&((x-T.MathUtils.clamp(x,x0,x1))/rx)**2+((z-T.MathUtils.clamp(z,z0,z1))/rz)**2>1)return
+  }
   if(y>bottom+.015||y<nextBottom-.004||y<height-.004)return
-  if(y>height+.004){height=y;contacts.makeEmpty()}
+  if(y>height+.004){height=y;contacts.makeEmpty();patches.length=0}
+  patches.push(x0,x1,z0,z1)
   contacts.expandByPoint(new T.Vector3(x0,y,z0));contacts.expandByPoint(new T.Vector3(x1,y,z1))
  }
  worldBox.copy(shape).translate(p)
@@ -643,7 +759,27 @@ function fallFloor(o:Loose,shape:T.Box3,list:Obstacle[],nextY:number){
  // A body balances if its centre of mass lies over its contact region.
  // Otherwise gravity tips/slides it towards the unsupported side.
  const cx=p.x+(shape.min.x+shape.max.x)*.5,cz=p.z+(shape.min.z+shape.max.z)*.5
- const dx=cx-T.MathUtils.clamp(cx,contacts.min.x,contacts.max.x),dz=cz-T.MathUtils.clamp(cz,contacts.min.z,contacts.max.z)
+ let dx=cx-T.MathUtils.clamp(cx,contacts.min.x,contacts.max.x),dz=cz-T.MathUtils.clamp(cz,contacts.min.z,contacts.max.z)
+ // Test separating axes through the corners of each contact rectangle.
+ if(patches.length>4&&dx===0&&dz===0){
+  let gap=0
+  for(let i=0;i<patches.length;i+=4){
+   for(const x of [patches[i],patches[i+1]])for(const z of [patches[i+2],patches[i+3]]){
+    const len=Math.hypot(x-centerX,z-centerZ)
+    if(len<.00001)continue
+    const nx=(z-centerZ)/len,nz=(centerX-x)/len
+    let low=Infinity,high=-Infinity
+    for(let j=0;j<patches.length;j+=4){
+     const x0=(patches[j]-cx)*nx,x1=(patches[j+1]-cx)*nx
+     const z0=(patches[j+2]-cz)*nz,z1=(patches[j+3]-cz)*nz
+     low=Math.min(low,Math.min(x0,x1)+Math.min(z0,z1))
+     high=Math.max(high,Math.max(x0,x1)+Math.max(z0,z1))
+    }
+    const distance=Math.max(low,-high)
+    if(distance>gap){gap=distance;dx=nx*(low>0?-low:-high);dz=nz*(low>0?-low:-high)}
+   }
+  }
+ }
  return {floor:height-shape.min.y,dx,dz}
 }
 export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonly T.Object3D[]=[]){
@@ -655,7 +791,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
  if(!o.fall&&o.settled&&o.drawer<0){
   const shape=shapeAt(o.item).clone(),p=o.item.model.position
   const contact=fallFloor(o,shape,obstacles(o,shape,0),p.y-.025)
-  if(!contact||Math.abs(contact.floor-p.y)>.025||Math.hypot(contact.dx,contact.dz)>.012)o.fall=true
+  if(!contact||Math.abs(contact.floor-p.y)>.025||Math.hypot(contact.dx,contact.dz)>.002)o.fall=true
  }
  if(!o.fall)continue
  const m=o.item.model,p=m.position,v=o.velocity
@@ -671,6 +807,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
  }
  if(o.projectile)projectileFrom.copy(p)
  const shape=shapeAt(o.item).clone(),list=obstacles(o,shape,step)
+ if((o.item.kind==='trashBag'||o.item.kind==='supplyBox')&&impact?.(o.item,o.id,p,p,false,worldBox.copy(shape).translate(p),v))break
  moveHorizontal(o,shape,'x',step,list);moveHorizontal(o,shape,'z',step,list)
  const prev=p.y
  v.y-=9.81*step
@@ -683,10 +820,15 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
  if(contact)p.y=contact.floor
  else{
   p.y+=v.y*step
+  bodySpin.delete(o.item)
   // Keep the pivot near the centre of mass while tumbling through the air.
-  const turn=o.item.bulk?.4:o.item.kind==='replacementSpit'?.8:o.item.kind==='knife'?.18:1.55
   const oldCenter=shape.getCenter(new T.Vector3()),previousRotation=m.quaternion.clone()
-  m.rotation.z+=step*v.x*turn;m.rotation.x-=step*v.z*turn
+  const spin=o.spin
+  if(spin&&spin.lengthSq()>.0001){
+   const speed=spin.length()
+   rotationStep.setFromAxisAngle(axis.copy(spin).normalize(),speed*step)
+   m.quaternion.premultiply(rotationStep).normalize()
+  }
   const rotated=shapeAt(o.item)
   const newCenter=rotated.getCenter(new T.Vector3())
   const correction=oldCenter.sub(newCenter)
@@ -694,7 +836,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
   worldBox.copy(rotated).translate(p)
   // Prevent a rotating end from sweeping through a solid wall.
   if(list.some(({box})=>overlap(worldBox,box,'x')&&overlap(worldBox,box,'y')&&overlap(worldBox,box,'z'))){
-   p.sub(correction);m.quaternion.copy(previousRotation)
+   p.sub(correction);m.quaternion.copy(previousRotation);spin?.multiplyScalar(-.28)
   }
   // Rotation can move a corner below the contact surface, so clamp on the
   // next step before it enters the floor or a shelf.
@@ -704,11 +846,11 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
   if(p.y+currentShape.min.y<0&&prev+shape.min.y>=0){
    p.y=-currentShape.min.y
    if(o.projectile&&o.item.bulk&&impact?.(o.item,o.id,projectileFrom,p,true))break
-   land(o,p.y,step)
+   if(!tipBody(o,currentShape,list,0,0,step))land(o,p.y,step)
   }
  }
  if(o.projectile&&o.item.kind==='knife'&&impact?.(o.item,o.id,projectileFrom,p,false)){o.projectile=false;v.set(0,.12,0)}
- if(o.projectile&&o.item.kind==='trashBag'&&impact?.(o.item,o.id,projectileFrom,p,!!contact,worldBox.copy(shapeAt(o.item)).translate(p)))break
+
  for(const {d,i} of drawers()){
  const top=d.y+d.h/2
  if(prev+shape.min.y>=top&&p.y+shape.min.y<=top&&compartment(i,p)&&d.t>.55&&(p.z-d.z)*d.front>.025&&fitsDrawer(o.item,d)){
@@ -718,6 +860,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
  if(o.drawer<0&&contact){
  if(o.projectile&&o.item.bulk&&impact?.(o.item,o.id,projectileFrom,p,true))break
  if(o.item.kind==='knife')o.projectile=false
+ if(tipBody(o,shape,list,contact.dx,contact.dz,step))continue
  if(Math.hypot(contact.dx,contact.dz)>.012){
   v.y=0;v.x+=contact.dx*24*step;v.z+=contact.dz*24*step
   const drag=Math.exp(-2*step);v.x*=drag;v.z*=drag

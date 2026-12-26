@@ -78,9 +78,20 @@ export function cartonFrame(dt:number){
 export class SupplyBox extends Item{
  private lidTime=1
  private lidStart=0
+ private openness=0
+ private readonly flaps=[new T.Group(),new T.Group()]
+ private poseLid(amount:number){
+  this.openness=amount
+  this.lid.visible=this.quantity>0
+  this.lid.rotation.x=-1.98*amount
+  this.flaps.forEach((flap,i)=>{
+   flap.visible=this.quantity===0
+   flap.rotation.x=(i===0?-1:1)*.39*amount
+  })
+ }
  toggle(){
   this.opened=!this.opened
-  this.lidStart=this.lid.rotation.x
+  this.lidStart=this.openness
   this.lidTime=0
   movingLids.add(this)
   cartonSound(this.model.position.x,this.model.position.z,this.opened)
@@ -88,7 +99,7 @@ export class SupplyBox extends Item{
  advanceLid(dt:number){
   this.lidTime=Math.min(1,this.lidTime+dt/.34)
   const ease=T.MathUtils.smoothstep(this.lidTime,0,1)
-  this.lid.rotation.x=T.MathUtils.lerp(this.lidStart,this.opened?-1.98:0,ease)
+  this.poseLid(T.MathUtils.lerp(this.lidStart,this.opened?1:0,ease))
   if(this.lidTime===1)invalidateItemShape(this)
   return this.lidTime===1
  }
@@ -96,6 +107,7 @@ export class SupplyBox extends Item{
  readonly lid=new T.Group()
  readonly contents=new T.Group()
  readonly labelPanel=new T.Group()
+ private frontIcon:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>|undefined
  private topIcon:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>|undefined
  private displayedProduct:ProductId|undefined
  constructor(public productId:ProductId,public quantity:number=product(productId).units){
@@ -110,6 +122,15 @@ export class SupplyBox extends Item{
  b(side*.202,.14,0,.026,.26,.36,'#a67e48','wood')
  b(0,.14,side*.17,.38,.26,.022,'#b38b55','wood')
  }
+ this.flaps.forEach((flap,i)=>{
+  const side=i===0?-1:1
+  group(flap)
+  b(0,0,-side*.0895,.43,.012,.179,'#bd935b','wood')
+  b(0,.007,-side*.0895,.055,.003,.179,'#dfc99e')
+  group(null)
+  flap.position.set(0,.276,side*.18)
+  g.add(flap)
+ })
  group(this.lid)
  b(0,0,.18,.43,.024,.36,'#bd935b','wood')
  b(0,.015,.18,.055,.006,.36,'#dfc99e')
@@ -120,19 +141,35 @@ export class SupplyBox extends Item{
  if(!this.quantity)this.productId='emptyBox'
  this.label=this.quantity?product(this.productId).name+' · '+this.quantity+' Stück':'Leerer Karton'
  this.png=''
- if(this.lidTime===1)this.lid.rotation.x=this.opened?-1.98:0
+ this.poseLid(this.lidTime===1?Number(this.opened):this.openness)
  if(this.displayedProduct!==this.productId){
  this.displayedProduct=this.productId
+ // Icons share the cached product texture. Only dispose the instance.
+ if(this.frontIcon){
+  this.frontIcon.removeFromParent()
+  this.frontIcon.material.dispose()
+  this.frontIcon.geometry.dispose()
+  this.frontIcon=undefined
+ }
  if(this.topIcon){this.topIcon.removeFromParent();this.topIcon.material.dispose();this.topIcon.geometry.dispose()}
- this.topIcon=packageIcon(this.productId);this.topIcon.position.set(.11,.020,.18);this.topIcon.rotation.x=-Math.PI/2;this.lid.add(this.topIcon)
+ this.topIcon=undefined
+ if(this.quantity>0){
+  this.topIcon=packageIcon(this.productId);this.topIcon.position.set(.11,.020,.18);this.topIcon.rotation.x=-Math.PI/2;this.lid.add(this.topIcon)
+ }
  this.labelPanel.traverse(mesh=>{if(mesh instanceof T.Mesh){forgetSign(mesh);if(mesh.material instanceof T.MeshBasicMaterial)mesh.material.map?.dispose();mesh.material.dispose()}})
  this.contents.traverse(mesh=>{if(mesh instanceof T.Mesh)mesh.material.dispose()})
  this.labelPanel.clear();this.contents.clear()
  if(this.quantity>0){
  group(this.labelPanel)
- b(0,.142,.184,.32,.11,.005,'#e4d7b4')
- sign(0,.14,.188,.31,.095,[product(this.productId).name.toUpperCase()],0,'#e4d7b4','#392d22')
- b(0,.035,.184,.30,.015,.006,product(this.productId).color)
+ const stock=product(this.productId)
+ b(0,.142,.184,.354,.144,.005,'#e4d7b4')
+ b(-.106,.142,.188,.128,.128,.002,'#392d22')
+ this.frontIcon=packageIcon(this.productId)
+ this.frontIcon.position.set(-.106,.142,.191)
+ this.frontIcon.scale.setScalar(.85)
+ this.labelPanel.add(this.frontIcon)
+ sign(.066,.151,.188,.208,.084,[stock.name.toUpperCase()],0,'#e4d7b4','#392d22')
+ b(.066,.092,.188,.202,.012,.003,stock.color)
  group(null);this.model.add(this.labelPanel)
  for(let i=0;i<Math.min(6,product(this.productId).units);i++){
  const x=(i%3-1)*.119,z=(Math.floor(i/3)-.5)*.135
@@ -255,11 +292,11 @@ export function deliveryTick(dt:number,ordering=false){
  })
  manifest=[]
  loadFurniture()
- truckHorn();secondHorn=.30;departing=0
+ truckHorn();secondHorn=.19;departing=0
  }else if(furnitureQueue.length){
  const previous=furnitureQueue.length
  loadFurniture()
- if(furnitureQueue.length<previous){truckHorn();secondHorn=.30;departing=0}
+ if(furnitureQueue.length<previous){truckHorn();secondHorn=.19;departing=0}
  }
  }
  if(!truck.visible)return
@@ -274,7 +311,7 @@ export function deliveryTick(dt:number,ordering=false){
  }
  if(!cargo.size&&!near&&!onTruck){
  departing+=dt
- if(departing>=2){truck.visible=false;setDeliveryPresent(false);departing=0}
+ if(departing>=2){truckHorn();secondHorn=.19;truck.visible=false;setDeliveryPresent(false);departing=0}
  }else departing=0
 }
 

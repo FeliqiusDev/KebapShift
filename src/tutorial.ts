@@ -4,7 +4,7 @@ import * as T from 'three'
 import {scene} from './art'
 import {controls,targets,furniturePreview} from './environment'
 import {entered,furniture,ordered,shopReady} from './progression'
-import {introSnapshot} from './intro'
+import {introSnapshot,introItemPosition} from './intro'
 import {equipped,looseItems} from './inventory'
 import {FurniturePackage,supplyBox,starterProducts,deliveryVisible} from './supply'
 import {currentOrder,customerIndex,matches} from './orders'
@@ -66,8 +66,9 @@ export function tutorialFrame(now:number,visible:boolean){
  case 'enter':{
  const intro=introSnapshot()
  hud('Finde einen Weg in den Dönerladen')
- if(!intro.collected)spot(-4.01,.16,11.11,.46,.32,.35)
- else if(!entered()&&!has('shopKey'))spot(-4.13,.06,11.175,.2,.13,.13)
+ const item=introItemPosition()
+ if(!intro.collected)spot(item.x,item.y+.14,item.z,.46,.32,.35)
+ else if(!entered()&&!has('shopKey'))spot(item.x,item.y+.035,item.z,.2,.13,.13)
  else if(!entered()&&kind!=='shopKey')itemMarks('shopKey')
  if(intro.collected&&(has('shopKey')||entered()))mark('back')
  if(entered()&&insideShop(player.x,player.z)&&intro.collected)advance()

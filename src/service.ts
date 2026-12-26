@@ -1,3 +1,5 @@
+import {powerDisplays} from './art'
+import {ingredientMarkers,freshMarkers,props as kitchenProps} from './environment'
 import {developerContent} from './developer-content'
 import {electrical,mains,supplied,spitPowered,circuits,breakerY,panelZ} from './electricity'
 import {daylightFrame,dimDownlight,scene} from './art'
@@ -17,6 +19,7 @@ import {caseTarget,collectCase,keyTarget,collectKey,beginEntrance,entranceActive
 import {updateFurniture,furniturePreview,furnitureBounds,hideFurniturePreviews} from './environment'
 import {indexSurfaces} from './inventory'
 import {supplyBox,openPackage,FurniturePackage} from './supply'
+
 import {openComputer,computerHint,resetShop} from './computer'
 import {handoff} from './layout'
 import {beginSleep,clockMinutes,restoreDay,shopOpen,sleepHint,toggleShop} from './day'
@@ -48,7 +51,7 @@ export function hoverInfo(){
  if(developerContent&&focus==='yardOil')return tr(cook('yardOil'))
  if(developerContent&&focus==='mysteryBottle')return itemInfo(focus)
  const id=passiveItem||focus
- if(id==='outdoorTrash'&&equipped()?.kind!=='trashBag')return tr('Müllcontainer')+' · '+tr('Restmüll · Müllsack bringen')
+ if(id==='outdoorTrash')return tr('Müllcontainer')+' · '+tr(hint)
  if(/^trash[12]?$/.test(id)){
   if(hint&&hint!=='Müll voll · Sack entnehmen'&&!hint.endsWith(' entsorgen'))return tr('Mülleimer')+' · '+tr(hint)
   const action=hint==='Müll voll · Sack entnehmen'?hint:'Wegwerfen'
@@ -81,7 +84,7 @@ export function interactionIcon(label:string):InteractionIcon{
  if(focus==='introCase')return 'use'
  if(focus==='introKey')return 'grab'
  if(doors.some(door=>door.id===focus))return 'use'
- if(focus.startsWith('outdoorTrash')&&equipped()?.kind!=='trashBag')return ''
+ if(focus==='outdoorTrash')return 'use'
  if(label===assignedPanHint||label===unpoweredSpitHint)return ''
  if(focus.startsWith('loose')&&supplyBox(looseItem(focus))&&label.includes('Hotbar voll'))return 'use'
  if(/Alle drei Slots leeren|Zutat bereits vorhanden|Hotbar voll|Fach voll|Vorrat voll|Brett voll|Freier Soßenplatz|behälter leer|aufgebraucht|Bereits entnommen|Spieß leer|Spieß noch nicht leer|Schicht fertig|Platz belegt|Haken belegt|Andere Zutat|nicht bestellt|wird abgeholt|wird benutzt|zuerst|erst schneiden|Tür öffnen|Kühlschrank öffnen|Regalplatz belegt|Flasche voll|Messer wird|voll ·|belegt|leer ·|Papier aufgebraucht/i.test(label)&&!label.includes('Sack entnehmen'))return ''
@@ -147,7 +150,7 @@ export function aim(cam:T.PerspectiveCamera){
  const fridge=aimFridge(hits,object.id?object.distance:Infinity)
  if(fridge)return fridge
  if(supplyBox(held)&&entered()&&insideShop(player.x,player.z)){
-  const shelfHit=hits.find(hit=>/^woodShelf\d+_\d+$/.test(hit.object.userData.id))
+  const shelfHit=hits.find(hit=>/^(?:wood|supply)Shelf\d+_\d+$/.test(hit.object.userData.id))
   if(shelfHit){const id=shelfHit.object.userData.id,label=cook(id);if(label){focus=id;hint=label;return label}}
  }
  const heldDish=held as (typeof held&{recipe?:{base:string,onPlate:boolean}})|null
@@ -254,9 +257,15 @@ export function lights(){
  tubes.forEach(t=>{const c=(t.material as T.MeshBasicMaterial).color
   if(lit(t.userData.zone))c.copy(tint).multiplyScalar(electrical.brightness/100)
   else c.set('#535355')})
- electricLoads.forEach(o=>o.visible=mains())
+ const powered=mains()
+ powerDisplays(powered,[...ingredientMarkers,...freshMarkers])
+ for(const i of [0,1]){
+  const bars=kitchenProps['heatBars'+i]
+  if(bars)bars.visible=powered
+ }
+ electricLoads.forEach(o=>o.visible=powered)
  spitHeating.visible=spitPowered()
- ;(pcScreen.material as T.MeshBasicMaterial).color.set(mains()?0xffffff:0x111111)
+ ;(pcScreen.material as T.MeshBasicMaterial).color.set(mains()?0xffffff:0x000000)
  breakerKeys.forEach((key,i)=>{key.position.y=breakerY(i)+(electrical.breakers[i]?.043:-.043)})
 }
 export function washUse(guestWash?:()=>void){cancelPanSelection();if(focus.startsWith('loose')&&supplyBox(looseItem(focus))){openPackage(focus);return}if(focus==='tap'&&canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}

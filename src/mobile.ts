@@ -48,59 +48,42 @@ export function setupMobile(actions:Actions){
  stick.addEventListener('pointerdown',e=>{if(!touchMode||!actions.enabled()||moveId!==null)return;e.preventDefault();moveId=e.pointerId;stick.setPointerCapture(e.pointerId);move(e)})
  stick.addEventListener('pointermove',e=>{if(e.pointerId===moveId){if(!e.buttons)resetMove();else move(e)}})
  for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)stick.addEventListener(event,e=>{if(e.pointerId===moveId)resetMove()})
- const right=document.getElementById('mobileActions')!
- const knob=document.getElementById('lookThumb')!
  let x0=0,y0=0,drag=false,charging=false,timer=0
- let vx=0,vy=0,lastTime=0
+
  resetLook=()=>{
   clearTimeout(timer)
   lookId=null
-  vx=vy=0
-  knob.style.transform=''
+
+
  }
- function rotate(now:number){
-  if(lookId===null)return
-  const dt=Math.min(50,now-lastTime)
-  lastTime=now
-  if(actions.enabled())actions.look(vx*dt*.48,vy*dt*.48)
-  requestAnimationFrame(rotate)
- }
- for(const surface of [canvas,right]){
-  surface.addEventListener('pointerdown',e=>{
+ {
+  canvas.addEventListener('pointerdown',e=>{
    if(e.pointerType!=='touch'||!actions.enabled()||lookId!==null)return
    e.preventDefault()
    lookId=e.pointerId
    x0=lastX=e.clientX
    y0=lastY=e.clientY
    drag=charging=false
-   surface.setPointerCapture(e.pointerId)
+   canvas.setPointerCapture(e.pointerId)
    timer=window.setTimeout(()=>{
     if(lookId===e.pointerId&&!drag&&actions.enabled()){
      charging=true
      actions.throwStart()
     }
    },300)
-   if(surface===right){
-    lastTime=performance.now()
-    requestAnimationFrame(rotate)
-   }
+
   })
-  surface.addEventListener('pointermove',e=>{
+  canvas.addEventListener('pointermove',e=>{
    if(e.pointerId!==lookId||!actions.enabled())return
    const x=e.clientX-x0,y=e.clientY-y0,length=Math.hypot(x,y)
    if(!drag&&length<10)return
    drag=true
    clearTimeout(timer)
-   if(surface===right){
-    const radius=right.clientWidth*.31
-    vx=x/Math.max(radius,length)
-    vy=y/Math.max(radius,length)
-    knob.style.transform='translate(calc(-50% + '+vx*radius+'px),calc(-50% + '+vy*radius+'px))'
-   }else actions.look((e.clientX-lastX)*1.5,(e.clientY-lastY)*1.5)
+   actions.look((e.clientX-lastX)*1.5,(e.clientY-lastY)*1.5)
    lastX=e.clientX
    lastY=e.clientY
   })
-  for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)surface.addEventListener(event,e=>{
+  for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(event,e=>{
    if(e.pointerId!==lookId)return
    resetLook()
    if(event!=='pointerup'||!actions.enabled())actions.cancel()

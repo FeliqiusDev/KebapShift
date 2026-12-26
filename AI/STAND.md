@@ -126,3 +126,49 @@ Die aktuell gestartete Spielen.html wird durch den Build erzeugt. Die zuletzt vo
 Mobile: zwei Sticks, Tippen zum Interagieren, Halten ab 300 ms zum Werfen. PC per Wischgeste bedienen. Start am Schlafsack.
 
 Mobile: Hotbar am unteren Rand relativ zum Fadenkreuz, PC-Navigation in Monitorfarben. Intro-Weg im Hof.
+
+Intro: Kamera am Kopfkissen, Investor von links, Abgang durchs Westtor bei z=13.
+
+Schrittgeraeusche: halbierte Frequenz und halber Gain.
+
+Tutorial nutzt Modellpositionen fuer Koffer und Schluessel.
+
+Leere Kartons direkt oder per Wurf im Container und in kleinen Eimern entsorgen.
+
+Mobile: links laufen, auf der Spielflaeche wischen zum Umsehen. Rechter Stick entfernt.
+
+Container: Deckel per Flugbahnprognose, Einwurf von oben.
+
+Container manuell umschalten. Inhalt erst bei geschlossenem Deckel entfernen.
+
+Alle Wurfobjekte kippen an Kanten. Teller und Brot als Scheiben, Ayran und Ersatzspiess als Zylinder.
+
+Leere Lieferkartons ohne Etikett mit zwei flach aufklappenden Deckelhaelften an den langen Seiten.
+
+Container: UTF-8 fuer die deutschen und englischen Interaktionshinweise korrigiert.
+
+Container bringt Teller, Fleischspatel und Sossen zurueck und meldet die Anzahl oben links.
+
+Falsche Bestellung bleibt am Tresen, Gast schuettelt den Kopf, Zeit laeuft weiter.
+
+Doppelgrill: getrennte Stufen 1 bis 10, 60 bis 10 Sekunden. Zeit intern auf 15 normiert.
+
+Grill: Rot links, Blau rechts, inaktive Balken grau. Trockenlager mit zwei Zielbereichen pro Ebene.
+
+Lieferkartons: Produkticon auf Deckel und Front, leere Kartons ohne Etikett.
+
+Grillbedienung: separate Regler-Hinweise. Pause friert Hof und Intro ein. Doppelhupe bei Ankunft und Abfahrt.
+
+Multiplayer pausiert ueber src/feature-flags.ts, Kebab OS zeigt Coming Soon.
+
+Hauptsicherung schaltet PC-Monitor, Anzeigen und Grillregler ab.
+
+Schilder ohne Strom matt und entsaettigt. Grillhinweis lokalisiert.
+
+Hauptschalter: Kontrollleuchte am Bezahlmonitor sowie Personal- und Blitzschild gekoppelt.
+
+Wurfrotation getrennt von Geschwindigkeit, Kippimpuls beim ersten Kontakt, getrennte Auflagen geprueft.
+
+OPEN/CLOSED an der Tuer folgt dem Hauptschalter.
+
+Spielversion 0.9.9.8

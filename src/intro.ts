@@ -12,8 +12,8 @@ const camp=new T.Group(),caseModel=new T.Group(),keyModel=new T.Group(),suit=cre
 const blink=document.getElementById('introBlink')!
 const prompt=document.getElementById('introPrompt')!
 suit.root.name='Investor'
-const start=new T.Vector3(.37,0,8.24)
-const casePosition=new T.Vector3(1.04,.02,8.85)
+const start=new T.Vector3(1.03,0,8.24)
+const casePosition=new T.Vector3(.22,.02,9.03)
 const keyOnCase=new T.Vector3(-.12,.255,.065)
 const keyOnGround=new T.Vector3(-.12,.005,.065)
 function placeIntroKey(){
@@ -68,7 +68,7 @@ export function setupIntro(){
 }
 export function resetIntro(){
  resetProgression();resetEntranceBoards();elapsed=0;active=true;collected=false;openingDoor=false;doorTime=0;doorRig.visible=false;camp.visible=true;caseModel.visible=false;keyModel.visible=false;suit.root.visible=true
- suit.root.position.set(start.x+5.0,0,start.z+2.6);suit.root.rotation.y=0
+ suit.root.position.set(1.32,0,13.2);suit.root.rotation.y=0
  prompt.hidden=true;blink.style.opacity='1'
  Object.assign(player,{x:start.x,z:start.z,y:0,yaw:0,pitch:-.42,vx:0,vz:0,vy:0,eye:1.65})
 }
@@ -77,10 +77,13 @@ export function introFrame(dt:number,cam:T.PerspectiveCamera){
  elapsed+=Math.min(.1,dt)
  const t=elapsed
  const approach=T.MathUtils.smoothstep(t,0,3.8)
- const leave=T.MathUtils.smoothstep(t,5.1,7.8)
- suit.root.position.set(start.x+4.8-approach*3.6+leave*3.1,0,start.z+2.6-approach*1.65+leave*1.65)
- suit.root.rotation.y=leave>0?Math.atan2(3.1,1.65):Math.atan2(start.x-suit.root.position.x,start.z-suit.root.position.z)
- const walking=t<3.8||t>5.1
+ // Approach from camera left, then cross the yard through the west gate.
+ const turn=T.MathUtils.smoothstep(t,4.85,5.55)
+ const leave=T.MathUtils.clamp((t-5.55)/2.95,0,1)
+ suit.root.position.set(1.32-approach*.79-leave*6.95,0,13.2-approach*3.64+leave*3.54)
+ const facing=Math.atan2(start.x-suit.root.position.x,start.z-suit.root.position.z)
+ suit.root.rotation.y=T.MathUtils.lerp(facing,Math.atan2(-6.95,3.54)+2*Math.PI,turn)
+ const walking=t<3.8||t>5.55
  suit.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(t*9+i*Math.PI)*.34:0)
  suit.arms[0].rotation.x=-.25-1.0*Math.sin(Math.PI*T.MathUtils.clamp((t-3.7)/1.4,0,1))
  caseModel.visible=t>.48;keyModel.visible=t>=4.7
@@ -176,6 +179,9 @@ export function entranceFrame(dt:number,cam:T.PerspectiveCamera,skinColor:number
  openingDoor=false;doorRig.visible=false;keyModel.visible=false;unlockShop();updateFurniture();interact('back');player.yaw=0;player.pitch=-.12;return true
 }
 export function hideIntroPrompt(){prompt.hidden=true}
+export function introItemPosition(){
+ return collected?keyModel.position:caseModel.position
+}
 export function introSnapshot(){return {elapsed,active,collected,doorTime,openingDoor}}
 export function restoreIntro(state:ReturnType<typeof introSnapshot>){
  elapsed=state.elapsed;active=state.active;collected=state.collected;doorTime=state.doorTime;openingDoor=state.openingDoor

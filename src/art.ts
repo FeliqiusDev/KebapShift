@@ -98,8 +98,41 @@ export function shade(x:number,z:number,w:number,d:number){
  const m=new T.Mesh(plane,ao);m.rotation.x=-Math.PI/2;m.position.set(x,.009,z);m.scale.set(w+.75,d+.75,1);scene.add(m)
 }
 const localizedSigns=new Map<T.Mesh,{map:T.CanvasTexture,paint:(c:CanvasRenderingContext2D)=>void}>()
-export function forgetSign(mesh:T.Mesh){localizedSigns.delete(mesh)}
+export function forgetSign(mesh:T.Mesh){
+ const entry=shopDisplays.get(mesh)
+ if(entry){mesh.material=entry.on;entry.off.dispose();shopDisplays.delete(mesh)}
+ localizedSigns.delete(mesh)
+}
 document.addEventListener('language-change',()=>{for(const [mesh,{map,paint}] of localizedSigns){if((mesh.material as T.MeshBasicMaterial).map!==map)continue;paint(map.image.getContext('2d'));map.needsUpdate=true}})
+const shopDisplays=new Map<T.Mesh,{on:T.MeshBasicMaterial,off:T.MeshLambertMaterial}>()
+function displayPower(mesh:T.Mesh,on:boolean){
+ let pair=shopDisplays.get(mesh)
+ if(!pair){
+  const original=mesh.material as T.MeshBasicMaterial
+  const off=new T.MeshLambertMaterial({map:original.map})
+  off.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    float gray=dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722));
+    diffuseColor.rgb=mix(vec3(gray),diffuseColor.rgb,0.22);
+   `)
+  }
+  pair={on:original,off}
+  shopDisplays.set(mesh,pair)
+ }
+ const current=mesh.material as T.MeshBasicMaterial
+ const next=on?pair.on:pair.off
+ if(next.map!==current.map){next.map=current.map;next.needsUpdate=true}
+ mesh.material=next
+}
+let displaysOn=true
+export function powerDisplays(on:boolean,icons:T.Mesh[]){
+ for(const icon of icons)displayPower(icon,on)
+ displaysOn=on
+ for(const mesh of shopDisplays.keys())displayPower(mesh,on)
+ const strips=mats.get('lit') as T.MeshBasicMaterial|undefined
+ strips?.color.set(on?0xffffff:0)
+}
 export function sign(x:number,y:number,z:number,w:number,h:number,lines:string[],angle=0,bg='#651e18',fg='#ffdf98'){
  const width=Math.round(64*w/h*lines.length)
  const paint=(c:CanvasRenderingContext2D)=>{
@@ -109,6 +142,9 @@ export function sign(x:number,y:number,z:number,w:number,h:number,lines:string[]
  }
  const map=canvas(width,64*lines.length,paint)
  const m=new T.Mesh(plane,new T.MeshBasicMaterial({map}));m.scale.set(w,h,1);m.position.set(x,y,z);m.rotation.y=angle;(parent||scene).add(m)
+ if(lines[0]==='OPEN'||lines[0]==='CLOSED'||/PERSONAL|STAFF ONLY|\u03df|KEBAP|D\u00d6NER|AYRAN|KNOBI|SCHARF|KR\u00c4UTER|K\u00fchlschrank/.test(lines.join(' '))){
+  displayPower(m,displaysOn)
+ }
  if(lines.some(line=>/[A-Za-zÄÖÜäöüß]/.test(line)))localizedSigns.set(m,{map,paint})
  return m
 }

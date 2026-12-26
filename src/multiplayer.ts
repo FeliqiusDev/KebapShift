@@ -1,3 +1,4 @@
+import {multiplayerEnabled} from './feature-flags'
 import {developerContent} from './developer-content'
 import * as T from 'three'
 import {apply,snapshot,setVisitingInventory,type GameSave} from './save'
@@ -42,7 +43,7 @@ function notify(){document.dispatchEvent(new Event('multiplayer-change'))}
 export const inviteCode=()=>hosting?.code
 export const hasRoom=()=>!!hosting
 export const isGuest=()=>!!visiting
-export const canHost=()=>!!serverRunId()&&!visiting&&!tutorialActive()
+export const canHost=()=>multiplayerEnabled&&!!serverRunId()&&!visiting&&!tutorialActive()
 function playerPose():Pose{
  const {x,y,z,yaw,pitch,eye}=player
  return {x,y,z,yaw,pitch,eye}
@@ -195,6 +196,7 @@ function startPolling(){
  notify()
 }
 export async function toggleHosting(){
+ if(!multiplayerEnabled)throw new Error('Coming Soon')
  if(hosting){
   const closed=hosting
   stopMultiplayer(false)
@@ -210,6 +212,7 @@ export async function toggleHosting(){
  startPolling()
 }
 export async function joinRoom(code:string){
+ if(!multiplayerEnabled)throw new Error('Coming Soon')
  const version=generation
  const room=await gameRequest<{id:string,state:RoomState,spawn:Pose}>('room-join',{code})
  if(version!==generation){void gameRequest('room-leave',{code,member:room.id}).catch(()=>{});return}

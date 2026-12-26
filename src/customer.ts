@@ -45,6 +45,8 @@ const ease=T.MathUtils.smoothstep
 const guestInterval=()=>10+Math.random()*50
 const announcementDuration=3.2
 const announcement=document.getElementById('shiftStart')!
+let shakeTime=0
+export function rejectOrder(){shakeTime=.95}
 let arrival=0,waiting=0,door=0,announcementTime=0
 export function announceShift(){
  announcementTime=announcementDuration
@@ -117,7 +119,7 @@ function clearGuestMeal(g:Guest){
  g.meal=g.drink=g.recipe=null
 }
 export function resetGuest(){
- arrival=waiting=door=announcementTime=0;announcement.hidden=true
+ shakeTime=0;arrival=waiting=door=announcementTime=0;announcement.hidden=true
  frontDoor.rotation.y=0;frontDoorMotion.open=false;speechAt()
  mirroredEating.clear();mirroredExits.clear()
  mirroredOccupancy=undefined
@@ -322,12 +324,13 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
     cancelOrder(index,'expire')
     leaveCounter(g,true);waiting=0;arrival=guestInterval();speechAt();event='expired';return
    }
-   waiting=meal?waiting+dt:0
+   shakeTime=Math.max(0,shakeTime-dt)
+   waiting=meal&&correct?waiting+dt:0
    const reach=ease(waiting,.22,1.05)
-   g.head.rotation.y=meal&&!correct?.34*Math.sin(waiting*13):.04*Math.sin(g.elapsed*2)
+   g.head.rotation.y=shakeTime>0?.49*Math.sin(shakeTime*4*Math.PI/.95)*Math.sin(Math.PI*shakeTime/.95):.04*Math.sin(g.elapsed*2)
    g.head.rotation.x=.18*reach
    reachFor(g,0,-.30,1.035,.74,reach);reachFor(g,1,.30,1.14,.74,drink?reach:0)
-   if(meal&&recipe&&waiting>=1.15){
+   if(correct&&meal&&recipe&&waiting>=1.15){
     const courier=courierOrder(index),seat=courier?-1:chooseSeat()
     if(!courier&&seat<0)return
     g.seat=seat;g.meal=meal;g.drink=drink;g.recipe=recipe

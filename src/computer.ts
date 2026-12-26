@@ -1,3 +1,4 @@
+import {multiplayerEnabled} from './feature-flags'
 import {canHost,inviteCode,toggleHosting} from './multiplayer'
 import {electrical} from './electricity'
 import {tr,currentLanguage} from './i18n'
@@ -123,7 +124,12 @@ function render(){
  if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,70)}
  c.fillStyle=i===0&&!shopReady()?'#45644c':selected===i?'#ceffd0':'#82b78c';c.font='bold 44px monospace'
  if(selected===i)c.fillText('>',52,y+51)
- c.fillText(tr(labels[pages[i]]),112,y+61)
+ if(pages[i]==='multiplayer'&&!multiplayerEnabled){
+  c.fillStyle='#82b78c';c.font='bold 32px monospace'
+  c.fillText(tr(labels[pages[i]]),112,y+33)
+  c.font='bold 20px monospace';c.fillStyle='#a1c5a5'
+  c.fillText('Coming Soon',112,y+59)
+ }else c.fillText(tr(labels[pages[i]]),112,y+61)
  }
  }
  room.hidden=page!=='multiplayer'
@@ -220,7 +226,7 @@ function render(){
  document.getElementById('computerKeys')!.textContent=currentLanguage()==='en'?(touchMode?'Tap a row or use the navigation buttons.':'Use arrow keys or scroll. Enter to select, Escape to go back.'):page==='shop'?'Mausrad oder Pfeiltasten: Produkte scrollen. Klick: hinzufügen. Minus: entfernen. Escape: Zurück.':page==='stock'?'Pfeiltasten oder Mausrad: Bestand scrollen. Escape: Zurück.':'Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.'
  buttons.forEach((button,i)=>{
  button.textContent=tr(labels[pages[i]]);button.setAttribute('aria-label',tr(labels[pages[i]]))
- button.hidden=page!=='home';button.disabled=i===0&&!shopReady()
+ button.hidden=page!=='home';button.disabled=i===0&&!shopReady()||pages[i]==='multiplayer'&&!multiplayerEnabled
  button.setAttribute('aria-current',String(selected===i))
  })
 }
@@ -241,18 +247,18 @@ function drawRoom(c:CanvasRenderingContext2D){
  c.fillText(tr(message),44,437,680)
 }
 async function changeRoom(){
- if(toggleRoom.disabled||roomPending)return
+ if(!multiplayerEnabled||toggleRoom.disabled||roomPending)return
  roomPending=true;roomMessage='';render()
  try{await toggleHosting()}catch(error){roomMessage=error instanceof Error?error.message:'Mehrspieler ist gerade nicht verfügbar.'}
  finally{roomPending=false;render()}
 }
-function select(i:number){if(page!=='home'||selected===i||i===0&&!shopReady())return;selected=i;render()}
+function select(i:number){if(page!=='home'||selected===i||pages[i]==='multiplayer'&&!multiplayerEnabled||i===0&&!shopReady())return;selected=i;render()}
 function stockSignature(rows:StockEntry[]){return rows.map(r=>r.id+'|'+r.count+'|'+r.detail+'|'+r.icon.length).join(';')}
 function scrollStock(delta:number){
  const next=Math.max(0,Math.min(stockRows.length-pageSize,stockScroll+delta))
  if(stockScroll!==next){stockScroll=next;render()}
 }
-function enter(){if(page!=='home'||selected===0&&!shopReady())return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
+function enter(){if(!multiplayerEnabled&&pages[selected]==='multiplayer')return;if(page!=='home'||selected===0&&!shopReady())return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
 export function setupComputer(source:()=>StockEntry[]=()=>[]){
  sliders.forEach((input,i)=>input.oninput=()=>adjust(i,input.valueAsNumber))
  toggleRoom.onclick=()=>void changeRoom()

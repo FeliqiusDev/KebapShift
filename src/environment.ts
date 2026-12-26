@@ -299,7 +299,11 @@ function register(){
  screen.position.set(0,.012,.0955);terminal.add(screen)
  attachOrderBoard(screen,screenHeight/screenWidth)
  b(0,-.325,.079,.97,.009,.021,'#6f7569')
- b(.489,-.328,.093,.016,.008,.010,'#94d59d','lit')
+ b(.489,-.328,.093,.016,.008,.010,'#242b27')
+ const indicator=new T.Mesh(new T.BoxGeometry(.016,.008,.002),new T.MeshBasicMaterial({color:'#94d59d'}))
+ indicator.position.set(.489,-.328,.099)
+ terminal.add(indicator)
+ electricLoads.push(indicator)
  for(const side of [-1,1])for(const y of [-.276,.276]){
   cy(side*.485,y,-.119,.011,.014,steel).rotation.x=half
   b(side*.485,y,-.127,.014,.002,.003,dark).rotation.z=side*.51
@@ -414,11 +418,19 @@ function kitchen(){
  finish(spit)
  for(const s of [-1,1])b(-4.035,1.56,z+s*.433,.55,1.13,.026,steel)
  b(-3.84,2.122,z,.215,.133,.216,dark)
- for(let i=0;i<7;i++){
- const a=-.91+i*.324
- cy(-3.475,.778,a,.044,.08,dark).rotation.z=half
- b(-3.426,.8,a,.008,.031,.009,cream)
+ function knob(a:number,color:string){
+  cy(-3.475,.778,a,.044,.08,dark).rotation.z=half
+  cy(-3.427,.778,a,.037,.018,color).rotation.z=half
+  b(-3.416,.798,a,.008,.025,.008,cream)
  }
+ for(const offset of [-.24,0,.24])knob(z+offset,dark)
+ grillCenters.forEach((center,i)=>{
+  b(-3.468,.778,center,.022,.139,.322,'#171c20')
+  for(const side of [-1,1]){
+   knob(center+side*.219,side>0?'#216bea':'#cf3023')
+   target('grillHeat'+i+(side>0?'Down':'Up'),-3.46,.778,center+side*.219,.15,.166,.162)
+  }
+ })
  b(-3.498,.77,.069,.042,.183,2.5,steel)
  for(let i=0;i<3;i++)b(-3.497,.366,-.76+i*.83,.05,.54,.79,'#736d61')
  const heater=light(-3.43,1.62,-.69,.75,1.55,0xff6826);heater.decay=1.05;spitHeating.add(heater)
@@ -468,6 +480,18 @@ function kitchen(){
  endFurniture()
  // Rotate the complete hot line, including invisible item surfaces and footprints.
  const hot=furnishings.get('grill')![0]
+ grillCenters.forEach((center,i)=>{
+  const meter=props['heatBars'+i]=new T.Group()
+  hot.add(meter)
+  for(let n=0;n<10;n++){
+   const height=.015+n*.01
+   const color=new T.Color('#248aff').lerp(new T.Color('#ff301b'),n/9)
+   const bar=new T.Mesh(new T.BoxGeometry(.012,height,.021),new T.MeshBasicMaterial({color}))
+   bar.position.set(-3.449,.724+height/2,center-(n-4.5)*.03)
+   if(n>=9)bar.material.color.set('#394043')
+   meter.add(bar)
+  }
+ })
  hot.rotation.y=half;hot.position.set(-4.05,0,-.92)
  for(const mesh of surfaces.slice(grillSurface)){
   mesh.position.applyQuaternion(hot.quaternion).add(hot.position);mesh.quaternion.premultiply(hot.quaternion)
@@ -628,7 +652,9 @@ export const mysteryBottleSpot={x:-4.12,y:.32+3*.37+.013,z:3.79}
 function pantry(){
  beginFurniture('cold');fridge(-3.85,4,1);endFurniture()
  // Keep the entire door arc and the cold cabinet's swing clear.
- for(let i=0;i<4;i++)target('supplyShelf'+i,-2.61,.36+i*.505,3.85,1.20,.36,.48)
+ for(let i=0;i<4;i++){
+  for(const side of [0,1])target('supplyShelf'+i+'_'+side,-2.91+side*.6,.36+i*.505,3.85,.60,.36,.48)
+ }
  solid(-2.61,3.85,1.24,.49)
  for(const x of [-3.21,-2.01])for(const z of [3.63,4.07])b(x,1.09,z,.039,2.18,.039,'#436259')
  for(let i=0;i<4;i++){
@@ -816,7 +842,13 @@ function produceRack(){
 function outdoorBins(){
  const {x,z}=outsideBin
  solid(x,z,2.12,1.12)
- b(x,.57,z,2,.92,1.04,'#386556');b(x,1.032,z,2.11,.085,1.12,dark)
+ b(x,.15,z,2,.08,1.04,'#284b40')
+ for(const sign of [-1,1]){
+  b(x+sign*.965,.57,z,.07,.92,1.04,'#386556')
+  b(x,.57,z+sign*.485,1.86,.92,.07,'#386556')
+  b(x+sign*1.005,1.032,z,.10,.085,1.12,dark)
+  b(x,1.032,z+sign*.51,1.91,.085,.10,dark)
+ }
  for(const side of [-1,1]){
   for(const dz of [-.37,.37])cy(x+side*.85,.14,z+dz,.135,.11,dark).rotation.z=half
   for(let i=0;i<4;i++)b(x+side*(.4+i*.17),.59,z+.53,.068,.74,.062,'#284b40')

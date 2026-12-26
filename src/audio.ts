@@ -74,7 +74,7 @@ export function listen(x:number,z:number,yaw:number,phase:number,volume:number){
  if(!ctx)return
  master.gain.value=volume
  ctx.listener.setPosition(x,1.5,z);ctx.listener.setOrientation(-Math.sin(yaw),0,-Math.cos(yaw),0,1,0)
- if(phase-last>Math.PI){last=phase;sound(x,z,insideShop(x,z)?1850:700,.29,.16,true);sound(x,z,85,.09,.13,false)}
+ if(phase-last>2*Math.PI){last=phase;sound(x,z,insideShop(x,z)?1850:700,.145,.16,true);sound(x,z,85,.045,.13,false)}
 }
 export function registerSound(){
  sound(5.15,.18,880,.09,.18,false)
@@ -105,8 +105,8 @@ export function transformSound(x:number,z:number){
  sound(x,z,660,.08,.23,false)
 }
 export function truckHorn(){
- sound(.2,13.1,225,.37,.22,false)
- sound(-4,9,290,.24,.22,false)
+ sound(.2,13.1,390,.44,.17,false)
+ sound(.2,13.1,490,.32,.17,false)
 }
 export function cartonSound(x:number,z:number,opened:boolean){
  sound(x,z,opened?840:390,.16,.22,true)

@@ -14,6 +14,7 @@ export function setLanguageRemembered(remember:boolean){
  rememberPreference(languageKey,remember?language:undefined)
 }
 const translations:Record<string,string>={
+ 'Hitze erhöhen':'Increase heat','Hitze reduzieren':'Decrease heat',
  'Kebap Shift auf YouTube':'Kebap Shift on YouTube',
  ...(developerContent?{'??? nehmen':'Take ???','Gelbe Soße':'Yellow sauce','Pfütze aufschaben':'Scrape up puddle','Flasche ausleeren':'Empty bottle','Gelbe Soße auflegen':'Add yellow sauce','Soßenflasche leer':'Bottle empty'}:{}),
  'Dönerspieß ohne Strom':'Kebab spit has no power',
@@ -51,7 +52,7 @@ const translations:Record<string,string>={
  'Bitte einen sechsstelligen Beitrittscode eingeben.':'Enter a six-digit join code.',
 
  'Döner auswählen':'Choose a kebab',
- 'Sicherungskasten':'Breaker box','Hauptschalter':'Main switch','Sicherung aus':'Breaker off','Kein Strom':'Power off','Öffnen':'Open','Helligkeit':'Brightness','Lichtfarbe':'Light colour','Warmweiß':'Warm white','Kaltweiß':'Cool white',
+ 'Sicherungskasten':'Breaker box','Hauptschalter':'Main switch','Sicherung aus':'Breaker off','Kein Strom':'No Power','Öffnen':'Open','Helligkeit':'Brightness','Lichtfarbe':'Light colour','Warmweiß':'Warm white','Kaltweiß':'Cool white',
  'Mülleimer':'Bin','Müllcontainer':'Dumpster','Linksklick':'Left click','Spülbecken':'Sink','Trockenlager':'Dry storage','Rückholknopf':'Recall button','Spießhalter':'Spit rack','Schmutzige Teller':'Dirty plates','Belegbrett':'Assembly board','Schneidebrett':'Chopping board','Wegwerfen':'Discard',
  'Licht Mitarbeiterbereich':'Staff room lights','Licht Arbeitsbereich':'Kitchen lights','Licht Kundenbereich':'Dining room lights','An':'On','Aus':'Off',
  'Kein freier Platz · Tische abräumen':'No free seats · Clear the tables',

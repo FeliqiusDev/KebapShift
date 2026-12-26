@@ -1,3 +1,4 @@
+import {multiplayerEnabled} from './feature-flags'
 import {developerContent} from './developer-content'
 import {furniture} from './progression'
 import {legalOpen,setupLegalMenu} from './legal'
@@ -262,7 +263,7 @@ $('#saveAction').onclick=async()=>{
  action.disabled=back.disabled=true
  try{
   const code=saveCode.value.trim()
-  if(/^\d{6}$/.test(code))await joinRoom(code)
+  if(/^\d{6}$/.test(code)){if(!multiplayerEnabled)throw new Error('Coming Soon');await joinRoom(code)}
   else await loadGame(code)
   sessionStarted=true;closeSavePanel();void requestPlay()
  }
@@ -409,9 +410,11 @@ function draw(now:number){
  const elapsed=Math.max(0,(now-last)/1000)
  let dt=Math.min(.09,elapsed);last=now
  doorHandleFrame(dt)
- trafficFrame(dt)
- pedestrianFrame(dt)
- if(developerContent)yardRegularFrame(dt,isGuest())
+ if(playing||menu){
+  trafficFrame(dt)
+  pedestrianFrame(dt)
+  if(developerContent)yardRegularFrame(dt,isGuest())
+ }
  multiplayerFrame(dt,now)
  if(developerContent)guestOilFrame(dt)
  if(playing||menu){
@@ -454,7 +457,7 @@ function draw(now:number){
  cam.position.lerp(pcView.position,pcBlend);cam.quaternion.slerp(pcView.quaternion,pcBlend)
  cam.fov=T.MathUtils.lerp(opts.FOV,pcView.fov,pcBlend);cam.updateProjectionMatrix()
  }
- if(introActive()&&playing)introFrame(elapsed,cam)
+ if(introActive()&&!menu)introFrame(playing?elapsed:0,cam)
  const skin=skinTone(look),shirt=outfits[look.outfit].shirt
  if(entranceActive()&&playing&&entranceFrame(elapsed,cam,skin,shirt))powerOn()
  if(servingActive()){

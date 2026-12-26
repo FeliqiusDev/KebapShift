@@ -1,3 +1,4 @@
+import {multiplayerEnabled} from '../../../src/feature-flags'
 import type {Pose,GuestCommand} from '../../../src/room-protocol'
 import {isLocalDeveloperHost,isOfficialHost} from '../../../src/developer-host'
 import {publicState} from './public-state'
@@ -208,7 +209,7 @@ function validateState(s:Json,l:Ledger){
  assert(Array.isArray(k.utensils)&&k.utensils.length===9&&k.utensils.every((v:unknown)=>typeof v==='boolean'))
  add('ayran',k.ayran.filter(Boolean).length)
  assert(Array.isArray(k.grills)&&k.grills.length===2)
- k.grills.forEach((g:Json)=>{assert(object(g)&&typeof g.occupied==='boolean'&&typeof g.closed==='boolean'&&Number.isFinite(g.time)&&g.time>=-10&&g.time<=15);if(g.occupied)add('bread',1)})
+ k.grills.forEach((g:Json)=>{assert(object(g)&&typeof g.occupied==='boolean'&&typeof g.closed==='boolean'&&Number.isFinite(g.time)&&g.time>=-10&&g.time<=15);if(g.heat!==undefined)assert(Number.isInteger(g.heat)&&g.heat>=1&&g.heat<=10);if(g.occupied)add('bread',1)})
  const seenFurniture=new Set<string>()
  assert(k.mysteryBottleTaken===undefined||typeof k.mysteryBottleTaken==='boolean')
  let seenMysteryBottle=false
@@ -362,6 +363,7 @@ export async function onRequest({request,env,params}:Context){
   const op=params.operation
   const roomOps=['room-open','room-close','room-host','room-join','room-guest','room-leave']
   const multiplayer=roomOps.includes(op)
+  if(multiplayer&&!multiplayerEnabled)throw new Invalid(503,'Coming Soon')
   if(!multiplayer&&!['start','save','load'].includes(op))throw new Invalid(404,'Ungültige Anfrage.')
   const db=env.DB;if(!db)throw new Invalid(503,'Spielserver nicht verfügbar.')
   await init(db)
