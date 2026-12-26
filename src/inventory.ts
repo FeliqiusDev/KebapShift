@@ -269,6 +269,7 @@ function visibleMesh(mesh:T.Mesh){
  for(let obj:T.Object3D|null=mesh;obj;obj=obj.parent)if(!obj.visible)return false
  return true
 }
+let movingElapsed=1
 function refreshMoving(extra:readonly T.Object3D[]=[]){
  movingGrid.clear()
  for(const group of [...collisionGroups,...extra]){
@@ -283,19 +284,36 @@ function refreshMoving(extra:readonly T.Object3D[]=[]){
    // Items attached to drawers are handled by their own physics.
    if(i>=0&&object.parent!==group)return
    // Instanced meat rings are represented by their world-space bounds.
-   const collider={mesh:object,box:new T.Box3().setFromObject(object)}
+   const box=new T.Box3()
+   if(object instanceof T.InstancedMesh){if(!object.boundingBox)object.computeBoundingBox();box.copy(object.boundingBox!)}
+   else{if(!object.geometry.boundingBox)object.geometry.computeBoundingBox();box.copy(object.geometry.boundingBox!)}
+   const collider={mesh:object,box:box.applyMatrix4(object.matrixWorld)}
    addToGrid(movingGrid,collider)
   })
  }
 }
+const surfaceBounds=new WeakMap<T.Mesh,Collider>()
+const indexedSurfaces=new Set<T.Mesh>()
 export function indexSurfaces(){
- grid.clear()
+ const enabled=new Set<T.Mesh>()
  for(const mesh of surfaces){
- if(mesh.userData.station&&!owned(mesh.userData.station as FurnitureId))continue
- mesh.updateMatrixWorld()
- addToGrid(grid,{mesh,box:new T.Box3().setFromObject(mesh)})
+  let collider=surfaceBounds.get(mesh)
+  if(!collider){
+   mesh.updateMatrixWorld()
+   collider={mesh,box:new T.Box3().setFromObject(mesh)}
+   surfaceBounds.set(mesh,collider)
+  }
+  if(!mesh.userData.station||owned(mesh.userData.station as FurnitureId))enabled.add(mesh)
  }
- refreshMoving()
+ // Most installs only add a station. Rebuild the grid when a reset removes one.
+ if([...indexedSurfaces].some(mesh=>!enabled.has(mesh))){
+  grid.clear();indexedSurfaces.clear()
+ }
+ for(const mesh of enabled)if(!indexedSurfaces.has(mesh)){
+  addToGrid(grid,surfaceBounds.get(mesh)!)
+  indexedSurfaces.add(mesh)
+ }
+ refreshMoving();movingElapsed=0
 }
 function nearby(minX:number,maxX:number,minZ:number,maxZ:number){
  const found=new Set<Collider>()
@@ -630,7 +648,8 @@ function fallFloor(o:Loose,shape:T.Box3,list:Obstacle[],nextY:number){
 }
 export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonly T.Object3D[]=[]){
  if(!world.size&&!canDropHeld())return
- refreshMoving(stationModels)
+ movingElapsed+=Math.min(dt,.1)
+ if(movingElapsed>=1/30){refreshMoving(stationModels);movingElapsed=0}
  for(const o of world.values()){
  if(!o.fall&&o.drawer<0)pushFromMoving(o)
  if(!o.fall&&o.settled&&o.drawer<0){

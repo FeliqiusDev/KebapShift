@@ -46,6 +46,8 @@ Die TypeScript-Module liegen in src/, Tests in tests/, standalone.mjs in scripts
 | standalone.mjs | Baut aus Vite-dist die eigenständige Spielen.html mit eingebettetem JavaScript und PNG-Favicon. |
 | *.mjs | Browser- und Entwicklungstests, siehe TODO.md. |
 
+- furnitureBounds() liefert zwischengespeicherte Zielgrenzen. furniturePreview() bündelt die Umrisse und wird im Hauptmenü im Leerlauf vorbereitet. indexSurfaces() ergänzt statische Kollisionen inkrementell und aktualisiert sie bei einem Reset vollständig.
+
 ## Frame- und Interaktionsfluss
 
 Nach aim() liest service.hoverInfo() den Namen und Bestand des anvisierten Items aus cooking.itemInfo(). Auch passive Ziele wie der Spieß können eine Anzeige haben. inventory.drawBelt() aktualisiert die Beschriftung am aktiven Slot, bei Möbelpaketen mittig.

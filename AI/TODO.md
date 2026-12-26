@@ -1,5 +1,7 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 26.12.2026 – Möbelvorschau bündelt die Umrisse in zwei Objekte und wird im Menü im Leerlauf vorbereitet. Kollisionsgrenzen werden zwischengespeichert, neue Möbel inkrementell indiziert und bewegliche Grenzen maximal 30-mal pro Sekunde aktualisiert. Verspätete Mausbindungen nach Abbruch oder Fokusverlust werden freigegeben. Build, performance-test.mjs und pointer-test.mjs bestanden. item-physics-test.mjs verwendet noch die entfernte Schublade sink0 und brach dort ab. Keine Messung auf Felix' Rechner.
+
 - 26.12.2026 – Gelbe Soße als optionalen Zusatz am Belegbrett ergänzt. Build, Edge-Kartentest, D1-Speichertests und Mehrspieler-Browsertest bestanden. Geprüft wurden Portionsverbrauch, Weiterbelegen und Verpacken, volle Bezahlung, Haarwechsel und Tropfen beim ersten Bissen, Laden eines veränderten Tischgasts und LieferAlis normale Abholung.
 
 - 26.12.2026 – kebapshift@gmx.de als klickbaren Kontakt für Support und Feedback im deutschen und englischen Impressum ergänzt. Build, generierte Impressumsseiten und Edge-Test bestanden.

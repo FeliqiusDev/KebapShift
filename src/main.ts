@@ -1,3 +1,4 @@
+import {furniture} from './progression'
 import {legalOpen,setupLegalMenu} from './legal'
 import {doorHandleFrame} from './door-handles'
 import {guestAction,hasRoom,isGuest,joinRoom,multiplayerFrame,stopMultiplayer} from './multiplayer'
@@ -24,7 +25,7 @@ import {tutorialActive} from './tutorial-state'
 import * as T from 'three'
 import {scene,canvas} from './art'
 import {renderWithLightVolumes} from './light-volume'
-import {build,spit,ventRotor,panels,targets,hideFurniturePreviews} from './environment'
+import {build,spit,ventRotor,panels,targets,hideFurniturePreviews,furniturePreview} from './environment'
 import {trafficFrame} from './traffic'
 import {pedestrianFrame} from './pedestrians'
 import {setupYardRegular,yardRegularFrame} from './yard-regular'
@@ -39,6 +40,18 @@ import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeCom
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
 const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(90,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
 build();setupYardRegular();setup();setupIntro();lights();setupComputer(stockEntries);makeOrderImages(renderer);makeStockImages(renderer)
+// Prepare furniture outlines between frames while the menu is idle.
+let previewIndex=0
+function warmFurniturePreviews(){
+ if(!menu||previewIndex>=furniture.length)return
+ furniturePreview(furniture[previewIndex++].id)
+ schedulePreviewWarmup()
+}
+function schedulePreviewWarmup(){
+ if('requestIdleCallback' in window)window.requestIdleCallback(warmFurniturePreviews,{timeout:1500})
+ else globalThis.setTimeout(warmFurniturePreviews,250)
+}
+schedulePreviewWarmup()
 const grip=new T.Group(),skinMat=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true})
 function handPart(x:number,y:number,z:number,w:number,h:number,d:number){
  const part=new T.Mesh(new T.SphereGeometry(1,8,6),skinMat)
@@ -291,8 +304,13 @@ document.onpointerlockchange=()=>{
  if(touchMode||computerActive())return
  if(!document.pointerLockElement&&pcReturn){window.setTimeout(resumeComputer,0);return}
  if(!document.pointerLockElement&&requesting)return
- if(document.pointerLockElement===view)beginPlay()
- else if(!sleepActive())releaseMouse()
+ if(document.pointerLockElement===view){
+  // A request can finish after blur, pause or a timeout. Never retain that lock.
+  if(!wantsLock||document.hidden||!document.hasFocus()){
+   document.exitPointerLock();releaseMouse();return
+  }
+  beginPlay()
+ }else if(!sleepActive())releaseMouse()
 }
 $('#return').onclick=()=>{stopMultiplayer();menu=true;sessionStarted=testShift=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
  cancelAnimation();resetKitchen();restoreAvatar()

@@ -8,7 +8,7 @@ import {recordAction} from './server-game'
 import {tr,localized,currentLanguage} from './i18n'
 import * as T from 'three'
 import {scene,canvas,box as b,cyl as cy,lump,group,collisionGroups} from './art'
-import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBin,outsideBinLid,furniturePreview,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
+import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
 import {Item,equipped,space,give,take,loose,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
@@ -1049,7 +1049,7 @@ function projectileImpact(it:Item,id:string,from:T.Vector3,to:T.Vector3,landing:
  }
  if(it instanceof FurniturePackage&&landing){
  if(!entered()||!insideShop(to.x,to.z))return false
- const area=furniturePreview(it.furnitureId).bounds
+ const area=furnitureBounds(it.furnitureId)
  if(area.isEmpty()||!buildArea.copy(area).expandByScalar(.48).containsPoint(impactPoint.set(to.x,Math.max(0,to.y),to.z)))return false
  if(buildArea.copy(area).expandByScalar(.24).containsPoint(impactPoint.set(player.x,.9,player.z)))return false
  if(!installFurniture(it.furnitureId))return false

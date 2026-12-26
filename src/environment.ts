@@ -25,27 +25,64 @@ function endFurniture(offsetX=0){
 export function updateFurniture(){for(const [id,groups] of furnishings)groups.forEach(g=>g.visible=owned(id));entranceBoards.visible=!entered()}
 export const entranceBoards=new T.Group()
 const previews=new Map<FurnitureId,{root:T.Group,bounds:T.Box3}>()
+const furnitureAreas=new Map<FurnitureId,T.Box3>()
+export function furnitureBounds(id:FurnitureId){
+ let bounds=furnitureAreas.get(id)
+ if(!bounds){
+  bounds=new T.Box3()
+  for(const wall of walls)if(wall.station===id){
+   bounds.expandByPoint(new T.Vector3(wall.x-wall.w/2,0,wall.z-wall.d/2))
+   bounds.expandByPoint(new T.Vector3(wall.x+wall.w/2,1.8,wall.z+wall.d/2))
+  }
+  furnitureAreas.set(id,bounds)
+ }
+ return bounds
+}
 export function furniturePreview(id:FurnitureId){
  let preview=previews.get(id)
  if(preview)return preview
  const root=new T.Group();root.name='preview:'+id
- const bounds=new T.Box3(),material=new T.LineBasicMaterial({color:0xffdc4f,transparent:true,opacity:.94,depthTest:true})
- const fill=new T.MeshBasicMaterial({color:0xffcf38,transparent:true,opacity:.10,depthWrite:false,polygonOffset:true,polygonOffsetFactor:1})
- for(const source of furnishings.get(id)??[]){
- source.updateMatrixWorld(true)
- source.traverse(object=>{
- if(!(object instanceof T.Mesh)||object.material instanceof T.Material&&!object.material.visible||object.userData.id||!object.visible)return
- let parent=object.parent;while(parent&&parent!==source){if(!parent.visible)return;parent=parent.parent}
- const geom=object.geometry as T.BufferGeometry
- const edge=new T.EdgesGeometry(geom,24)
- const add=(matrix:T.Matrix4)=>{const position=new T.Vector3().setFromMatrixPosition(matrix);if(position.y>3)return;const line=new T.LineSegments(edge,material);line.matrix.copy(matrix);line.matrixAutoUpdate=false;root.add(line);const ghost=new T.Mesh(geom,fill);ghost.matrix.copy(matrix);ghost.matrixAutoUpdate=false;root.add(ghost);geom.computeBoundingBox();bounds.union(geom.boundingBox!.clone().applyMatrix4(matrix))}
- if(object instanceof T.InstancedMesh){for(let i=0;i<object.count;i++){const m=new T.Matrix4();object.getMatrixAt(i,m);add(new T.Matrix4().multiplyMatrices(object.matrixWorld,m))}}
- else add(object.matrixWorld)
- })
+ const matrices:T.Matrix4[]=[],positions:number[]=[]
+ const edges=new T.EdgesGeometry(new T.BoxGeometry(1,1,1))
+ const edgePoints=edges.getAttribute('position'),corner=new T.Vector3()
+ const matrix=new T.Matrix4(),instance=new T.Matrix4(),size=new T.Vector3(),center=new T.Vector3()
+ function add(geometry:T.BufferGeometry,world:T.Matrix4){
+  if(!geometry.boundingBox)geometry.computeBoundingBox()
+  const box=geometry.boundingBox!
+  if(box.isEmpty())return
+  box.getSize(size);box.getCenter(center)
+  const transform=new T.Matrix4().compose(center,new T.Quaternion(),size)
+  matrix.multiplyMatrices(world,transform)
+  if(new T.Vector3().setFromMatrixPosition(matrix).y>3)return
+  matrices.push(matrix.clone())
+  for(let i=0;i<edgePoints.count;i++){
+   corner.fromBufferAttribute(edgePoints,i).applyMatrix4(matrix)
+   positions.push(corner.x,corner.y,corner.z)
+  }
  }
- // Fixed furniture locations use the actual collision footprints for targeting.
- bounds.makeEmpty();for(const wall of walls.filter(w=>w.station===id)){bounds.expandByPoint(new T.Vector3(wall.x-wall.w/2,0,wall.z-wall.d/2));bounds.expandByPoint(new T.Vector3(wall.x+wall.w/2,1.8,wall.z+wall.d/2))}
- root.visible=false;scene.add(root);preview={root,bounds};previews.set(id,preview);return preview
+ for(const source of furnishings.get(id)??[]){
+  source.updateMatrixWorld(true)
+  source.traverse(object=>{
+   if(!(object instanceof T.Mesh)||object.userData.id||!object.visible)return
+   if(object.material instanceof T.Material&&!object.material.visible)return
+   let parent=object.parent;while(parent&&parent!==source){if(!parent.visible)return;parent=parent.parent}
+   if(object instanceof T.InstancedMesh){
+    for(let i=0;i<object.count;i++){object.getMatrixAt(i,instance);add(object.geometry,new T.Matrix4().multiplyMatrices(object.matrixWorld,instance))}
+   }else add(object.geometry,object.matrixWorld)
+  })
+ }
+ edges.dispose()
+ if(matrices.length){
+  const fill=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffcf38,transparent:true,opacity:.10,depthWrite:false,polygonOffset:true,polygonOffsetFactor:1}),matrices.length)
+  matrices.forEach((m,i)=>fill.setMatrixAt(i,m))
+  fill.instanceMatrix.needsUpdate=true
+  root.add(fill)
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  root.add(new T.LineSegments(geometry,new T.LineBasicMaterial({color:0xffdc4f,transparent:true,opacity:.94,depthTest:true})))
+ }
+ root.visible=false;scene.add(root)
+ preview={root,bounds:furnitureBounds(id)};previews.set(id,preview);return preview
 }
 export function hideFurniturePreviews(){for(const p of previews.values())p.root.visible=false}
 export function resetEntranceBoards(){entranceBoards.children.forEach((board,i)=>{board.position.set(-4.3,.6+i*.48,7.69);board.rotation.set(0,0,i%2?.13:-.13);board.visible=true})}

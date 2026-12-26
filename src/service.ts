@@ -13,7 +13,7 @@ import {guestTarget} from './customer'
 import {slide} from './audio'
 import {entered,stationAvailable,installFurniture} from './progression'
 import {caseTarget,collectCase,keyTarget,collectKey,beginEntrance,entranceActive,hideIntroPrompt,resetIntro} from './intro'
-import {updateFurniture,furniturePreview,hideFurniturePreviews} from './environment'
+import {updateFurniture,furniturePreview,furnitureBounds,hideFurniturePreviews} from './environment'
 import {indexSurfaces} from './inventory'
 import {supplyBox,openPackage,FurniturePackage} from './supply'
 import {openComputer,computerHint,resetShop} from './computer'
@@ -271,7 +271,7 @@ export function use(guestWash?:()=>void){
  if(id==='introKey'){collectKey();return}
  if(id==='shopSign'){toggleShop();return}
  if(id==='sleepBag'){if(!guestWash)beginSleep(guestsInside());return}
- if(id==='installFurniture'){const it=equipped();if(it instanceof FurniturePackage&&ray.ray.intersectBox(furniturePreview(it.furnitureId).bounds,new T.Vector3())&&installFurniture(it.furnitureId)){take();hideFurniturePreviews();updateFurniture();indexSurfaces()}return}
+ if(id==='installFurniture'){const it=equipped();if(it instanceof FurniturePackage&&ray.ray.intersectBox(furnitureBounds(it.furnitureId),new T.Vector3())&&installFurniture(it.furnitureId)){take();hideFurniturePreviews();updateFurniture();indexSurfaces()}return}
  if(id==='back'&&!entered()){beginEntrance();return}
  if(id.startsWith('guest')){const guest=reachableGuest();if(guest&&id==='guest'+guest.index)strikeGuest(guest.index,true);return}
  if(id==='place'){place();return}
