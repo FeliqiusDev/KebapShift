@@ -1,3 +1,4 @@
+import {developerContent} from './developer-content'
 import {readPreference,rememberPreference} from './preferences'
 
 export type Language='en'|'de'
@@ -13,7 +14,8 @@ export function setLanguageRemembered(remember:boolean){
  rememberPreference(languageKey,remember?language:undefined)
 }
 const translations:Record<string,string>={
- '??? nehmen':'Take ???','Gelbe Soße':'Yellow sauce','Pfütze aufschaben':'Scrape up puddle','Flasche ausleeren':'Empty bottle','Gelbe Soße auflegen':'Add yellow sauce','Soßenflasche leer':'Bottle empty',
+ 'Kebap Shift auf YouTube':'Kebap Shift on YouTube',
+ ...(developerContent?{'??? nehmen':'Take ???','Gelbe Soße':'Yellow sauce','Pfütze aufschaben':'Scrape up puddle','Flasche ausleeren':'Empty bottle','Gelbe Soße auflegen':'Add yellow sauce','Soßenflasche leer':'Bottle empty'}:{}),
  'Dönerspieß ohne Strom':'Kebab spit has no power',
  'Es ist 20:00':'It is 20:00','Licht am Sicherungskasten ausschalten':'Switch off lights at the breaker box',
  'Schichtbeginn':'Opening checklist','Strom am Sicherungskasten einschalten':'Switch on power at the breaker box',

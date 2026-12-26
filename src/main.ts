@@ -1,3 +1,4 @@
+import {developerContent} from './developer-content'
 import {furniture} from './progression'
 import {legalOpen,setupLegalMenu} from './legal'
 import {doorHandleFrame} from './door-handles'
@@ -39,7 +40,7 @@ import {setupIntro,introActive,introFrame,entranceFrame,entranceActive} from './
 import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeComputer,computerView,computerCamera} from './computer'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
 const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(90,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
-build();setupYardRegular();setup();setupIntro();lights();setupComputer(stockEntries);makeOrderImages(renderer);makeStockImages(renderer)
+build();if(developerContent)setupYardRegular();setup();setupIntro();lights();setupComputer(stockEntries);makeOrderImages(renderer);makeStockImages(renderer)
 // Prepare furniture outlines between frames while the menu is idle.
 let previewIndex=0
 function warmFurniturePreviews(){
@@ -410,9 +411,9 @@ function draw(now:number){
  doorHandleFrame(dt)
  trafficFrame(dt)
  pedestrianFrame(dt)
- yardRegularFrame(dt,isGuest())
+ if(developerContent)yardRegularFrame(dt,isGuest())
  multiplayerFrame(dt,now)
- guestOilFrame(dt)
+ if(developerContent)guestOilFrame(dt)
  if(playing||menu){
   if(spitPowered())spit.rotation.y+=dt*.68
   if(mains())ventRotor.rotation.z+=dt*.85

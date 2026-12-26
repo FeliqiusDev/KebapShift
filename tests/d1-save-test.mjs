@@ -3,9 +3,9 @@ import {DatabaseSync} from 'node:sqlite'
 import {testApi} from './d1-test-adapter.mjs'
 
 const sqlite=new DatabaseSync(':memory:')
-const api=await testApi(sqlite),origin='https://kebap.test'
-async function post(operation,body,cookie='',requestOrigin=origin){
- const result=await api(new Request(origin+'/api/game/'+operation,{
+const api=await testApi(sqlite,true),origin='https://kebap.test'
+async function post(operation,body,cookie='',requestOrigin=origin,hostOrigin=origin){
+ const result=await api(new Request(hostOrigin+'/api/game/'+operation,{
   method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(body)
  }))
  return {status:result.status,data:await result.json(),cookie:result.headers.get('Set-Cookie')?.split(';')[0]}
@@ -136,6 +136,35 @@ assert.equal(clockLoaded.data.state.orders.cents,delivered.orders.cents)
 assert.deepEqual(clockLoaded.data.state.kitchen.inventory.slots[0],{kind:'mysteryBottle',variant:0,servings:1})
 assert.equal(clockLoaded.data.state.kitchen.diners[0].yellowHair,true)
 assert.equal(clockLoaded.data.state.kitchen.pass.recipe.yellowSauce,true)
+for(const official of ['https://kebap-shift.de','https://www.kebap-shift.de']){
+ const publicLoad=await post('load',{code:clockLoaded.data.code},'',official,official)
+ assert.equal(publicLoad.status,200,JSON.stringify(publicLoad.data))
+ const {kitchen,orders}=publicLoad.data.state
+ assert.equal(kitchen.inventory.slots[0],null)
+ assert.equal(kitchen.mysteryBottleTaken,undefined)
+ assert.deepEqual(kitchen.diners[0].recipe,{contents:[0,9],wrapped:true,ayran:false})
+ assert.equal(kitchen.diners[0].yellowHair,undefined)
+ assert.deepEqual(kitchen.pass.recipe.contents,[0,5,6])
+ assert.equal(kitchen.pass.recipe.yellowSauce,undefined)
+ assert.equal(orders.cents,clockLoaded.data.state.orders.cents)
+}
+const devRoomState={
+ game:clockLoaded.data.state,
+ yardOil:{x:1,z:2,age:3},
+ crowd:[{visible:true,yellowHair:true,leaving:{recipe:{contents:[0,9],yellowSauce:true}}}]
+}
+const devRoom=await post('room-open',{id:clockLoaded.data.id,state:devRoomState},clockLoaded.cookie)
+assert.equal(devRoom.status,200,JSON.stringify(devRoom.data))
+const production='https://kebap-shift.de'
+const publicGuest=await post('room-join',{code:devRoom.data.code},'',production,production)
+assert.equal(publicGuest.status,200,JSON.stringify(publicGuest.data))
+const publicRoom=publicGuest.data.state
+assert.equal(publicRoom.yardOil,undefined)
+assert.deepEqual(publicRoom.crowd,[{visible:true,leaving:{recipe:{contents:[0,9]}}}])
+assert.equal(publicRoom.game.kitchen.inventory.slots[0],null)
+const polledRoom=await post('room-guest',{code:devRoom.data.code,member:publicGuest.data.id,pose:publicGuest.data.spawn},publicGuest.cookie,production,production)
+assert.equal(polledRoom.status,200,JSON.stringify(polledRoom.data))
+assert.deepEqual(polledRoom.data.state,publicRoom)
 const pickupState=structuredClone(clockLoaded.data.state)
 Object.assign(pickupState.orders,{index:7,cents:delivered.orders.cents+1900})
 delete pickupState.orders.timeLeft

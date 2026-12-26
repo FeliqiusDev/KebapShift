@@ -1,3 +1,4 @@
+import {developerContent} from './developer-content'
 import {attachLever} from './door-handles'
 import {circuits,panelZ,breakerY} from './electricity'
 import {diningRoom,surroundings} from './restaurant'
@@ -600,7 +601,7 @@ function fridge(x:number,z:number,front:1|-1){
  target('coldShelf'+i,x,y+.17,z,.76,.32,.55)
 
  }
- target('mysteryBottle',mysteryBottleSpot.x,mysteryBottleSpot.y+.102,mysteryBottleSpot.z,.15,.25,.16)
+ if(developerContent)target('mysteryBottle',mysteryBottleSpot.x,mysteryBottleSpot.y+.102,mysteryBottleSpot.z,.15,.25,.16)
  }
  const o=addPanel(drinks?'drinks':'cold','Kühlschrank',x,face+.033*front,.84,1.07,1.6,front)
  const leaf=movable(o,()=>{

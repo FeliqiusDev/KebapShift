@@ -6,6 +6,7 @@ import {passX,drinkX,panX,sauceX} from './layout'
 import {animateOilScrape,animateRefill,animateSauce,animateTopping,animateWrap,finishServing,servingActive,tickServing} from './serving-animation'
 import {recordAction} from './server-game'
 import {tr,localized,currentLanguage} from './i18n'
+import {developerContent} from './developer-content'
 import * as T from 'three'
 import {scene,canvas,box as b,cyl as cy,lump,group,collisionGroups} from './art'
 import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
@@ -33,7 +34,7 @@ const dish=new T.Vector3(-.69,.993,.48)
 const blade=new T.Vector3(),upper=new T.Group()
 const lower=new T.Group()
 const pita=new T.Group(),food:T.Group[]=[],marks=new T.Group()
-const yellowSauceLayer=new T.Group()
+const yellowSauceLayer=developerContent?new T.Group():undefined
 let message=''
 let mysteryBottleTaken=false,mysteryBottleDisplay: MysteryBottle|undefined
 const grace=10,capacity=6,breadTime=15
@@ -140,10 +141,13 @@ export function setup(){
  else lump(x,0,z,.036,i===5?.016:.011,.051,c).rotation.y=j*1.41
  }
  }
- group(yellowSauceLayer)
- for(let j=0;j<7;j++)b((j-3)*.033,0,0,.013,.009,.137,'#f1bd23').rotation.y=(j%2?1:-1)*.46
+ if(yellowSauceLayer){
+  group(yellowSauceLayer)
+  for(let j=0;j<7;j++)b((j-3)*.033,0,0,.013,.009,.137,'#f1bd23').rotation.y=(j%2?1:-1)*.46
+  yellowSauceLayer.visible=false
+ }
  group(null)
- for(const g of [lower,upper,...food,pita,marks,yellowSauceLayer])g.visible=false
+ for(const g of [lower,upper,...food,pita,marks])g.visible=false
  for(const grill of grills){
  const {clock,z,bread,lines}=grill
  bread.copy(pita);lines.copy(marks)
@@ -199,7 +203,7 @@ export function tick(dt:number,ordering=false){
  const serving=(pass as Dish|null)?.recipe
  const courier=courierOrder(customerIndex())
  const result=customer(dt,submitted&&pass?foodForCustomer(courier):null,submitted?drinkPass?.model??null:null,submittedCorrect,
- serving?{contents:serving.contents,wrapped:serving.wrapped,ayran:!!drinkPass,yellowSauce:serving.yellowSauce}:null,
+ serving?{contents:serving.contents,wrapped:serving.wrapped,ayran:!!drinkPass,...(developerContent&&serving.yellowSauce?{yellowSauce:true}:{})}:null,
  (x,z)=>loose(item('dirtyPlate'),new T.Vector3(x,.79,z)))
  if(result==='served'){
  const servedContents=(pass as Dish|null)?.recipe?.contents??[],servedDrink=!!drinkPass,servedWrapped=!!(pass as Dish|null)?.recipe?.wrapped
@@ -230,7 +234,7 @@ function diningMeal(source:T.Group,takeaway=false){
 }
 function foodForCustomer(takeaway:boolean){return carriedFood??=diningMeal(pass!.model,takeaway)}
 export function guestMealModels(recipe:GuestMeal,takeaway=false):[T.Group,T.Group|null]{
- return [diningMeal(buildDish('plate',true,recipe.wrapped,recipe.contents,recipe.yellowSauce).model,takeaway),recipe.ayran?item('ayran').model:null]
+ return [diningMeal(buildDish('plate',true,recipe.wrapped,recipe.contents,developerContent&&recipe.yellowSauce).model,takeaway),recipe.ayran?item('ayran').model:null]
 }
 let pass:Item|null=null,drinkPass:Item|null=null
 const tools:(Item|null)[]=[null,null,null,null]
@@ -583,6 +587,7 @@ function addBoard(act:boolean){
 }
 function buildDish(base:string,onPlate:boolean,wrapped:boolean,toppings:readonly number[],yellowSauce=false){
  const it=item(base),m=it.model
+ const hasYellow=developerContent&&yellowSauce
 
  if(onPlate){
  const bottom=copy(lower);bottom.position.y=.035;m.add(bottom)
@@ -594,14 +599,14 @@ function buildDish(base:string,onPlate:boolean,wrapped:boolean,toppings:readonly
  part.position.set(count?(count%2?-.028:.028):0,level,.037+count*.012);m.add(part)
  level+=i===5?.016:.007
  }
- if(yellowSauce){
+ if(hasYellow&&yellowSauceLayer){
  const layer=copy(yellowSauceLayer);layer.name='yellowSauceLayer';layer.position.set(0,level,.037);m.add(layer);level+=.007
  }
  const top=copy(upper)
  top.position.set(0,.046,-.134)
  top.rotateX(-Math.atan2(level-.044,.171))
  top.translateZ(.134);top.translateY(.012);m.add(top)
- if(toppings.length||yellowSauce){
+ if(toppings.length||hasYellow||wrapped){
  it.kind='meal';it.label=wrapped?'Döner · eingewickelt':'Döner'
  if(wrapped){
  // Lift the food a few millimetres to leave space for the bottom paper.
@@ -611,7 +616,7 @@ function buildDish(base:string,onPlate:boolean,wrapped:boolean,toppings:readonly
  }
  }
  const old=it as Dish
- old.recipe={base,onPlate,wrapped,contents:[...toppings],...(yellowSauce?{yellowSauce:true}:{})}
+ old.recipe={base,onPlate,wrapped,contents:[...toppings],...(hasYellow?{yellowSauce:true}:{})}
  return old
 }
 type Dish=Item&{recipe?:{base:string,onPlate:boolean,wrapped:boolean,contents:number[],yellowSauce?:boolean}}
@@ -630,7 +635,7 @@ function canAddTopping(contents:readonly number[],i:number){
 function addTopping(id:string,target:Dish,i:number,slot=-1){
  const r=target.recipe!
  const count=r.contents.filter(ingredient=>ingredient===i).length
- const next=buildDish(r.base,true,false,[...r.contents,i],r.yellowSauce)
+ const next=buildDish(r.base,true,false,[...r.contents,i],developerContent&&r.yellowSauce)
  replaceLoose(id,next)
  const pan=i<5||i===9?utensils[slot>=0?slot:i===9?5:i]:undefined
  animateTopping(next.model,next.model.getObjectByName('layer'+i+(count?'_'+count:''))!,pan??props.tool,i===5,slot>=0)
@@ -689,7 +694,7 @@ export function useLoose(id:string,act=false){
  }
  if(surface==='plate'&&!r?.onPlate&&!target.rawBread&&held?.kind==='meal'&&(held as Dish).recipe?.base==='paper'){
  const recipe=(held as Dish).recipe!
- if(act){take();replaceLoose(id,buildDish('plate',true,recipe.wrapped,recipe.contents,recipe.yellowSauce))}
+ if(act){take();replaceLoose(id,buildDish('plate',true,recipe.wrapped,recipe.contents,developerContent&&recipe.yellowSauce))}
  return 'Döner auf Teller legen'
  }
  if(!r?.onPlate&&held&&(held.kind==='raw'||held.kind==='toast')){
@@ -717,16 +722,16 @@ export function useLoose(id:string,act=false){
  }
  return list[i]+' auflegen'
  }
- if(held?.kind==='paper'&&!(held as Portable).recipe?.onPlate&&!(held as Portable).rawBread&&(contents.length||r.yellowSauce)){
+ if(held?.kind==='paper'&&!(held as Portable).recipe?.onPlate&&!(held as Portable).rawBread&&(contents.length||developerContent&&r.yellowSauce)){
  if(tutorialActive()&&customerIndex()===0&&!matches(contents,false))return 'Zuerst die bestellten Zutaten belegen'
  if(act){
- const wrapped=buildDish(surface,true,true,contents,r.yellowSauce)
+ const wrapped=buildDish(surface,true,true,contents,developerContent&&r.yellowSauce)
  take();replaceLoose(id,wrapped)
  animateWrap(wrapped.model,wrapped.model.children.at(-1) as T.Group)
  }
  return 'Döner einwickeln'
  }
- if(!contents.length&&!r?.yellowSauce&&!held){
+ if(!contents.length&&!(developerContent&&r?.yellowSauce)&&!held){
  if(!space())return 'Hotbar voll'
  if(act&&give(item('toast')))replaceLoose(id,item(surface))
  return 'Brot wieder nehmen'
@@ -853,7 +858,7 @@ function showMysteryBottle(){
  if(mysteryBottleDisplay)mysteryBottleDisplay.model.visible=!mysteryBottleTaken&&owned('cold')
 }
 function season(current:Item|null,recipe:NonNullable<Dish['recipe']>,act:boolean,id:string){
- if(current instanceof MysteryBottle){
+ if(developerContent&&current instanceof MysteryBottle){
   if(recipe.yellowSauce)return 'Zutat bereits vorhanden'
   if(!current.servings)return 'Soßenflasche leer'
   if(act){
@@ -871,7 +876,7 @@ function season(current:Item|null,recipe:NonNullable<Dish['recipe']>,act:boolean
  if(!sauces[i-6])return 'Soßenflasche leer · an der Tube auffüllen'
  if(act){
  sauces[i-6]--;showStock();take();give(serving(i))
- const next=buildDish(recipe.base,true,false,[...recipe.contents,i],recipe.yellowSauce)
+ const next=buildDish(recipe.base,true,false,[...recipe.contents,i],developerContent&&recipe.yellowSauce)
  replaceLoose(id,next)
  animateSauce(next.model,next.model.getObjectByName('layer'+i)!,current.model,sauceCapacity)
  }
@@ -879,11 +884,13 @@ function season(current:Item|null,recipe:NonNullable<Dish['recipe']>,act:boolean
 }
 function initItems(){
  setupUtensils()
- const {x,y,z}=mysteryBottleSpot
- mysteryBottleDisplay=new MysteryBottle()
- mysteryBottleDisplay.model.name='hiddenSauceBottle'
- station(mysteryBottleDisplay,new T.Vector3(x,y,z))
- showMysteryBottle()
+ if(developerContent){
+  const {x,y,z}=mysteryBottleSpot
+  mysteryBottleDisplay=new MysteryBottle()
+  mysteryBottleDisplay.model.name='hiddenSauceBottle'
+  station(mysteryBottleDisplay,new T.Vector3(x,y,z))
+  showMysteryBottle()
+ }
  group(plate);cy(0,.009,0,.163,.018,'#fdf5db');cy(0,.020,0,.137,.005,'#e5e0ca')
  setupStains();setupWashRig();setupMarkers()
  group(paper);b(0,.004,0,.284,.008,.346,'#ffeac4')
@@ -968,7 +975,7 @@ function recallItems(){
  blink=2;message=count?count+' Gegenstände zurückgeholt':'Keine losen Gegenstände'
 }
 export function resetMeal(){
- mysteryBottleTaken=false;showMysteryBottle()
+ if(developerContent){mysteryBottleTaken=false;showMysteryBottle()}
  resetGuestOil()
  finishServing();selectedPan=-1
  submitted=false;bellTime=recallTime=0;props.recallButton.position.y=.874;review='';carriedFood=null;recovered.length=0
@@ -1159,15 +1166,15 @@ export function cook(id:string,act=false):string{
  if(act)give(make())
  return label
  }
- if(id==='mysteryBottle'){
+ if(developerContent&&id==='mysteryBottle'){
   const door=doors.find(door=>door.id==='cold')!
   if(mysteryBottleTaken||!door.open||door.t<.85)return ''
   return receive('??? nehmen',()=>{
    mysteryBottleTaken=true;showMysteryBottle();return new MysteryBottle()
   })
  }
- const mystery=current instanceof MysteryBottle?current:null
- if(id==='yardOil'){
+ const mystery=developerContent&&current instanceof MysteryBottle?current:null
+ if(developerContent&&id==='yardOil'){
   if(!mystery||!yardOilSnapshot())return ''
   if(mystery.servings>=sauceCapacity)return 'Flasche voll'
   if(act){
@@ -1180,7 +1187,7 @@ export function cook(id:string,act=false):string{
   }
   return 'Pfütze aufschaben'
  }
- if(id==='tap'&&mystery?.servings){
+ if(developerContent&&id==='tap'&&mystery?.servings){
   if(act){mystery.servings=0;mystery.refresh()}
   return 'Flasche ausleeren'
  }
@@ -1491,7 +1498,7 @@ export function saveItem(it:Item):SavedItem{
  recipe:portable.recipe,rawBread:portable.rawBread?saveItem(portable.rawBread):undefined,
  ...(it instanceof SupplyBox?{productId:it.productId,quantity:it.quantity,opened:it.opened}:{}),
  ...(it instanceof FurniturePackage?{furnitureId:it.furnitureId}:{}),
- ...(it instanceof MysteryBottle?{servings:it.servings}:{}),
+ ...(developerContent&&it instanceof MysteryBottle?{servings:it.servings}:{}),
  home:it.home?{p:it.home.position.toArray(),drawer:it.home.drawer}:undefined}
 }
 function loadItem(saved:SavedItem):Item{
@@ -1499,9 +1506,9 @@ function loadItem(saved:SavedItem):Item{
  if(saved.kind==='supplyBox'){
  const box=new SupplyBox(saved.productId!,saved.quantity!);box.opened=!!saved.opened;box.refresh();it=box
  }else if(saved.kind==='furniturePackage')it=new FurniturePackage(saved.furnitureId!)
- else if(saved.kind==='mysteryBottle')it=new MysteryBottle(saved.servings)
+ else if(developerContent&&saved.kind==='mysteryBottle')it=new MysteryBottle(saved.servings)
  else if(saved.kind==='shopKey')it=makeShopKey()
- else if(saved.recipe){const r=saved.recipe;it=buildDish(r.base,r.onPlate,r.wrapped,r.contents,r.yellowSauce)}
+ else if(saved.recipe){const r=saved.recipe;it=buildDish(r.base,r.onPlate,r.wrapped,r.contents,developerContent&&r.yellowSauce)}
  else if(saved.kind==='sauce')it=serving(saved.variant)
  else it=item(saved.kind,saved.variant)
  if(saved.rawBread){
@@ -1533,7 +1540,7 @@ export function tutorialKitchen(){
 }
 export function kitchenSnapshot(){
  return {
- stock:[...stock],veg:[...veg],saucePortions:true,sauces:[...sauces],bulkSauces:[...bulkSauces],freshCounts:[...freshCounts],mysteryBottleTaken,
+ stock:[...stock],veg:[...veg],saucePortions:true,sauces:[...sauces],bulkSauces:[...bulkSauces],freshCounts:[...freshCounts],...(developerContent?{mysteryBottleTaken}:{}),
  freshTypes:[...freshTypes],panTypes:[...panTypes],wasteCounts:[...wasteCounts],papers,meatRemaining,plates,dirtyPlates,
  ayran:ayranStock.map(c=>c.visible),utensils:utensils.map((g,i)=>i<6||g.visible),sauceSlots:[...sauceSlots],
  grills:grills.map(({occupied,closed,time})=>({occupied,closed,time})),
@@ -1551,7 +1558,7 @@ export function syncGrillTimers(state:ReturnType<typeof kitchenSnapshot>['grills
  state.forEach((g,i)=>{grills[i].time=g.time;timer(grills[i])})
 }
 export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
- mysteryBottleTaken=state.mysteryBottleTaken===true;showMysteryBottle()
+ if(developerContent){mysteryBottleTaken=state.mysteryBottleTaken===true;showMysteryBottle()}
  finishServing();selectedPan=-1
  for(const it of [pass,drinkPass,dirtyPass])it?.model.removeFromParent()
  carriedFood=null
@@ -1617,14 +1624,14 @@ export function itemInfo(id:string):string{
  const bottle=(i:number)=>count(list[i],sauces[i-6],sauceCapacity,'Portionen')
  const describe=(it?:Portable|null)=>{
   if(!it)return ''
-  if(it instanceof MysteryBottle)return it.servings?count(it.label,it.servings,sauceCapacity,'Portionen'):it.label
+  if(developerContent&&it instanceof MysteryBottle)return it.servings?count(it.label,it.servings,sauceCapacity,'Portionen'):it.label
   if(it.kind==='sauce')return bottle(it.variant)
   if(it.rawBread)return tr(labels.raw)
-  if(it.recipe?.onPlate&&!it.recipe.contents.length&&!it.recipe.yellowSauce)return tr(labels.toast)
+  if(it.recipe?.onPlate&&!it.recipe.contents.length&&!(developerContent&&it.recipe.yellowSauce))return tr(labels.toast)
   return tr(it.label)
  }
  if(id.startsWith('loose'))return describe(looseItem(id))
- if(id==='mysteryBottle')return '???'
+ if(developerContent&&id==='mysteryBottle')return '???'
  if(id.startsWith('food')){
   const i=Number(id.slice(4))
   if(i>=6){const flavor=sauceSlots[i-6];return flavor!==null&&flavor!==undefined&&utensils[flavor+6].visible?bottle(flavor+6):''}
@@ -1665,7 +1672,7 @@ export function itemInfo(id:string):string{
 }
 export function notice(){return blink?message:equipped()?.kind==='burnt'?'Zum Abfall neben der Spüle':''}
 export function mealFrame(cam:T.Camera){
- showMysteryBottle()
+ if(developerContent)showMysteryBottle()
  const powered=mains()
  const heating=grills.map((grill,i)=>powered&&grill.occupied&&grill.closed&&grill.time>0&&props['lid'+i].rotation.z===0
   ?grill.z-4.05:undefined)

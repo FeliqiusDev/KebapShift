@@ -1,3 +1,4 @@
+import {developerContent} from './developer-content'
 import * as T from 'three'
 import {apply,snapshot,setVisitingInventory,type GameSave} from './save'
 import {gameRequest,serverRunId} from './server-game'
@@ -85,7 +86,7 @@ export function multiplayerFrame(dt:number,now:number){
 function roomState():RoomState{
  return {
   game:withGuest(snapshot),crowd:crowdSnapshot(),door:frontDoor.rotation.y,frontDoorOpen:frontDoorMotion.open,host:playerPose(),sleeping:sleepActive(),
-  member,ack,washing:washActive()||guestWashing>0,arrival:arrivalSnapshot(),recap:recapPhase(),occupied:guestsInside(),yardOil:yardOilSnapshot()
+  member,ack,washing:washActive()||guestWashing>0,arrival:arrivalSnapshot(),recap:recapPhase(),occupied:guestsInside(),...(developerContent?{yardOil:yardOilSnapshot()}:{})
  }
 }
 function applyMirror(state:RoomState,first=false){
@@ -123,7 +124,7 @@ function applyMirror(state:RoomState,first=false){
  orderDisplay(game.kitchen.pass?.recipe?.contents,!!game.kitchen.drinkPass,game.kitchen.submitted,state.crowd.some(guest=>guest.ordering))
  showCrowd(state.crowd,recipe=>guestMealModels(recipe,true),state.occupied)
  mirrorArrival(state.arrival)
- mirrorYardOil(state.yardOil)
+ if(developerContent)mirrorYardOil(state.yardOil)
  remotePose(state.host)
 }
 function execute(command:GuestCommand){

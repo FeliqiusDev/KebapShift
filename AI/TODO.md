@@ -1,5 +1,7 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 26.12.2026 – YouTube-Kanal @KebapShift im Hauptmenü mit eigenem CSS-Play-Icon verlinkt. Build und Edge-Test für Position, Sichtbarkeit und Öffnen in einem neuen Tab bestanden.
+
 - 26.12.2026 – Möbelvorschau bündelt die Umrisse in zwei Objekte und wird im Menü im Leerlauf vorbereitet. Kollisionsgrenzen werden zwischengespeichert, neue Möbel inkrementell indiziert und bewegliche Grenzen maximal 30-mal pro Sekunde aktualisiert. Verspätete Mausbindungen nach Abbruch oder Fokusverlust werden freigegeben. Build, performance-test.mjs und pointer-test.mjs bestanden. item-physics-test.mjs verwendet noch die entfernte Schublade sink0 und brach dort ab. Keine Messung auf Felix' Rechner.
 
 - 26.12.2026 – Gelbe Soße als optionalen Zusatz am Belegbrett ergänzt. Build, Edge-Kartentest, D1-Speichertests und Mehrspieler-Browsertest bestanden. Geprüft wurden Portionsverbrauch, Weiterbelegen und Verpacken, volle Bezahlung, Haarwechsel und Tropfen beim ersten Bissen, Laden eines veränderten Tischgasts und LieferAlis normale Abholung.
@@ -147,6 +149,8 @@ Die vorhandenen `*-test.mjs` sind eigenständige Browser-Skripte. Häufig bauen 
 Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustände, reale E/LMB/Key-Eingabe im Browser, Reset und visuelle Kontrolle falls nötig. Testfälle mit vollen Slots, fehlender Zutat oder bereits belegten Stationen berücksichtigen, wo relevant.
 
 ## Zuletzt abgeschlossen
+
+- 26.12.2026 – T, die versteckte Flasche und Gelbe Soße in den Entwickler-Build verschoben. Die öffentliche API bereinigt alte Spielstände und Mehrspieler-Snapshots. Beide Builds, Edge-Start des öffentlichen Builds, Hinterhof mit Soßeneffekt im Entwickler-Build, Entwickleruhr, D1-Speicherung und Mehrspieler geprüft. Keine Veröffentlichung vorgenommen.
 
 - 22.12.2026 – Sechstes Gemüse (gelbe Paprika), sechs gestützte Kisten, 14 Starterkartons, Hovertexte, animierter Tankpegel, Sicherungskasten und Lichtregler. Build, D1-Test, kompletter Startup-Test und serving-test.mjs bestanden. Browserprüfungen umfassen Paprika schneiden und belegen, ältere Fünfer-Arrays, Tankzwischenstand, Sicherungssperre, Spießstopp, beide Uhren und PC-Regler. Kein Test mit echten alten Produktionsspielständen.
 

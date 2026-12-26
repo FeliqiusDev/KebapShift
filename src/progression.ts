@@ -1,3 +1,4 @@
+import {developerContent} from './developer-content'
 import {recordAction} from './server-game'
 import {furniture,type FurnitureId} from './rules'
 export {furniture,type FurnitureId} from './rules'
@@ -30,6 +31,6 @@ export function stationFor(id:string):FurnitureId|undefined{
  if(/^(spit$|bread|grill)/.test(id))return 'grill'
  if(/^(veg|fresh|chop|knifeRack$|sauceRefill|tool$|tool2$)/.test(id))return 'veg'
  if(/^(drinks$|ayran$)/.test(id))return 'drinks'
- if(/^(cold$|coldShelf|mysteryBottle$)/.test(id))return 'cold'
+ if(/^(cold$|coldShelf)/.test(id)||developerContent&&id==='mysteryBottle')return 'cold'
 }
 export const stationAvailable=(id:string)=>{const station=stationFor(id);return !station||owned(station)}

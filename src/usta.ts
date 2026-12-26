@@ -1,3 +1,4 @@
+import {developerContent} from './developer-content'
 import * as T from 'three'
 import {canvas} from './art'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -205,7 +206,8 @@ function courierGear(head:T.Group,chest:T.Group){
  courierPrint(chest,'LieferAli',.302,.083,1.294,.245)
  courierPrint(chest,'LA',.292,.169,1.219,-.453,true)
 }
-export function createAvatarHead(look:Look,guest=false,female=0,yard=false){
+export function createAvatarHead(look:Look,guest=false,female=0,developerAvatar=false){
+ const yard=developerContent&&developerAvatar
  const head=new T.Group(),skin=skinTone(look)
  head.name='head'
  const skull=new T.SphereGeometry(1,14,12)
@@ -264,7 +266,8 @@ export function disposeAvatarModel(root:T.Object3D){
  root.removeFromParent()
  root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();if(m.material!==cloth){m.material.map?.dispose();m.material.dispose()}}})
 }
-export function createUsta(look:Look,guest=false,female=0,courier=false,yard=false){
+export function createUsta(look:Look,guest=false,female=0,courier=false,developerAvatar=false){
+ const yard=developerContent&&developerAvatar
  const skin=skinTone(look),design=outfits[look.outfit]
  const {cut}=design,pants=yard?0x282e29:guest?0x303641:design.pants
  let {shirt:red,apron,trim:edge}=design
@@ -440,6 +443,7 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,yard=fal
  const baseFace=face.material.map,originalHair=head.getObjectByName('guestHair')
  let transformedFace:T.CanvasTexture|undefined,wave:T.Group|undefined
  function setYellowHair(active:boolean){
+  if(!developerContent)return
   if(active&&!wave){
    transformedFace=portraitMap(look,female,false)
    wave=yardHair(head)

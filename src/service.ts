@@ -1,3 +1,4 @@
+import {developerContent} from './developer-content'
 import {electrical,mains,supplied,spitPowered,circuits,breakerY,panelZ} from './electricity'
 import {daylightFrame,dimDownlight,scene} from './art'
 import {fuseCover,breakerKeys,electricLoads,pcScreen,spitHeating} from './environment'
@@ -44,8 +45,8 @@ export function hoverInfo(){
   return tr(circuits[zone])+' · '+tr(!supplied(zone)?'Sicherung aus':power[zone]?'An':'Aus')
  }
  if(focus==='bell')return tr(cook('bell'))
- if(focus==='yardOil')return tr(cook('yardOil'))
- if(focus==='mysteryBottle')return itemInfo(focus)
+ if(developerContent&&focus==='yardOil')return tr(cook('yardOil'))
+ if(developerContent&&focus==='mysteryBottle')return itemInfo(focus)
  const id=passiveItem||focus
  if(id==='outdoorTrash'&&equipped()?.kind!=='trashBag')return tr('Müllcontainer')+' · '+tr('Restmüll · Müllsack bringen')
  if(/^trash[12]?$/.test(id)){
@@ -61,7 +62,7 @@ export function hoverInfo(){
 }
 let hint=''
 const stationNames:Record<string,string>={
- trash:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',yardRegular:'T',
+ trash:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',...(developerContent?{yardRegular:'T'}:{}),
  cold:'Kühlschrank',drinks:'Getränkekühlschrank',recall:'Rückholknopf',computer:'Kebab OS',
  spitRack:'Spießhalter',supplyShelf:'Trockenlager',coldShelf:'Kühlschrank',woodShelf:'Holzregal',dirtyStack:'Schmutzige Teller',
  chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',drinkPass:'Ayran',grill:'Grill'
@@ -93,8 +94,8 @@ export function aim(cam:T.PerspectiveCamera){
  ray.setFromCamera(center,cam)
  hideFurniturePreviews()
  const held=equipped()
- const yardHit=yardRegularTarget(ray.ray,ray.far)
- const oilHit=held?.kind==='mysteryBottle'?yardOilTarget(ray.ray,ray.far):undefined
+ const yardHit=developerContent?yardRegularTarget(ray.ray,ray.far):undefined
+ const oilHit=developerContent&&held?.kind==='mysteryBottle'?yardOilTarget(ray.ray,ray.far):undefined
  const yardTrace=yardHit===undefined&&oilHit===undefined?undefined:trace(ray,false,true)
  if(oilHit!==undefined&&yardTrace&&oilHit<=yardTrace.obstruction+.035&&(!yardTrace.id||oilHit<yardTrace.distance)){
   focus='yardOil';return cook('yardOil')

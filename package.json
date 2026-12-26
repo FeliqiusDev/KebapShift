@@ -4,8 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run build:pages && node scripts/standalone.mjs",
+    "build": "npm run build:pages && npm run build:developer",
     "build:pages": "tsc --noEmit && vite build && node scripts/legal-pages.mjs",
+    "build:developer": "vite build --mode developer --outDir dist-developer && node scripts/legal-pages.mjs dist-developer && node scripts/standalone.mjs dist-developer",
     "test:startup": "node tests/startup-test.mjs",
     "test:saves": "node tests/d1-save-test.mjs"
   },

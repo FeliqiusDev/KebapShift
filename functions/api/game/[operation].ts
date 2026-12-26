@@ -1,4 +1,6 @@
 import type {Pose,GuestCommand} from '../../../src/room-protocol'
+import {isLocalDeveloperHost,isOfficialHost} from '../../../src/developer-host'
+import {publicState} from './public-state'
 import {tutorialStages, normalizeTutorialStage} from '../../../src/tutorial-state'
 import {isLook,outfitAvailable,outfitPrice} from '../../../src/avatar-catalog'
 import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,recipeAt,recipeTime,emptyTotals,morning,openingDelay,sauceCapacity,sauceTankCapacity,legacySauceCapacity,type DayTotals} from '../../../src/rules'
@@ -13,7 +15,7 @@ interface Database {
  prepare(sql:string):Statement
  batch(statements:Statement[]):Promise<unknown[]>
 }
-type Context={request:Request,env:{DB?:Database},params:{operation:string}}
+type Context={request:Request,env:{DB?:Database,DEVELOPER_CONTENT?:string},params:{operation:string}}
 type Json=Record<string,any>
 const MAX_BYTES=256*1024
 const cookieName='__Host-kebap-session'
@@ -282,7 +284,9 @@ function validPose(p:unknown):p is Pose{
 }
 type RoomRow={code:string,state:string,guest_id:string|null,pose:string|null,command:string|null,guest_expires:number|null}
 const roomProjection='code,state,guest_id,pose,command,guest_expires'
-async function roomRequest(db:Database,op:string,data:Json,owner:string,session:string,now:number){
+async function roomRequest(db:Database,op:string,data:Json,owner:string,session:string,now:number,developer:boolean){
+ const readState=(state:string)=>developer?JSON.parse(state):publicState(JSON.parse(state))
+ if(!developer&&data.state!==undefined)data.state=publicState(data.state)
  if(op==='room-open'){
   const run=await db.prepare('SELECT id FROM game_runs WHERE id=? AND owner=?').bind(data.id??null,owner).first()
   if(!run)throw new Invalid(403,'Ungültige Spielsitzung.')
@@ -324,7 +328,7 @@ async function roomRequest(db:Database,op:string,data:Json,owner:string,session:
    AND run_id NOT IN (SELECT id FROM game_runs WHERE owner=?) RETURNING state`)
    .bind(owner,id,now+guestLease,JSON.stringify(spawn),data.code,now,now,owner).first<RoomRow>()
   if(!room)throw new Invalid(404,'Runde nicht verfügbar oder bereits voll.')
-  return response({id,state:JSON.parse(room.state),spawn},200,session)
+  return response({id,state:readState(room.state),spawn},200,session)
  }
  if(typeof data.member!=='string'||!(/^[a-f0-9-]{36}$/).test(data.member))throw new Invalid(403,'Ungültige Spielsitzung.')
  if(op==='room-leave'){
@@ -347,12 +351,14 @@ async function roomRequest(db:Database,op:string,data:Json,owner:string,session:
   .bind(now+guestLease,JSON.stringify(data.pose),command?JSON.stringify(command):null,command?.id??null,
    data.code,owner,data.member,now,now).first<{state:string,command_id:string|null}>()
  if(!room)throw new Invalid(404,'Die Mehrspielerrunde ist beendet.')
- return response({state:JSON.parse(room.state),queued:!!command&&room.command_id===command.id})
+ return response({state:readState(room.state),queued:!!command&&room.command_id===command.id})
 }
 export async function onRequest({request,env,params}:Context){
  try{
   if(request.method!=='POST')throw new Invalid(405,'Ungültige Anfrage.')
-  if(request.headers.get('Origin')!==new URL(request.url).origin)throw new Invalid(403,'Ungültige Anfrage.')
+  const url=new URL(request.url)
+  if(request.headers.get('Origin')!==url.origin)throw new Invalid(403,'Ungültige Anfrage.')
+  const developer=!isOfficialHost(url.hostname)&&(isLocalDeveloperHost(url.hostname)||env.DEVELOPER_CONTENT==='1')
   const op=params.operation
   const roomOps=['room-open','room-close','room-host','room-join','room-guest','room-leave']
   const multiplayer=roomOps.includes(op)
@@ -363,7 +369,7 @@ export async function onRequest({request,env,params}:Context){
   if(op!=='room-host'&&op!=='room-guest')await rate(db,op,request.headers.get('CF-Connecting-IP')??'unknown')
   const previous=token(request),session=previous&&/^[a-f0-9]{64}$/.test(previous)?previous:random(),owner=await hash(session)
   const now=Math.floor(Date.now()/1000)
-  if(multiplayer)return await roomRequest(db,op,data,owner,session,now)
+  if(multiplayer)return await roomRequest(db,op,data,owner,session,now,developer)
   if(op==='start'||op==='load'){
    let ledger=newLedger(data.days===true),state:unknown,revision=0
    const id=crypto.randomUUID()
@@ -373,7 +379,8 @@ export async function onRequest({request,env,params}:Context){
     const saved=await db.prepare('SELECT ledger,state,revision FROM game_saves WHERE code_hash=?').bind(await hash(data.code)).first<SaveRow>()
     if(!saved)throw new Invalid(404,'Spielstand nicht gefunden.')
     ledger=JSON.parse(saved.ledger);ledger.recipes=normalizeOrders(ledger.recipes);migrateSauceLedger(ledger)
-    const savedState=JSON.parse(saved.state);savedState.orders.recipes=ledger.recipes;state=savedState
+    const savedState=JSON.parse(saved.state);savedState.orders.recipes=ledger.recipes
+    state=developer?savedState:publicState(savedState)
     revision=saved.revision;code=data.code
    }
    await db.batch([
@@ -397,6 +404,7 @@ export async function onRequest({request,env,params}:Context){
   try{
    ledger.recipes=normalizeOrders(ledger.recipes);migrateSauceLedger(ledger)
    replay(ledger,data.actions,row.revision>0)
+   if(!developer)data.state=publicState(data.state)
    validateState(data.state,ledger)
    data.state.orders.recipes=ledger.recipes
   }

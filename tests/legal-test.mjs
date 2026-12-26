@@ -67,9 +67,10 @@ async function layout(page){
    const footer=box('legalFooter'),a=box('privacyButton'),b=box('imprintButton')
    const version=document.querySelector('.menu-version').getBoundingClientRect()
    const menu=document.querySelector('main > section').getBoundingClientRect()
+   const youtube=box('youtubeChannel')
    const overlap=(x,y)=>x.left<y.right&&x.right>y.left&&x.top<y.bottom&&x.bottom>y.top
    return {ok:footer.top>=menu.bottom&&Math.abs((a.left+b.right)/2-innerWidth/2)<1&&
-    !overlap(a,version)&&!overlap(b,version)}
+    !overlap(a,version)&&!overlap(b,version)&&(!youtube.width||youtube.top>=0&&youtube.right<=innerWidth&&!overlap(youtube,menu))}
   }
   const panel=box('legalPanel'),back=box('legalBack'),scroll=document.getElementById('legalContent')
   return {ok:panel.left>=0&&panel.right<=innerWidth+.02&&panel.top>=0&&back.bottom<=innerHeight+.02&&
@@ -125,6 +126,13 @@ try{
   assert.match(readFileSync(path,'utf8'),/href="mailto:kebapshift@gmx\.de"/)
  const page=await pages({width:1920,height:1080})
  assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.9.7')
+ const channel='https://www.youtube.com/@KebapShift'
+ const youtube=page.getByRole('link',{name:'Kebap Shift on YouTube'})
+ assert.equal(await youtube.getAttribute('href'),channel)
+ await page.context().route(channel,route=>route.fulfill({contentType:'text/html',body:'<p>Channel link test</p>'}))
+ const [channelTab]=await Promise.all([page.waitForEvent('popup'),youtube.click()])
+ await channelTab.waitForURL(channel)
+ await channelTab.close()
  await layout(page)
  const logo=await page.locator('main>h1').evaluate(el=>el.offsetTop)
  const menu=await page.locator('main>section').evaluate(el=>el.offsetTop)
@@ -187,6 +195,7 @@ try{
  await page.keyboard.press('Escape')
  await page.waitForFunction(()=>!document.querySelector('main').hidden&&!document.pointerLockElement)
  assert.ok(await page.locator('#legalFooter').isVisible())
+ assert.equal(await page.locator('#youtubeChannel').isVisible(),false)
  await page.screenshot({path:'legal-pause-de.jpg'})
  const save=async()=>{
   const response=page.waitForResponse(response=>response.url().endsWith('/api/game/save'))

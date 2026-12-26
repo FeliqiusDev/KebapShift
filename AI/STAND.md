@@ -4,6 +4,8 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
+- [x] Das Hauptmenü verlinkt oben rechts den YouTube-Kanal @KebapShift über ein kleines selbst gezeichnetes Play-Icon.
+
 - [x] Version 0.9.9.7 startet ohne Sprachpräferenz auf Englisch mit Empfindlichkeit 15, Sichtfeld 90, Lautstärke 100 und Renderauflösung 100. „Datenschutz“ und „Impressum“ sind auf Deutsch und Englisch im Haupt- und Pausemenü lesbar.
 
 - [x] Der Charaktereditor zeigt sechs Kategorien und eine manuell drehbare Vorschau. Nach drei Sekunden ohne Drehen kehrt die Figur zur Vorderansicht und leichten Leerlaufbewegung zurück. Für Augen, Haare, Bart und Haut stehen jeweils zwei mittig angeordnete vertikale Regler für Naturtöne und RGB-Farbtöne bereit. Haare, Bart, Brillen und Augen zoomen animiert auf den Kopf. Zurück stellt die Ganzkörperansicht wieder her. Frisuren, Bärte, Brillen und Augen haben je zehn Vorschauen aus dem 3D-Kopfmodell. Brillen haben räumliche Fassungen, Bügel und Gläser. Der Outfitkatalog enthält vier Startoutfits, vier Kaufoutfits ($25–$55) und zwei Freischaltungen nach dem Tutorial bzw. ab Tag 3. Ein bestehender Online-Spielstand ist für Käufe erforderlich und speichert Outfitbesitz und Aussehen beim nächsten Speichern.
@@ -34,6 +36,7 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 - [x] Im obersten Fach des Lagerkühlschranks steht eine leicht durchsichtige schwarze Soßenflasche mit dem Namen „???“. Mit ihr lassen sich Ts Pfützen per Klick aufschaben. Jede Pfütze füllt genau eine Portion auf, bis maximal zehn. Die Flasche heißt gefüllt „Gelbe Soße“. An der Spüle lässt sie sich ausleeren und heißt danach wieder „???“.
 
 - [x] Eine Portion Gelbe Soße lässt sich wie die anderen Soßen auf einen offenen Döner geben. Sie wird als eigener Zusatz gespeichert. Die Kasse bewertet weiterhin die bestellten Zutaten und das Getränk. Gäste am Tisch bekommen beim ersten Bissen Ts blonde Haarwelle und tropfen Öl. LieferAli bekommt die normale Abholanimation.
+- [x] T, seine Flasche und alle Gelbe-Soße-Effekte gehören zum Entwickler-Build. Die öffentliche Pages-API entfernt die zugehörigen Daten aus Spielständen und Mehrspieler-Snapshots.
 
 - [x] Bei den Deckenröhren verteilt sich der Lichtkegel über beide Röhren in voller Länge. Hof- und Fassadenleuchten sowie Scheinwerfer und Rücklichter verwenden die Maße ihrer Leuchtflächen.
 

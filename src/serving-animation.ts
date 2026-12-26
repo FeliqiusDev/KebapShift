@@ -126,11 +126,12 @@ export function animateRefill(model:T.Group,tank:T.Group,initial:number,filled:n
  }}
 }
 
-const scrapeFilm=new T.Mesh(new T.CircleGeometry(1,9),new T.MeshPhongMaterial({
- color:0xca9619,specular:0xffdc61,shininess:52,transparent:true,opacity:.85,depthWrite:false
-}))
-scrapeFilm.rotation.x=-Math.PI/2
+let oilFilm:T.Mesh<T.CircleGeometry,T.MeshPhongMaterial>|undefined
 export function animateOilScrape(model:T.Group,point:T.Vector3,initial:number,filled:number){
+ const scrapeFilm=oilFilm??=new T.Mesh(new T.CircleGeometry(1,9),new T.MeshPhongMaterial({
+  color:0xca9619,specular:0xffdc61,shininess:52,transparent:true,opacity:.85,depthWrite:false
+ }))
+ scrapeFilm.rotation.x=-Math.PI/2
  const bottle=model.clone(),fill=bottle.getObjectByName('fill') as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
  bottle.visible=true
  stream.material.color.copy(fill.material.color)

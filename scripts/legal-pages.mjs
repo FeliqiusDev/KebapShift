@@ -1,6 +1,7 @@
 import {writeFileSync} from 'node:fs'
 import {build} from 'esbuild'
 
+const directory=process.argv[2]??'dist'
 const {outputFiles}=await build({
  entryPoints:['src/legal-html.ts'],bundle:true,format:'esm',platform:'node',write:false
 })
@@ -11,7 +12,7 @@ for(const language of ['de','en']){
  for(const kind of ['imprint','privacy']){
   const title=legalTitle(kind,language)
   const href=key=>'./'+legalFile(key,language)
-  writeFileSync('dist/'+legalFile(kind,language),`<!doctype html>
+  writeFileSync(directory+'/'+legalFile(kind,language),`<!doctype html>
 <html lang="${language}">
 <head>
 <meta charset="utf-8">
