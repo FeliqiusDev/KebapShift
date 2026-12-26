@@ -1,4 +1,4 @@
-import {furniture,starterProducts} from './rules'
+import {furniture,starterProducts,sauceCapacity,sauceTankCapacity} from './rules'
 import {meatRings} from './environment'
 import {storeServerGame,fetchServerGame} from './server-game'
 import {tutorialSnapshot,restoreTutorial} from './tutorial-state'
@@ -93,12 +93,14 @@ export function startTestShift(){
  state.orders.index=1
  delete state.orders.timeLeft
  state.orders.cents=10000
+ state.day.open=true;state.day.openingWait=0
  state.light=true;state.lighting.power.fill(true);state.lighting.positions.fill(true)
+ state.lighting.breakers.fill(true)
  Object.assign(state.player,{x:-.55,y:0,z:1.55,yaw:0,pitch:-.49,eye:1.65,vy:0})
  for(const door of state.doors)Object.assign(door,{open:false,t:0,swingSide:-1})
  const k=state.kitchen
  k.stock.fill(4);k.plates=6;k.papers=12;k.meatRemaining=meatRings.length
- k.ayran.fill(true);k.bulkSauces.fill(9);k.sauces.fill(8)
+ k.ayran.fill(true);k.bulkSauces.fill(sauceTankCapacity);k.sauces.fill(sauceCapacity)
  k.freshTypes=[0,1,2,3,4,5];k.panTypes=[...k.freshTypes]
  k.freshCounts.fill(6);k.veg.fill(6)
  apply(state)
@@ -117,9 +119,12 @@ let saveGeneration=0
 let autosaveTimer:number|undefined
 let lastAutosaveError=''
 let lastAutoSnapshot=''
+const saveIndicator=document.getElementById('saveIndicator')!
+let hideSaveIndicator:number|undefined
 export function stopAutosave(){
  window.clearInterval(autosaveTimer);autosaveTimer=undefined
  saveGeneration++;saving=undefined;lastAutosaveError='';lastAutoSnapshot=''
+ window.clearTimeout(hideSaveIndicator);saveIndicator.hidden=true
 }
 export function startAutosave(){
  stopAutosave()
@@ -141,10 +146,17 @@ export function saveGame(){
  const generation=saveGeneration
  // Freeze the snapshot before asynchronous requests and retries.
  const serialized=JSON.stringify(snapshotForStorage())
+ window.clearTimeout(hideSaveIndicator)
+ saveIndicator.hidden=false
+ const started=performance.now()
  saving=storeServerGame(JSON.parse(serialized)).then(code=>{
   if(generation===saveGeneration){lastAutosaveError='';lastAutoSnapshot=serialized}
   return code
- }).finally(()=>{if(generation===saveGeneration)saving=undefined})
+ }).finally(()=>{
+  if(generation!==saveGeneration)return
+  saving=undefined
+  hideSaveIndicator=window.setTimeout(()=>{saveIndicator.hidden=true},Math.max(0,700-(performance.now()-started)))
+ })
  return saving
 }
 export async function saveAfterDay(){

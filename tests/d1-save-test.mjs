@@ -79,14 +79,19 @@ const legacyLedger={...JSON.parse(legacyRow.ledger),recipes:flatRecipes}
 const legacyState=JSON.parse(legacyRow.state)
 legacyState.orders.recipes=flatRecipes.map(({contents,ayran})=>({contents,ayran}))
 delete legacyLedger.stock.fresh5
+delete legacyLedger.saucePortions
+legacyLedger.stock.sauce0=32
+legacyState.kitchen.bulkSauces[0]=4
 sqlite.prepare('UPDATE game_saves SET ledger=?,state=? WHERE code_hash=?').run(
  JSON.stringify(legacyLedger),JSON.stringify(legacyState),legacyRow.code_hash
 )
 const migrated=await post('load',{code})
 assert.equal(migrated.status,200)
 assert.deepEqual(migrated.data.state.orders.recipes[1],{name:'Lisa',contents:[0,9],sauces:[],extras:[],ayran:false})
+const modernSauce=structuredClone(migrated.data.state)
+Object.assign(modernSauce.kitchen,{saucePortions:true,bulkSauces:[29,0,0],sauces:[3,0,0]})
 const savedAgain=await post('save',{
- id:migrated.data.id,code,revision:migrated.data.revision,actions:[],state:migrated.data.state
+ id:migrated.data.id,code,revision:migrated.data.revision,actions:[],state:modernSauce
 },migrated.cookie)
 assert.equal(savedAgain.status,200)
 const delivered=structuredClone(migrated.data.state)
@@ -95,16 +100,20 @@ const starter=['bread','fresh0','fresh1','fresh2','fresh3','fresh4','fresh5','sa
 delivered.progression={bought:furniture,installed:furniture,key:true,unlocked:true}
 delivered.tutorial={purchased:true,stage:'done',stocked:starter,roastSeconds:0}
 delivered.orders={...delivered.orders,index:2,cents:150000-140000-9240+1500}
-delivered.kitchen.diners=[{index:1,seat:0,recipe:{contents:[0,9],wrapped:false,ayran:false},remaining:10}]
+delivered.kitchen.diners=[{index:1,seat:0,recipe:{contents:[0,9],wrapped:true,ayran:false},remaining:10}]
 delivered.kitchen.pass={kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:true,contents:[0,5,6]}}
 delivered.kitchen.drinkPass={kind:'ayran',variant:0}
-const restaurantSave=await post('save',{
+const restaurantRequest={
  id:migrated.data.id,code,revision:savedAgain.data.revision,state:delivered,
  actions:[{type:'key'},{type:'unlock'},...furniture.map(id=>({type:'furniture',id})),
   ...furniture.map(id=>({type:'install',id})),{type:'supplies',ids:starter},
   {type:'serve',index:0,contents:[0,1,5,6],ayran:false,wrapped:true},{type:'wash'},
-  {type:'serve',index:1,contents:[0,9],ayran:false,wrapped:false}]
-},migrated.cookie)
+  {type:'serve',index:1,contents:[0,9],ayran:false,wrapped:true}]
+}
+const unwrapped=structuredClone(restaurantRequest)
+unwrapped.actions.at(-1).wrapped=false
+assert.equal((await post('save',unwrapped,migrated.cookie)).status,422)
+const restaurantSave=await post('save',restaurantRequest,migrated.cookie)
 assert.equal(restaurantSave.status,200,JSON.stringify(restaurantSave.data))
 assert.equal(migrated.data.state.orders.recipes[6].name,'LieferAli')
 const awaitingPickup=structuredClone(delivered)
@@ -140,7 +149,7 @@ const missed=Array.from({length:18},(_,i)=>i+1)
 const night=structuredClone(delivered)
 night.kitchen=structuredClone(state.kitchen)
 night.orders={index:19,cents:150000-140000-9240+750,cancelled:missed,recipes:continuous.data.recipes,seed:continuous.data.seed}
-night.day={number:1,minute:1200,open:false,sales:750,expenses:149240,served:1,missed:18}
+night.day={number:1,minute:1440,open:false,sales:750,expenses:149240,served:1,missed:18}
 const continuousRequest={
  id:continuous.data.id,code:continuous.data.code,revision:0,state:night,
  actions:[{type:'claim'},{type:'key'},{type:'unlock'},...furniture.map(id=>({type:'furniture',id})),

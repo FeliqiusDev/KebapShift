@@ -1,15 +1,19 @@
-import {supplied} from './electricity'
+import {electrical,mains,supplied} from './electricity'
 import {tr,currentLanguage} from './i18n'
 import {recordAction} from './server-game'
-import {morning,closingTime,emptyTotals,type DayState} from './rules'
+import {morning,closingTime,openingDelay,emptyTotals,type DayState} from './rules'
 import {fadeSleepAudio} from './audio'
-const startDay=():DayState=>({number:1,minute:morning,open:true,...emptyTotals()})
+const startDay=(number=1):DayState=>({number,minute:morning,open:false,openingWait:openingDelay,...emptyTotals()})
 type RecapPhase='review'|'fade'|'dawn'
 let day=startDay(),phase:RecapPhase|null=null,phaseTime=0,mirrored=false,last=''
 const hud=document.getElementById('dayHud')!
 const clock=document.getElementById('dayClock')!
 const sign=document.getElementById('shopStatus')!
 const closing=document.getElementById('closeNotice')!
+const opening=document.getElementById('openNotice')!
+const openTask=document.getElementById('openShopTask')!
+const powerTask=document.getElementById('powerOnTask')!
+const firstGuest=document.getElementById('firstGuestWait')!
 const recap=document.getElementById('dayRecap')!
 const recapButton=document.getElementById('nextDay') as HTMLButtonElement
 const shopTask=document.getElementById('closeShopTask')!
@@ -18,12 +22,13 @@ const sleepTask=document.getElementById('closingSleep')!
 export const daySnapshot=()=>({...day})
 export function restoreDay(state?:DayState,mirror=false){
  day=state?{...state}:startDay()
+ day.openingWait??=day.open?0:openingDelay
  if(!mirror){setPhase(null);mirrored=false;last='';recap.hidden=true}
 }
 export const shopOpen=()=>day.open
 export const workHours=()=>day.minute>=morning&&day.minute<closingTime
 export const secondsToClosing=()=>Math.max(0,closingTime-day.minute)
-export const acceptingGuests=()=>shopOpen()&&workHours()
+export const acceptingGuests=()=>shopOpen()&&mains()&&workHours()&&!day.openingWait
 export const clockMinutes=()=>day.minute
 export function setClockMinutes(minute:number){day.minute=minute}
 export function toggleShop(){day.open=!day.open}
@@ -93,7 +98,10 @@ export function dayFrame(dt:number){
   phaseTime+=dt
   if(phase==='fade'&&phaseTime>=1.2){
    recordAction({type:'sleep'})
-   day={number:day.number+1,minute:morning,open:false,...emptyTotals()}
+   day=startDay(day.number+1)
+   if(electrical.breakers.slice(0,3).every(on=>!on))electrical.breakers.fill(true,0,3)
+   electrical.breakers[3]=false
+   document.dispatchEvent(new Event('lighting-change'))
    setPhase('dawn');showMorning()
    document.dispatchEvent(new Event('day-ended'))
   }else if(phase==='dawn'&&phaseTime>=1.7){
@@ -102,13 +110,20 @@ export function dayFrame(dt:number){
   }
   return true
  }
- day.minute=Math.min(1439.999,day.minute+dt)
+ if(day.openingWait&&workHours()){
+  day.openingWait=mains()&&day.open?Math.max(0,day.openingWait-dt):openingDelay
+ }
+ day.minute=Math.min(1440,day.minute+dt)
  return false
 }
 export function presentDay(visible:boolean,guestsInside:boolean){
  hud.hidden=!visible
  recap.hidden=!visible||!sleepActive()
  closing.hidden=!visible||sleepActive()||day.minute<closingTime||guestsInside
+ opening.hidden=!visible||sleepActive()||!workHours()||!day.openingWait
+ openTask.dataset.done=String(day.open)
+ powerTask.dataset.done=String(mains())
+ firstGuest.hidden=!day.open||!mains()
  const lightsOff=lightsDisconnected()
  shopTask.dataset.done=String(!day.open)
  lightsTask.dataset.done=String(lightsOff)
@@ -117,7 +132,7 @@ export function presentDay(visible:boolean,guestsInside:boolean){
  const key=[minute,day.open,day.number,currentLanguage()].join('|')
  if(key===last)return
  last=key
- const hours=String(Math.floor(minute/60)).padStart(2,'0'),minutes=String(minute%60).padStart(2,'0')
+ const hours=String(Math.floor(minute/60)%24).padStart(2,'0'),minutes=String(minute%60).padStart(2,'0')
  clock.textContent=tr('Tag')+' '+day.number+' · '+hours+':'+minutes
  sign.textContent=tr(day.open?'Geöffnet':'Geschlossen')
  sign.dataset.open=String(day.open)

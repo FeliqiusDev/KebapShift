@@ -1,5 +1,5 @@
 import {electrical,mains,supplied,spitPowered,circuits,breakerY,panelZ} from './electricity'
-import {dimDownlight} from './art'
+import {daylightFrame,dimDownlight,scene} from './art'
 import {fuseCover,breakerKeys,electricLoads,pcScreen,spitHeating} from './environment'
 import {tr} from './i18n'
 import {resetTutorial} from './tutorial-state'
@@ -20,7 +20,7 @@ import {openComputer,computerHint,resetShop} from './computer'
 import {handoff} from './layout'
 import {beginSleep,clockMinutes,restoreDay,shopOpen,sleepHint,toggleShop} from './day'
 import {guestsInside} from './customer'
-import {openingSignHit,shopSignFrame} from './restaurant'
+import {exteriorLightFrame,openingSignHit,shopSignFrame} from './restaurant'
 import {resetArrival} from './arrival-notice'
 
 const ray=new T.Raycaster()
@@ -130,6 +130,13 @@ export function aim(cam:T.PerspectiveCamera){
  if(label){focus='guest'+guest.index;return label}
  }
  if(supplyBox(held)&&entered()&&insideShop(player.x,player.z)){
+  const fridge=doors.find(door=>{
+   if(door.open||!stationAvailable(door.id))return false
+   if(door.id==='cold'&&player.z<3.5||door.id==='drinks'&&player.z>3.5)return false
+   if(door.id!=='cold'&&door.id!=='drinks')return false
+   return (player.z-door.z)*door.front>0&&hits.some(hit=>hit.object.userData.id===door.id&&hit.distance<object.distance)
+  })
+  if(fridge){focus=fridge.id;return fridge.label+' öffnen'}
   const shelfHit=hits.find(hit=>/^woodShelf\d+_\d+$/.test(hit.object.userData.id))
   if(shelfHit){const id=shelfHit.object.userData.id,label=cook(id);if(label){focus=id;hint=label;return label}}
  }
@@ -164,6 +171,7 @@ export function aim(cam:T.PerspectiveCamera){
  if(o?.travel&&(player.z-o.z)*o.front<0)continue
  if(id==='fuseCover'||id.startsWith('breaker')){
   if(!insideShop(player.x,player.z)||!electrical.open&&id!=='fuseCover')continue
+  if(electrical.open&&id==='fuseCover'&&hit.object.parent!==fuseCover)continue
   focus=id;return 'Sicherungskasten'
  }
  if(id.startsWith('light')){
@@ -175,7 +183,7 @@ export function aim(cam:T.PerspectiveCamera){
  if(id!=='back'&&!id.startsWith('outdoorTrash')&&!insideShop(player.x,player.z))continue
  if(!mains()&&['computer','recall','bell'].includes(id)){focus='noPower';return 'Kein Strom'}
  if(id==='computer'){focus=id;hint='Öffnen';return computerHint()}
- if(id==='drinks'&&supplyBox(equipped())&&o?.open)continue
+ if(id==='drinks'&&supplyBox(held)&&held.quantity>0&&o?.open)continue
  if(!o&&!names[id]){
  if(id.startsWith('outdoorTrash')&&player.z<7.6)continue
  let station=id
@@ -209,10 +217,21 @@ export function restoreLight(on:boolean,state?:ReturnType<typeof lightingSnapsho
  lights()
 }
 document.addEventListener('lighting-change',lights)
-export function powerOn(){restoreLight(true)}
+export function powerOn(){
+ const state=lightingSnapshot()
+ restoreLight(true,{...state,power:state.power.fill(true),positions:state.positions.fill(true)})
+}
+const coolLight=new T.Color('#c6e3ff'),warmLight=new T.Color('#ffcb88'),tint=new T.Color()
+let exteriorMinute=-1
+function updateExterior(minute:number){
+ exteriorMinute=minute
+ const night=daylightFrame(minute)
+ exteriorLightFrame(night,mains()?electrical.brightness/100:0,tint,scene.background as T.Color)
+}
 export function lights(){
  const lit=(i:number)=>power[i]&&supplied(i)
- const tint=new T.Color('#c6e3ff').lerp(new T.Color('#ffcb88'),electrical.warmth/100)
+ tint.copy(coolLight).lerp(warmLight,electrical.warmth/100)
+ updateExterior(clockMinutes())
  ceiling.forEach(l=>{dimDownlight(l,lit(l.userData.zone)?electrical.brightness/100:0);l.color.copy(tint)})
  tubes.forEach(t=>{const c=(t.material as T.MeshBasicMaterial).color
   if(lit(t.userData.zone))c.copy(tint).multiplyScalar(electrical.brightness/100)
@@ -254,6 +273,7 @@ export function serviceFrame(cam:T.Camera,now:number){
  const dt=lastClock?Math.min(.10,Math.max(0,(now-lastClock)/1000)):0
  lastClock=now
  const minutes=clockMinutes()
+ if(minutes!==exteriorMinute)updateExterior(minutes)
  clockHands.forEach((hand,i)=>hand.rotation.z=-minutes*Math.PI*2/[720,60,1][i%3])
  shopSignFrame(dt)
  fuseCover.rotation.y=T.MathUtils.lerp(fuseCover.rotation.y,electrical.open?-1.77:0,1-Math.exp(-dt*12))

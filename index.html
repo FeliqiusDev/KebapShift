@@ -165,20 +165,28 @@ section button{font-family:monospace;text-transform:uppercase;letter-spacing:.04
 #cash{top:auto;bottom:24px}#moneyPlus{top:auto;bottom:100%}
 @keyframes cashRise{0%{opacity:0;translate:0 10px;scale:.85}20%{opacity:1}75%{opacity:1}100%{opacity:0;translate:0 -17px}}
 #dayHud{pointer-events:none;z-index:1}
-#dayClock,#shopStatus,#closeNotice{position:fixed;padding:8px 11px;background:#171b17e8;color:#f5e8c8;border:1px solid #aeb9a64d;border-left:3px solid #d5ab64;box-shadow:3px 3px #0005;font:700 clamp(12px,1.3vw,16px)/1.2 monospace}
+#dayClock,#shopStatus,.shift-checklist{position:fixed;padding:8px 11px;background:#171b17e8;color:#f5e8c8;border:1px solid #aeb9a64d;border-left:3px solid #d5ab64;box-shadow:3px 3px #0005;font:700 clamp(12px,1.3vw,16px)/1.2 monospace}
 #dayClock{right:24px;top:24px;font-variant-numeric:tabular-nums}
 #shopStatus{left:24px;bottom:24px;background:#48201df2;border-left-color:#ed8d82}
 #shopStatus[data-open=true]{background:#233e2bf2;border-left-color:#a6c58e}
-#closeNotice{top:24px;left:24px;width:min(78vw,315px);z-index:2;pointer-events:none;animation:shiftStartEnter .35s ease-out both}
-body:has(#tutorial:not([hidden])) #closeNotice{top:128px}
-#closeNotice strong{color:#f5db9c}
-#closeNotice ul{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
-#closeNotice li{display:flex;align-items:center;gap:8px;font-size:.86em}
-#closeNotice li::before{content:'';flex:0 0 14px;height:14px;display:grid;place-items:center;border:1px solid #d5ab64;color:#c2f0aa}
-#closeNotice li[data-done=true]{color:#c2f0aa}
-#closeNotice li[data-done=true]::before{content:'✓';border-color:#a6c58e;background:#2c462b;font-size:12px}
-#closeNotice li.optional{color:#ccbfa4}
-#closeNotice li.optional::before{content:'·';border-color:transparent;color:inherit}
+.shift-checklist{top:24px;left:24px;width:min(78vw,315px);z-index:2;pointer-events:none;animation:shiftStartEnter .35s ease-out both}
+body:has(#tutorial:not([hidden])) .shift-checklist{top:128px}
+.shift-checklist strong{color:#f5db9c}
+.shift-checklist ul{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.shift-checklist li{display:flex;align-items:center;gap:8px;font-size:.86em}
+.shift-checklist li::before{content:'';flex:0 0 14px;height:14px;display:grid;place-items:center;border:1px solid #d5ab64;color:#c2f0aa}
+.shift-checklist li[data-done=true]{color:#c2f0aa}
+.shift-checklist li[data-done=true]::before{content:'✓';border-color:#a6c58e;background:#2c462b;font-size:12px}
+.shift-checklist li.optional{color:#ccbfa4}
+.shift-checklist li.optional::before{content:'·';border-color:transparent;color:inherit}
+.shift-checklist p{margin:8px 0 0;font-size:.86em}
+#saveIndicator{position:fixed;top:50%;right:max(24px,env(safe-area-inset-right));z-index:10;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;background:#171b17ed;border:1px solid #a6c58e;box-shadow:3px 3px #0005;pointer-events:none}
+#saveIndicator[hidden]{display:none}
+#saveIndicator i{position:relative;width:15px;height:15px;background:#bde19d;clip-path:polygon(0 0,74% 0,100% 26%,100% 100%,0 100%);animation:saveSpin .95s steps(12) infinite}
+#saveIndicator i::before,#saveIndicator i::after{content:'';position:absolute;background:#243828}
+#saveIndicator i::before{width:7px;height:5px;left:3px;top:0}
+#saveIndicator i::after{width:9px;height:4px;left:3px;bottom:2px}
+@keyframes saveSpin{to{transform:rotate(360deg)}}
 #closingSleep{margin:8px 0 0;color:#c2f0aa;font-size:.82em}
 .arrival-notice{position:fixed;top:24px;left:24px;z-index:2;min-width:132px;max-width:min(38vw,320px);padding:8px 13px;background:#1a2c25ec;border:1px solid #94b9a875;border-left:3px solid #a9d8b8;box-shadow:3px 3px #0006;color:#f5efd7;font-family:monospace;animation:arrivalEnter 3.2s ease-out both}
 .arrival-notice small,.arrival-notice strong{display:block;color:inherit}
@@ -192,7 +200,7 @@ body:has(#tutorial:not([hidden])) .arrival-notice{top:128px}
 @media(max-width:620px){.arrival-notice{left:10px;top:10px}}
 @media(prefers-reduced-motion:reduce){.arrival-notice{animation:none}}
 #dayRecap{position:fixed;inset:0;display:grid;place-items:center;z-index:8;pointer-events:none;outline:none}
-#dayRecap[hidden],#dayHud[hidden],#closeNotice[hidden]{display:none}
+#dayRecap[hidden],#dayHud[hidden],.shift-checklist[hidden]{display:none}
 #dayRecap::before,#dayRecap::after{content:'';position:absolute;inset:0;pointer-events:none}
 #dayRecap::before{background:repeating-linear-gradient(0deg,#060c0833 0 1px,transparent 1px 5px),radial-gradient(ellipse at 50% 30%,#243f29,#0a1a13 74%);transition:opacity .55s}
 #dayRecap::after{z-index:1;background:#000;opacity:0;transition:opacity 1.4s ease}
@@ -221,23 +229,25 @@ body:has(#tutorial:not([hidden])) .arrival-notice{top:128px}
 #dayRecap[data-phase=dawn] #nextMorning{display:grid;animation:showMorning 1.7s ease both}
 #nextMorning time{font-size:.52em;color:#e8f0cd}
 @keyframes showMorning{0%,100%{opacity:0;translate:0 6px}28%,58%{opacity:1;translate:0 0}}
-@media(max-width:620px){#dayClock,#cash{right:10px}#dayClock,#closeNotice{top:10px}#shopStatus,#closeNotice{left:10px}#shopStatus,#cash{bottom:10px}}
+@media(max-width:620px){#dayClock,#cash{right:10px}#dayClock,.shift-checklist{top:10px}#shopStatus,.shift-checklist{left:10px}#shopStatus,#cash{bottom:10px}}
 .touch-mode #cash{top:auto;bottom:10px}.touch-mode #shopStatus{bottom:10px}
-@media(prefers-reduced-motion:reduce){#dayRecap dl div,#closeNotice,#recapCurrent,#recapPrevious,#nextDay,#recapHostWait{animation:none}#recapPrevious{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#dayRecap dl div,.shift-checklist,#saveIndicator i,#recapCurrent,#recapPrevious,#nextDay,#recapHostWait{animation:none}#recapPrevious{visibility:hidden}}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><img id="interactionIcon" alt="" hidden><span></span><div id="belt"></div></div>
 <div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
 <div id="mobileControls" hidden><div id="moveStick" role="group" aria-label="Movement"><div id="moveThumb"></div></div><button id="mobilePause" data-control="pause" data-translation="Pause">Pause</button><div id="mobileActions"><button data-control="use" data-translation="Interagieren">Interact</button><button data-control="alt" data-translation="Alternative">Alt action</button><button data-control="jump" data-translation="Springen">Jump</button><button data-control="throw" data-translation="Werfen">Throw</button><button data-control="sprint" data-translation="Sprinten">Sprint</button><button data-control="crouch" data-translation="Ducken">Crouch</button><button data-control="emote" data-translation="Emotes">Emotes</button></div></div><div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
 <div id="tutorial" hidden><header><b data-translation="EINFÜHRUNG">TUTORIAL</b></header><h2 id="tutorialTitle"></h2></div>
 <div id="cash" hidden><div id="moneyPlus" hidden></div><i class="cash-icon" aria-hidden="true"></i><div id="moneyTotal">$0.00</div></div>
 <div id="dayHud" hidden><time id="dayClock"></time><div id="shopStatus"></div><div id="guestArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div><div id="courierArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div></div>
-<div id="closeNotice" hidden><strong data-translation="Es ist 20:00">It is 20:00</strong><ul><li id="closeShopTask" data-translation="Laden schließen">Close the shop</li><li id="lightsOffTask" data-translation="Licht am Sicherungskasten ausschalten">Switch off lights at the breaker box</li><li class="optional" data-translation="Küche auffüllen (optional)">Restock the kitchen (optional)</li></ul><p id="closingSleep" data-translation="Am Schlafsack übernachten" hidden>Sleep at the sleeping bag</p></div>
+<div id="openNotice" class="shift-checklist" hidden><strong data-translation="Schichtbeginn">Opening checklist</strong><ul><li id="powerOnTask" data-translation="Strom am Sicherungskasten einschalten">Switch on power at the breaker box</li><li id="openShopTask" data-translation="Laden öffnen">Open shop</li></ul><p id="firstGuestWait" data-translation="Der erste Gast ist unterwegs." hidden>The first guest is on the way.</p></div>
+<div id="closeNotice" class="shift-checklist" hidden><strong data-translation="Es ist 20:00">It is 20:00</strong><ul><li id="closeShopTask" data-translation="Laden schließen">Close the shop</li><li id="lightsOffTask" data-translation="Licht am Sicherungskasten ausschalten">Switch off lights at the breaker box</li><li class="optional" data-translation="Küche auffüllen (optional)">Restock the kitchen (optional)</li></ul><p id="closingSleep" data-translation="Am Schlafsack übernachten" hidden>Sleep at the sleeping bag</p></div>
+<div id="saveIndicator" role="status" data-translation-label="Speichern …" aria-label="Saving…" hidden><i aria-hidden="true"></i></div>
 <div id="dayRecap" role="dialog" aria-modal="true" aria-labelledby="recapTitle" tabindex="-1" hidden><article><h2 id="recapTitle"><b data-translation="Tag">Day</b><b id="recapReel" aria-hidden="true"><b id="recapPrevious"></b><b id="recapCurrent"></b></b></h2><dl></dl><button id="nextDay" type="button" data-translation="Nächsten Tag starten">Start Next Day</button><p id="recapHostWait" data-translation="Der Host startet den nächsten Tag." hidden>The host starts the next day.</p></article><div id="nextMorning" role="status"><div id="morningTitle"></div><time>07:00</time></div></div>
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small data-translation="F loslassen">Release F</small></div><div id="emoteCursor"></div></div></div>
 <div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcUp" aria-label="Scroll up">▲</button><button id="pcDown" aria-label="Scroll down">▼</button><button id="pcClose" data-translation="Schließen">Close</button></div><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" style="top:42%" type="range" min="50" max="150" step="5" hidden><input id="warmth" style="top:69%" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
 <div id="shiftStart" role="status" hidden><div><strong data-translation="Die Schicht beginnt">The shift begins</strong><p data-translation="Einführung abgeschlossen">Tutorial complete</p><i aria-hidden="true"></i></div></div>
 <main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section>
-<aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.9.5</small>
+<aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.9.6</small>
 <div id="legalFooter" role="group" aria-label="Rechtliche Informationen" data-translation-label="Rechtliche Informationen">
 <a href="./datenschutz.html" id="privacyButton" data-translation="Datenschutz">Datenschutz</a>
 <a href="./impressum.html" id="imprintButton" data-translation="Impressum">Impressum</a>

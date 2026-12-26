@@ -1,4 +1,4 @@
-import {expectedContents} from './rules'
+import {expectedContents,legacySauceCapacity,sauceCapacity,sauceTankCapacity} from './rules'
 import {flatbread,flatbreadMarks,flatbreadRadius,flatbreadRim} from './flatbread'
 import {grillVapor} from './kitchen-effects'
 import {mains,spitPowered} from './electricity'
@@ -34,7 +34,7 @@ const pita=new T.Group(),food:T.Group[]=[],marks=new T.Group()
 let message=''
 const grace=10,capacity=6,breadTime=15
 const stock=grillCenters.map(()=>0),veg=Array<number>(6).fill(0)
-const sauces=[0,0,0],sauceCapacity=8
+const sauces=[0,0,0]
 const bulkSauces=[0,0,0]
 let papers=0
 const stockImages:Record<string,string>={}
@@ -70,7 +70,7 @@ const grills=grillCenters.map(z=>({
 function showStock(){
  paperStack.forEach((sheet,i)=>sheet.visible=i<papers)
  bulkSauceLevels.forEach((fill,i)=>{
- const ratio=bulkSauces[i]/10
+ const ratio=bulkSauces[i]/sauceTankCapacity
  fill.visible=ratio>0;fill.scale.y=.37*Math.max(.001,ratio);fill.position.y=-.185+.185*ratio
  })
  freshStock.forEach((pieces,i)=>pieces.forEach((p,j)=>{
@@ -424,7 +424,7 @@ export function stockEntries():StockEntry[]{
  const items=[...new Set([...inventoryItems(),...chopping.filter((it):it is Item=>!!it),...tools.filter((it):it is Item=>!!it),...spareSpits.filter((it):it is Item=>!!it),...[knifeHome,pass,drinkPass,dirtyPass].filter((it):it is Item=>!!it)])] as Portable[]
  let clean=plates,dirty=dirtyPlates,used=diners().length,paperCount=papers,bread=stock.reduce((a,b)=>a+b,0)+grills.filter(g=>g.occupied&&g.time> -grace).length
  let ayran=ayranStock.filter(c=>c.visible).length,replacements=0
- const raw=Array<number>(6).fill(0),prepared=Array<number>(6).fill(0),bulk=[...bulkSauces]
+ const raw=Array<number>(6).fill(0),prepared=Array<number>(6).fill(0),bulk=[0,0,0]
  freshTypes.forEach((type,i)=>{if(type>=0)raw[type]+=freshCounts[i]})
  panTypes.forEach((type,i)=>{if(type>=0)prepared[type]+=veg[i]})
  for(const it of items){
@@ -453,7 +453,7 @@ export function stockEntries():StockEntry[]{
  }
  const rows:StockEntry[]=[]
  const add=(id:string,name:string,count:number,detail:string)=>rows.push({id,name,count,detail,icon:stockImages[id]??''})
- for(let i=0;i<3;i++)add('sauce'+i,list[i+6],bulk[i]*sauceCapacity+sauces[i],'Tank '+bulkSauces[i]+'/10 · Flasche '+sauces[i]+' Portionen')
+ for(let i=0;i<3;i++)add('sauce'+i,list[i+6],bulk[i]*sauceCapacity+bulkSauces[i]+sauces[i],'Tank '+bulkSauces[i]+'/'+sauceTankCapacity+' · Flasche '+sauces[i]+'/'+sauceCapacity)
  add('bread','Fladenbrot',bread,'Stück verfügbar')
  add('spit','Dönerspieße',(meatRemaining>0?1:0)+replacements,meatRemaining+' Portionen am Grill')
  const position=new T.Vector3()
@@ -1061,7 +1061,9 @@ function stockDelivery(id:string,act:boolean){
  if(!accepts(freshTypes,slot,type))return 'Andere Zutat im Fach'
  amount=Math.min(box.quantity,6-freshCounts[slot]);transfer=()=>fillFresh(slot,type,amount)
  }else if(kind.startsWith('sauce')&&id==='sauceRefill'+kind.slice(5)){
- const i=Number(kind.slice(5));amount=Math.min(box.quantity,10-bulkSauces[i]);transfer=()=>{bulkSauces[i]+=amount}
+ const i=Number(kind.slice(5))
+ amount=Math.min(box.quantity,Math.floor((sauceTankCapacity-bulkSauces[i])/sauceCapacity))
+ transfer=()=>{bulkSauces[i]+=amount*sauceCapacity}
  }else if(kind==='ayran'&&id==='ayran'){
  const door=doors.find(d=>d.id==='drinks')!
  if(!door.open||door.t<.85)return 'Kühlschrank öffnen'
@@ -1095,17 +1097,22 @@ export function cook(id:string,act=false):string{
  return 'Lose Gegenstände zurückholen'
  }
  if(id.startsWith('sauceRefill')){
- const tank=Number(id.slice(11))
- if(held==='sauceSupply'&&current!.variant===tank){if(bulkSauces[tank]>=10)return 'Behälter voll';if(act){take();bulkSauces[tank]++;showStock()}return 'Hauptbehälter auffüllen'}
  const i=Number(id.slice(11))
+ if(held==='sauceSupply'&&current!.variant===i){
+  if(bulkSauces[i]+sauceCapacity>sauceTankCapacity)return 'Kein Platz für eine Tankladung'
+  if(act){take();bulkSauces[i]+=sauceCapacity;showStock()}
+  return 'Hauptbehälter auffüllen'
+ }
  if(held!=='sauce'||current!.variant!==i+6)return list[i+6]+' · passende Flasche nehmen'
  if(sauces[i]>=sauceCapacity)return 'Flasche voll'
  if(!bulkSauces[i])return list[i+6]+' · Hauptbehälter leer'
  if(act){
- const initial=sauces[i]/sauceCapacity
- bulkSauces[i]--;sauces[i]=sauceCapacity;showStock();take()
+ const before=sauces[i],tankBefore=bulkSauces[i]
+ const amount=Math.min(sauceCapacity-before,tankBefore)
+ bulkSauces[i]-=amount;sauces[i]+=amount;showStock();take()
  const bottle=serving(i+6);give(bottle)
- animateRefill(bottle.model,props['bulkSauce'+i],initial,bulkSauceLevels[i],bulkSauces[i])
+ animateRefill(bottle.model,props['bulkSauce'+i],before/sauceCapacity,sauces[i]/sauceCapacity,
+  bulkSauceLevels[i],tankBefore/sauceTankCapacity,bulkSauces[i]/sauceTankCapacity)
  }
  return list[i+6]+' auffüllen'
  }
@@ -1113,6 +1120,7 @@ export function cook(id:string,act=false):string{
  if(!guestOrdering())return 'Keine aktive Bestellung'
  if(!courierOrder(customerIndex())&&!seatAvailable())return 'Kein freier Platz · Tische abräumen'
  if(submitted)return 'Bestellung wird abgeholt'
+ if(pass&&!(pass as Dish).recipe?.wrapped)return 'Döner zuerst einwickeln'
  if(act&&bellTime<=0){
  if(tutorialActive()&&tutorialStage()!=='bell'&&tutorialStage()!=='serve'){blink=2;message='Schließe zuerst die aktuelle Tutorialaufgabe ab';return 'Einführung abschließen'}
  bellTime=.30;bellSound()
@@ -1176,7 +1184,7 @@ export function cook(id:string,act=false):string{
  if(submitted)return 'Bestellung wird abgeholt'
  if(pass)return receive('Döner wieder nehmen',()=>{const it=pass!;pass=null;review='';return it})
  if(held!=='meal')return ''
- if(tutorialActive()&&!current?.recipe?.wrapped)return 'Döner zuerst einwickeln'
+ if(!current?.recipe?.wrapped)return 'Döner zuerst einwickeln'
  if((current?.recipe?.base)!=='plate')return 'Döner auf einen Teller legen'
  if(!currentOrder())return 'Schicht fertig'
  if(act){
@@ -1355,12 +1363,11 @@ export function cook(id:string,act=false):string{
   const carriedFlavor=current!.variant-6
   if(carriedFlavor<0||carriedFlavor>2)return ''
   if(flavor===carriedFlavor)return current!.label+' liegt schon hier'
-  const empty=sauceSlots.indexOf(null)
-  if(flavor!==null&&empty<0)return 'Kein freier Soßenplatz'
   if(act){
-   if(flavor!==null)sauceSlots[empty]=flavor
+   take()
+   if(flavor!==null){give(serving(flavor+6));utensils[flavor+6].visible=false}
    sauceSlots[position]=carriedFlavor;utensils[carriedFlavor+6].visible=true
-   positionSauceTubes();take();showStock()
+   positionSauceTubes();showStock()
   }
   return flavor===null?current!.label+' hier ablegen':current!.label+' mit '+list[flavor+6]+' tauschen'
  }
@@ -1429,7 +1436,7 @@ export function tutorialKitchen(){
 }
 export function kitchenSnapshot(){
  return {
- stock:[...stock],veg:[...veg],sauces:[...sauces],bulkSauces:[...bulkSauces],freshCounts:[...freshCounts],
+ stock:[...stock],veg:[...veg],saucePortions:true,sauces:[...sauces],bulkSauces:[...bulkSauces],freshCounts:[...freshCounts],
  freshTypes:[...freshTypes],panTypes:[...panTypes],wasteCounts:[...wasteCounts],papers,meatRemaining,plates,dirtyPlates,
  ayran:ayranStock.map(c=>c.visible),utensils:utensils.map((g,i)=>i<6||g.visible),sauceSlots:[...sauceSlots],
  grills:grills.map(({occupied,closed,time})=>({occupied,closed,time})),
@@ -1457,7 +1464,8 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  for(const a of [state.freshCounts,state.veg])if(a.length===5)a.push(0)
  for(const a of [state.panTypes,state.freshTypes])if(a.length===5)a.push(-1)
  const arrays=[stock,veg,sauces,bulkSauces,freshCounts,freshTypes,panTypes]
- const values=[state.stock,state.veg,state.sauces,state.bulkSauces,state.freshCounts,state.freshTypes,state.panTypes]
+ const tankPortions=state.saucePortions?state.bulkSauces:state.bulkSauces.map(n=>n*legacySauceCapacity)
+ const values=[state.stock,state.veg,state.sauces,tankPortions,state.freshCounts,state.freshTypes,state.panTypes]
  arrays.forEach((arr,i)=>arr.splice(0,arr.length,...values[i]))
  wasteCounts.forEach((_,i)=>wasteCounts[i]=state.wasteCounts[i]??0)
  ;({papers,meatRemaining,plates,dirtyPlates,submitted,submittedCorrect,review,chopTime,chopFromX}=state)
@@ -1474,6 +1482,7 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  state.spareSpits.forEach((it,i)=>{if(it)spareSpits[i]=station(loadItem(it),new T.Vector3(i===0?spareSpitRackX:-5.40,i===0?1.43:.30,3.97))})
  const at=(it:SavedItem|null,p:T.Vector3)=>it?station(loadItem(it),p):null
  pass=at(state.pass,new T.Vector3(passX,1.066,.04));if(pass)pass.model.rotation.y=0
+ if(submitted&&!(pass as Dish|null)?.recipe?.wrapped){submitted=false;submittedCorrect=false;review='Döner zuerst einwickeln'}
  drinkPass=at(state.drinkPass,new T.Vector3(drinkX,1.066,.04))
  dirtyPass=at(state.dirtyPass,new T.Vector3(passX,1.066,.04))
  resetGuest()
@@ -1527,7 +1536,7 @@ export function itemInfo(id:string):string{
  }
  if(id.startsWith('sauceRefill')){
   const i=Number(id.slice(11))
-  return count(list[i+6],bulkSauces[i],10,'Ladungen')
+  return count(list[i+6],bulkSauces[i],sauceTankCapacity,'Portionen')
  }
  if(id.startsWith('chop'))return describe(chopping[Number(id.slice(4))])
  if(id.startsWith('spitRack'))return describe(spareSpits[Number(id.slice(8))])

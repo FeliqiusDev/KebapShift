@@ -5,9 +5,37 @@ import {lightVolume,type LightFace} from './light-volume'
 export const scene=new T.Scene()
 scene.background=new T.Color(0x192941)
 scene.fog=new T.FogExp2(0x192941,.036)
-scene.add(new T.HemisphereLight(0xcadfff,0x927678,1.05))
+const skyLight=new T.HemisphereLight(0xcadfff,0x927678,1.05)
+scene.add(skyLight)
 const sun=new T.DirectionalLight(0xabcaff,.72)
 sun.position.set(6,9,3);scene.add(sun)
+const sky=scene.background
+const fog=scene.fog
+const nightSky=new T.Color(0x192941),daySky=new T.Color(0x9caec2)
+const dawnSky=new T.Color(0xa4868a),duskSky=new T.Color(0xb77d63)
+const nightLight=new T.Color(0xa8c6ed),dayLight=new T.Color(0xffeed9),horizonLight=new T.Color(0xffac76)
+const sunrise=8*60,peak=13*60,sunset=18*60,nightfall=20*60
+let lastMinute=-1
+export function daylightFrame(minute:number){
+ const morning=T.MathUtils.smoothstep(minute,sunrise,peak)
+ const afternoon=1-.15*T.MathUtils.smoothstep(minute,peak,sunset)
+ const evening=1-T.MathUtils.smoothstep(minute,sunset,nightfall)
+ const daylight=morning*afternoon*evening
+ if(minute!==lastMinute){
+  lastMinute=minute
+  const dawn=T.MathUtils.smoothstep(minute,sunrise,9*60)*(1-T.MathUtils.smoothstep(minute,9*60,11*60))
+  const dusk=T.MathUtils.smoothstep(minute,sunset,19*60)*(1-T.MathUtils.smoothstep(minute,19*60,nightfall))
+  sky.copy(nightSky).lerp(daySky,daylight).lerp(dawnSky,dawn*daylight*.5).lerp(duskSky,dusk*.65)
+  fog.color.copy(sky);fog.density=T.MathUtils.lerp(.036,.024,daylight)
+  skyLight.intensity=T.MathUtils.lerp(.82,1.26,daylight)
+  skyLight.color.copy(nightLight).lerp(dayLight,daylight*.64)
+  sun.intensity=T.MathUtils.lerp(.36,1.24,daylight)
+  sun.color.copy(nightLight).lerp(dayLight,daylight).lerp(horizonLight,(dawn+dusk)*.73)
+  const azimuth=Math.PI*T.MathUtils.clamp((minute-sunrise)/(sunset-sunrise),0,1)
+  sun.position.set(-12*Math.cos(azimuth)*daylight,2+14*daylight,-7)
+ }
+ return 1-T.MathUtils.smoothstep(daylight,.43,.85)
+}
 let seed=932
 export function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 export function canvas(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){

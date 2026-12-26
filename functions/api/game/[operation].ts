@@ -1,6 +1,6 @@
 import type {Pose,GuestCommand} from '../../../src/room-protocol'
 import {tutorialStages, normalizeTutorialStage} from '../../../src/tutorial-state'
-import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,recipeAt,recipeTime,emptyTotals,morning,type DayTotals} from '../../../src/rules'
+import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,recipeAt,recipeTime,emptyTotals,morning,openingDelay,sauceCapacity,sauceTankCapacity,legacySauceCapacity,type DayTotals} from '../../../src/rules'
 
 // Minimal structural D1 interfaces keep the Pages build independent of Wrangler.
 interface Statement {
@@ -72,10 +72,15 @@ async function rate(db:Database,operation:string,identity:string){
 }
 function newLedger(days=false){return {cents:0,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(days),seed:days?Math.floor(Math.random()*4294967296):undefined,
- daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
+ daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
 type Ledger=ReturnType<typeof newLedger>
+function migrateSauceLedger(l:Ledger){
+ if(l.saucePortions)return
+ for(const id of ['sauce0','sauce1','sauce2'])l.stock[id]=Math.floor((l.stock[id]??0)*sauceCapacity/legacySauceCapacity)
+ l.saucePortions=true
+}
 const ingredientProduct=(i:number)=>i===9?'fresh5':i===5?'spit':i<5?'fresh'+i:'sauce'+(i-6)
-const portions=(id:string)=>id==='spit'?58:id.startsWith('fresh')?2:id.startsWith('sauce')?8:1
+const portions=(id:string)=>id==='spit'?58:id.startsWith('fresh')?2:id.startsWith('sauce')?sauceCapacity:1
 function spend(l:Ledger,cost:number){assert(cost>0&&l.cents>=cost);l.cents-=cost;l.daily!.expenses+=cost}
 function use(l:Ledger,id:string,amount=1){assert(l.stock[id]>=amount);l.stock[id]-=amount}
 function advance(l:Ledger){while(l.cancelled.includes(l.index))l.index++;l.cancelled=l.cancelled.filter(i=>i>=l.index-128)}
@@ -106,7 +111,7 @@ function replay(l:Ledger,actions:unknown){
     const r=recipeAt(l.recipes,l.index,l.seed)
     assert(!pickup||courierRecipe(r))
     assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
-    assert(l.stock.plates>0);if(!l.washed)assert(a.wrapped);use(l,'bread');if(a.wrapped)use(l,'paper')
+    assert(l.stock.plates>0&&a.wrapped);use(l,'bread');use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
     if(a.ayran)use(l,'ayran')
     const correct=matchesOrder(r,a.contents,a.ayran)
@@ -127,7 +132,8 @@ function validateState(s:Json,l:Ledger){
  assert(o.cents===l.cents&&o.index===l.index&&o.seed===l.seed&&same(o.cancelled,l.cancelled)&&same(normalizeOrders(o.recipes),l.recipes))
  if(o.timeLeft!==undefined)assert(Number.isFinite(o.timeLeft)&&o.timeLeft>=0&&o.timeLeft<=recipeTime(recipeAt(l.recipes,l.index,l.seed)))
  if(s.day!==undefined){
-  assert(object(s.day)&&typeof s.day.open==='boolean'&&Number.isFinite(s.day.minute)&&s.day.minute>=morning&&s.day.minute<1440)
+  assert(object(s.day)&&typeof s.day.open==='boolean'&&Number.isFinite(s.day.minute)&&s.day.minute>=morning&&s.day.minute<=1440)
+  assert(s.day.openingWait===undefined||Number.isFinite(s.day.openingWait)&&s.day.openingWait>=0&&s.day.openingWait<=openingDelay)
   const {number,sales,expenses,served,missed}=s.day
   assert(same({number,sales,expenses,served,missed},l.daily))
  }else{
@@ -174,8 +180,10 @@ function validateState(s:Json,l:Ledger){
  const raw=array(k.freshCounts,size,0,6),veg=array(k.veg,size,0,6),fresh=array(k.freshTypes,size,-1,size-1),pans=array(k.panTypes,size,-1,size-1)
  raw.forEach((n,i)=>{if(n)add('fresh'+fresh[i],n*2)})
  veg.forEach((n,i)=>{if(n)add('fresh'+pans[i],n)})
- const bulk=array(k.bulkSauces,3,0,10),sauce=array(k.sauces,3,0,8)
- bulk.forEach((n,i)=>add('sauce'+i,n*8+sauce[i]))
+ assert(k.saucePortions===undefined||k.saucePortions===true)
+ const bulk=array(k.bulkSauces,3,0,k.saucePortions?sauceTankCapacity:10)
+ const sauce=array(k.sauces,3,0,k.saucePortions?sauceCapacity:legacySauceCapacity)
+ bulk.forEach((n,i)=>add('sauce'+i,n*(k.saucePortions?1:legacySauceCapacity)+sauce[i]))
  add('plates',k.plates);add('plates',k.dirtyPlates);add('spit',k.meatRemaining);add('paper',k.papers)
  assert(integer(k.plates,0,22)&&integer(k.papers,0,12)&&integer(k.meatRemaining,0,58))
  assert(Array.isArray(k.ayran)&&k.ayran.length===24&&k.ayran.every((v:unknown)=>typeof v==='boolean'))
@@ -197,7 +205,7 @@ function validateState(s:Json,l:Ledger){
    case 'raw':case 'toast':case 'burnt': add('bread',1);break
    case 'fresh': add('fresh'+v.variant,2);break
    case 'sliced': add('fresh'+v.variant,2);break
-   case 'sauceSupply': add('sauce'+v.variant,8);break
+   case 'sauceSupply': add('sauce'+v.variant,sauceCapacity);break
    case 'tongs': assert(integer(v.tongSlot,0,4)&&integer(v.variant,0,4));if(v.tongLoaded)add('fresh'+v.variant,1);break
    case 'meat': add('spit',1);break
    case 'replacementSpit': add('spit',58);break
@@ -235,7 +243,7 @@ function validateState(s:Json,l:Ledger){
  assert(typeof k.submitted==='boolean'&&typeof k.submittedCorrect==='boolean'&&typeof k.review==='string')
  if(k.submitted){
   const r=recipeAt(l.recipes,l.index,l.seed),contents=k.pass?.recipe?.contents
-  assert(r&&Array.isArray(contents))
+  assert(r&&Array.isArray(contents)&&k.pass.recipe.wrapped)
   k.submittedCorrect=matchesOrder(r,contents,!!k.drinkPass)
  }else k.submittedCorrect=false
  // Discarded and otherwise consumed items cannot reappear in a later revision.
@@ -342,7 +350,7 @@ export async function onRequest({request,env,params}:Context){
     if(typeof data.code!=='string'||!/^[a-f0-9]{32}$/.test(data.code))throw new Invalid(400,'Bitte einen gültigen Speicher-Code eingeben.')
     const saved=await db.prepare('SELECT ledger,state,revision FROM game_saves WHERE code_hash=?').bind(await hash(data.code)).first<SaveRow>()
     if(!saved)throw new Invalid(404,'Spielstand nicht gefunden.')
-    ledger=JSON.parse(saved.ledger);ledger.recipes=normalizeOrders(ledger.recipes)
+    ledger=JSON.parse(saved.ledger);ledger.recipes=normalizeOrders(ledger.recipes);migrateSauceLedger(ledger)
     const savedState=JSON.parse(saved.state);savedState.orders.recipes=ledger.recipes;state=savedState
     revision=saved.revision;code=data.code
    }
@@ -365,7 +373,7 @@ export async function onRequest({request,env,params}:Context){
   if(row.revision!==data.revision)throw new Invalid(409,'Spielstand wurde bereits geändert.')
   const ledger:Ledger=JSON.parse(row.ledger)
   try{
-   ledger.recipes=normalizeOrders(ledger.recipes)
+   ledger.recipes=normalizeOrders(ledger.recipes);migrateSauceLedger(ledger)
    replay(ledger,data.actions)
    validateState(data.state,ledger)
    data.state.orders.recipes=ledger.recipes

@@ -15,6 +15,8 @@ export function setLanguageRemembered(remember:boolean){
 const translations:Record<string,string>={
  'Dönerspieß ohne Strom':'Kebab spit has no power',
  'Es ist 20:00':'It is 20:00','Licht am Sicherungskasten ausschalten':'Switch off lights at the breaker box',
+ 'Schichtbeginn':'Opening checklist','Strom am Sicherungskasten einschalten':'Switch on power at the breaker box',
+ 'Der erste Gast ist unterwegs.':'The first guest is on the way.','Kein Platz für eine Tankladung':'Not enough room for a tank refill',
  'Küche auffüllen (optional)':'Restock the kitchen (optional)','Am Schlafsack übernachten':'Sleep at the sleeping bag',
  'Nächsten Tag starten':'Start Next Day','Der Host startet den nächsten Tag.':'The host starts the next day.',
  'Uhrzeit':'Time of day','T loslassen':'Release T',
@@ -81,7 +83,7 @@ export function tr(value:string):string{
  [/^(.+), roh$/,(name)=>'Raw '+tr(name).toLowerCase()],[/^(.+), geschnitten$/,(name)=>'Chopped '+tr(name).toLowerCase()],
  [/^(.+) · geschnitten$/,(name)=>'Chopped '+tr(name).toLowerCase()],[/^(.+) · Nachfüllpack$/,(name)=>tr(name)+' refill'],
  [/^(.+) · Zange$/,(name)=>tr(name)+' tongs'],[/^(.+) · leer$/,(name)=>tr(name)+' · empty'],
- [/^Tank (\d+)\/10 · Flasche (\d+) Portionen$/,(n,m)=>'Tank '+n+'/10 · Bottle '+m+' servings'],
+ [/^Tank (\d+\/\d+) · Flasche (\d+\/\d+)$/,(tank,bottle)=>'Tank '+tank+' · Bottle '+bottle],
  [/^(\d+) Portionen am Grill$/,(n)=>n+' servings on grill'],
  [/^(\d+) sauber · (\d+) schmutzig · (\d+) belegt$/,(a,b,c)=>a+' clean · '+b+' dirty · '+c+' in use'],
  [/^LKW voll · maximal (\d+) Pakete$/,(n)=>'Truck full · max '+n+' boxes'],

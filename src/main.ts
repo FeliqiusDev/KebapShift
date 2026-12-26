@@ -1,7 +1,7 @@
 import {legalOpen,setupLegalMenu} from './legal'
 import {doorHandleFrame} from './door-handles'
 import {guestAction,hasRoom,isGuest,joinRoom,multiplayerFrame,stopMultiplayer} from './multiplayer'
-import {mains,spitPowered} from './electricity'
+import {electrical,mains,spitPowered} from './electricity'
 import {tr,localized,currentLanguage,setLanguage,refreshLanguage,isLanguageRemembered,setLanguageRemembered,type Language} from './i18n'
 import {readPreference,rememberPreference} from './preferences'
 import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
@@ -203,7 +203,8 @@ $('#start').onclick=async()=>{
  if(!sessionStarted){
   const button=$('#start') as HTMLButtonElement;button.disabled=true;($('#skip') as HTMLButtonElement).disabled=true
   try{
-   resetKitchen();doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})
+   resetKitchen();electrical.breakers[3]=false;lights()
+   doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})
    if(location.protocol==='file:')clearServerGame()
    else{const orderSetup=await startServerGame();restoreOrders({...orderSnapshot(),...orderSetup})}
    sessionStarted=true;menuButtons();startAutosave()

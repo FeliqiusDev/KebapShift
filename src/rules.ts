@@ -29,8 +29,10 @@ export type ProductId=typeof products[number]['id']
 export const product=(id:ProductId)=>products.find(p=>p.id===id)!
 export const deliveryLimit=14
 export const morning=7*60,closingTime=20*60
+export const openingDelay=10
+export const sauceCapacity=10,sauceTankCapacity=100,legacySauceCapacity=8
 export type DayTotals={sales:number,expenses:number,served:number,missed:number}
-export type DayState=DayTotals&{number:number,minute:number,open:boolean}
+export type DayState=DayTotals&{number:number,minute:number,open:boolean,openingWait?:number}
 export const emptyTotals=():DayTotals=>({sales:0,expenses:0,served:0,missed:0})
 export const starterProducts=products.filter(p=>p.id!=='emptyBox')
 export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchased:boolean){

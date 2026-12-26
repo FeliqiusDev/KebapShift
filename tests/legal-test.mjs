@@ -20,6 +20,13 @@ function observe(page){
 async function pages(viewport,options={}){
  const page=await browser.newPage({viewport,...options})
  observe(page)
+ await page.addInitScript(()=>{
+  const setInterval=window.setInterval.bind(window)
+  window.setInterval=(callback,delay,...args)=>{
+   if(delay===300000)window.tickAutosave=()=>callback(...args)
+   return setInterval(callback,delay,...args)
+  }
+ })
  await page.route(origin+'/**',async route=>{
   const request=route.request()
   const {pathname}=new URL(request.url())
@@ -112,7 +119,7 @@ async function imprint(page,lang){
 }
 try{
  const page=await pages({width:1920,height:1080})
- assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.9.5')
+ assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.9.6')
  await layout(page)
  const logo=await page.locator('main>h1').evaluate(el=>el.offsetTop)
  const menu=await page.locator('main>section').evaluate(el=>el.offsetTop)
@@ -167,6 +174,11 @@ try{
  await page.locator('#start').click()
  await page.waitForFunction(()=>document.pointerLockElement&&document.querySelector('main').hidden)
  assert.equal(await page.locator('#legalFooter').isVisible(),false)
+ const autoSave=page.waitForResponse(response=>response.url().endsWith('/api/game/save'))
+ await page.evaluate(()=>window.tickAutosave())
+ await page.locator('#saveIndicator').waitFor({state:'visible'})
+ assert.equal((await autoSave).status(),200)
+ await page.locator('#saveIndicator').waitFor({state:'hidden'})
  await page.keyboard.press('Escape')
  await page.waitForFunction(()=>!document.querySelector('main').hidden&&!document.pointerLockElement)
  assert.ok(await page.locator('#legalFooter').isVisible())
@@ -174,6 +186,7 @@ try{
  const save=async()=>{
   const response=page.waitForResponse(response=>response.url().endsWith('/api/game/save'))
   await page.locator('#save').click()
+  await page.locator('#saveIndicator').waitFor({state:'visible'})
   assert.equal(await page.locator('#legalFooter').isVisible(),false)
   const result=await response
   assert.equal(result.status(),200)
@@ -235,7 +248,7 @@ try{
  const standalone=await browser.newPage()
  observe(standalone)
  await standalone.goto(pathToFileURL('Spielen.html').href)
- assert.equal(await standalone.locator('.menu-version').textContent(),'Version 0.9.9.5')
+ assert.equal(await standalone.locator('.menu-version').textContent(),'Version 0.9.9.6')
  await open(standalone,'privacy','Privacy Policy')
  await standalone.keyboard.press('Escape')
  await imprint(standalone,'en')

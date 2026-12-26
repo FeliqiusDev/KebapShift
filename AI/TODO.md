@@ -1,5 +1,9 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 26.12.2026 – Lichtkurve für 0.9.9.6 nachjustiert. Nachtlicht um 07:00, Sonnenaufgang ab 08:00, hellster Stand um 13:00, Sonnenuntergang ab 18:00 und Nachtlicht ab 20:00. Build und Tagesablauf in Edge geprüft, einschließlich Zwischenwerten und automatischem Dimmen der Außenleuchten.
+
+- 26.12.2026 – Version 0.9.9.6. Spieluhr steuert Himmel, Nebel, Tageslicht und Außenleuchten. Morgen-Checkliste mit Hauptschalter, Ladenschild und zehn Sekunden Wartezeit. Animierte Speicheranzeige, Soßenfüllstände mit 10/100 Portionen und gezieltem Flaschentausch, Papierpflicht an der Ausgabe und Kühlschrankzugriff mit leerem Karton. Build und D1-Speichertests bestanden. In Edge geprüft wurden die Tageszeiten, der Schichtwechsel per Maus und Touch, die Küchenschritte, die Bestandsanzeige, das manuelle und automatische Speichern sowie der Mehrspielerablauf. Der Startup-Test bestand mit `SAVE_ONLY=1` einschließlich des Tutorials vom Einstieg bis zur Tellerwäsche.
+
 - 25.12.2026 – Dönerspieß stoppt ohne Küchensicherung oder Hauptstrom. Motor, Heizglühen und Fleischabschneiden verwenden denselben Stromzustand. Build und Karten-Browsertest für beide Sicherungen und das separat schaltbare Küchenlicht bestanden.
 
 - 25.12.2026 – Spielton blendet zum Tagesrückblick aus und am nächsten Morgen wieder ein. Build und Tagesablauf-Browsertest mit Prüfung der Audiopegel und der Lautstärkeeinstellung bestanden.

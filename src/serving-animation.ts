@@ -82,9 +82,9 @@ function focus(cam:T.Camera,eye:T.Vector3,target:T.Vector3,t:number){
  cam.position.lerp(eye,weight);cam.quaternion.slerp(view.quaternion,weight)
 }
 
-export function animateRefill(model:T.Group,tank:T.Group,initial:number,reservoir:T.Mesh,remaining:number){
+export function animateRefill(model:T.Group,tank:T.Group,initial:number,filled:number,reservoir:T.Mesh,tankBefore:number,tankAfter:number){
  const drain=(progress:number)=>{
-  const fraction=(remaining+1-progress)/10
+  const fraction=lerp(tankBefore,tankAfter,progress)
   reservoir.visible=fraction>0
   reservoir.scale.y=.37*Math.max(.001,fraction)
   reservoir.position.y=-.185+.185*fraction
@@ -112,7 +112,7 @@ export function animateRefill(model:T.Group,tank:T.Group,initial:number,reservoi
    piece.position.set(.037,piece===cap?.014:.041,0).applyQuaternion(piece.quaternion).add(new V(-.037,.165,0))
   }
   const flow=smooth(t,.30,.36)*(1-smooth(t,.68,.74))
-  const level=lerp(initial,1,smooth(t,.33,.74))
+  const level=lerp(initial,filled,smooth(t,.33,.74))
   drain(smooth(t,.30,.74))
   const length=outlet.y-base.y-.16*level
   stream.visible=flow>0

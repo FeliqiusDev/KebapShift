@@ -7,14 +7,17 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import './main'
  import {PerspectiveCamera,Vector3} from 'three'
  import {scene} from './art'
- import {player} from './world'
- import {aim,use,lightingSnapshot,restoreLight} from './service'
+ import {doors,player} from './world'
+ import {aim,use,lightingSnapshot,restoreLight,serviceFrame} from './service'
  import {daySnapshot,sleepActive,presentDay,setClockMinutes,recapPhase} from './day'
  import {openingSign,openingSignHit,shopSignFrame} from './restaurant'
  import {crowdSnapshot,guestsInside} from './customer'
  import {snapshot,apply} from './save'
  import {currentOrder,spend,orderDisplay,syncOrderClock} from './orders'
- import {tick} from './cooking'
+ import {cook,kitchenBusy,kitchenSnapshot,stockEntries,tick} from './cooking'
+ import {bulkSauceLevels} from './environment'
+ import {equipped,take} from './inventory'
+ import {servingFrame} from './serving-animation'
  import {pedestrianFrame} from './pedestrians'
  import {recipeAt,expectedContents} from './rules'
  const camera=new PerspectiveCamera()
@@ -28,7 +31,22 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
   use()
   return label
  }
- window.check={scene,player,daySnapshot,sleepActive,presentDay:()=>presentDay(true,guestsInside()),setClockMinutes,recapPhase,openingSign,shopSignFrame,crowdSnapshot,guestsInside,snapshot,apply,currentOrder,spend,tick,interact,lightingSnapshot,restoreLight,orderDisplay,syncOrderClock,pedestrianFrame,recipeAt,expectedContents}
+ const lightAt=minute=>{
+  setClockMinutes(minute);serviceFrame(camera,0)
+  const lamp=scene.getObjectByName('facadeDownlight')
+  return {sky:scene.background.getHexString(),fog:scene.fog.color.getHexString(),power:lamp.intensity,
+   beam:lamp.userData.beam.visible,tint:lamp.color.getHexString(),
+   sunlight:scene.children.find(light=>light.isDirectionalLight).intensity}
+ }
+ const openFridge=(id,x,z)=>{
+  const door=doors.find(door=>door.id===id)
+  Object.assign(player,{x,y:0,z,yaw:0,pitch:0,eye:1.65,vx:0,vz:0})
+  camera.position.set(x,1.65,z);camera.lookAt(x,1.25,door.z);camera.updateMatrixWorld(true)
+  scene.updateMatrixWorld(true)
+  aim(camera);use()
+  return door.open&&equipped()?.quantity===0
+ }
+ window.check={scene,player,daySnapshot,sleepActive,presentDay:()=>presentDay(true,guestsInside()),setClockMinutes,recapPhase,openingSign,shopSignFrame,crowdSnapshot,guestsInside,snapshot,apply,currentOrder,spend,tick,interact,lightingSnapshot,restoreLight,orderDisplay,syncOrderClock,pedestrianFrame,recipeAt,expectedContents,lightAt,openFridge,cook,kitchenBusy,kitchenSnapshot,bulkSauceLevels,equipped,take,stockEntries,drawServing:()=>servingFrame(camera)}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -81,9 +99,21 @@ try{
    if(order.extras.length&&order.ayran){state.orders.seed=seed;break}
   }
   state.day={number:1,minute:420,open:false,sales:0,expenses:0,served:0,missed:0}
+  state.lighting.breakers[3]=false
   check.apply(state);check.shopSignFrame(.6)
  })
+ assert.ok(await page.locator('#openNotice').isVisible())
  assert.equal(await page.evaluate(()=>check.interact(4.75,-7)),'Laden öffnen')
+ await page.evaluate(()=>check.tick(12))
+ assert.equal(await page.locator('#powerOnTask').getAttribute('data-done'),'false')
+ assert.equal(await page.evaluate(()=>check.crowdSnapshot().some(guest=>guest.visible)),false)
+ await page.evaluate(()=>{
+  const lighting=check.lightingSnapshot();lighting.breakers[3]=true
+  check.restoreLight(true,lighting);check.tick(9.9);check.presentDay()
+ })
+ assert.equal(await page.locator('#powerOnTask').getAttribute('data-done'),'true')
+ assert.equal(await page.locator('#openShopTask').getAttribute('data-done'),'true')
+ assert.equal(await page.evaluate(()=>check.crowdSnapshot().some(guest=>guest.visible)),false)
  await page.evaluate(()=>check.tick(6))
  assert.ok(await page.evaluate(()=>check.crowdSnapshot().some(guest=>guest.ordering&&guest.index===42)))
  const notice=await page.evaluate(()=>{
@@ -192,7 +222,73 @@ try{
  assert.equal(await page.evaluate(()=>window.masterGain.value),volume)
  assert.deepEqual(await page.evaluate(()=>{
   check.tick(1.8);check.apply(check.snapshot());return check.daySnapshot()
- }),{number:2,minute:420,open:false,sales:0,expenses:0,served:0,missed:0})
+ }),{number:2,minute:420,open:false,openingWait:10,sales:0,expenses:0,served:0,missed:0})
+ assert.equal(await page.evaluate(()=>check.lightingSnapshot().breakers[3]),false)
+ await page.evaluate(()=>{
+  const {lightingSnapshot,restoreLight,lightAt}=check
+  const before=lightingSnapshot()
+  restoreLight(true,{...before,breakers:[true,true,true,true],brightness:75,warmth:20})
+  const night=lightAt(0),peak=lightAt(13*60)
+  for(const time of [7*60,8*60,20*60,1440]){
+   const sample=lightAt(time)
+   if(sample.sky!==night.sky||sample.sunlight!==night.sunlight||sample.power!==night.power)throw Error('Night lighting at '+time)
+  }
+  const morning=[480,481,540,660,720,780].map(lightAt)
+  const evening=[780,840,960,1080,1140,1199,1200].map(lightAt)
+  if(morning.some((sample,i)=>i>0&&sample.sunlight<=morning[i-1].sunlight)||
+   evening.some((sample,i)=>i>0&&sample.sunlight>=evening[i-1].sunlight))throw Error('Daylight progression')
+  if(peak.power!==0||peak.beam||night.power!==8.5*.75||!night.beam||
+   new Set([night.sky,morning[2].sky,peak.sky,evening[4].sky]).size!==4||
+   [...morning,...evening].some(sample=>sample.sky!==sample.fog))throw Error('Daylight and exterior lamps')
+  restoreLight(true,{...before,breakers:[true,true,true,true],brightness:150,warmth:90})
+  const adjusted=lightAt(0)
+  if(adjusted.power!==night.power*2||adjusted.tint===night.tint)throw Error('Exterior lighting settings')
+  restoreLight(true,before)
+  if(lightAt(0).power!==0)throw Error('Exterior main breaker')
+ })
+ for(const [minute,name] of [[420,'07-night'],[540,'09-dawn'],[780,'13-peak'],[1140,'19-sunset'],[1200,'20-night'],[1440,'midnight']]){
+  await page.evaluate(minute=>{
+   check.restoreLight(true)
+   Object.assign(check.player,{x:4.7,y:0,z:-10.3,eye:1.65,yaw:Math.PI,pitch:.06,vx:0,vz:0})
+   check.setClockMinutes(minute)
+  },minute)
+  await page.screenshot({path:'day-light-'+name+'.jpg'})
+ }
+ assert.equal(await page.locator('#dayClock').textContent(),'Day 2 · 00:00')
+ await page.evaluate(()=>{
+  const {snapshot,apply,cook,tick,kitchenSnapshot,kitchenBusy,bulkSauceLevels,equipped,take,openFridge}=check
+  const state=snapshot(),k=state.kitchen
+  state.day.minute=720;state.day.open=true;state.day.openingWait=0
+  state.lighting.breakers.fill(true)
+  k.inventory.slots=[{kind:'supplyBox',productId:'emptyBox',quantity:0,variant:0},null,null]
+  k.inventory.active=0
+  apply(state)
+  if(!openFridge('drinks',3.21,1.65)||!openFridge('cold',-3.85,5.25))throw Error('Empty carton blocks fridge')
+
+  k.inventory.slots=[null,null,null]
+  k.sauces=[7,4,0];k.bulkSauces=[100,2,0]
+  apply(state)
+  cook('food6',true);cook('sauceRefill0',true)
+  if(!kitchenBusy()||kitchenSnapshot().bulkSauces[0]!==97||kitchenSnapshot().sauces[0]!==10)throw Error('7/10 refill')
+  if(check.stockEntries().find(row=>row.id==='sauce0').count!==107)throw Error('Sauce stock count')
+  tick(.64);check.drawServing()
+  const height=bulkSauceLevels[0].scale.y
+  if(height<=.37*.97||height>=.37)throw Error('Tank level did not animate')
+  tick(1)
+  cook('food7',true)
+  if(equipped()?.variant!==7||kitchenSnapshot().sauceSlots[1]!==0)throw Error('Bottle swap')
+  cook('sauceRefill1',true);tick(1.4)
+  if(kitchenSnapshot().bulkSauces[1]!==0||kitchenSnapshot().sauces[1]!==6)throw Error('Nearly empty tank refill')
+  take()
+
+  const meal={kind:'meal',variant:0,recipe:{base:'plate',wrapped:false,onPlate:true,contents:[0,1,5,6]}}
+  k.inventory.slots=[meal,null,null]
+  apply(state)
+  if(cook('pass',true)!=='Döner zuerst einwickeln'||!equipped()||kitchenSnapshot().pass)throw Error('Unwrapped meal accepted')
+  meal.recipe.wrapped=true
+  apply(state);cook('pass',true)
+  if(!kitchenSnapshot().pass?.recipe?.wrapped||equipped())throw Error('Wrapped meal rejected')
+ })
  assert.deepEqual(errors,[])
- console.log('Day cycle: clock, guest departure, live breaker checklist, recap, Start Next Day and next-day restore passed')
+ console.log('Day cycle and kitchen: opening delay, closing, next-day restore, outdoor light, empty cartons, sauce transfer, bottle swap, and wrapped handoff passed')
 }finally{await browser.close()}
