@@ -9,7 +9,7 @@ import {tr,localized,currentLanguage} from './i18n'
 import {developerContent} from './developer-content'
 import * as T from 'three'
 import {scene,canvas,box as b,cyl as cy,lump,group,collisionGroups} from './art'
-import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,meatRings,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
+import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,spitPortions,setSpitPortions,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
 import {Item,equipped,space,give,take,loose,emptyContainer,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
@@ -39,6 +39,7 @@ let message=''
 let mysteryBottleTaken=false,mysteryBottleDisplay: MysteryBottle|undefined
 const grace=10,capacity=6,breadTime=15
 // Keep the saved clock in the original 15-second units, including older worlds.
+function burnSeconds(heat:number){return 20-(heat-1)*15/9}
 function bakeSeconds(heat:number){return 60-(heat-1)*50/9}
 function showHeat(i:number){
  props['heatBars'+i].children.forEach((bar,n)=>{
@@ -146,7 +147,7 @@ function showStock(){
  const type=freshTypes[i];p.visible=j<freshCounts[i]&&type>=0
  if(type>=0){(p.material as T.MeshLambertMaterial).color.set(colors[vegetableId(type)]);p.scale.set(type===4?.052:type===1?.079:.067,type===1?.092:.079,type===4?.115:.077);p.rotation.y=type===4?.32*(j%2?1:-1):0}
  }))
- meatRings.forEach((ring,i)=>ring.visible=i<meatRemaining)
+ setSpitPortions(meatRemaining)
  sauceLevels.forEach((fill,i)=>{
  const level=sauces[i]/sauceCapacity
  fill.visible=level>0;fill.scale.y=.16*Math.max(.01,level);fill.position.y=1.016+.08*level
@@ -221,7 +222,7 @@ function timer(grill:typeof grills[number]){
  lines.visible=occupied&&time<=0
  if(!occupied)return
  const done=time<=0
- const label=time<=-grace?'VERBRANNT':done?'FERTIG · '+Math.ceil(grace+time)+'s':(closed?'':'Ⅱ  ')+new Date(Math.ceil(time*bakeSeconds(grill.heat)/breadTime)*1000).toISOString().slice(15,19)
+ const label=time<=-grace?'VERBRANNT':done?'FERTIG · '+Math.ceil((grace+time)*burnSeconds(grill.heat)/grace)+'s':(closed?'':'Ⅱ  ')+new Date(Math.ceil(time*bakeSeconds(grill.heat)/breadTime)*1000).toISOString().slice(15,19)
  const progress=Math.floor(144*(done?1+time/grace:1-Math.min(1,time/breadTime)))
  const key=label+':'+progress+':'+currentLanguage()
  if(grill.last===key)return
@@ -251,7 +252,7 @@ export function tick(dt:number,ordering=false){
   const elapsed=Math.max(0,dt-closingTime)
   const rate=breadTime/bakeSeconds(grill.heat)
   const baking=Math.min(elapsed,Math.max(0,grill.time)/rate)
-  grill.time=Math.max(-grace,grill.time-baking*rate-(elapsed-baking))
+  grill.time=Math.max(-grace,grill.time-baking*rate-(elapsed-baking)*grace/burnSeconds(grill.heat))
  }
  if(grill.occupied&&before>0&&grill.time<=0)toastReady(grill.z-4.05)
  timer(grill)
@@ -580,7 +581,7 @@ function item(kind:string,i=0){
  }
  if(kind==='knife'){m.add(copy(knife));it.radius=.15}
  if(kind==='replacementSpit'){
- const model=copy(spit);model.children.forEach(child=>child.visible=true)
+ const model=copy(spit);model.children.forEach(child=>{child.visible=true;if(child instanceof T.Group)child.scale.setScalar(1)})
  model.scale.setScalar(.68);model.position.y=-1.10*.68
  m.add(model);it.radius=.19
  }
@@ -729,11 +730,9 @@ export function useLoose(id:string,act=false){
  }
  if(act)selectedPan=-1
  if(supplyBox(target)){
- if(!target.opened)return pickup(id,act)+' · RMB öffnen'
- if(!target.quantity)return pickup(id,act)
- if(!space())return 'Hotbar voll'
- if(act&&give(unitItem(target.productId))){target.quantity--;target.refresh()}
- return 'Einzeln entnehmen · '+target.label+' · RMB schließen'
+  const label=pickup(id,act)
+  if(!target.quantity)return label
+  return label+' \u00b7 RMB '+tr('Einzeln entnehmen')
  }
  const r=target.recipe
  if(boardItems().includes(id)&&equipped()?.kind==='plate'&&!(equipped() as Portable).recipe?.onPlate&&!(equipped() as Portable).rawBread)return addBoard(act)
@@ -1106,7 +1105,7 @@ export function strikeGuest(index:number,act=false){
 const throwRay=new T.Ray()
 const throwDirection=new T.Vector3(),buildArea=new T.Box3(),impactPoint=new T.Vector3()
 function projectileImpact(it:Item,id:string,from:T.Vector3,to:T.Vector3,landing:boolean,bounds?:T.Box3,velocity?:T.Vector3){
- if(bounds){
+ if(bounds&&(it.kind==='trashBag'||supplyBox(it))){
   const carton=supplyBox(it)&&it.quantity===0
   if(!carton&&it.kind!=='trashBag')return false
   const hitsBin=(x:number,z:number,width:number,depth:number,top:number)=>
@@ -1129,10 +1128,10 @@ function projectileImpact(it:Item,id:string,from:T.Vector3,to:T.Vector3,landing:
   }
   return false
  }
- if(it instanceof FurniturePackage&&landing){
+ if(it instanceof FurniturePackage&&bounds){
  if(!entered()||!insideShop(to.x,to.z))return false
  const area=furnitureBounds(it.furnitureId)
- if(area.isEmpty()||!buildArea.copy(area).expandByScalar(.48).containsPoint(impactPoint.set(to.x,Math.max(0,to.y),to.z)))return false
+ if(area.isEmpty()||!area.intersectsBox(bounds))return false
  if(buildArea.copy(area).expandByScalar(.24).containsPoint(impactPoint.set(player.x,.9,player.z)))return false
  if(!installFurniture(it.furnitureId))return false
  removeLoose(id);hideFurniturePreviews();updateFurniture();indexSurfaces()
@@ -1147,6 +1146,13 @@ function projectileImpact(it:Item,id:string,from:T.Vector3,to:T.Vector3,landing:
  throwRay.set(from,throwDirection.divideScalar(distance))
  const target=guestTarget(throwRay,distance+.025)
  return !!target&&transformCustomer(target.index)
+}
+export function extractUnit(box:SupplyBox){
+ if(!box.quantity||!space()||kitchenBusy())return
+ if(!give(unitItem(box.productId)))return
+ box.quantity--
+ box.opened=box.quantity===0
+ box.refresh()
 }
 function unitItem(id:ProductId){
  if(id==='bread')return item('raw')
@@ -1225,10 +1231,18 @@ function stockDelivery(id:string,act:boolean){
  amount=Math.min(box.quantity,paperStack.length-papers);transfer=()=>{papers+=amount}
  }else if(kind==='spit'&&id==='spit'){
  if(meatRemaining)return 'Spieß noch nicht leer'
- amount=1;transfer=()=>{meatRemaining=meatRings.length}
+ amount=1;transfer=()=>{meatRemaining=spitPortions}
  }else return ''
- if(!amount)return 'Vorrat voll'
- if(act){transfer();box.quantity-=amount;if(!box.quantity){box.opened=true;tutorialMarkStocked(kind)}box.refresh();showStock()}
+ if(!Number.isSafeInteger(amount)||amount<=0||amount>box.quantity)return 'Vorrat voll'
+ if(act){
+  const remaining=box.quantity-amount
+  transfer()
+  box.quantity=remaining
+  box.opened=true
+  box.refresh()
+  showStock()
+  if(remaining===0)tutorialMarkStocked(kind)
+ }
  return product(kind).name+' einräumen · '+amount
 }
 export function cook(id:string,act=false):string{
@@ -1345,9 +1359,8 @@ export function cook(id:string,act=false):string{
  if(id==='ayran'){
  const door=doors.find(d=>d.id==='drinks')!
  if(!door.open||door.t<.85)return ''
- if(held==='ayran'){
  const empty=ayranStock.find(c=>!c.visible)
- if(!empty)return 'Kühlschrank voll'
+ if(held==='ayran'&&empty){
  if(act){take();empty.visible=true}
  return 'Ayran zurückstellen'
  }
@@ -1381,9 +1394,7 @@ export function cook(id:string,act=false):string{
  if(id.startsWith('fresh')){
  const slot=Number(id.slice(5)),type=freshTypes[slot]
  if(supplyBox(current))return 'Andere Zutat im Fach'
- if(held==='fresh'){
- if(!accepts(freshTypes,slot,current!.variant))return 'Andere Zutat im Fach'
- if(freshCounts[slot]>=6)return 'Fach voll'
+ if(held==='fresh'&&freshCounts[slot]<6&&accepts(freshTypes,slot,current!.variant)){
  if(act){fillFresh(slot,current!.variant,1);take();showStock()}
  return current!.label+' zurücklegen'
  }
@@ -1459,9 +1470,8 @@ export function cook(id:string,act=false):string{
  const remaining=inventoryItems().some(it=>it.kind==='paper'&&!(it as Portable).recipe?.onPlate&&!(it as Portable).rawBread)
  return remaining?'Papierstapel leer · übriges Papier holen':'Papier aufgebraucht'
  }
- if(held===id&&!current?.recipe?.onPlate&&!current?.rawBread){
- if(id==='plate'&&plates>=cleanLimit)return 'Tellerstapel voll'
- if(id==='paper'&&papers>=paperStack.length)return 'Papierstapel voll'
+ const stackFull=id==='plate'?plates>=cleanLimit:papers>=paperStack.length
+ if(held===id&&!stackFull&&!current?.recipe?.onPlate&&!current?.rawBread){
  if(act){take();if(id==='plate')plates++;else papers++;showStock()}
  return labels[id]+' zurücklegen'
  }
@@ -1476,8 +1486,7 @@ export function cook(id:string,act=false):string{
  }
  if(id.startsWith('bread')){
  const i=Number(id.slice(5))
- if(held==='raw'){
- if(stock[i]>=4)return 'Brotkiste voll'
+ if(held==='raw'&&stock[i]<4){
  if(act){stock[i]++;take();showStock()}
  return 'Brot zurücklegen'
  }
@@ -1534,7 +1543,7 @@ export function cook(id:string,act=false):string{
  }
  if(id==='spit'&&held==='replacementSpit'){
  if(meatRemaining>0)return 'Spieß noch nicht leer'
- if(act){take();meatRemaining=meatRings.length;showStock();blink=2;message='Neuer Spieß eingesetzt'}
+ if(act){take();meatRemaining=spitPortions;showStock();blink=2;message='Neuer Spieß eingesetzt'}
  return 'Dönerspieß aufhängen'
  }
  if(id==='spit'&&held==='tool'){
@@ -1764,7 +1773,7 @@ export function itemInfo(id:string):string{
   case 'tool2':return describe(tools[1])
   case 'toolBoard':return describe(tools[3]??tools[2])
   case 'toolBoardFar':return describe(tools[2]??tools[3])
-  case 'spit':return count(labels.replacementSpit,meatRemaining,meatRings.length,'Portionen')
+  case 'spit':return count(labels.replacementSpit,meatRemaining,spitPortions,'Portionen')
   case 'paper':return count('Dönerpapier',papers,paperStack.length)
   case 'plate':return count(labels.plate,plates,cleanLimit)
   case 'dirtyStack':return dirtyPlates?count(labels.dirtyPlate,dirtyPlates,dirtyStack.length):''

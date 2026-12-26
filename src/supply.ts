@@ -1,3 +1,7 @@
+import {lightVolume,lightVolumeGroup} from './light-volume'
+import {clearLane,truckRoad} from './traffic'
+import {street} from './layout'
+import {truckAudio} from './audio'
 import {cartonSound} from './audio'
 import * as T from 'three'
 import {scene,group,box as b,cyl as cy,sign,canvas,forgetSign,collisionGroups} from './art'
@@ -39,7 +43,7 @@ function packageIcon(id:ProductId|FurnitureId){
  packageIcons.set(id,map)
  return new T.Mesh(new T.PlaneGeometry(.14,.14),new T.MeshBasicMaterial({map}))
 }
-export const deliveryVisible=()=>truck.visible
+export const deliveryVisible=()=>truck.visible&&phase==='parked'
 const truck=new T.Group(),ramp=new T.Group()
 let initialized=false,secondHorn=0,departing=0
 let manifest:ProductId[]=[]
@@ -83,13 +87,14 @@ export class SupplyBox extends Item{
  private poseLid(amount:number){
   this.openness=amount
   this.lid.visible=this.quantity>0
-  this.lid.rotation.x=-1.98*amount
+  this.lid.rotation.x=0
   this.flaps.forEach((flap,i)=>{
    flap.visible=this.quantity===0
    flap.rotation.x=(i===0?-1:1)*.39*amount
   })
  }
  toggle(){
+  if(this.quantity>0)return
   this.opened=!this.opened
   this.lidStart=this.openness
   this.lidTime=0
@@ -138,7 +143,11 @@ export class SupplyBox extends Item{
  this.refresh()
  }
  refresh(){
- if(!this.quantity)this.productId='emptyBox'
+ if(this.quantity>0){
+  this.opened=false
+  this.lidTime=1
+  movingLids.delete(this)
+ }else this.productId='emptyBox'
  this.label=this.quantity?product(this.productId).name+' · '+this.quantity+' Stück':'Leerer Karton'
  this.png=''
  this.poseLid(this.lidTime===1?Number(this.opened):this.openness)
@@ -211,6 +220,9 @@ export function setupDelivery(){
  b(0,.39,-.1,2.16,.19,4.1,dark)
  for(const side of [-1,1]){
  b(side*1.04,1.71,0,.10,2.05,4.0,white)
+ for(const y of [.735,2.70])b(side*1.099,y,0,.034,.062,4.02,gray)
+ for(const z of [-1.96,1.96])b(side*1.099,1.71,z,.035,1.98,.065,gray)
+ for(const z of [-1.52,-.76,0,.76,1.52])b(side*1.094,1.16,z,.016,.73,.027,'#bfc4bd')
  b(side*1.10,1.63,0,.025,.42,3.8,'#446657')
  sign(side*1.121,1.65,-.05,2.9,.25,['KEBAP SHIFT · LIEFERUNG'],side*Math.PI/2,'#446657','#e9e9d8')
  for(const z of [-2.7,1.08]){
@@ -240,21 +252,143 @@ export function setupDelivery(){
  for(const x of [-.78,.78])b(x,.80,-3.40,.35,.19,.06,'#fce4a5','lit')
  for(let z=-1.85;z<=1.95;z+=.23)b(0,.708,z,1.94,.014,.026,'#777c73')
  group(ramp)
- b(0,0,.89,2.04,.065,1.81,gray)
- for(let i=0;i<11;i++)b(0,.041,i*.16+.08,1.90,.016,.026,'#717a72')
- for(const x of [-1,1])b(x,.047,.89,.06,.10,1.81,'#52605a')
+ b(0,0,1.03,2.12,.065,2.06,gray)
+ for(let i=0;i<13;i++)b(0,.041,i*.157+.08,1.90,.016,.026,'#717a72')
+ for(const x of [-1,1])b(x,.047,1.03,.06,.10,2.06,'#52605a')
  group(null);truck.add(ramp)
- ramp.position.set(0,.70,2);ramp.rotation.x=Math.asin(.70/1.81)
+ truck.traverse(o=>{if(o instanceof T.Mesh){o.material=o.material.clone();paint.add(o.material)}})
+ scene.add(exhaust)
+ truckBeams.visible=false
+ for(const side of [-1,1]){
+  for(const front of [true,false]){
+   const x=side*(front?.78:.95),y=front?.80:.76,z=front?-3.432:2.072
+   const beam=lightVolume(new T.Color(front?'#fff0c8':'#ed4029'),
+    new T.Vector3(x,y,z),new T.Vector3(x,.008,z+(front?-6.2:1.75)),
+    front?.24:.42,front?.46:.36,front?{width:.35,depth:.19}:{width:.22,depth:.12},truckBeams)
+   beam.userData.base=beam.material.uniforms.strength.value
+   deliveryBeams.push(beam)
+  }
+ }
+ ramp.position.set(0,.70,2);ramp.rotation.x=Math.asin(.70/2.06)
  truck.position.set(deliveryX,0,deliveryZ);truck.rotation.y=-Math.PI/2;truck.visible=false;collisionGroups.push(truck)
 }
+type Phase='idle'|'inbound'|'lowering'|'parked'|'raising'|'outbound'
+let phase:Phase='idle',travel=0,speed=0,beepTime=0
+const path=(points:number[][])=>new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
+const inbound=path([[45,-15.35],[-7,-15.35],[-10,-15.35],[-13,-13],[-13,-7],[-13,8],[-11,12.6],[-8,13.1],[deliveryX,deliveryZ]])
+// Keep the full body straight through the gate, then back around a quarter circle.
+const radius=4.5,straight=deliveryX+8.5
+const reverse={
+ getLength:()=>straight+radius*Math.PI/2,
+ getPointAt(u:number,out:T.Vector3){
+  const distance=u*this.getLength()
+  const a=Math.max(0,distance-straight)/radius
+  return out.set(deliveryX-Math.min(distance,straight)-radius*Math.sin(a),0,deliveryZ+radius*(1-Math.cos(a)))
+ },
+ getTangentAt(u:number,out:T.Vector3){
+  const a=Math.max(0,u*this.getLength()-straight)/radius
+  return out.set(-Math.cos(a),0,Math.sin(a))
+ }
+}
+const exitRoad=path([[-13,17.6],[-13,10],[-13,-7],[-11.8,-10.7],[-8,-12.65],[3,-12.65],[45,-12.65]])
+const routes=[reverse,exitRoad]
+let leg=0
+const heading=new T.Vector3(),location=new T.Vector3()
+const exhaust=new T.Group()
+const truckBeams=lightVolumeGroup()
+const deliveryBeams:ReturnType<typeof lightVolume>[]=[]
+const smokeGeometry=new T.BoxGeometry(1,1,1)
+const fumes=Array.from({length:18},()=>{
+ const puff=new T.Mesh(smokeGeometry,new T.MeshBasicMaterial({color:'#3c3b39',transparent:true,depthWrite:false}))
+ puff.visible=false
+ exhaust.add(puff)
+ return {puff,age:2,drift:new T.Vector3(),life:1}
+})
+let emission=0
+function truckEffects(dt:number){
+ const alpha=1-T.MathUtils.smoothstep(Math.abs(truck.position.x),street.fogStart,street.fogEnd-2)
+ truckBeams.visible=truck.visible&&phase!=='parked'&&alpha>0
+ if(truckBeams.visible){
+  truckBeams.position.copy(truck.position)
+  truckBeams.quaternion.copy(truck.quaternion)
+  const braking=phase==='lowering'||phase==='inbound'&&speed<2
+  deliveryBeams.forEach((beam,i)=>beam.material.uniforms.strength.value=beam.userData.base*alpha*(i%2&&braking?1.8:1))
+ }
+ const running=phase==='inbound'||phase==='outbound'||phase==='lowering'&&travel<.65
+ emission=running?emission+dt:0
+ for(const particle of fumes){
+  const {puff,drift}=particle
+  if(particle.age>=particle.life){
+   if(emission<.075||!running)continue
+   emission-=.075
+   particle.age=0;particle.life=1.05+Math.random()*.26
+   puff.visible=true
+   puff.position.set(.9,.38,1.93).applyQuaternion(truck.quaternion).add(truck.position)
+   drift.set((Math.random()-.5)*.44,.45+Math.random()*.34,.72+Math.random()*.54).applyQuaternion(truck.quaternion)
+  }
+  particle.age+=dt
+  const t=particle.age/particle.life
+  puff.position.addScaledVector(drift,dt)
+  puff.position.y+=dt*t*.72
+  puff.rotation.z+=dt*.88
+  puff.scale.setScalar(.055+t*.28)
+  puff.material.opacity=Math.max(0,1-t)*.48*alpha
+  puff.visible=t<1
+ }
+}
+const paint=new Set<T.Material>()
+function fadeTruck(alpha:number){
+ for(const mat of paint){
+  if(mat.opacity===alpha)continue
+  if(mat.transparent!==(alpha<1)){mat.transparent=alpha<1;mat.needsUpdate=true}
+  mat.opacity=alpha
+ }
+}
+function drive(dt:number){
+ const arrival=phase==='inbound',route=arrival?inbound:routes[leg]
+ const backwards=!arrival&&leg===0
+ const p=truck.position
+ const direction=arrival?-1:1
+ const onRoad=p.z< -11
+ const waiting=arrival&&p.x<=-6.5&&p.z< -14.9&&!clearLane(-13,-12.65,1,1.35)
+ const merging=!arrival&&leg===1&&p.z< -5.4&&p.z> -11&&!clearLane(-9,-12.65,1,1.7)
+ const blocked=onRoad&&!waiting&&(arrival?p.x> -7:p.x> -9)&&!clearLane(p.x+direction*6,p.z,direction,.35)
+ const distance=route.getLength()-travel
+ const limit=backwards?1.95:onRoad&&p.x>0?9:4.7
+ const stop=waiting||merging||blocked||Math.hypot(player.x-p.x,player.z-p.z)<2.1
+ const target=stop?0:Math.min(limit,Math.sqrt(9*Math.max(0,distance)))
+ speed+=T.MathUtils.clamp(target-speed,-12*dt,4*dt)
+ travel=Math.min(route.getLength(),travel+speed*dt)
+ const u=travel/route.getLength()
+ route.getPointAt(u,location);route.getTangentAt(u,heading)
+ p.copy(location)
+ const yaw=Math.atan2(-heading.x,-heading.z)+(backwards?Math.PI:0)
+ truck.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(yaw-truck.rotation.y),Math.cos(yaw-truck.rotation.y)),-1.7*dt,1.7*dt)
+ truckRoad(p.x,waiting?-15.35:merging?-8:p.z)
+ fadeTruck(1-T.MathUtils.smoothstep(Math.abs(p.x),street.fogStart,street.fogEnd-2))
+ if(backwards)beepTime-=dt
+ const beep=backwards&&beepTime<=0
+ if(beep)beepTime+=1
+ truckAudio(p.x,p.z,true,speed,beep,false,p.x+2*Math.sin(truck.rotation.y),p.z+2*Math.cos(truck.rotation.y))
+
+ if(u<1)return
+ travel=speed=0
+ if(arrival){
+  phase='lowering';truck.rotation.y=-Math.PI/2
+  truckAudio(p.x,p.z,true,0,false,true)
+  truckHorn();secondHorn=.19
+ }else if(++leg===routes.length)resetDelivery()
+}
 export function resetDelivery(){
+ phase='idle';travel=speed=leg=beepTime=0;truckRoad();truckAudio(0,0,false,0)
+ truckBeams.visible=false;for(const f of fumes){f.age=2;f.puff.visible=false}truck.rotation.z=0;fadeTruck(1)
  manifest=[];furnitureQueue=[];cargo.clear();secondHorn=departing=0
  truck.visible=false;setDeliveryPresent(false)
 }
-export function deliverySnapshot(){return {manifest:[...manifest],furnitureQueue:[...furnitureQueue],visible:truck.visible,departing}}
+export function deliverySnapshot(){return {manifest:[...manifest],furnitureQueue:[...furnitureQueue],visible:phase==='parked',departing}}
 export function restoreDelivery(state:ReturnType<typeof deliverySnapshot>){
  resetDelivery();manifest=[...state.manifest];furnitureQueue=[...state.furnitureQueue]
- truck.visible=state.visible;setDeliveryPresent(state.visible);departing=state.departing
+ phase=state.visible?'parked':'idle';truck.position.set(deliveryX,0,deliveryZ);truck.rotation.y=-Math.PI/2;ramp.rotation.x=Math.asin(.70/2.06);truck.visible=state.visible;setDeliveryPresent(state.visible);departing=state.departing
  if(truck.visible)for(const it of looseItems())if(aboard(it.model.position.x,it.model.position.z)&&(it.kind==='furniturePackage'||it.kind==='supplyBox'))cargo.add(it)
 }
 const aboard=(x:number,z:number)=>{
@@ -280,24 +414,36 @@ function loadFurniture(){
  }
 }
 export function deliveryTick(dt:number,ordering=false){
+ if(truck.visible)truckEffects(dt)
  if(secondHorn>0){secondHorn-=dt;if(secondHorn<=0)truckHorn()}
- const safe=!deliveryBlock()
- if(pending()&&safe&&!ordering){
- if(!truck.visible){
- truck.visible=true;setDeliveryPresent(true);ramp.rotation.x=Math.asin(.70/1.81)
- manifest.forEach((id,i)=>{
+ if(phase==='idle'&&pending()&&!deliveryBlock()&&!ordering){
+  phase='inbound';truck.visible=true;truck.position.set(45,0,-15.35);truck.rotation.y=Math.PI/2
+  ramp.rotation.x=-Math.PI/2;fadeTruck(0)
+ }
+ if(phase==='inbound'||phase==='outbound'){drive(dt);return}
+ if(phase==='lowering'||phase==='raising'){
+  const down=phase==='lowering'
+  travel+=dt
+  const t=T.MathUtils.smoothstep(travel,.85,2.1)
+  truck.rotation.z=-.035*(down?1-t:t)*Math.sin(Math.min(1,travel/.85)*Math.PI)
+  if(travel>=.65){truckAudio(0,0,false,0)}
+  ramp.rotation.x=T.MathUtils.lerp(-Math.PI/2,Math.asin(.70/2.06),down?t:1-t)
+  if(t<1)return
+  travel=0
+  if(!down){phase='outbound';return}
+  phase='parked';setDeliveryPresent(true)
+  manifest.forEach((id,i)=>{
  const slot=i%12,x=(slot%3-1)*.57,z=-1.42+Math.floor(slot/3)*.65
  const box=new SupplyBox(id)
  addCargo(box,x,z,i>=12?1.02:.72)
  })
  manifest=[]
  loadFurniture()
- truckHorn();secondHorn=.19;departing=0
- }else if(furnitureQueue.length){
+ departing=0
+ }else if(phase==='parked'&&furnitureQueue.length&&!ordering){
  const previous=furnitureQueue.length
  loadFurniture()
  if(furnitureQueue.length<previous){truckHorn();secondHorn=.19;departing=0}
- }
  }
  if(!truck.visible)return
  const looseSet=new Set(looseItems())
@@ -311,7 +457,7 @@ export function deliveryTick(dt:number,ordering=false){
  }
  if(!cargo.size&&!near&&!onTruck){
  departing+=dt
- if(departing>=2){truckHorn();secondHorn=.19;truck.visible=false;setDeliveryPresent(false);departing=0}
+ if(departing>=2){truckHorn();secondHorn=.19;phase='raising';setDeliveryPresent(false);departing=0}
  }else departing=0
 }
 

@@ -68,7 +68,7 @@ export function setupIntro(){
 }
 export function resetIntro(){
  resetProgression();resetEntranceBoards();elapsed=0;active=true;collected=false;openingDoor=false;doorTime=0;doorRig.visible=false;camp.visible=true;caseModel.visible=false;keyModel.visible=false;suit.root.visible=true
- suit.root.position.set(1.32,0,13.2);suit.root.rotation.y=0
+ suit.root.position.set(-6.42,0,13.1);suit.root.rotation.y=0
  prompt.hidden=true;blink.style.opacity='1'
  Object.assign(player,{x:start.x,z:start.z,y:0,yaw:0,pitch:-.42,vx:0,vz:0,vy:0,eye:1.65})
 }
@@ -77,12 +77,13 @@ export function introFrame(dt:number,cam:T.PerspectiveCamera){
  elapsed+=Math.min(.1,dt)
  const t=elapsed
  const approach=T.MathUtils.smoothstep(t,0,3.8)
- // Approach from camera left, then cross the yard through the west gate.
+ // Walk through the gate and clear the dumpster before approaching the pillow.
  const turn=T.MathUtils.smoothstep(t,4.85,5.55)
  const leave=T.MathUtils.clamp((t-5.55)/2.95,0,1)
- suit.root.position.set(1.32-approach*.79-leave*6.95,0,13.2-approach*3.64+leave*3.54)
+ const path=approach-leave
+ suit.root.position.set(-6.42+path*6.95,0,13.1-path*3.54)
  const facing=Math.atan2(start.x-suit.root.position.x,start.z-suit.root.position.z)
- suit.root.rotation.y=T.MathUtils.lerp(facing,Math.atan2(-6.95,3.54)+2*Math.PI,turn)
+ suit.root.rotation.y=T.MathUtils.lerp(facing,Math.atan2(-6.95,3.54),turn)
  const walking=t<3.8||t>5.55
  suit.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(t*9+i*Math.PI)*.34:0)
  suit.arms[0].rotation.x=-.25-1.0*Math.sin(Math.PI*T.MathUtils.clamp((t-3.7)/1.4,0,1))
@@ -96,7 +97,8 @@ export function introFrame(dt:number,cam:T.PerspectiveCamera){
  }
  else caseModel.position.copy(casePosition)
  if(t>=4.7)placeIntroKey()
- cam.position.set(start.x,.23+1.42*T.MathUtils.smoothstep(t,6.6,8.5),start.z)
+ const rise=T.MathUtils.smoothstep(t,6.6,8.5)
+ cam.position.set(start.x,.36+1.29*rise,start.z)
  const look=suit.root.position.clone().add(new T.Vector3(0,1.3,0))
  cam.lookAt(look.lerp(casePosition.clone().add(new T.Vector3(0,.15,0)),T.MathUtils.smoothstep(t,4.9,6.45)))
  cam.rotateZ(.18*(1-T.MathUtils.smoothstep(t,.3,3.9)))
@@ -154,7 +156,7 @@ export function entranceFrame(dt:number,cam:T.PerspectiveCamera,skinColor:number
  const back=doors.find(d=>d.id==='back')!
  const lock=new T.Vector3(back.x+doorLockX(back),back.y+doorLockY,back.z+doorLockDepth)
  const focus=new T.Vector3(-4.3,1.18,7.7).lerp(lock,T.MathUtils.smoothstep(time,2.04,2.48))
- cam.position.set(-4.3,1.62,8.75);cam.lookAt(focus)
+ cam.position.set(-4.3,1.62+.03*T.MathUtils.smoothstep(time,2.7,3.35),8.75);cam.lookAt(focus)
  doorHands.forEach(hand=>hand.rotation.set(0,0,0))
  const stage=Math.min(2,Math.floor(time/.68)),f=T.MathUtils.clamp((time-stage*.68)/.68,0,1)
  const hands=[new T.Vector3(-4.52,1.13,7.78),new T.Vector3(-4.1,1.13,7.78)]
@@ -176,7 +178,12 @@ export function entranceFrame(dt:number,cam:T.PerspectiveCamera,skinColor:number
  }
  hands.forEach((tip,i)=>{const shoulder=new T.Vector3(-4.3+(i?.34:-.34),1.46,8.81),elbow=shoulder.clone().lerp(tip,.5).add(new T.Vector3(i?.07:-.07,-.10,0));doorHands[i].position.copy(tip);const points=[shoulder,elbow,tip];limbs[i].forEach((limb,j)=>{const a=points[j],b=points[j+1],dir=b.clone().sub(a);limb.position.copy(a).lerp(b,.5);limb.scale.y=dir.length()+.018;limb.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())})})
  if(time<3.35)return false
- openingDoor=false;doorRig.visible=false;keyModel.visible=false;unlockShop();updateFurniture();interact('back');player.yaw=0;player.pitch=-.12;return true
+ openingDoor=false;doorRig.visible=false;keyModel.visible=false;unlockShop();updateFurniture();interact('back')
+ // Resume from the last cinematic frame using the gameplay camera convention.
+ const view=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
+ Object.assign(player,{x:cam.position.x,y:0,z:cam.position.z,eye:cam.position.y,
+  yaw:view.y,pitch:view.x,vx:0,vy:0,vz:0})
+ return true
 }
 export function hideIntroPrompt(){prompt.hidden=true}
 export function introItemPosition(){

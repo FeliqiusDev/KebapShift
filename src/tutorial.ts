@@ -1,3 +1,6 @@
+import {mains,electrical} from './electricity'
+import {shopOpen} from './day'
+import {openingSignHit} from './restaurant'
 import {expectedContents} from './rules'
 import {localized,currentLanguage} from './i18n'
 import * as T from 'three'
@@ -5,7 +8,7 @@ import {scene} from './art'
 import {controls,targets,furniturePreview} from './environment'
 import {entered,furniture,ordered,shopReady} from './progression'
 import {introSnapshot,introItemPosition} from './intro'
-import {equipped,looseItems} from './inventory'
+import {equipped,looseItems,flyingFurniture} from './inventory'
 import {FurniturePackage,supplyBox,starterProducts,deliveryVisible} from './supply'
 import {currentOrder,customerIndex,matches} from './orders'
 import {player,deliveryX,deliveryZ,doors,insideShop} from './world'
@@ -73,11 +76,22 @@ export function tutorialFrame(now:number,visible:boolean){
  if(intro.collected&&(has('shopKey')||entered()))mark('back')
  if(entered()&&insideShop(player.x,player.z)&&intro.collected)advance()
  break}
+ case 'power':
+ hud('Strom am Sicherungskasten einschalten')
+ if(mains())advance()
+ else mark(electrical.open?'breaker3':'fuseCover')
+ break
+ case 'openShop':
+ hud('Laden ?ffnen')
+ if(shopOpen())advance()
+ else model(openingSignHit)
+ break
  case 'furniture':
  hud('Kaufe alle Möbel');mark('computer')
  if(furniture.every(f=>ordered(f.id)))advance()
  break
  case 'install':{
+ for(const box of flyingFurniture())if(box instanceof FurniturePackage)highlight(furniturePreview(box.furnitureId).bounds)
  hud('Baue die bestellten Möbel auf')
  if(held instanceof FurniturePackage)highlight(furniturePreview(held.furnitureId).bounds)
  else{

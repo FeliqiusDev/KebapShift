@@ -1,5 +1,5 @@
 export const tutorialStages=[
- 'enter','furniture','install','supplies','stock',
+ 'enter','power','furniture','install','supplies','stock','openShop',
  'bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell','wash','done'
 ] as const
 export type TutorialStage=typeof tutorialStages[number]

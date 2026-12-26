@@ -80,9 +80,21 @@ function enter(car:typeof cars[number],direction:number){
  car.root.visible=true
 }
 
+let deliveryRoadX=Infinity,deliveryRoadZ=0
+export function truckRoad(x=Infinity,z=0){
+ deliveryRoadX=x;deliveryRoadZ=z
+}
+export function clearLane(x:number,z:number,direction:number,seconds:number){
+ return !cars.some(car=>{
+  if(!car.root.visible||Math.sign(car.velocity)!==direction||Math.abs(car.root.position.z-z)>1.6)return false
+  const gap=(x-car.root.position.x)*direction
+  return gap>=-6&&gap<6+seconds*Math.abs(car.velocity)
+ })
+}
 export function trafficFrame(dt:number){
  for(const car of cars)if(car.root.visible){
-  car.root.position.x+=car.velocity*dt
+  const delta=(deliveryRoadX-car.root.position.x)*Math.sign(car.velocity)
+  if(Math.abs(deliveryRoadZ-car.root.position.z)>2.35||delta<0||delta>6.5)car.root.position.x+=car.velocity*dt
   if(car.root.position.x*car.velocity>=carLimit*Math.abs(car.velocity))car.root.visible=false
  }
  arrival-=dt

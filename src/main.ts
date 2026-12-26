@@ -14,7 +14,7 @@ import {startServerGame,clearServerGame,serverRunId,hasCurrentSave,recordAction}
 import {balance,orderSnapshot,restoreOrders,spend} from './orders'
 import {deliveryHint} from './supply'
 import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,washAppearance,cutCameraPosition,cutCameraTarget} from './cooking'
-import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,hoverInfo,lights,powerOn} from './service'
+import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,hoverInfo,lights,powerOn,restoreLight,lightingSnapshot} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
 import {equipped,canDropHeld,cancelThrow,updateThrow,beginThrow,finishThrow} from './inventory'
@@ -459,7 +459,10 @@ function draw(now:number){
  }
  if(introActive()&&!menu)introFrame(playing?elapsed:0,cam)
  const skin=skinTone(look),shirt=outfits[look.outfit].shirt
- if(entranceActive()&&playing&&entranceFrame(elapsed,cam,skin,shirt))powerOn()
+ if(entranceActive()&&playing&&entranceFrame(elapsed,cam,skin,shirt)){
+  powerOn()
+  if(tutorialActive())restoreLight(true,{...lightingSnapshot(),breakers:[true,true,true,false]})
+ }
  if(servingActive()){
   servingAppearance(skin,shirt)
   servingFrame(cam)

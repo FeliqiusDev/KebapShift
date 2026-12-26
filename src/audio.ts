@@ -104,9 +104,32 @@ export function transformSound(x:number,z:number){
  sound(x,z,240,.12,.19,false)
  sound(x,z,660,.08,.23,false)
 }
+let hornWave:PeriodicWave|undefined
 export function truckHorn(){
- sound(.2,13.1,390,.44,.17,false)
- sound(.2,13.1,490,.32,.17,false)
+ if(!ctx)return
+ hornWave??=ctx.createPeriodicWave(new Float32Array(9),new Float32Array([0,1,.62,.43,.21,.16,.08,.05,.025]))
+ const position=ctx.createPanner()
+ position.setPosition(.2,1,13.1)
+ position.rolloffFactor=.67
+ position.connect(master)
+ let remaining=2
+ for(const [hz,delay,level] of [[400,0,.39],[500,.008,.31]]){
+  const tone=ctx.createOscillator(),gain=ctx.createGain(),start=ctx.currentTime+delay
+  tone.setPeriodicWave(hornWave)
+  tone.frequency.setValueAtTime(hz*.975,start)
+  tone.frequency.exponentialRampToValueAtTime(hz,start+.018)
+  tone.frequency.linearRampToValueAtTime(hz*.994,start+.17)
+  gain.gain.setValueAtTime(0,start)
+  gain.gain.linearRampToValueAtTime(level,start+.009)
+  gain.gain.linearRampToValueAtTime(level*.84,start+.113)
+  gain.gain.exponentialRampToValueAtTime(.0001,start+.18)
+  tone.connect(gain);gain.connect(position)
+  tone.onended=()=>{
+   tone.disconnect();gain.disconnect()
+   if(--remaining===0)position.disconnect()
+  }
+  tone.start(start);tone.stop(start+.181)
+ }
 }
 export function cartonSound(x:number,z:number,opened:boolean){
  sound(x,z,opened?840:390,.16,.22,true)
@@ -151,4 +174,46 @@ export function kitchenAmbience(heating:readonly (number|undefined)[]){
   if(x===undefined)stopGrillLoop(i)
   else startGrillLoop(i,x)
  })
+}
+
+let motor:OscillatorNode|undefined,motorVolume:GainNode,motorLocation:PannerNode
+export function truckAudio(x:number,z:number,running:boolean,speed:number,beep=false,hiss=false,rearX=x,rearZ=z){
+ if(!ctx)return
+ if(hiss)sound(x,z,3100,.52,.78,true)
+ if(beep){
+  const tone=ctx.createOscillator(),gain=ctx.createGain(),source=ctx.createPanner()
+  const now=ctx.currentTime
+  source.setPosition(rearX,1.1,rearZ);source.rolloffFactor=.67
+  tone.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(4),new Float32Array([0,1,.14,.08])))
+  tone.frequency.setValueAtTime(1030,now)
+  tone.frequency.exponentialRampToValueAtTime(1050,now+.012)
+  gain.gain.setValueAtTime(0,now)
+  gain.gain.linearRampToValueAtTime(.32,now+.009)
+  gain.gain.setValueAtTime(.30,now+.48)
+  gain.gain.linearRampToValueAtTime(0,now+.50)
+  tone.connect(gain);gain.connect(source);source.connect(master)
+  tone.onended=()=>{tone.disconnect();gain.disconnect();source.disconnect()}
+  tone.start(now);tone.stop(now+.51)
+ }
+ if(!running){
+  if(motor){
+   motorVolume.gain.setTargetAtTime(0,ctx.currentTime,.046)
+   motor.stop(ctx.currentTime+.24)
+   motor=undefined
+  }
+  return
+ }
+ if(!motor){
+  motor=ctx.createOscillator()
+  motor.type='triangle'
+  motorVolume=ctx.createGain();motorVolume.gain.value=0
+  motorLocation=ctx.createPanner();motorLocation.rolloffFactor=.45
+  motor.connect(motorVolume).connect(motorLocation).connect(master)
+  const location=motorLocation,gain=motorVolume
+  motor.onended=()=>{location.disconnect();gain.disconnect()}
+  motor.start()
+ }
+ motorLocation.setPosition(x,.6,z)
+ motor.frequency.setTargetAtTime(53+speed*5+Math.sin(ctx.currentTime*32)*1.8,ctx.currentTime,.035)
+ motorVolume.gain.setTargetAtTime(.32+speed*.032,ctx.currentTime,.065)
 }

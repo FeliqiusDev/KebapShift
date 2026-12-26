@@ -10,10 +10,10 @@ const hud=document.getElementById('dayHud')!
 const clock=document.getElementById('dayClock')!
 const sign=document.getElementById('shopStatus')!
 const closing=document.getElementById('closeNotice')!
-const opening=document.getElementById('openNotice')!
-const openTask=document.getElementById('openShopTask')!
-const powerTask=document.getElementById('powerOnTask')!
-const firstGuest=document.getElementById('firstGuestWait')!
+
+
+
+
 const recap=document.getElementById('dayRecap')!
 const recapButton=document.getElementById('nextDay') as HTMLButtonElement
 const shopTask=document.getElementById('closeShopTask')!
@@ -120,10 +120,10 @@ export function presentDay(visible:boolean,guestsInside:boolean){
  hud.hidden=!visible
  recap.hidden=!visible||!sleepActive()
  closing.hidden=!visible||sleepActive()||day.minute<closingTime||guestsInside
- opening.hidden=!visible||sleepActive()||!workHours()||!day.openingWait
- openTask.dataset.done=String(day.open)
- powerTask.dataset.done=String(mains())
- firstGuest.hidden=!day.open||!mains()
+
+
+
+
  const lightsOff=lightsDisconnected()
  shopTask.dataset.done=String(!day.open)
  lightsTask.dataset.done=String(lightsOff)

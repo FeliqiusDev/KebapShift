@@ -10,7 +10,7 @@ const oak='#b57240',green='#204a40',iron='#252c2e',brass='#cb9550',ivory='#fff1c
 export const frontDoor=new T.Group()
 export const frontDoorMotion={open:false}
 export const openingSign=new T.Group()
-export const openingSignHit=new T.Mesh(new T.BoxGeometry(.74,.32,.13),new T.MeshBasicMaterial({visible:false}))
+export const openingSignHit=new T.Mesh(new T.BoxGeometry(.76,.34,.15),new T.MeshBasicMaterial({visible:false}))
 let signAngle=0
 export function shopSignFrame(dt:number){
  const target=shopOpen()?0:Math.PI

@@ -126,6 +126,11 @@ export function emptyContainer(x:number,z:number,top:number,onRemove:(item:Item)
  }
 }
 export function removeLoose(id:string){const o=world.get(id);if(o){o.item.model.removeFromParent();world.delete(id)}return o?.item}
+export function* flyingFurniture(){
+ for(const o of world.values()){
+  if(o.projectile&&o.fall&&o.item.kind==='furniturePackage')yield o.item
+ }
+}
 export const looseItems=()=>[...world.values()].map(o=>o.item)
 export type SavedPosition=[number,number,number]
 type SavedLoose<S>={id:string,item:S,p:SavedPosition,r:SavedPosition,v:SavedPosition,drawer:number,fall:boolean,recalled?:boolean,projectile?:boolean,settled?:boolean}
@@ -538,7 +543,7 @@ export function drop(cam:T.Camera,power=0,charged=false){
  if(charged)o.velocity.y+=.75*power
  const turn=discs.has(item.kind)?.75:item.bulk?.4:item.kind==='replacementSpit'?.8:item.kind==='knife'?.18:1.55
  o.spin=new T.Vector3(o.velocity.z,0,-o.velocity.x).multiplyScalar(turn).clampLength(0,12)
- o.fall=true;o.projectile=charged
+ o.fall=true;o.projectile=charged||item.kind==='furniturePackage'
 }
 export function beginThrow(source:'q'|'mouse'){
  if(!canDropHeld())return
@@ -808,6 +813,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
  if(o.projectile)projectileFrom.copy(p)
  const shape=shapeAt(o.item).clone(),list=obstacles(o,shape,step)
  if((o.item.kind==='trashBag'||o.item.kind==='supplyBox')&&impact?.(o.item,o.id,p,p,false,worldBox.copy(shape).translate(p),v))break
+ if(o.projectile&&o.item.kind==='furniturePackage'&&impact?.(o.item,o.id,projectileFrom,p,false,worldBox.copy(shape).translate(p)))break
  moveHorizontal(o,shape,'x',step,list);moveHorizontal(o,shape,'z',step,list)
  const prev=p.y
  v.y-=9.81*step
@@ -845,7 +851,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
   if(rotationFloor){p.y=rotationFloor.floor}
   if(p.y+currentShape.min.y<0&&prev+shape.min.y>=0){
    p.y=-currentShape.min.y
-   if(o.projectile&&o.item.bulk&&impact?.(o.item,o.id,projectileFrom,p,true))break
+   if(o.projectile&&o.item.bulk&&impact?.(o.item,o.id,projectileFrom,p,true,worldBox.copy(shapeAt(o.item)).translate(p)))break
    if(!tipBody(o,currentShape,list,0,0,step))land(o,p.y,step)
   }
  }
@@ -858,7 +864,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
  }
  }
  if(o.drawer<0&&contact){
- if(o.projectile&&o.item.bulk&&impact?.(o.item,o.id,projectileFrom,p,true))break
+ if(o.projectile&&o.item.bulk&&impact?.(o.item,o.id,projectileFrom,p,true,worldBox.copy(shapeAt(o.item)).translate(p)))break
  if(o.item.kind==='knife')o.projectile=false
  if(tipBody(o,shape,list,contact.dx,contact.dz,step))continue
  if(Math.hypot(contact.dx,contact.dz)>.012){

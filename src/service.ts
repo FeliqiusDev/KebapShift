@@ -1,3 +1,4 @@
+import {flyingFurniture} from './inventory'
 import {powerDisplays} from './art'
 import {ingredientMarkers,freshMarkers,props as kitchenProps} from './environment'
 import {developerContent} from './developer-content'
@@ -6,7 +7,7 @@ import {daylightFrame,dimDownlight,scene} from './art'
 import {fuseCover,breakerKeys,electricLoads,pcScreen,spitHeating} from './environment'
 import {tr} from './i18n'
 import {resetTutorial} from './tutorial-state'
-import {cancelPanSelection,cook,itemInfo,mealFrame,resetMeal,useLoose,canWash,startWash,washActive,kitchenBusy,strikeGuest,assignedPanHint,unpoweredSpitHint} from './cooking'
+import {extractUnit,cancelPanSelection,cook,itemInfo,mealFrame,resetMeal,useLoose,canWash,startWash,washActive,kitchenBusy,strikeGuest,assignedPanHint,unpoweredSpitHint} from './cooking'
 import * as T from 'three'
 import {controls,targets,stream,props,switches,ceiling,tubes,clockHands} from './environment'
 import {doors,interact,player,insideShop,staffDoorClosing} from './world'
@@ -92,10 +93,17 @@ export function interactionIcon(label:string):InteractionIcon{
  if(focus==='place'||focus==='putAway'||/ablegen|abstellen|einräumen|zurücklegen|zurückstellen|auflegen|aufhängen|aufs Brett|tauschen|auffüllen|ins Regal|auf Teller|einwerfen/.test(label))return 'place'
  return 'use'
 }
+// Apply the room boundary before carton placement and normal interactions.
+function reachableStockTarget(id:string,z:number){
+ if(/^(supplyShelf|woodShelf|coldShelf|fresh)/.test(id))return z>3.5
+ if(/^bread[01]$/.test(id))return z<3.5
+ return true
+}
 export function aim(cam:T.PerspectiveCamera){
  passiveItem='';hint=''
  ray.setFromCamera(center,cam)
  hideFurniturePreviews()
+ for(const box of flyingFurniture())if(box instanceof FurniturePackage)furniturePreview(box.furnitureId).root.visible=true
  const held=equipped()
  const yardHit=developerContent?yardRegularTarget(ray.ray,ray.far):undefined
  const oilHit=developerContent&&held?.kind==='mysteryBottle'?yardOilTarget(ray.ray,ray.far):undefined
@@ -107,6 +115,7 @@ export function aim(cam:T.PerspectiveCamera){
   focus='';passiveItem='yardRegular';return ''
  }
  const hits=ray.intersectObjects([...targets,...controls,openingSignHit],false)
+  .filter(hit=>reachableStockTarget(hit.object.userData.id,player.z))
  if(held instanceof FurniturePackage){
  focus=''
  const fridge=aimFridge(hits)
@@ -150,7 +159,9 @@ export function aim(cam:T.PerspectiveCamera){
  const fridge=aimFridge(hits,object.id?object.distance:Infinity)
  if(fridge)return fridge
  if(supplyBox(held)&&entered()&&insideShop(player.x,player.z)){
-  const shelfHit=hits.find(hit=>/^(?:wood|supply)Shelf\d+_\d+$/.test(hit.object.userData.id))
+  // A shelf behind a refill target must not take the held carton.
+  const refillHit=hits.find(hit=>/^(bread[01]|fresh[0-9]+|sauceRefill[0-9]+|plate|paper|ayran|spit)$/.test(hit.object.userData.id))
+  const shelfHit=hits.find(hit=>hit.distance<Math.min(refillHit?.distance??Infinity,object.id?object.distance:Infinity)&&/^(?:wood|supply)Shelf\d+_\d+$/.test(hit.object.userData.id))
   if(shelfHit){const id=shelfHit.object.userData.id,label=cook(id);if(label){focus=id;hint=label;return label}}
  }
  const heldDish=held as (typeof held&{recipe?:{base:string,onPlate:boolean}})|null
@@ -268,7 +279,7 @@ export function lights(){
  ;(pcScreen.material as T.MeshBasicMaterial).color.set(mains()?0xffffff:0x000000)
  breakerKeys.forEach((key,i)=>{key.position.y=breakerY(i)+(electrical.breakers[i]?.043:-.043)})
 }
-export function washUse(guestWash?:()=>void){cancelPanSelection();if(focus.startsWith('loose')&&supplyBox(looseItem(focus))){openPackage(focus);return}if(focus==='tap'&&canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
+export function washUse(guestWash?:()=>void){cancelPanSelection();if(focus.startsWith('loose')){const box=looseItem(focus);if(supplyBox(box)){if(box.quantity)extractUnit(box);else openPackage(focus);return}}if(focus==='tap'&&canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
 export function use(guestWash?:()=>void){
  if(washActive()||kitchenBusy()||entranceActive())return
  const id=focus

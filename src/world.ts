@@ -34,8 +34,8 @@ let deliveryPresent=false
 export function setDeliveryPresent(present:boolean){deliveryPresent=present}
 export function deliveryGround(x:number,z:number){
  const local=deliveryLocal(x,z)
- if(!deliveryPresent||Math.abs(local.x)>.99||local.z< -2||local.z>3.81)return 0
- return local.z<=2?.72:.72*Math.max(0,(3.81-local.z)/1.81)
+ if(!deliveryPresent||Math.abs(local.x)>.99||local.z< -2||local.z>3.938)return 0
+ return local.z<=2?.72:.72*Math.max(0,(3.938-local.z)/1.938)
 }
 export function blocked(x:number,z:number){
  const local=deliveryLocal(x,z)

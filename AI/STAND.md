@@ -172,3 +172,33 @@ Wurfrotation getrennt von Geschwindigkeit, Kippimpuls beim ersten Kontakt, getre
 OPEN/CLOSED an der Tuer folgt dem Hauptschalter.
 
 Spielversion 0.9.9.8
+
+Intro vom Tor, Kamera oberhalb des Kissens. Quick Assembly bei Kontakt des geworfenen Kartons mit dem Zielvolumen.
+
+LKW: synthetische Zweiklanghupe 400/500 Hz mit Obertoenen.
+
+Personaltuer: Spieler uebernimmt Kamerapose am Ende der Animation.
+
+Tutorial: Hauptstrom nach Eintritt, Ladenschild nach Einraeumen. Opening Checklist entfernt.
+
+Express-Aufbau: Ziel pro fliegendem Paket, Containerpruefung auf Abfall beschraenkt.
+
+Nachfuellen: Kartons behalten Restmengen, Zielfach vor Regal.
+
+Regal- und Brotziele vor der Kartoninteraktion nach Raum filtern.
+
+Kuehlschranktueren 13 mm nach innen versetzt.
+
+Volle Kartons geschlossen, E/LMB aufheben, RMB einzeln entnehmen.
+
+Spiesstextur und LKW-Fahrphasen mit Verkehr, Luftbremse und Rueckfahrwarner.
+
+Grill: nach Fertig 20 bis 5 Sekunden bis zum Verbrennen je nach Hitze.
+
+Version 0.9.9.9
+
+LKW: hohe Heckklappe, 90-Grad-Bogen nach dem Tor, Warnsignal im Sekundentakt.
+
+LKW: aufsteigender Auspuffrauch und vier Lichtvolumen.
+
+Spiess: zusammenhaengendes Lathe-Modell mit 58 Portionen und abnehmendem Radius.

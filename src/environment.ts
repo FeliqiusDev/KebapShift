@@ -122,7 +122,14 @@ function servicePartition(){
  b(x,lintel,z,width+.05,.052,.235,'#7f8d86')
 }
 export const spit=new T.Group()
-export const meatRings:T.Group[]=[]
+export const spitPortions=58
+export const spitBody=new T.Group()
+export function setSpitPortions(count:number){
+ const fraction=T.MathUtils.clamp(count/spitPortions,0,1)
+ spitBody.visible=fraction>0
+ const thickness=Math.sqrt(fraction)
+ spitBody.scale.set(thickness,1,thickness)
+}
 export const freshStock:T.Mesh[][]=[]
 export const wasteLayers:T.Group[][]=[]
 export const clockHands:T.Group[]=[]
@@ -236,7 +243,7 @@ function building(){
  const lidHit=new T.Mesh(new T.BoxGeometry(.08,1.08,.94),new T.MeshBasicMaterial({visible:false}))
  lidHit.position.z=-.47;lidHit.userData.id='fuseCover';controls.push(lidHit);fuseCover.add(lidHit)
  group(null);fuseCover.position.set(-5.55,1.46,z+.47)
- target('fuseCover',-5.67,1.46,z,.14,1.09,.96)
+ target('fuseCover',-5.65,1.46,z,.18,1.12,.98)
 }
 export const fuseCover=new T.Group(),ventRotor=new T.Group(),breakerKeys:T.Group[]=[],electricLoads:T.Object3D[]=[]
 export const spitHeating=new T.Group()
@@ -403,17 +410,35 @@ function kitchen(){
 
  finish()
  spit.position.set(-3.82,0,z);scene.add(spit)
- for(let i=0;i<58;i++){
- const ring=new T.Group();meatRings.push(ring)
- const r=.139+i*.0022+rand()*.014,y=1.112+i*.0156
- const c=['#9d401b','#ce7132','#b65522','#d68949','#853417'][Math.floor(rand()*5)]
- cy(.012*Math.sin(i*.22),y,0,r,.019,c).rotation.y=i*.083
- for(let j=0;j<7;j++){
- const a=j*.897+i*.031+rand()*.21
- lump(r*Math.cos(a),y,r*Math.sin(a),.018,.021,.047,j%3?c:'#69270f').rotation.y=-a
+ // One continuous roast with a rounded shoulder and a narrower base.
+ const roastMap=canvas(256,256,c=>{
+  let seed=812
+  const next=()=>((seed=seed*16807%2147483647)/2147483647)
+  const base=c.createLinearGradient(0,0,0,256)
+  base.addColorStop(0,'#733116');base.addColorStop(.14,'#bd6635')
+  base.addColorStop(.65,'#ae5125');base.addColorStop(1,'#723017')
+  c.fillStyle=base;c.fillRect(0,0,256,256)
+  for(let i=0;i<560;i++){
+   const x=next()*256,y=next()*256,w=3+next()*24,h=1+next()*5
+   c.fillStyle=['#60200780','#ffb75a70','#ffe3a068','#76250b95','#db723775'][i%5]
+   for(const start of [x,x-256]){
+    c.beginPath();c.ellipse(start,y,w,h,(i%7-3)*.035,0,Math.PI*2);c.fill()
+   }
+  }
+  for(let i=0;i<2700;i++){
+   c.fillStyle=i%3?'#41180940':'#ffce8459'
+   c.fillRect(next()*256,next()*256,1+next()*3,1+next()*2)
+  }
+ })
+ const profile=[new T.Vector2(0,0),new T.Vector2(.109,0),new T.Vector2(.139,.014)]
+ for(let i=1;i<=32;i++){
+  const t=i/32
+  profile.push(new T.Vector2(.139+.121*t+.021*Math.sin(t*Math.PI)+.003*Math.sin(t*27),.014+.852*t))
  }
- finish(ring);spit.add(ring)
- }
+ profile.push(new T.Vector2(.251,.886),new T.Vector2(.226,.898),new T.Vector2(.164,.903),new T.Vector2(0,.903))
+ const roast=new T.Mesh(new T.LatheGeometry(profile,48),new T.MeshLambertMaterial({map:roastMap}))
+ spitBody.position.y=1.102
+ spitBody.add(roast);spit.add(spitBody)
  cy(0,2.035,0,.137,.037,steel)
  finish(spit)
  for(const s of [-1,1])b(-4.035,1.56,z+s*.433,.55,1.13,.026,steel)
@@ -468,7 +493,7 @@ function kitchen(){
  counter(-4,2.14,.76,1.56)
  for(let row=0;row<2;row++){
  const z=1.79+row*.68
- target('bread'+row,-4,1.19,z,.6,.48,.64)
+ target('bread'+row,-4,1.19,z,.64,.48,.67)
  b(-4,1.0,z,.62,.095,.59,wood,'wood')
  for(let i=0;i<4;i++){
  const loaf=new T.Group(),bread=flatbread(true)
@@ -627,7 +652,7 @@ function fridge(x:number,z:number,front:1|-1){
  }
  if(developerContent)target('mysteryBottle',mysteryBottleSpot.x,mysteryBottleSpot.y+.102,mysteryBottleSpot.z,.15,.25,.16)
  }
- const o=addPanel(drinks?'drinks':'cold','Kühlschrank',x,face+.033*front,.84,1.07,1.6,front)
+ const o=addPanel(drinks?'drinks':'cold','Kühlschrank',x,face+.020*front,.84,1.07,1.6,front)
  const leaf=movable(o,()=>{
  face=o.z
  if(drinks)b(x,1.075,face,.78,1.6,.019,'#b3d5ec','glass')
@@ -653,7 +678,7 @@ function pantry(){
  beginFurniture('cold');fridge(-3.85,4,1);endFurniture()
  // Keep the entire door arc and the cold cabinet's swing clear.
  for(let i=0;i<4;i++){
-  for(const side of [0,1])target('supplyShelf'+i+'_'+side,-2.91+side*.6,.36+i*.505,3.85,.60,.36,.48)
+  for(const side of [0,1])target('supplyShelf'+i+'_'+side,-2.91+side*.6,.36+i*.505,4.075,.56,.36,.05)
  }
  solid(-2.61,3.85,1.24,.49)
  for(const x of [-3.21,-2.01])for(const z of [3.63,4.07])b(x,1.09,z,.039,2.18,.039,'#436259')
