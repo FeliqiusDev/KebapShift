@@ -12,8 +12,8 @@ const camp=new T.Group(),caseModel=new T.Group(),keyModel=new T.Group(),suit=cre
 const blink=document.getElementById('introBlink')!
 const prompt=document.getElementById('introPrompt')!
 suit.root.name='Investor'
-const start=new T.Vector3(-4.55,0,11.38)
-const casePosition=new T.Vector3(-4.01,.02,11.11)
+const start=new T.Vector3(.37,0,8.24)
+const casePosition=new T.Vector3(1.04,.02,8.85)
 const keyOnCase=new T.Vector3(-.12,.255,.065)
 const keyOnGround=new T.Vector3(-.12,.005,.065)
 function placeIntroKey(){
@@ -28,9 +28,7 @@ const limbs:T.Mesh<T.CylinderGeometry,T.MeshLambertMaterial>[][]=[]
 export const introActive=()=>active
 export const caseAvailable=()=>!active&&!collected
 export function setupIntro(){
- group(camp);b(0,.012,0,.82,.024,1.72,'#536260','wood')
- for(let i=0;i<8;i++)b(0,.026,-.75+i*.20,.79,.006,.04,'#6f8278')
- group(null);camp.position.copy(start)
+
  scene.add(doorRig);doorRig.visible=false
  for(const hand of doorHands){
  group(hand);lump(0,0,0,.085,.045,.075,'#c58a68');for(let i=0;i<4;i++)lump(-.027+i*.017,-.005,-.044,.018,.026,.057,'#c58a68');group(null);doorRig.add(hand)

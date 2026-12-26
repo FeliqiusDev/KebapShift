@@ -40,13 +40,11 @@
 #fx{pointer-events:none;background:radial-gradient(ellipse,transparent 42%,#14090777),repeating-linear-gradient(#0000 0 2px,#0001 3px)}
 main{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(ellipse,#100a07ad,#08091177);overflow:auto;z-index:2}
 .menu-version{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));font-size:11px;color:#dac6a8;text-shadow:1px 1px #17100c;pointer-events:none}
-#youtubeChannel{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:grid;place-items:center;width:44px;height:44px;background:#1c120d;border:1px solid #ad7948;box-shadow:3px 3px #0e0908}
-#youtubeChannel i{display:grid;place-items:center;width:24px;height:16px;border-radius:4px;background:#e52d2d}
+#legalFooter{--footer-height:36px;position:absolute;inset:auto 0 max(24px,env(safe-area-inset-bottom));display:flex;align-items:stretch;justify-content:center;gap:12px;pointer-events:none}
+#legalFooter #youtubeChannel{display:grid;place-items:center;flex:0 0 var(--footer-height);width:var(--footer-height);height:var(--footer-height);min-height:var(--footer-height);padding:0}
+#youtubeChannel i{display:grid;place-items:center;width:22px;height:15px;border-radius:4px;background:#e52d2d}
 #youtubeChannel i::after{content:'';margin-left:2px;border-block:4px solid transparent;border-left:7px solid #fff}
-#youtubeChannel:hover,#youtubeChannel:focus-visible{background:#3a261c;outline:2px solid #ffab41}
-main:has(>section[hidden],#return:not([hidden])) #youtubeChannel{display:none}
-#legalFooter{position:absolute;inset:auto 0 max(24px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px;pointer-events:none}
-#legalFooter a,#legalBack{width:auto;min-height:36px;padding:7px 12px;background:#1c120d;color:#fff0cd;border:2px solid #ad7948;box-shadow:3px 3px #0e0908;font:700 12px monospace;text-transform:uppercase;letter-spacing:.04em;pointer-events:auto}
+#legalFooter a,#legalBack{width:auto;min-height:var(--footer-height,36px);padding:7px 12px;background:#1c120d;color:#fff0cd;border:2px solid #ad7948;box-shadow:3px 3px #0e0908;font:700 12px monospace;text-transform:uppercase;letter-spacing:.04em;pointer-events:auto}
 #legalFooter a{display:flex;align-items:center;text-decoration:none}
 #legalFooter a:hover,#legalBack:hover,#legalFooter a:focus-visible,#legalBack:focus-visible{background:#fff0cd;color:#261613;outline:2px solid #ffab41}
 #legalFooter a:active,#legalBack:active{translate:2px 2px;box-shadow:1px 1px #0e0908}
@@ -71,8 +69,8 @@ main[data-legal-open]{overflow:hidden}
 .legal-actions{border-top:1px solid #805632;padding:9px 14px;text-align:left;background:#251710}
 main:not([data-legal-open]):has(>section:not([hidden])) > #error{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 42px)}
 @media(max-width:600px){
- #legalFooter{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 21px);gap:8px}
- #legalFooter a{min-height:34px;padding:6px 9px}
+ #legalFooter{--footer-height:34px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 21px);gap:8px}
+ #legalFooter a{min-height:var(--footer-height);padding:6px 9px}
  #legalPanel{height:calc(100dvh - 2 * var(--legal-inset))}
  main:not([data-legal-open]):has(>section:not([hidden])) > #error{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 58px);font-size:12px}
 }
@@ -269,9 +267,47 @@ body:has(#tutorial:not([hidden])) .arrival-notice{top:128px}
 @media(max-width:620px){#dayClock,#cash{right:10px}#dayClock,.shift-checklist{top:10px}#shopStatus,.shift-checklist{left:10px}#shopStatus,#cash{bottom:10px}}
 .touch-mode #cash{top:auto;bottom:10px}.touch-mode #shopStatus{bottom:10px}
 @media(prefers-reduced-motion:reduce){#dayRecap dl div,.shift-checklist,#saveIndicator i,#recapCurrent,#recapPrevious,#nextDay,#recapHostWait{animation:none}#recapPrevious{visibility:hidden}}
+
+main:has(#return:not([hidden])):has(>section:not([hidden])) #legalFooter{display:flex}
+main:has(#return:not([hidden])) #legalFooter a:not(#youtubeChannel){display:none}
+.touch-mode #mobileControls :is(#moveStick,#mobileActions){
+ position:absolute;width:clamp(88px,26vmin,142px);aspect-ratio:1;bottom:max(14px,env(safe-area-inset-bottom));border:2px solid #e4c08188;border-radius:50%;background:#15141270;pointer-events:auto;touch-action:none
+}
+.touch-mode #mobileControls #mobileActions{right:max(14px,env(safe-area-inset-right));left:auto}
+.touch-mode #mobileControls #moveStick{left:max(14px,env(safe-area-inset-left))}
+#lookThumb{position:absolute;left:50%;top:50%;width:40%;height:40%;border-radius:50%;border:2px solid #e5bf7c;background:#a67a46ba;transform:translate(-50%,-50%);pointer-events:none}
+.touch-mode #mobileControls #mobilePause{top:max(5px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right));width:42px;min-width:42px;height:42px;font-size:20px}
+.touch-mode #dayClock{top:max(5px,env(safe-area-inset-top));right:calc(max(6px,env(safe-area-inset-right)) + 46px);padding:5px;font-size:11px}
+.touch-mode #cash,.touch-mode #shopStatus{left:50%;right:auto;transform:translateX(-50%);bottom:auto;top:max(5px,env(safe-area-inset-top));padding:4px 6px;min-width:0;font-size:11px;white-space:nowrap}
+.touch-mode #shopStatus{top:calc(max(5px,env(safe-area-inset-top)) + 30px)}
+.touch-mode #moneyTotal{font-size:14px}
+.touch-mode #belt div{width:clamp(34px,10vw,50px);height:clamp(34px,10vw,50px)}
+.touch-mode #belt{top:auto;bottom:max(12px,env(safe-area-inset-bottom))}
+.touch-mode #tasks{position:fixed;left:max(6px,env(safe-area-inset-left));top:max(5px,env(safe-area-inset-top));width:min(31vw,276px);display:grid;gap:4px;pointer-events:none;z-index:1}
+.touch-mode #tasks :is(#tutorial,.shift-checklist){position:static;width:100%;max-width:none;padding:5px;font-size:11px;overflow-wrap:anywhere}
+.touch-mode #tasks #tutorialTitle{font-size:12px;margin:3px 0 0}
+.touch-mode #tasks ul{margin:3px 0;gap:3px}
+.touch-mode #computerUI #mobilePCNav{position:absolute;inset:0 0 auto;transform:none;justify-content:space-between;pointer-events:none;z-index:5}
+.touch-mode #computerUI #mobilePCNav button{position:static;opacity:1;min-width:42px;width:auto;height:clamp(32px,7dvh,44px);padding:2px 9px;font-size:15px;pointer-events:auto}
+.touch-mode #computerHitArea{touch-action:none;pointer-events:auto}
+body.touch-mode:has(#computerUI:not([hidden])) :is(#tasks,#mobileControls,#dayHud,#cash,#belt){display:none}
+@media(orientation:portrait){
+.touch-mode #tasks{top:calc(max(5px,env(safe-area-inset-top)) + 60px);width:min(55vw,245px)}
+.touch-mode #mobileControls :is(#moveStick,#mobileActions){bottom:calc(76px + env(safe-area-inset-bottom))}
+.touch-mode #dayClock{top:50px;right:6px}
+}
+
+.touch-mode #computerUI #mobilePCNav{display:flex;height:auto;width:100%}
+.touch-mode #computerUI #mobilePCNav button{left:auto;min-width:42px}
+.touch-mode #mobileControls #mobileActions{display:block;height:auto;min-width:0;padding:0}
+.touch-mode #mobileControls #mobilePause{font-family:monospace;line-height:1;padding:0}
+.touch-mode #tasks #tutorial[hidden],.touch-mode #tasks .shift-checklist[hidden]{display:none}
+body:has(main:not([hidden])) #tasks{display:none}
+.touch-mode #tasks .shift-checklist li{gap:4px;font-size:11px}
+.touch-mode #tasks .shift-checklist p{margin:3px 0}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><img id="interactionIcon" alt="" hidden><span></span><div id="belt"></div></div>
 <div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
-<div id="mobileControls" hidden><div id="moveStick" role="group" aria-label="Movement"><div id="moveThumb"></div></div><button id="mobilePause" data-control="pause" data-translation="Pause">Pause</button><div id="mobileActions"><button data-control="use" data-translation="Interagieren">Interact</button><button data-control="alt" data-translation="Alternative">Alt action</button><button data-control="jump" data-translation="Springen">Jump</button><button data-control="throw" data-translation="Werfen">Throw</button><button data-control="sprint" data-translation="Sprinten">Sprint</button><button data-control="crouch" data-translation="Ducken">Crouch</button><button data-control="emote" data-translation="Emotes">Emotes</button></div></div><div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
+<div id="mobileControls" hidden><div id="moveStick" role="group" aria-label="Movement"><div id="moveThumb"></div></div><button id="mobilePause" data-control="pause" aria-label="Pause">&#10074;&#10074;</button><div id="mobileActions"><div id="lookThumb"></div></div></div><div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
 <div id="tutorial" hidden><header><b data-translation="EINFÜHRUNG">TUTORIAL</b></header><h2 id="tutorialTitle"></h2></div>
 <div id="cash" hidden><div id="moneyPlus" hidden></div><i class="cash-icon" aria-hidden="true"></i><div id="moneyTotal">$0.00</div></div>
 <div id="dayHud" hidden><time id="dayClock"></time><div id="shopStatus"></div><div id="guestArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div><div id="courierArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div></div>
@@ -281,13 +317,13 @@ body:has(#tutorial:not([hidden])) .arrival-notice{top:128px}
 <div id="dayRecap" role="dialog" aria-modal="true" aria-labelledby="recapTitle" tabindex="-1" hidden><article><h2 id="recapTitle"><b data-translation="Tag">Day</b><b id="recapReel" aria-hidden="true"><b id="recapPrevious"></b><b id="recapCurrent"></b></b></h2><dl></dl><button id="nextDay" type="button" data-translation="Nächsten Tag starten">Start Next Day</button><p id="recapHostWait" data-translation="Der Host startet den nächsten Tag." hidden>The host starts the next day.</p></article><div id="nextMorning" role="status"><div id="morningTitle"></div><time>07:00</time></div></div>
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small data-translation="F loslassen">Release F</small></div><div id="emoteCursor"></div></div></div>
-<div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcUp" aria-label="Scroll up">▲</button><button id="pcDown" aria-label="Scroll down">▼</button><button id="pcClose" data-translation="Schließen">Close</button></div><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" style="top:42%" type="range" min="50" max="150" step="5" hidden><input id="warmth" style="top:69%" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
+<div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcClose" aria-label="Close">&times;</button></div><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" style="top:42%" type="range" min="50" max="150" step="5" hidden><input id="warmth" style="top:69%" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
 <div id="shiftStart" role="status" hidden><div><strong data-translation="Die Schicht beginnt">The shift begins</strong><p data-translation="Einführung abgeschlossen">Tutorial complete</p><i aria-hidden="true"></i></div></div>
 <main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section>
-<a id="youtubeChannel" href="https://www.youtube.com/@KebapShift" target="_blank" rel="noopener noreferrer" aria-label="Kebap Shift auf YouTube" data-translation-label="Kebap Shift auf YouTube"><i aria-hidden="true"></i></a>
 <div id="avatarDrag" tabindex="0" role="group" hidden></div><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.9.7</small>
 <div id="legalFooter" role="group" aria-label="Rechtliche Informationen" data-translation-label="Rechtliche Informationen">
 <a href="./datenschutz.html" id="privacyButton" data-translation="Datenschutz">Datenschutz</a>
+<a id="youtubeChannel" href="https://www.youtube.com/@KebapShift" target="_blank" rel="noopener noreferrer" aria-label="Kebap Shift auf YouTube" data-translation-label="Kebap Shift auf YouTube"><i aria-hidden="true"></i></a>
 <a href="./impressum.html" id="imprintButton" data-translation="Impressum">Impressum</a>
 </div>
 <div id="legalPanel" role="dialog" aria-modal="true" aria-labelledby="legalTitle" hidden>

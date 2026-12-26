@@ -4,7 +4,7 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
-- [x] Das Hauptmenü verlinkt oben rechts den YouTube-Kanal @KebapShift über ein kleines selbst gezeichnetes Play-Icon.
+- [x] Das Hauptmenü verlinkt zwischen Datenschutz und Impressum den YouTube-Kanal @KebapShift über ein kleines selbst gezeichnetes Play-Icon.
 
 - [x] Version 0.9.9.7 startet ohne Sprachpräferenz auf Englisch mit Empfindlichkeit 15, Sichtfeld 90, Lautstärke 100 und Renderauflösung 100. „Datenschutz“ und „Impressum“ sind auf Deutsch und Englisch im Haupt- und Pausemenü lesbar.
 
@@ -122,3 +122,5 @@ Die aktuell gestartete Spielen.html wird durch den Build erzeugt. Die zuletzt vo
 
 - [x] Küchenmesser liegt fest rechts neben dem Schneidebrett. E/LMB startet die Schneideanimation bei rohem Gemüse. Kamera fährt zur Arbeitsfläche; Laufen, Springen, Blickbewegung und weitere Interaktionen sind bis zum Ende gesperrt. Die Hand greift den Messergriff, Klinge zeigt zum Gemüse. Alte gespeicherte tragbare Messer werden auf das feste Küchenmesser migriert.
 
+
+Mobile: zwei Sticks, Tippen zum Interagieren, Halten ab 300 ms zum Werfen. PC per Wischgeste bedienen. Start am Schlafsack.

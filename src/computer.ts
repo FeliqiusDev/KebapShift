@@ -261,7 +261,29 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  document.addEventListener('language-change',()=>{if(texture)render()})
  document.getElementById('pcBack')!.onclick=()=>{if(active)backPage()}
  document.getElementById('pcClose')!.onclick=()=>{if(active)closeComputer()}
- for(const [id,delta] of [['pcUp',-1],['pcDown',1]] as const)document.getElementById(id)!.onclick=()=>{if(page==='shop')scrollShop(delta);else if(page==='stock')scrollStock(delta);else if(page==='home')select((selected+delta+pages.length)%pages.length)}
+ hitArea.append(document.getElementById('mobilePCNav')!)
+ let finger:number|null=null,origin=0,swiped=false
+ hitArea.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch'||finger!==null)return
+  swiped=false
+  if(page==='shop'||page==='stock'){finger=e.pointerId;origin=e.clientY}
+ })
+ window.addEventListener('pointermove',e=>{
+  if(e.pointerId!==finger||!active)return
+  const step=Math.max(16,hitArea.clientHeight*.11)
+  const rows=Math.trunc((origin-e.clientY)/step)
+  if(Math.abs(origin-e.clientY)>8)swiped=true
+  if(!rows)return
+  origin-=rows*step
+  if(page==='shop')scrollShop(rows)
+  else if(page==='stock')scrollStock(rows)
+ })
+ for(const event of ['pointerup','pointercancel'] as const)window.addEventListener(event,e=>{
+  if(e.pointerId===finger)finger=null
+ })
+ hitArea.addEventListener('click',e=>{
+  if(swiped&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+ },true)
  texture=canvas(768,520,()=>{})
  const material=pcScreen.material as T.MeshBasicMaterial
  material.map?.dispose();material.map=texture;material.needsUpdate=true

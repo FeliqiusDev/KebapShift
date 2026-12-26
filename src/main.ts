@@ -104,7 +104,7 @@ function tab(character:boolean){
 $('#gameTab').onclick=()=>tab(false)
 $('#editTab').onclick=()=>tab(true)
 tab(false)
-for(const [key,min,max,value] of [['Sensitivity',1,30,15],['FOV',55,105,90],['Volume',0,100,100],['Resolution',30,100,100],['High quality',0,1,1],['Head bob',0,1,1],['Retro FX',0,1,1]] as const){
+for(const [key,min,max,value] of [['Sensitivity',1,30,touchMode?30:15],['FOV',55,105,90],['Volume',0,100,100],['Resolution',30,100,100],['High quality',0,1,1],['Head bob',0,1,1],['Retro FX',0,1,1]] as const){
  const l=document.createElement('label'),i=document.createElement('input'),s=document.createElement('output')
  i.type=max===1?'checkbox':'range';i.min=String(min);i.max=String(max);i.value=String(value);i.checked=true;i.dataset.setting=key
  const caption=document.createElement('b');caption.style.fontWeight='inherit';localized(caption,({Sensitivity:'Empfindlichkeit',FOV:'Sichtfeld',Volume:'Lautstärke',Resolution:'Auflösung','High quality':'Hohe Qualität','Head bob':'Kopfbewegung','Retro FX':'Retro-Effekte'})[key]);l.append(caption,s,i);game.append(l)

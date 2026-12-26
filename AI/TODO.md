@@ -1,5 +1,7 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 26.12.2026 – YouTube-Link zwischen Datenschutz und Impressum verschoben. Das quadratische Icon folgt der Höhe der Footer-Buttons.
+
 - 26.12.2026 – YouTube-Kanal @KebapShift im Hauptmenü mit eigenem CSS-Play-Icon verlinkt. Build und Edge-Test für Position, Sichtbarkeit und Öffnen in einem neuen Tab bestanden.
 
 - 26.12.2026 – Möbelvorschau bündelt die Umrisse in zwei Objekte und wird im Menü im Leerlauf vorbereitet. Kollisionsgrenzen werden zwischengespeichert, neue Möbel inkrementell indiziert und bewegliche Grenzen maximal 30-mal pro Sekunde aktualisiert. Verspätete Mausbindungen nach Abbruch oder Fokusverlust werden freigegeben. Build, performance-test.mjs und pointer-test.mjs bestanden. item-physics-test.mjs verwendet noch die entfernte Schublade sink0 und brach dort ab. Keine Messung auf Felix' Rechner.
@@ -259,3 +261,5 @@ Ergänze hier kurz das Datum, die geänderten Module, Verhalten, konkrete Tests/
 
 
 
+
+Mobile Bedienung auf echten Smartphones in beiden Ausrichtungen nachtesten.
