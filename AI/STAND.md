@@ -124,3 +124,5 @@ Die aktuell gestartete Spielen.html wird durch den Build erzeugt. Die zuletzt vo
 
 
 Mobile: zwei Sticks, Tippen zum Interagieren, Halten ab 300 ms zum Werfen. PC per Wischgeste bedienen. Start am Schlafsack.
+
+Mobile: Hotbar am unteren Rand relativ zum Fadenkreuz, PC-Navigation in Monitorfarben. Intro-Weg im Hof.

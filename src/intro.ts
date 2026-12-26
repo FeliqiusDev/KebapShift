@@ -68,7 +68,7 @@ export function setupIntro(){
 }
 export function resetIntro(){
  resetProgression();resetEntranceBoards();elapsed=0;active=true;collected=false;openingDoor=false;doorTime=0;doorRig.visible=false;camp.visible=true;caseModel.visible=false;keyModel.visible=false;suit.root.visible=true
- suit.root.position.set(start.x+5.0,0,start.z-1.6);suit.root.rotation.y=0
+ suit.root.position.set(start.x+5.0,0,start.z+2.6);suit.root.rotation.y=0
  prompt.hidden=true;blink.style.opacity='1'
  Object.assign(player,{x:start.x,z:start.z,y:0,yaw:0,pitch:-.42,vx:0,vz:0,vy:0,eye:1.65})
 }
@@ -78,8 +78,8 @@ export function introFrame(dt:number,cam:T.PerspectiveCamera){
  const t=elapsed
  const approach=T.MathUtils.smoothstep(t,0,3.8)
  const leave=T.MathUtils.smoothstep(t,5.1,7.8)
- suit.root.position.set(start.x+4.8-approach*3.6+leave*3.1,0,start.z-1.33+approach*.55-leave*.62)
- suit.root.rotation.y=leave>0?Math.PI*.65:Math.atan2(start.x-suit.root.position.x,start.z-suit.root.position.z)
+ suit.root.position.set(start.x+4.8-approach*3.6+leave*3.1,0,start.z+2.6-approach*1.65+leave*1.65)
+ suit.root.rotation.y=leave>0?Math.atan2(3.1,1.65):Math.atan2(start.x-suit.root.position.x,start.z-suit.root.position.z)
  const walking=t<3.8||t>5.1
  suit.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(t*9+i*Math.PI)*.34:0)
  suit.arms[0].rotation.x=-.25-1.0*Math.sin(Math.PI*T.MathUtils.clamp((t-3.7)/1.4,0,1))

@@ -305,6 +305,14 @@ body.touch-mode:has(#computerUI:not([hidden])) :is(#tasks,#mobileControls,#dayHu
 body:has(main:not([hidden])) #tasks{display:none}
 .touch-mode #tasks .shift-checklist li{gap:4px;font-size:11px}
 .touch-mode #tasks .shift-checklist p{margin:3px 0}
+
+.touch-mode #hud #belt{top:calc(50% + 50dvh - max(14px,env(safe-area-inset-bottom)) - clamp(34px,10vw,50px));bottom:auto}
+.touch-mode #mobileControls.cinematic #mobileActions{display:none}
+.touch-mode #computerUI #mobilePCNav button{
+ background:#1f4430;color:#92efa1;border:2px solid #426b4c;border-radius:0;
+ box-shadow:none;font:bold 14px monospace;text-transform:uppercase;letter-spacing:1px
+}
+.touch-mode #computerUI #mobilePCNav button:active{background:#92efa1;color:#102921}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><img id="interactionIcon" alt="" hidden><span></span><div id="belt"></div></div>
 <div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
 <div id="mobileControls" hidden><div id="moveStick" role="group" aria-label="Movement"><div id="moveThumb"></div></div><button id="mobilePause" data-control="pause" aria-label="Pause">&#10074;&#10074;</button><div id="mobileActions"><div id="lookThumb"></div></div></div><div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>

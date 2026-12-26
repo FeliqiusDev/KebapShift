@@ -46,7 +46,7 @@ export function setupMobile(actions:Actions){
  layout()
  document.addEventListener('input-mode-change',layout)
  stick.addEventListener('pointerdown',e=>{if(!touchMode||!actions.enabled()||moveId!==null)return;e.preventDefault();moveId=e.pointerId;stick.setPointerCapture(e.pointerId);move(e)})
- stick.addEventListener('pointermove',e=>{if(e.pointerId===moveId)move(e)})
+ stick.addEventListener('pointermove',e=>{if(e.pointerId===moveId){if(!e.buttons)resetMove();else move(e)}})
  for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)stick.addEventListener(event,e=>{if(e.pointerId===moveId)resetMove()})
  const right=document.getElementById('mobileActions')!
  const knob=document.getElementById('lookThumb')!
@@ -112,6 +112,14 @@ export function setupMobile(actions:Actions){
  document.querySelectorAll<HTMLElement>('#belt > div').forEach((slot,i)=>slot.addEventListener('pointerdown',e=>{if(touchMode&&actions.enabled()){e.preventDefault();actions.slot(i)}}))
  document.addEventListener('keydown',e=>{if(touchMode&&actions.enabled()&&/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)){document.body.classList.add('touch-keyboard');resetMove()}})
  stick.addEventListener('pointerdown',()=>document.body.classList.remove('touch-keyboard'))
+ // Recover even when the browser drops capture during a system gesture.
+ for(const event of ['pointerup','pointercancel'] as const){
+  window.addEventListener(event,e=>{if(e.pointerId===moveId)resetMove()},true)
+ }
+ window.addEventListener('touchend',e=>{if(!e.touches.length)clearMobile()},{passive:true})
+ window.addEventListener('touchcancel',clearMobile)
+ window.addEventListener('pagehide',clearMobile)
+ window.addEventListener('resize',clearMobile)
  window.addEventListener('blur',clearMobile)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearMobile()})
 }

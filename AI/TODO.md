@@ -263,3 +263,5 @@ Ergänze hier kurz das Datum, die geänderten Module, Verhalten, konkrete Tests/
 
 
 Mobile Bedienung auf echten Smartphones in beiden Ausrichtungen nachtesten.
+
+Touch-Abbruch bei Systemgesten auf Hardware nachtesten.
