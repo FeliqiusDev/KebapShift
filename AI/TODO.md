@@ -1,5 +1,13 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 26.12.2026 – Charakterlayout vereinheitlicht. Größere senkrechte Farbregler stehen in allen vier Farbansichten mittig über dem Zurück-Button. Auf kleinen Displays scrollt die Auswahl separat. Build und Edge-Charaktertest mit Desktop-, Handy- und Touch-Ansicht bestanden.
+
+- 26.12.2026 – Midnight Blue und Head Chef haben jetzt vollständige Schürzen. Naturton- und RGB-Regler stehen in vier Charakterkategorien senkrecht nebeneinander. Haare, Bart, Brillen und Augen zeigen Vorschauen aus dem 3D-Modell. Brillen haben passende Fassungen, Bügel und Gläser. Build sowie Charaktereditor-, Tagesablauf- und Küchen-Browsertest in Edge bestanden.
+
+- 26.12.2026 – Die Charaktervorschau beginnt schon nach drei Sekunden ohne manuelle Drehung mit der Rückkehr zur Vorderansicht. Build und Edge-Charaktertest bestanden.
+
+- 26.12.2026 – Version 0.9.9.7. Standardwerte Englisch, Empfindlichkeit 15, Sichtfeld 90, Lautstärke 100 und Renderauflösung 100. Charaktereditor mit sechs Kategorien, je zehn Designs, vier freien Farbwählern und Drehung per Maus oder Touch. Von zehn Outfits sind vier sofort verfügbar, vier an einen bestehenden Online-Spielstand gebundene Käufe und zwei Fortschrittsbelohnungen. Build, Edge-Charaktertest mit Maus und Touch, Tagesablauf und D1-Speichertests bestanden. Geprüft wurden Kaufvoraussetzung, Preis, Absicherung gegen doppelte Käufe und Wiederherstellung von Besitz, Outfit, Farben und Guthaben.
+
 - 26.12.2026 – Lichtkurve für 0.9.9.6 nachjustiert. Nachtlicht um 07:00, Sonnenaufgang ab 08:00, hellster Stand um 13:00, Sonnenuntergang ab 18:00 und Nachtlicht ab 20:00. Build und Tagesablauf in Edge geprüft, einschließlich Zwischenwerten und automatischem Dimmen der Außenleuchten.
 
 - 26.12.2026 – Version 0.9.9.6. Spieluhr steuert Himmel, Nebel, Tageslicht und Außenleuchten. Morgen-Checkliste mit Hauptschalter, Ladenschild und zehn Sekunden Wartezeit. Animierte Speicheranzeige, Soßenfüllstände mit 10/100 Portionen und gezieltem Flaschentausch, Papierpflicht an der Ausgabe und Kühlschrankzugriff mit leerem Karton. Build und D1-Speichertests bestanden. In Edge geprüft wurden die Tageszeiten, der Schichtwechsel per Maus und Touch, die Küchenschritte, die Bestandsanzeige, das manuelle und automatische Speichern sowie der Mehrspielerablauf. Der Startup-Test bestand mit `SAVE_ONLY=1` einschließlich des Tutorials vom Einstieg bis zur Tellerwäsche.

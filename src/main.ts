@@ -3,27 +3,31 @@ import {doorHandleFrame} from './door-handles'
 import {guestAction,hasRoom,isGuest,joinRoom,multiplayerFrame,stopMultiplayer} from './multiplayer'
 import {electrical,mains,spitPowered} from './electricity'
 import {tr,localized,currentLanguage,setLanguage,refreshLanguage,isLanguageRemembered,setLanguageRemembered,type Language} from './i18n'
-import {readPreference,rememberPreference} from './preferences'
 import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
 import {servingFrame,servingAppearance,servingActive} from './serving-animation'
 import {tutorialFrame} from './tutorial'
 import {startTestShift,saveGame,loadGame,startAutosave,stopAutosave,autosaveError,saveAfterDay} from './save'
-import {startServerGame,clearServerGame,serverRunId} from './server-game'
-import {orderSnapshot,restoreOrders} from './orders'
+import {startServerGame,clearServerGame,serverRunId,hasCurrentSave,recordAction} from './server-game'
+import {balance,orderSnapshot,restoreOrders,spend} from './orders'
 import {deliveryHint} from './supply'
 import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,washAppearance,cutCameraPosition,cutCameraTarget} from './cooking'
 import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,hoverInfo,lights,powerOn} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
 import {equipped,canDropHeld,cancelThrow,updateThrow,beginThrow,finishThrow} from './inventory'
-import {createUsta,tones,choices,type Look} from './usta'
+import {createUsta} from './usta'
+import {outfits,outfitPrice,skinTone} from './avatar-catalog'
+import {look,ownedOutfits,restoreAvatar} from './avatar-state'
+import {setupAvatarEditor} from './avatar-editor'
+import {avatarIcon} from './avatar-icons'
+import {tutorialActive} from './tutorial-state'
 import * as T from 'three'
 import {scene,canvas} from './art'
 import {renderWithLightVolumes} from './light-volume'
 import {build,spit,ventRotor,panels,targets,hideFurniturePreviews} from './environment'
 import {trafficFrame} from './traffic'
 import {pedestrianFrame} from './pedestrians'
-import {presentDay,setClockMinutes,sleepActive,recapPhase} from './day'
+import {daySnapshot,presentDay,setClockMinutes,sleepActive,recapPhase} from './day'
 import {guestsInside} from './customer'
 import {player as p,jump,step,doors,interact,panel} from './world'
 import {input,keys} from './input'
@@ -31,7 +35,7 @@ import {audio,slide,listen} from './audio'
 import {setupIntro,introActive,introFrame,entranceFrame,entranceActive} from './intro'
 import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeComputer,computerView,computerCamera} from './computer'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
-const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(80,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
+const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(90,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
 build();setup();setupIntro();lights();setupComputer(stockEntries);makeOrderImages(renderer);makeStockImages(renderer)
 const grip=new T.Group(),skinMat=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true})
 function handPart(x:number,y:number,z:number,w:number,h:number,d:number){
@@ -44,12 +48,8 @@ handPart(.113,-.123,.12,.058,.143,.058).rotation.set(-.86,0,.4)
 for(let i=0;i<4;i++)handPart(.001,-.034,-.038+i*.031,.065,.016,.015)
 handPart(.103,-.012,.077,.022,.021,.051).rotation.y=.34
 scene.add(grip);grip.visible=false
-const look:Look={outfit:0,skin:1,hair:0,facial:0,glasses:0}
-const fields=Object.keys(choices) as (keyof Look)[]
-const lookKey='kebap.look.1',savedLook=readPreference<Look>(lookKey)
-let rememberLook=!!savedLook
-if(savedLook)for(const k of fields)if(Number.isInteger(savedLook[k])&&choices[k][savedLook[k]])look[k]=savedLook[k]
 let usta=createUsta(look)
+let renderedLook=look,renderedOutfit=look.outfit
 const portrait=new T.Scene(),lens=new T.PerspectiveCamera(33,1,.05,12)
 portrait.background=new T.Color('#222a2e')
 portrait.add(new T.HemisphereLight(0xffefd8,0xb7afbd,1.56))
@@ -61,6 +61,15 @@ scene.add(usta.root)
 const opts:Record<string,number>={}
 const settings=$('aside')
 const game=$('#game'),editor=$('#editor')
+const avatar=setupAvatarEditor(editor,$('#avatarDrag'),(category,id)=>avatarIcon(renderer,category,id),()=>({
+ active:sessionStarted&&!isGuest(),saved:hasCurrentSave()&&!isGuest()&&!testShift,
+ day:daySnapshot().number,tutorialDone:!tutorialActive(),balance:balance()
+}),id=>{
+ const price=outfitPrice(id)
+ if(!hasCurrentSave()||isGuest()||testShift||price===undefined||ownedOutfits.includes(id)||!spend(price))return false
+ ownedOutfits.push(id);recordAction({type:'outfit',id})
+ return true
+})
 function rememberRow(id:string,description:string,checked:boolean,change:(remember:boolean)=>void){
  const row=document.createElement('label'),caption=document.createElement('b'),checkbox=document.createElement('input')
  localized(caption,description);caption.style.fontWeight='inherit'
@@ -73,28 +82,14 @@ function tab(character:boolean){
  game.hidden=character;editor.hidden=!character
  $('#gameTab').setAttribute('aria-pressed',String(!character))
  $('#editTab').setAttribute('aria-pressed',String(character))
+ avatar.show(character&&!settings.hidden)
 }
 $('#gameTab').onclick=()=>tab(false)
 $('#editTab').onclick=()=>tab(true)
-const captions={outfit:'Outfit',skin:'Hautton',hair:'Frisur',facial:'Bart',glasses:'Brille'}
-for(const k of fields){
- const row=document.createElement('label'),select=document.createElement('select')
- for(const name of choices[k]){const option=new Option(tr(name));option.dataset.translation=name;select.add(option)}
- select.selectedIndex=look[k]
- select.onchange=()=>{
- look[k]=select.selectedIndex
- usta.dispose();usta=createUsta(look);portrait.add(usta.root)
- if(rememberLook)rememberPreference(lookKey,look)
- }
- const caption=document.createElement('b');localized(caption,captions[k]);caption.style.fontWeight='inherit';row.append(caption,select);editor.append(row)
-}
-editor.append(rememberRow('remember-look','Figur auf diesem Gerät 30 Tage merken',rememberLook,remember=>{
- rememberLook=remember;rememberPreference(lookKey,remember?look:undefined)
-}))
 tab(false)
-for(const [key,min,max,value] of [['Sensitivity',1,30,10],['FOV',55,105,80],['Volume',0,100,55],['Resolution',30,100,68],['High quality',0,1,1],['Head bob',0,1,1],['Retro FX',0,1,1]] as const){
+for(const [key,min,max,value] of [['Sensitivity',1,30,15],['FOV',55,105,90],['Volume',0,100,100],['Resolution',30,100,100],['High quality',0,1,1],['Head bob',0,1,1],['Retro FX',0,1,1]] as const){
  const l=document.createElement('label'),i=document.createElement('input'),s=document.createElement('output')
- i.type=max===1?'checkbox':'range';i.min=String(min);i.max=String(max);i.value=String(value);i.checked=true
+ i.type=max===1?'checkbox':'range';i.min=String(min);i.max=String(max);i.value=String(value);i.checked=true;i.dataset.setting=key
  const caption=document.createElement('b');caption.style.fontWeight='inherit';localized(caption,({Sensitivity:'Empfindlichkeit',FOV:'Sichtfeld',Volume:'Lautstärke',Resolution:'Auflösung','High quality':'Hohe Qualität','Head bob':'Kopfbewegung','Retro FX':'Retro-Effekte'})[key]);l.append(caption,s,i);game.append(l)
  opts[key]=value
  i.oninput=()=>{opts[key]=max===1?+i.checked:+i.value;s.value=max===1?'':i.value;resize()}
@@ -107,8 +102,11 @@ const back=document.createElement('button');localized(back,'← Zurück');settin
 function options(show:boolean){
  document.body.classList.toggle('portrait',show)
  ;(show?portrait:scene).add(usta.root)
- settings.hidden=!show;$('section').hidden=show;$('h1').hidden=show}
-back.onclick=()=>options(false);$('#options').onclick=()=>options(true)
+ settings.hidden=!show;$('section').hidden=show;$('h1').hidden=show
+ avatar.show(show&&!editor.hidden)
+}
+function backFromOptions(){if(!avatar.back())options(false)}
+back.onclick=backFromOptions;$('#options').onclick=()=>options(true)
 const lamps=scene.children.filter(x=>x instanceof T.PointLight)
 function resize(){
  cam.aspect=innerWidth/innerHeight;cam.fov=opts.FOV;cam.updateProjectionMatrix()
@@ -274,6 +272,7 @@ function resumeComputer(){
 document.addEventListener('computer-escape-release',()=>{window.setTimeout(resumeComputer,0)})
 document.addEventListener('keydown',e=>{
  if(e.code!=='Escape'||e.repeat||e.defaultPrevented||computerEscapeHeld()||computerActive()||computerOpening()||pcReturn)return
+ if(!settings.hidden){backFromOptions();e.preventDefault();return}
  if(playing||requesting)releaseMouse()
 })
 window.addEventListener('blur',releaseMouse)
@@ -292,7 +291,7 @@ document.onpointerlockchange=()=>{
  else if(!sleepActive())releaseMouse()
 }
 $('#return').onclick=()=>{stopMultiplayer();menu=true;sessionStarted=testShift=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
- cancelAnimation();resetKitchen()
+ cancelAnimation();resetKitchen();restoreAvatar()
  doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1});menuButtons()}
 document.addEventListener('multiplayer-ended',()=>{
  releaseMouse()
@@ -431,13 +430,14 @@ function draw(now:number){
  cam.fov=T.MathUtils.lerp(opts.FOV,pcView.fov,pcBlend);cam.updateProjectionMatrix()
  }
  if(introActive()&&playing)introFrame(elapsed,cam)
- if(entranceActive()&&playing&&entranceFrame(elapsed,cam,tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit]))powerOn()
+ const skin=skinTone(look),shirt=outfits[look.outfit].shirt
+ if(entranceActive()&&playing&&entranceFrame(elapsed,cam,skin,shirt))powerOn()
  if(servingActive()){
-  servingAppearance(tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit])
+  servingAppearance(skin,shirt)
   servingFrame(cam)
  }
  cam.updateMatrixWorld()
- if(washActive()||cuttingKnife())washAppearance(tones[look.skin],[0x952429,0x3e5443,0x324766,0xd1bb93][look.outfit])
+ if(washActive()||cuttingKnife())washAppearance(skin,shirt)
  serviceFrame(cam,now)
  if(playing){updateThrow(now);drawBelt(renderer)}
  const blocked=introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()
@@ -458,7 +458,7 @@ function draw(now:number){
  if(held)held.model.visible=!computerFocused()&&!emotePlaying()&&!kitchenBusy()
  grip.visible=!!held&&!computerFocused()&&!menu&&settings.hidden&&!entranceActive()&&!emotePlaying()&&!kitchenBusy()&&!washActive()
  if(held&&grip.visible){
- skinMat.color.setHex(tones[look.skin])
+ skinMat.color.setHex(skinTone(look))
  grip.position.copy(held.model.position)
  grip.quaternion.copy(cam.quaternion);grip.rotateX(.29)
  if(held.kind==='tool'||held.kind==='meat'){grip.translateX(.059);grip.translateZ(.069)}
@@ -467,8 +467,14 @@ function draw(now:number){
  if(held.bulk)grip.translateY(.16)
  if(held.kind==='jar'||held.kind==='fresh'){grip.translateX(-.033);grip.translateY(.023)}
  }
- const {root,head,arms,legs}=usta
  const preview=!settings.hidden
+ const outfit=(preview?avatar.previewOutfit():null)??look.outfit
+ if(renderedLook!==look||renderedOutfit!==outfit){
+  usta.dispose();usta=createUsta({...look,outfit})
+  ;(preview?portrait:scene).add(usta.root)
+  renderedLook=look;renderedOutfit=outfit
+ }
+ const {root,head,arms,legs}=usta
  root.visible=preview||(!menu&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused()&&!kitchenBusy())
  head.visible=preview
  const stride=preview?0:Math.sin(p.phase*.5)*Math.min(1,Math.hypot(p.vx,p.vz)/3)
@@ -480,13 +486,14 @@ function draw(now:number){
  if(preview){
  animateCharacter(usta)
  root.position.set(0,0,0);root.scale.setScalar(1)
- root.rotation.y=Math.sin(now*.00052)*.33
- head.rotation.y=-root.rotation.y*.53
+ const rotation=editor.hidden?{angle:Math.sin(now*.00052)*.33,manual:false}:avatar.rotation(now,elapsed)
+ root.rotation.y=rotation.angle
+ head.rotation.y=rotation.manual?0:-root.rotation.y*.53
  head.rotation.z=.045
  lens.aspect=cam.aspect
  const wide=innerWidth>=820
- lens.position.set(0,1.16,wide?(editor.hidden?3.5:2.05):Math.max(7,3.8/cam.aspect))
- lens.lookAt(0,wide&&!editor.hidden?1.29:.92,0)
+ lens.position.set(0,1.16,wide?3.55:Math.max(6,3.8/cam.aspect))
+ lens.lookAt(0,.92,0)
  lens.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*.225:0,wide?0:innerHeight*.23,innerWidth,innerHeight)
  renderer.render(portrait,lens)
  }else{

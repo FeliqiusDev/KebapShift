@@ -169,4 +169,22 @@ const loadedDawn=await post('load',{code:slept.data.code})
 assert.deepEqual(loadedDawn.data.state.day,dawn.day)
 assert.equal(loadedDawn.data.state.orders.index,19)
 assert.equal(loadedDawn.data.state.orders.seed,continuous.data.seed)
+const wardrobe=await post('start',{})
+const buyer=structuredClone(state)
+buyer.orders.recipes=wardrobe.data.recipes
+buyer.orders.cents=147500;buyer.intro.collected=true
+buyer.avatar={look:{skin:1,hair:0,facial:0,glasses:0,eyes:3,outfit:4,colors:{eyes:'#25a9d2'}},owned:[4]}
+const purchase={id:wardrobe.data.id,code:wardrobe.data.code,revision:0,state:buyer,actions:[{type:'claim'},{type:'outfit',id:4}]}
+assert.equal((await post('save',purchase,wardrobe.cookie)).status,422)
+const original=structuredClone(buyer)
+original.orders.cents=150000;original.avatar.owned=[];original.avatar.look.outfit=0
+assert.equal((await post('save',{...purchase,state:original,actions:[{type:'claim'}]},wardrobe.cookie)).status,200)
+purchase.revision=1;purchase.actions.shift()
+assert.equal((await post('save',{...purchase,actions:[]},wardrobe.cookie)).status,422)
+assert.equal((await post('save',purchase,wardrobe.cookie)).status,200)
+const duplicate=structuredClone(purchase);duplicate.revision++;duplicate.state.orders.cents-=2500
+assert.equal((await post('save',duplicate,wardrobe.cookie)).status,422)
+const owned=await post('load',{code:purchase.code})
+assert.deepEqual(owned.data.state.avatar,buyer.avatar)
+assert.equal(owned.data.state.orders.cents,147500)
 console.log('D1 save: legacy migration, courier payout, unlimited orders, validated day totals and next-day recovery passed')

@@ -134,13 +134,13 @@ Your selected game language is stored so it is available the next time you visit
 Storage mechanism: LocalStorage
 Storage key: kebap.look.1
 
-Your virtual character's appearance settings are stored here. They include options such as clothing, virtual skin tone, hairstyle, facial hair and glasses.
+Your virtual character's appearance settings are stored here if you enable the remember option. They include clothing and options for virtual skin tone, hairstyle, facial hair, glasses and eyes.
 
 These preferences describe your virtual character. We do not ask for details of your actual appearance for this purpose.
 
 6.4 Storage Duration and Management
 
-Locally stored language and character preferences have no fixed automatic expiry. They generally stay in your browser until replaced or deleted.
+Locally stored language and character preferences expire after 30 days.
 
 You can remove cookies and locally stored site data through your browser settings.
 
@@ -189,7 +189,7 @@ Depending on your progress, saved information includes in particular:
 
 - Virtual game balance
 - Progress and unlocked content
-- The virtual character's position and in-game state
+- The virtual character's position, appearance and unlocked outfits
 - Virtual objects and inventory contents
 - The state of the kitchen and virtual shop
 - Orders and deliveries

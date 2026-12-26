@@ -4,7 +4,9 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
-- [x] Version 0.9.9.6 zeigt „Datenschutz“ und „Impressum“ unten im Haupt- und Pausemenü. Beide Dokumente sind auf Deutsch und Englisch im Spiel lesbar. Zurück und Escape bringen den Fokus ins vorherige Menü.
+- [x] Version 0.9.9.7 startet ohne Sprachpräferenz auf Englisch mit Empfindlichkeit 15, Sichtfeld 90, Lautstärke 100 und Renderauflösung 100. „Datenschutz“ und „Impressum“ sind auf Deutsch und Englisch im Haupt- und Pausemenü lesbar.
+
+- [x] Der Charaktereditor zeigt sechs Kategorien und eine manuell drehbare Vorschau. Nach drei Sekunden ohne Drehen kehrt die Figur zur Vorderansicht und leichten Leerlaufbewegung zurück. Für Augen, Haare, Bart und Haut stehen jeweils zwei vertikale Regler für Naturtöne und RGB-Farbtöne bereit. Frisuren, Bärte, Brillen und Augen haben je zehn Vorschauen aus dem 3D-Kopfmodell. Brillen haben räumliche Fassungen, Bügel und Gläser. Der Outfitkatalog enthält vier Startoutfits, vier Kaufoutfits ($25–$55) und zwei Freischaltungen nach dem Tutorial bzw. ab Tag 3. Ein bestehender Online-Spielstand ist für Käufe erforderlich und speichert Outfitbesitz und Aussehen beim nächsten Speichern.
 
 - [x] Personaltür schwingt beim Öffnen immer vom Spieler weg: aus dem Laden nach draußen, vom Hof in den Laden. Der Kebab-OS-Bildschirm reserviert keinen unteren Steuerungshinweisbereich mehr und zeigt die Mehrspieler-Seite vollständig.
 

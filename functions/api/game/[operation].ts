@@ -1,5 +1,6 @@
 import type {Pose,GuestCommand} from '../../../src/room-protocol'
 import {tutorialStages, normalizeTutorialStage} from '../../../src/tutorial-state'
+import {isLook,outfitAvailable,outfitPrice} from '../../../src/avatar-catalog'
 import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,recipeAt,recipeTime,emptyTotals,morning,openingDelay,sauceCapacity,sauceTankCapacity,legacySauceCapacity,type DayTotals} from '../../../src/rules'
 
 // Minimal structural D1 interfaces keep the Pages build independent of Wrangler.
@@ -72,7 +73,7 @@ async function rate(db:Database,operation:string,identity:string){
 }
 function newLedger(days=false){return {cents:0,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(days),seed:days?Math.floor(Math.random()*4294967296):undefined,
- daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
+ daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,ownedOutfits:[] as number[],saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
 type Ledger=ReturnType<typeof newLedger>
 function migrateSauceLedger(l:Ledger){
  if(l.saucePortions)return
@@ -84,9 +85,10 @@ const portions=(id:string)=>id==='spit'?58:id.startsWith('fresh')?2:id.startsWit
 function spend(l:Ledger,cost:number){assert(cost>0&&l.cents>=cost);l.cents-=cost;l.daily!.expenses+=cost}
 function use(l:Ledger,id:string,amount=1){assert(l.stock[id]>=amount);l.stock[id]-=amount}
 function advance(l:Ledger){while(l.cancelled.includes(l.index))l.index++;l.cancelled=l.cancelled.filter(i=>i>=l.index-128)}
-function replay(l:Ledger,actions:unknown){
+function replay(l:Ledger,actions:unknown,hasSave:boolean){
  assert(Array.isArray(actions)&&actions.length<=1000)
  l.daily??={number:1,...emptyTotals()}
+ l.ownedOutfits??=[]
  for(const a of actions as Json[]){
   assert(object(a))
   switch(a.type){
@@ -97,6 +99,12 @@ function replay(l:Ledger,actions:unknown){
     const f=furniture.find(f=>f.id===a.id);assert(f&&l.unlocked&&!l.bought.includes(a.id));spend(l,f!.price);l.bought.push(a.id);break
    }
    case 'install': assert(l.bought.includes(a.id)&&!l.installed.includes(a.id));l.installed.push(a.id);break
+   case 'outfit':{
+    const price=outfitPrice(a.id)
+    assert(hasSave&&Number.isInteger(a.id)&&price!==undefined&&!l.ownedOutfits.includes(a.id))
+    spend(l,price!);l.ownedOutfits.push(a.id)
+    break
+   }
    case 'supplies':{
     assert(l.installed.length===furniture.length&&Array.isArray(a.ids)&&validSupplyOrder(a.ids,!l.washed,l.purchased))
     for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);spend(l,p!.price);l.stock[id]??=0;l.stock[id]+=p!.units*portions(id)}
@@ -129,6 +137,12 @@ function replay(l:Ledger,actions:unknown){
 function validateState(s:Json,l:Ledger){
  assert(object(s)&&s.version===1&&object(s.player)&&Array.isArray(s.doors)&&object(s.progression)&&object(s.intro)&&object(s.orders)&&object(s.kitchen)&&object(s.delivery)&&typeof s.light==='boolean'&&object(s.tutorial))
  const o=s.orders,p=s.progression,t=s.tutorial,k=s.kitchen
+ if(s.avatar!==undefined){
+  assert(object(s.avatar))
+  const {look,owned}=s.avatar
+  assert(same(owned,l.ownedOutfits)&&isLook(look)&&
+   outfitAvailable(look.outfit,l.ownedOutfits,l.washed,l.daily?.number??1))
+ }else assert(!l.ownedOutfits.length)
  assert(o.cents===l.cents&&o.index===l.index&&o.seed===l.seed&&same(o.cancelled,l.cancelled)&&same(normalizeOrders(o.recipes),l.recipes))
  if(o.timeLeft!==undefined)assert(Number.isFinite(o.timeLeft)&&o.timeLeft>=0&&o.timeLeft<=recipeTime(recipeAt(l.recipes,l.index,l.seed)))
  if(s.day!==undefined){
@@ -374,7 +388,7 @@ export async function onRequest({request,env,params}:Context){
   const ledger:Ledger=JSON.parse(row.ledger)
   try{
    ledger.recipes=normalizeOrders(ledger.recipes);migrateSauceLedger(ledger)
-   replay(ledger,data.actions)
+   replay(ledger,data.actions,row.revision>0)
    validateState(data.state,ledger)
    data.state.orders.recipes=ledger.recipes
   }

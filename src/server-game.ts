@@ -4,6 +4,7 @@ export type GameAction=
  | {type:'claim'|'key'|'unlock'|'wash'|'sleep'}
  | {type:'furniture'|'install',id:FurnitureId}
  | {type:'supplies',ids:ProductId[]}
+ | {type:'outfit',id:number}
  | {type:'cancel'|'expire',index:number}
  | {type:'serve'|'pickup',index:number,contents:number[],ayran:boolean,wrapped:boolean}
 
@@ -34,6 +35,7 @@ export async function startServerGame(){
  return {recipes:next.recipes,seed:next.seed}
 }
 export const serverRunId=()=>run?.id
+export const hasCurrentSave=()=>!!run&&run.revision>0
 export function recordAction(action:GameAction){if(run)actions.push(action)}
 export async function storeServerGame(state:unknown){
  if(!run)throw Error(location.protocol==='file:'?'Speichern und Laden sind auf der Online-Version verfügbar.':'Spielserver nicht verfügbar.')

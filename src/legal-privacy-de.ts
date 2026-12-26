@@ -185,8 +185,8 @@ Speichermechanismus: LocalStorage
 Speicherschlüssel: kebap.look.1
 
 Hier werden die ausgewählten Darstellungsoptionen deiner virtuellen
-Spielfigur gespeichert, beispielsweise Kleidung, virtueller Hautton,
-Frisur, Bart und Brille.
+Spielfigur gespeichert, wenn du die Merken-Funktion aktivierst. Dazu
+zählen Kleidung, virtueller Hautton, Frisur, Bart, Brille und Augen.
 
 Diese Einstellungen beschreiben deine virtuelle Spielfigur.
 Es werden hierfür keine Angaben zu deinem tatsächlichen Aussehen
@@ -194,10 +194,8 @@ abgefragt.
 
 6.4 Speicherdauer und Verwaltung
 
-Die lokal gespeicherten Spracheinstellungen und
-Charaktereinstellungen haben keine festgelegte automatische
-Ablauffrist. Sie bleiben grundsätzlich gespeichert, bis sie
-überschrieben oder über den Browser gelöscht werden.
+Die lokal gespeicherten Sprach- und Charaktereinstellungen laufen
+nach 30 Tagen ab.
 
 Du kannst Cookies und lokal gespeicherte Website-Daten über die
 Einstellungen deines Browsers entfernen.
@@ -265,7 +263,7 @@ gespeichert:
 
 - Virtuelles Spielguthaben
 - Spielfortschritt und freigeschaltete Inhalte
-- Position und spielinterner Zustand der Spielfigur
+- Position, Aussehen und freigeschaltete Outfits der Spielfigur
 - Virtuelle Gegenstände und Inventarinhalte
 - Zustand der Küche und des virtuellen Geschäfts
 - Bestellungen und Lieferungen

@@ -89,6 +89,38 @@ body.portrait main{align-items:flex-start;padding-left:8vw;background:linear-gra
 @media(max-width:819px){body.portrait main{align-items:center;justify-content:flex-end;padding:0 0 2vh;background:none}body.portrait aside{max-height:43vh;background:#16181cf7;padding:8px}label{margin:8px 0}}
 nav{display:flex;margin-bottom:20px}nav button{width:50%;font-size:17px}nav [aria-pressed=true]{color:#241914;background:#ffb44c}select{font:bold 15px monospace;background:#2c2521;color:#ffdea3;border:1px solid #ae874d;padding:7px;width:55%}label{align-items:center}body.portrait aside{padding:10px}
 @media(min-width:820px){body.portrait main{padding-left:5vw}aside label{width:min(39vw,420px)}}
+#avatarDrag{position:absolute;inset:0;touch-action:none;cursor:grab}
+#avatarDrag:active{cursor:grabbing}
+#avatarDrag::after{content:attr(data-hint);position:absolute;left:72.5%;bottom:9vh;transform:translateX(-50%);padding:5px 9px;background:#1a1412cf;color:#ffdda0;font:700 12px monospace;white-space:nowrap;pointer-events:none}
+body.portrait aside{position:relative;z-index:1}
+aside[data-avatar-detail] nav{display:none}
+body.portrait aside:has(#editor:not([hidden])){display:flex;flex-direction:column;width:min(460px,90vw);max-height:92dvh;overflow:hidden}
+body.portrait aside:has(#editor:not([hidden])) nav{flex:none;margin-bottom:12px}
+body.portrait aside:has(#editor:not([hidden]))>button{flex:none;align-self:center;width:min(280px,100%);margin-top:10px}
+body.portrait aside:has(#editor:not([hidden])) button{touch-action:manipulation}
+#editor{min-height:0;width:100%;overflow:auto;scrollbar-gutter:stable both-edges}
+#editor h2{margin:0 0 12px;color:#ffdda0;font-size:20px;text-align:center}
+#editor label{width:100%;gap:10px;font-size:13px;text-align:left}
+.avatar-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 2px 8px}
+.avatar-grid button{display:flex;align-items:center;gap:7px;min-height:42px;width:100%;padding:6px 8px;text-align:left;font-size:13px}
+.avatar-grid button[aria-pressed=true]{border-color:#ffb44c;background:#533923;color:#ffdfa8}
+.avatar-grid button canvas,.avatar-grid button img{position:static;width:32px;height:32px;flex:none;image-rendering:pixelated;background:#191918;border:1px solid #ffe4ae33}
+.avatar-grid small{margin-left:auto;color:#f5bc67}
+.avatar-purchase{width:min(340px,100%);margin:8px auto 0;font:13px/1.35 monospace;text-align:left;color:#ffdda0}
+.avatar-purchase:empty{display:none}
+.avatar-purchase p{margin:6px 0}
+.avatar-purchase button{font-size:14px;padding:7px 12px;width:auto;margin-bottom:8px}
+.avatar-purchase button:disabled{opacity:.55;cursor:default}
+.avatar-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;padding:12px 18px;margin:12px auto 2px;width:min(280px,100%);background:#211911;border:1px solid #ffdb9a40}
+.avatar-colors::after{content:'';grid-column:1/-1;justify-self:center;width:68px;height:18px;background:var(--current-color);border:1px solid #f6d69d80}
+#editor .avatar-colors label{display:grid;justify-items:center;gap:8px;margin:0;width:auto;font-size:13px;color:#ffdda0}
+.avatar-colors input[type=range]{--slider-width:44px;appearance:none;writing-mode:vertical-lr;direction:ltr;width:var(--slider-width);height:clamp(96px,17dvh,144px);margin:0;cursor:ns-resize;touch-action:none;border:1px solid #ffd08c80;border-radius:5px;background:var(--color-track,linear-gradient(to bottom,#e53a3a,#e5e53a,#3ae53a,#3ae5e5,#3a3ae5,#e53ae5,#e53a3a))}
+.avatar-options-skin .avatar-colors input[type=range]{--slider-width:52px;height:clamp(118px,25dvh,210px)}
+.avatar-colors input[type=range]::-webkit-slider-thumb{appearance:none;width:calc(var(--slider-width) - 4px);height:13px;border:2px solid #ffe7b6;border-radius:3px;background:#38271e}
+.avatar-colors input[type=range]::-moz-range-thumb{width:calc(var(--slider-width) - 6px);height:9px;border:2px solid #ffe7b6;border-radius:3px;background:#38271e}
+.avatar-colors input[type=range]:focus-visible{outline:2px solid #ffb44c;outline-offset:3px}
+@media(max-width:480px){.avatar-grid button{padding-inline:5px;gap:5px;font-size:12px}.avatar-grid button canvas,.avatar-grid button img{width:28px;height:28px}}
+@media(max-width:819px){body.portrait aside:has(#editor:not([hidden])){max-height:55dvh}#avatarDrag::after{left:50%;top:12px;bottom:auto}}
 #belt{display:flex;gap:7px;position:absolute;top:calc(50% + 50vh - 86px);left:50%;transform:translateX(-50%);pointer-events:none}
 #belt div{width:67px;height:67px;position:relative;background:#1a1412d9;border:2px solid #e6cca580;border-radius:5px;box-shadow:0 3px 6px #0005}
 #belt .bulk{border-color:#e2c47e;background:#3a3023cf;transform:translateY(-4px)}#belt .bulk:not(.bulk-center) img{visibility:hidden}#belt .bulk-center img{scale:1.04}
@@ -247,7 +279,7 @@ body:has(#tutorial:not([hidden])) .arrival-notice{top:128px}
 <div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcUp" aria-label="Scroll up">▲</button><button id="pcDown" aria-label="Scroll down">▼</button><button id="pcClose" data-translation="Schließen">Close</button></div><div id="computerHitArea"><button type="button" aria-label="Bestand">Bestand</button><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" style="top:42%" type="range" min="50" max="150" step="5" hidden><input id="warmth" style="top:69%" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
 <div id="shiftStart" role="status" hidden><div><strong data-translation="Die Schicht beginnt">The shift begins</strong><p data-translation="Einführung abgeschlossen">Tutorial complete</p><i aria-hidden="true"></i></div></div>
 <main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section>
-<aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.9.6</small>
+<div id="avatarDrag" tabindex="0" role="group" hidden></div><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.9.7</small>
 <div id="legalFooter" role="group" aria-label="Rechtliche Informationen" data-translation-label="Rechtliche Informationen">
 <a href="./datenschutz.html" id="privacyButton" data-translation="Datenschutz">Datenschutz</a>
 <a href="./impressum.html" id="imprintButton" data-translation="Impressum">Impressum</a>

@@ -47,6 +47,8 @@ Englisch ist die Standardsprache; Deutsch kann in Settings → Language gewählt
 
 Im Kebab OS unter Einstellungen lassen sich Helligkeit und Lichtfarbe direkt am Monitor regeln. Bei gesperrtem Licht die Sicherungen an der linken Personalraumwand prüfen. Die rote Wippe schaltet den gesamten Laden.
 
+Unter Einstellungen → Charakter lassen sich Kategorien einzeln öffnen. Die Vorschau lässt sich mit Maus, Touch und Pfeiltasten drehen. Escape oder Zurück führt zur Kategorienübersicht. Kaufoutfits setzen einen aktiven Online-Spielstand voraus, der bereits einmal gespeichert wurde. Nach dem Kauf erneut speichern.
+
 Die Morgen-Checkliste verlangt den Hauptschalter am Sicherungskasten und das offene Schild an der Vordertür. Das Schild mit E wenden. Der erste Gast kommt frühestens zehn Sekunden, nachdem beide Punkte erfüllt sind. Ab 20:00 zeigt die Checkliste nach dem letzten Gast den Zustand von Ladenschild und Sicherungen. Zum Tageswechsel den Laden schließen, alle Lichtkreise trennen und am Schlafsack rechts vom Container E drücken. Im Rückblick „Nächsten Tag starten“ wählen.
 
 Lokal auf localhost oder in Spielen.html öffnet gehaltenes T das Entwickler-Uhrzeitrad. Mit der Maus 07:00, 12:00, 16:00 oder 20:00 wählen und T loslassen.

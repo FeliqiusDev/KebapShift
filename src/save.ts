@@ -13,6 +13,8 @@ import {updateFurniture} from './environment'
 import {indexSurfaces,type Item,type SavedPosition} from './inventory'
 import {resetGuest} from './customer'
 import {daySnapshot,restoreDay} from './day'
+import {avatarSnapshot,restoreAvatar} from './avatar-state'
+import type {AvatarSave} from './avatar-catalog'
 
 // Persist gameplay data only. Reconstruct the scene from its existing models.
 export function snapshot(){
@@ -20,7 +22,7 @@ export function snapshot(){
  progression:progressionSnapshot(),intro:introSnapshot(),orders:orderSnapshot(),
  kitchen:kitchenSnapshot(),delivery:deliverySnapshot(),light:lightSnapshot(),tutorial:tutorialSnapshot(),day:daySnapshot()}
 }
-export type GameSave=ReturnType<typeof snapshot>
+export type GameSave=ReturnType<typeof snapshot>&{avatar?:AvatarSave}
 function migrateRemovedCabinetDrawers(state:GameSave){
  const oldDoorIds=state.doors.map(door=>door.id)
  const drawerIndex=(oldIndex:number)=>{
@@ -112,7 +114,7 @@ function snapshotForStorage(){
  visitingInventory().forEach(({item,position},i)=>state.kitchen.inventory.world.push({
   id:'visiting-item-'+i,item:saveItem(item),p:position,r:[0,0,0],v:[0,0,0],drawer:-1,fall:true
  }))
- return state
+ return {...state,avatar:avatarSnapshot()}
 }
 let saving:Promise<string>|undefined
 let saveGeneration=0
@@ -169,5 +171,5 @@ export async function loadGame(code:string){
  const {state,activate}=await fetchServerGame<GameSave>(code.toLowerCase())
  if(!state||state.version!==1)throw Error('Dieser Spielstand ist ungültig.')
  const previous=snapshot()
- try{apply(state);activate();startAutosave()}catch{apply(previous);throw Error('Spielstand konnte nicht geladen werden.')}
+ try{apply(state);activate();restoreAvatar(state.avatar,state.tutorial?.stage==='done',state.day?.number);startAutosave()}catch{apply(previous);throw Error('Spielstand konnte nicht geladen werden.')}
 }
