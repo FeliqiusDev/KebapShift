@@ -17,6 +17,7 @@ const app=await build({entryPoints:['src/main.ts'],bundle:true,write:false,plugi
      claim(){grantStartingFunds();restoreIntro({...introSnapshot(),collected:true})},
      get appearance(){return look},
      get angle(){return usta.root.rotation.y},
+     get zoom(){return avatarZoom},
      get apron(){return !!usta.root.getObjectByName('apronBib')},
      get outfit(){return renderedOutfit},
      get frames(){return usta.root.getObjectByName('glasses')?.children.length??0},
@@ -73,6 +74,8 @@ try{
  let savedEyeColor
  for(const category of ['outfit','skin','hair','facial','glasses','eyes']){
   await page.locator('[data-category="'+category+'"]').click()
+  if(category==='outfit'||category==='skin')assert.ok(await page.evaluate(()=>avatarTest.zoom<.03))
+  else await page.waitForFunction(()=>avatarTest.zoom>.92)
   assert.equal(await page.locator('#editor [data-option]').count(),category==='skin'?0:10)
   assert.equal(await page.locator('#editor [data-category]').count(),0)
   if(['hair','facial','glasses','eyes'].includes(category)){
@@ -115,6 +118,7 @@ try{
   }
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#editor [data-category]').count(),6)
+  await page.waitForFunction(()=>avatarTest.zoom<.03)
  }
  await page.mouse.move(840,230)
  await page.mouse.down()
@@ -183,6 +187,7 @@ try{
  await touch.screenshot({path:'avatar-touch-review.jpg'})
  for(const category of ['skin','hair','facial','eyes']){
   await touch.locator('[data-category="'+category+'"]').click()
+  if(category!=='skin')await touch.waitForFunction(()=>avatarTest.zoom>.92)
   await touch.locator('.avatar-colors').scrollIntoViewIfNeeded()
   await checkColorLayout(touch)
   if(category==='hair')await touch.screenshot({path:'avatar-mobile-layout-review.jpg'})

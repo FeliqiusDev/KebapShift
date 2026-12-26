@@ -111,7 +111,7 @@ body.portrait aside:has(#editor:not([hidden])) button{touch-action:manipulation}
 .avatar-purchase p{margin:6px 0}
 .avatar-purchase button{font-size:14px;padding:7px 12px;width:auto;margin-bottom:8px}
 .avatar-purchase button:disabled{opacity:.55;cursor:default}
-.avatar-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;padding:12px 18px;margin:12px auto 2px;width:min(280px,100%);background:#211911;border:1px solid #ffdb9a40}
+.avatar-colors{display:grid;grid-template-columns:repeat(2,66px);justify-content:center;gap:10px clamp(22px,6vw,42px);padding:12px 12px;margin:12px auto 2px;width:min(280px,100%);background:#211911;border:1px solid #ffdb9a40}
 .avatar-colors::after{content:'';grid-column:1/-1;justify-self:center;width:68px;height:18px;background:var(--current-color);border:1px solid #f6d69d80}
 #editor .avatar-colors label{display:grid;justify-items:center;gap:8px;margin:0;width:auto;font-size:13px;color:#ffdda0}
 .avatar-colors input[type=range]{--slider-width:44px;appearance:none;writing-mode:vertical-lr;direction:ltr;width:var(--slider-width);height:clamp(96px,17dvh,144px);margin:0;cursor:ns-resize;touch-action:none;border:1px solid #ffd08c80;border-radius:5px;background:var(--color-track,linear-gradient(to bottom,#e53a3a,#e5e53a,#3ae53a,#3ae5e5,#3a3ae5,#e53ae5,#e53a3a))}

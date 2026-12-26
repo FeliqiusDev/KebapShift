@@ -15,10 +15,11 @@ import {createUsta} from './usta'
 import {tutorialActive} from './tutorial-state'
 import {restoreDay,sleepActive,mirrorSleep,recapPhase} from './day'
 import {arrivalSnapshot,mirrorArrival} from './arrival-notice'
+import {yardOilSnapshot,mirrorYardOil} from './yard-regular'
 import type {GuestAction,GuestCommand,GuestPresence,Pose} from './room-protocol'
 
 type RoomState={game:GameSave,crowd:ReturnType<typeof crowdSnapshot>,door:number,frontDoorOpen?:boolean,host:Pose,member:string|null,
- ack:string|null,washing:boolean,sleeping?:boolean,recap?:ReturnType<typeof recapPhase>,occupied?:boolean,arrival?:ReturnType<typeof arrivalSnapshot>}
+ ack:string|null,washing:boolean,sleeping?:boolean,recap?:ReturnType<typeof recapPhase>,occupied?:boolean,arrival?:ReturnType<typeof arrivalSnapshot>,yardOil?:ReturnType<typeof yardOilSnapshot>}
 type Hosting={id:string,code:string}
 type Visiting={id:string,code:string,command?:GuestCommand}
 let hosting:Hosting|undefined,visiting:Visiting|undefined
@@ -84,7 +85,7 @@ export function multiplayerFrame(dt:number,now:number){
 function roomState():RoomState{
  return {
   game:withGuest(snapshot),crowd:crowdSnapshot(),door:frontDoor.rotation.y,frontDoorOpen:frontDoorMotion.open,host:playerPose(),sleeping:sleepActive(),
-  member,ack,washing:washActive()||guestWashing>0,arrival:arrivalSnapshot(),recap:recapPhase(),occupied:guestsInside()
+  member,ack,washing:washActive()||guestWashing>0,arrival:arrivalSnapshot(),recap:recapPhase(),occupied:guestsInside(),yardOil:yardOilSnapshot()
  }
 }
 function applyMirror(state:RoomState,first=false){
@@ -122,6 +123,7 @@ function applyMirror(state:RoomState,first=false){
  orderDisplay(game.kitchen.pass?.recipe?.contents,!!game.kitchen.drinkPass,game.kitchen.submitted,state.crowd.some(guest=>guest.ordering))
  showCrowd(state.crowd,recipe=>guestMealModels(recipe,true),state.occupied)
  mirrorArrival(state.arrival)
+ mirrorYardOil(state.yardOil)
  remotePose(state.host)
 }
 function execute(command:GuestCommand){

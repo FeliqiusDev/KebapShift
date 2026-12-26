@@ -5,13 +5,17 @@ import {chromium} from 'playwright-core'
 
 const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import './main'
- import {Vector3,Raycaster} from 'three'
+ import {Vector3,Raycaster,PerspectiveCamera} from 'three'
  import {scene} from './art'
  import {ceiling,tubes,loaves,panels,ventRotor,wasteLayers,spit,spitHeating} from './environment'
- import {player,doors,interact,step} from './world'
- import {lightingSnapshot,restoreLight} from './service'
+ import {player,doors,interact,step,blocked} from './world'
+ import {lightingSnapshot,restoreLight,aim,use,hoverInfo} from './service'
  import {trafficFrame} from './traffic'
  import {pedestrianFrame} from './pedestrians'
+ import {yardRegularFrame,yardOilSnapshot} from './yard-regular'
+ import {crowdSnapshot,guestOrdering} from './customer'
+ import {guestOilFrame} from './guest-oil'
+ import {clockMinutes,setClockMinutes} from './day'
  import {street} from './layout'
  import {cook,tick,kitchenBusy} from './cooking'
  import {apply,snapshot} from './save'
@@ -21,7 +25,15 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
   const radius=beam.scale.x/crossSection.value.x
   return {width:sourceHalf.value.x*2*radius,depth:sourceHalf.value.y*2*radius,spacing:sourceOffset.value*2*radius}
  }
- window.mapTest={Vector3,Raycaster,scene,ceiling,tubes,beamFace,loaves,panels,player,doors,interact,step,lightingSnapshot,restoreLight,trafficFrame,pedestrianFrame,street,cook,tick,kitchenBusy,apply,snapshot,equipped,looseItems,ventRotor,wasteLayers,spit,spitHeating}
+ const useAt=(origin,target,act=true)=>{
+  const camera=new PerspectiveCamera()
+  camera.position.set(...origin);camera.lookAt(...target);camera.updateMatrixWorld(true)
+  Object.assign(player,{x:origin[0],z:origin[2],y:0,eye:origin[1]})
+  const label=aim(camera),info=hoverInfo()
+  if(act)use()
+  return {label,info}
+ }
+ window.mapTest={Vector3,Raycaster,scene,ceiling,tubes,beamFace,loaves,panels,player,doors,interact,step,blocked,lightingSnapshot,restoreLight,trafficFrame,pedestrianFrame,yardRegularFrame,yardOilSnapshot,useAt,clockMinutes,setClockMinutes,street,cook,tick,kitchenBusy,apply,snapshot,equipped,looseItems,ventRotor,wasteLayers,spit,spitHeating,crowdSnapshot,guestOrdering,guestOilFrame}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -131,6 +143,82 @@ try{
   return renderMap()
  })
  await page.screenshot({path:'map-yard-lights-review.jpg'})
+ const previousClock=await page.evaluate(()=>{
+  const {scene,Vector3,player,blocked,clockMinutes,setClockMinutes,yardRegularFrame}=mapTest
+  const regular=scene.getObjectByName('yardRegular')
+  const polo=regular.getObjectByName('yardPolo')
+  const customer=scene.children.find(object=>object.name==='Gast'&&object.scale.y===1)
+  if(!polo||!regular.getObjectByName('yardPoloCollar')||!regular.getObjectByName('slickBlondWave')||
+   !blocked(regular.position.x,regular.position.z))throw Error('Missing yard character outfit, hair or collision')
+  if(!customer||regular.scale.y!==customer.scale.y)throw Error('Yard character has a different scale from customers')
+  if(regular.position.x<=5||regular.position.z<=15)throw Error('Yard character is away from the back corner')
+  const before=regular.rotation.y
+  yardRegularFrame(.4)
+  if(before===regular.rotation.y||Math.cos(regular.rotation.y)>=0)throw Error('Yard character is static or faces the fence')
+  const drop=scene.getObjectByName('yardOilDrop'),puddle=scene.getObjectByName('yardOilPuddle'),splash=scene.getObjectByName('yardOilSplash')
+  const advance=predicate=>{for(let i=0;i<1200&&!predicate();i++)yardRegularFrame(.025);if(!predicate())throw Error('Yard effect missing')}
+  advance(()=>drop.visible)
+  const startHeight=drop.position.y
+  yardRegularFrame(.2)
+  if(!(drop.position.y<startHeight&&drop.position.y>0))throw Error('Oil drop is not falling')
+  advance(()=>puddle.visible&&splash.count>0)
+  yardRegularFrame(.15)
+  const eye=1.39,x=3.67,z=13.53
+  const direction=new Vector3(regular.position.x-x,1.05-eye,regular.position.z-z)
+  Object.assign(player,{x,z,y:0,eye,yaw:Math.atan2(-direction.x,-direction.z),pitch:Math.atan2(direction.y,Math.hypot(direction.x,direction.z)),vx:0,vz:0})
+  const previous=clockMinutes();setClockMinutes(780)
+  return previous
+ })
+ await page.evaluate(()=>renderMap())
+ await page.screenshot({path:'map-yard-oil-review.jpg'})
+ await page.evaluate(()=>{
+  const {scene,Vector3,yardRegularFrame}=mapTest
+  const regular=scene.getObjectByName('yardRegular'),head=regular.getObjectByName('head')
+  const cigarette=regular.getObjectByName('yardCigarette')
+  const lip=()=>head.localToWorld(new Vector3(.029,-.094,.177))
+  const distance=()=>lip().distanceTo(cigarette.getWorldPosition(new Vector3()))
+  for(let i=0;i<1200&&(!cigarette.visible||distance()>.115);i++)yardRegularFrame(.025)
+  if(!cigarette.visible||distance()>.115)throw Error('Cigarette never reaches the face')
+  const smoke=scene.children.filter(object=>object.name==='yardSmoke')
+  for(let i=0;i<120&&!smoke.some(puff=>puff.visible);i++)yardRegularFrame(.025)
+  if(!smoke.some(puff=>puff.visible))throw Error('Smoking produces no smoke')
+  return renderMap()
+ })
+ await page.screenshot({path:'map-yard-smoke-review.jpg'})
+ await page.evaluate(()=>{
+  const {scene,Vector3,player}=mapTest
+  const regular=scene.getObjectByName('yardRegular')
+  const x=4.34,z=14.44,eye=1.59,direction=new Vector3(regular.position.x-x,1.54-eye,regular.position.z-z)
+  Object.assign(player,{x,z,y:0,eye,yaw:Math.atan2(-direction.x,-direction.z),pitch:Math.atan2(direction.y,Math.hypot(direction.x,direction.z)),vx:0,vz:0})
+  return renderMap()
+ })
+ await page.screenshot({path:'map-yard-portrait-review.jpg'})
+ assert.equal(await page.locator('#itemInfo').textContent(),'T')
+ await page.evaluate(()=>{mapTest.player.yaw+=Math.PI/2;return renderMap()})
+ assert.notEqual(await page.locator('#itemInfo').textContent(),'T')
+ await page.evaluate(()=>{
+  const {scene,Vector3,yardRegularFrame}=mapTest
+  const head=scene.getObjectByName('yardRegular').getObjectByName('head')
+  const cigarette=scene.getObjectByName('yardCigarette')
+  const ember=scene.getObjectByName('yardEmber')
+  const distance=()=>head.localToWorld(new Vector3(.029,-.094,.177)).distanceTo(cigarette.getWorldPosition(new Vector3()))
+  const step=()=>{
+   yardRegularFrame(.05)
+   if(!cigarette.visible||!cigarette.parent)throw Error('T dropped his cigarette between puffs')
+  }
+  for(let i=0;i<100&&distance()<.28;i++)step()
+  if(distance()<.28)throw Error('The cigarette did not return to the idle pose')
+  const wisps=scene.children.filter(object=>object.name==='yardCigaretteWisp')
+  for(let i=0;i<30&&!wisps.some(wisp=>wisp.visible);i++)step()
+  if(!wisps.some(wisp=>wisp.visible))throw Error('No smoke from the resting cigarette')
+  const idleGlow=ember.material.color.g
+  let rest=0
+  while(distance()>.115&&rest<15){step();rest+=.05}
+  if(distance()>.115||rest<6.5)throw Error('Unexpected delay between smoke breaks')
+  for(let i=0;i<24&&ember.material.color.g<=idleGlow+.1;i++)step()
+  if(ember.material.color.g<=idleGlow+.1)throw Error('The ember does not brighten during the draw')
+ })
+ await page.evaluate(minute=>mapTest.setClockMinutes(minute),previousClock)
  await page.evaluate(()=>{
   Object.assign(mapTest.player,{x:-2.7,z:6.9,y:0,eye:1.55,yaw:-.58,pitch:.16})
   return renderMap()
@@ -317,6 +405,85 @@ try{
   return renderMap()
  })
  await page.screenshot({path:'map-wrapped-flatbread-review.jpg'})
+ await page.evaluate(async()=>{
+  const {scene,apply,snapshot,useAt,equipped,tick,cook,kitchenBusy,yardRegularFrame,yardOilSnapshot}=mapTest
+  const initial=snapshot(),state=structuredClone(initial),fridge=state.doors.find(door=>door.id==='cold')
+  state.kitchen.inventory.slots=[null,null,null]
+  state.kitchen.inventory.active=0
+  fridge.open=false;fridge.t=0
+  apply(state);await renderMap()
+  const hidden=scene.getObjectByName('hiddenSauceBottle')
+  const bottle=[hidden.position.x,hidden.position.y+.10,hidden.position.z]
+  if(useAt([-4.1,1.52,5.25],bottle,false).info==='???')throw Error('Mystery bottle is reachable through closed fridge')
+  fridge.open=true;fridge.t=1
+  apply(state);await renderMap()
+  const shelf=useAt([-4.1,1.52,5.25],bottle)
+  if(shelf.info!=='???'||equipped()?.label!=='???'||hidden.visible)throw Error('Mystery bottle could not be collected from top shelf')
+  function waitForPuddle(){
+   for(let i=0;i<650&&!yardOilSnapshot();i++)yardRegularFrame(.025)
+   const oil=yardOilSnapshot()
+   if(!oil)throw Error('Missing collectible puddle')
+   return oil
+  }
+  const first=waitForPuddle()
+  const action=useAt([first.x-.65,1.58,first.z-.65],[first.x,0,first.z])
+  if(action.label!=='Pfütze aufschaben'||!kitchenBusy()||equipped()?.label!=='Gelbe Soße'||equipped()?.servings!==1||yardOilSnapshot())throw Error('Scrape did not transfer one portion')
+  tick(.7);await renderMap()
+  const rig=scene.getObjectByName('servingHand')
+  if(!rig||rig.getObjectByName('cap').rotation.z<1)throw Error('Bottle cap did not open')
+  tick(1)
+  if(cook('yardOil',true)||equipped()?.servings!==1)throw Error('Puddle could be collected twice')
+  const filled=snapshot();apply(filled)
+  if(equipped()?.label!=='Gelbe Soße'||equipped()?.servings!==1||hidden.visible)throw Error('Bottle and refill were not restored')
+  filled.kitchen.inventory.slots[0].servings=10;apply(filled)
+  waitForPuddle()
+  if(cook('yardOil',true)!=='Flasche voll'||!yardOilSnapshot())throw Error('Full bottle consumed puddle')
+  if(cook('tap',true)!=='Flasche ausleeren'||equipped()?.label!=='???'||equipped()?.servings!==0)throw Error('Empty bottle name did not reset')
+  apply(initial)
+ })
+ const beforeYellowOrder=await page.evaluate(()=>{
+  const {scene,apply,snapshot,cook,tick,equipped,looseItems,crowdSnapshot,guestOrdering,guestOilFrame}=mapTest
+  const initial=snapshot(),state=structuredClone(initial),k=state.kitchen
+  state.day.minute=720;state.day.open=true;state.day.openingWait=0
+  state.orders.index=0;state.orders.cancelled=[];delete state.orders.timeLeft
+  k.pass=null;k.drinkPass=null;k.dirtyPass=null;k.submitted=false;k.diners=[]
+  k.papers=4;k.mysteryBottleTaken=true;k.sauces[0]=10
+  k.sauceSlots=[0,1,2];k.utensils[6]=true
+  k.inventory.slots=[{kind:'mysteryBottle',variant:0,servings:1},null,null];k.inventory.active=0
+  k.inventory.world=[{id:'yellow-board',item:{kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:false,contents:[0,1,5]}},
+   p:[-.69,.993,.48],r:[0,0,0],v:[0,0,0],drawer:-1,fall:false}]
+  k.boardSlots=['yellow-board']
+  apply(state)
+  if(cook('board',true)!=='Gelbe Soße auflegen'||equipped()?.label!=='???')throw Error('Yellow sauce did not use one serving')
+  let dish=looseItems().find(item=>item.recipe?.yellowSauce)
+  if(!dish?.model.getObjectByName('yellowSauceLayer')||dish.recipe.contents.join(',')!=='0,1,5')throw Error('Yellow sauce changed the required ingredients')
+  apply(snapshot())
+  cook('food6',true);cook('board',true);tick(1.5)
+  dish=looseItems().find(item=>item.recipe?.yellowSauce)
+  if(dish?.recipe.contents.join(',')!=='0,1,5,6')throw Error('Adding ordinary sauce removed the yellow sauce')
+  cook('paper',true);cook('board',true);tick(1.5)
+  dish=looseItems().find(item=>item.recipe?.yellowSauce)
+  if(!dish?.recipe.wrapped)throw Error('Wrapping removed the yellow sauce')
+  cook('board',true);cook('pass',true)
+  for(let i=0;i<160&&!guestOrdering();i++)tick(.05)
+  if(!guestOrdering()||cook('bell',true)!=='Klingeln · Bestellung abgeben'||!snapshot().kitchen.submittedCorrect)throw Error('Yellow sauce made a correct order incorrect')
+  for(let i=0;i<60&&snapshot().orders.index===0;i++)tick(.05)
+  if(snapshot().orders.cents!==state.orders.cents+750||crowdSnapshot().some(guest=>guest.yellowHair))throw Error('Incorrect payment or transformation before eating')
+  if(!snapshot().kitchen.diners.some(diner=>diner.recipe.yellowSauce))throw Error('The guest meal lost the yellow sauce')
+  for(let i=0;i<480&&!crowdSnapshot().some(guest=>guest.yellowHair);i++)tick(.05)
+  if(!crowdSnapshot().some(guest=>guest.yellowHair&&guest.eating!==null))throw Error('No yellow hair at the first bite')
+  apply(snapshot())
+  const guest=crowdSnapshot().find(guest=>guest.yellowHair&&guest.eating!==null)
+  if(!guest)throw Error('Save did not restore the guest’s yellow hair')
+  guestOilFrame(.18)
+  if(scene.getObjectByName('guestOilDroplets').count===0)throw Error('Transformed hair is not dripping')
+  const x=guest.x+Math.sin(guest.yaw)*1.6,z=guest.z+.32
+  Object.assign(mapTest.player,{x,z,y:0,eye:1.28,yaw:Math.atan2(x-guest.x,z-guest.z),pitch:0,vx:0,vz:0})
+  return initial
+ })
+ await page.evaluate(()=>renderMap())
+ await page.screenshot({path:'map-yellow-sauce-guest-review.jpg'})
+ await page.evaluate(state=>mapTest.apply(state),beforeYellowOrder)
  assert.deepEqual(errors,[])
- console.log('Map: light beams and switches, exterior fixtures, ventilation, bin migration and disposal, traffic, fridge and bread passed')
+ console.log('Map: lights, traffic, kitchen, yard character, optional yellow sauce and guest transformation passed')
 }finally{await browser.close()}

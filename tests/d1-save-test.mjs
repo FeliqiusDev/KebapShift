@@ -100,9 +100,11 @@ const starter=['bread','fresh0','fresh1','fresh2','fresh3','fresh4','fresh5','sa
 delivered.progression={bought:furniture,installed:furniture,key:true,unlocked:true}
 delivered.tutorial={purchased:true,stage:'done',stocked:starter,roastSeconds:0}
 delivered.orders={...delivered.orders,index:2,cents:150000-140000-9240+1500}
-delivered.kitchen.diners=[{index:1,seat:0,recipe:{contents:[0,9],wrapped:true,ayran:false},remaining:10}]
-delivered.kitchen.pass={kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:true,contents:[0,5,6]}}
+delivered.kitchen.diners=[{index:1,seat:0,recipe:{contents:[0,9],wrapped:true,ayran:false,yellowSauce:true},remaining:10,yellowHair:true}]
+delivered.kitchen.pass={kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:true,contents:[0,5,6],yellowSauce:true}}
 delivered.kitchen.drinkPass={kind:'ayran',variant:0}
+delivered.kitchen.mysteryBottleTaken=true
+delivered.kitchen.inventory.slots[0]={kind:'mysteryBottle',variant:0,servings:1}
 const restaurantRequest={
  id:migrated.data.id,code,revision:savedAgain.data.revision,state:delivered,
  actions:[{type:'key'},{type:'unlock'},...furniture.map(id=>({type:'furniture',id})),
@@ -113,6 +115,9 @@ const restaurantRequest={
 const unwrapped=structuredClone(restaurantRequest)
 unwrapped.actions.at(-1).wrapped=false
 assert.equal((await post('save',unwrapped,migrated.cookie)).status,422)
+const doubledBottle=structuredClone(restaurantRequest)
+doubledBottle.state.kitchen.inventory.slots[1]=doubledBottle.state.kitchen.inventory.slots[0]
+assert.equal((await post('save',doubledBottle,migrated.cookie)).status,422)
 const restaurantSave=await post('save',restaurantRequest,migrated.cookie)
 assert.equal(restaurantSave.status,200,JSON.stringify(restaurantSave.data))
 assert.equal(migrated.data.state.orders.recipes[6].name,'LieferAli')
@@ -128,6 +133,9 @@ assert.equal(clockSaved.status,200,JSON.stringify(clockSaved.data))
 const clockLoaded=await post('load',{code})
 assert.equal(clockLoaded.data.state.orders.timeLeft,104.5)
 assert.equal(clockLoaded.data.state.orders.cents,delivered.orders.cents)
+assert.deepEqual(clockLoaded.data.state.kitchen.inventory.slots[0],{kind:'mysteryBottle',variant:0,servings:1})
+assert.equal(clockLoaded.data.state.kitchen.diners[0].yellowHair,true)
+assert.equal(clockLoaded.data.state.kitchen.pass.recipe.yellowSauce,true)
 const pickupState=structuredClone(clockLoaded.data.state)
 Object.assign(pickupState.orders,{index:7,cents:delivered.orders.cents+1900})
 delete pickupState.orders.timeLeft

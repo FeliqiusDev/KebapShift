@@ -27,6 +27,8 @@ import {renderWithLightVolumes} from './light-volume'
 import {build,spit,ventRotor,panels,targets,hideFurniturePreviews} from './environment'
 import {trafficFrame} from './traffic'
 import {pedestrianFrame} from './pedestrians'
+import {setupYardRegular,yardRegularFrame} from './yard-regular'
+import {guestOilFrame} from './guest-oil'
 import {daySnapshot,presentDay,setClockMinutes,sleepActive,recapPhase} from './day'
 import {guestsInside} from './customer'
 import {player as p,jump,step,doors,interact,panel} from './world'
@@ -36,7 +38,7 @@ import {setupIntro,introActive,introFrame,entranceFrame,entranceActive} from './
 import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeComputer,computerView,computerCamera} from './computer'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
 const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(90,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
-build();setup();setupIntro();lights();setupComputer(stockEntries);makeOrderImages(renderer);makeStockImages(renderer)
+build();setupYardRegular();setup();setupIntro();lights();setupComputer(stockEntries);makeOrderImages(renderer);makeStockImages(renderer)
 const grip=new T.Group(),skinMat=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true})
 function handPart(x:number,y:number,z:number,w:number,h:number,d:number){
  const part=new T.Mesh(new T.SphereGeometry(1,8,6),skinMat)
@@ -50,6 +52,7 @@ handPart(.103,-.012,.077,.022,.021,.051).rotation.y=.34
 scene.add(grip);grip.visible=false
 let usta=createUsta(look)
 let renderedLook=look,renderedOutfit=look.outfit
+let avatarZoom=0
 const portrait=new T.Scene(),lens=new T.PerspectiveCamera(33,1,.05,12)
 portrait.background=new T.Color('#222a2e')
 portrait.add(new T.HemisphereLight(0xffefd8,0xb7afbd,1.56))
@@ -103,6 +106,7 @@ function options(show:boolean){
  document.body.classList.toggle('portrait',show)
  ;(show?portrait:scene).add(usta.root)
  settings.hidden=!show;$('section').hidden=show;$('h1').hidden=show
+ if(!show)avatarZoom=0
  avatar.show(show&&!editor.hidden)
 }
 function backFromOptions(){if(!avatar.back())options(false)}
@@ -388,7 +392,9 @@ function draw(now:number){
  doorHandleFrame(dt)
  trafficFrame(dt)
  pedestrianFrame(dt)
+ yardRegularFrame(dt,isGuest())
  multiplayerFrame(dt,now)
+ guestOilFrame(dt)
  if(playing||menu){
   if(spitPowered())spit.rotation.y+=dt*.68
   if(mains())ventRotor.rotation.z+=dt*.85
@@ -492,8 +498,11 @@ function draw(now:number){
  head.rotation.z=.045
  lens.aspect=cam.aspect
  const wide=innerWidth>=820
- lens.position.set(0,1.16,wide?3.55:Math.max(6,3.8/cam.aspect))
- lens.lookAt(0,.92,0)
+ avatarZoom=T.MathUtils.damp(avatarZoom,avatar.headCloseup()?1:0,8,Math.min(elapsed,.08))
+ const fullDistance=wide?3.55:Math.max(6,3.8/cam.aspect)
+ const headDistance=wide?1.27:Math.max(2.12,1.2/cam.aspect)
+ lens.position.set(0,T.MathUtils.lerp(1.16,1.62,avatarZoom),T.MathUtils.lerp(fullDistance,headDistance,avatarZoom))
+ lens.lookAt(0,T.MathUtils.lerp(.92,1.62,avatarZoom),0)
  lens.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*.225:0,wide?0:innerHeight*.23,innerWidth,innerHeight)
  renderer.render(portrait,lens)
  }else{

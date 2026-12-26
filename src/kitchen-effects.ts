@@ -10,6 +10,43 @@ vapor.count=0
 vapor.instanceMatrix.setUsage(T.DynamicDrawUsage)
 scene.add(vapor)
 const puff=new T.Object3D()
+const debris=Array.from({length:64},()=>({
+ position:new T.Vector3(),velocity:new T.Vector3(),life:0,maxLife:0,size:0,spin:0,color:new T.Color()
+}))
+const disposalParticles=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),debris.length)
+disposalParticles.name='disposalParticles';disposalParticles.count=0;disposalParticles.frustumCulled=false
+disposalParticles.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(disposalParticles)
+const disposalColors=['#bab294','#697b60','#a28554','#d4c6a9']
+let nextDebris=0
+export function disposalBurst(x:number,y:number,z:number,large=false){
+ for(let i=0;i<(large?20:11);i++){
+  const particle=debris[nextDebris++%debris.length],angle=Math.random()*Math.PI*2,speed=.18+Math.random()*.62
+  particle.position.set(x+Math.cos(angle)*.06,y,z+Math.sin(angle)*.06)
+  particle.velocity.set(Math.cos(angle)*speed, .65+Math.random()*(large?1.18:.82),Math.sin(angle)*speed)
+  particle.life=particle.maxLife=.28+Math.random()*.48
+  particle.size=(.022+Math.random()*.032)*(large?1.3:1)
+  particle.spin=angle
+  particle.color.set(disposalColors[i%disposalColors.length])
+ }
+}
+export function disposalFrame(dt:number){
+ if(!disposalParticles.count&&!debris.some(particle=>particle.life>0))return
+ let count=0
+ for(const particle of debris){
+  if(particle.life<=0||(particle.life-=dt)<=0)continue
+  particle.position.addScaledVector(particle.velocity,dt);particle.velocity.y-=3.5*dt
+  particle.spin+=dt*6
+  puff.position.copy(particle.position);puff.rotation.set(particle.spin,particle.spin*.6,particle.spin*.84)
+  puff.scale.setScalar(particle.size*Math.min(1,particle.life/particle.maxLife*2.6));puff.updateMatrix()
+  disposalParticles.setMatrixAt(count,puff.matrix);disposalParticles.setColorAt(count++,particle.color)
+ }
+ disposalParticles.count=count;disposalParticles.instanceMatrix.needsUpdate=true
+ if(disposalParticles.instanceColor)disposalParticles.instanceColor.needsUpdate=true
+}
+export function resetDisposal(){
+ debris.forEach(particle=>particle.life=0)
+ disposalParticles.count=0
+}
 const edgeGeometry=new T.BoxGeometry(.4,.011,.014)
 const glowTexture=canvas(64,32,c=>{
  const glow=c.createRadialGradient(32,16,0,32,16,30)

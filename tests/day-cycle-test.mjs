@@ -7,7 +7,7 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import './main'
  import {PerspectiveCamera,Vector3} from 'three'
  import {scene} from './art'
- import {doors,player} from './world'
+ import {doors,panel,player} from './world'
  import {aim,use,lightingSnapshot,restoreLight,serviceFrame} from './service'
  import {daySnapshot,sleepActive,presentDay,setClockMinutes,recapPhase} from './day'
  import {openingSign,openingSignHit,shopSignFrame} from './restaurant'
@@ -15,8 +15,8 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import {snapshot,apply} from './save'
  import {currentOrder,spend,orderDisplay,syncOrderClock} from './orders'
  import {cook,kitchenBusy,kitchenSnapshot,stockEntries,tick} from './cooking'
- import {bulkSauceLevels} from './environment'
- import {equipped,take} from './inventory'
+ import {bulkSauceLevels,outsideBin,panels,targets} from './environment'
+ import {drop,equipped,take} from './inventory'
  import {servingFrame} from './serving-animation'
  import {pedestrianFrame} from './pedestrians'
  import {recipeAt,expectedContents} from './rules'
@@ -38,15 +38,33 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
    beam:lamp.userData.beam.visible,tint:lamp.color.getHexString(),
    sunlight:scene.children.find(light=>light.isDirectionalLight).intensity}
  }
- const openFridge=(id,x,z)=>{
+ const toggleFridge=(id,x,z)=>{
   const door=doors.find(door=>door.id===id)
+  door.t=door.open?1:0
+  const pose=panel(door),leaf=panels[doors.indexOf(door)]
+  leaf.position.set(pose.x,door.y,pose.z);leaf.rotation.y=pose.angle
   Object.assign(player,{x,y:0,z,yaw:0,pitch:0,eye:1.65,vx:0,vz:0})
-  camera.position.set(x,1.65,z);camera.lookAt(x,1.25,door.z);camera.updateMatrixWorld(true)
   scene.updateMatrixWorld(true)
+  const handle=targets.filter(mesh=>mesh.userData.id===id).at(-1)
+  camera.position.set(x,1.65,z);camera.lookAt(handle.getWorldPosition(new Vector3()));camera.updateMatrixWorld(true)
   aim(camera);use()
-  return door.open&&equipped()?.quantity===0
+  return door.open
  }
- window.check={scene,player,daySnapshot,sleepActive,presentDay:()=>presentDay(true,guestsInside()),setClockMinutes,recapPhase,openingSign,shopSignFrame,crowdSnapshot,guestsInside,snapshot,apply,currentOrder,spend,tick,interact,lightingSnapshot,restoreLight,orderDisplay,syncOrderClock,pedestrianFrame,recipeAt,expectedContents,lightAt,openFridge,cook,kitchenBusy,kitchenSnapshot,bulkSauceLevels,equipped,take,stockEntries,drawServing:()=>servingFrame(camera)}
+ const throwBag=offset=>{
+  camera.position.set(outsideBin.x+offset,1.65,10.55)
+  camera.lookAt(outsideBin.x+offset,1.65,outsideBin.z);camera.updateMatrixWorld(true)
+  drop(camera,.65,true)
+ }
+ const stockDrinks=()=>{
+  const door=doors.find(door=>door.id==='drinks')
+  door.t=1
+  const pose=panel(door),leaf=panels[doors.indexOf(door)]
+  leaf.position.set(pose.x,door.y,pose.z);leaf.rotation.y=pose.angle
+  scene.updateMatrixWorld(true)
+  camera.lookAt(3.21,1.03,2.83);camera.updateMatrixWorld(true)
+  aim(camera);use()
+ }
+ window.check={scene,player,daySnapshot,sleepActive,presentDay:()=>presentDay(true,guestsInside()),setClockMinutes,recapPhase,openingSign,shopSignFrame,crowdSnapshot,guestsInside,snapshot,apply,currentOrder,spend,tick,interact,lightingSnapshot,restoreLight,orderDisplay,syncOrderClock,pedestrianFrame,recipeAt,expectedContents,lightAt,toggleFridge,stockDrinks,throwBag,cook,kitchenBusy,kitchenSnapshot,bulkSauceLevels,equipped,take,stockEntries,drawServing:()=>servingFrame(camera)}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -256,14 +274,23 @@ try{
  }
  assert.equal(await page.locator('#dayClock').textContent(),'Day 2 · 00:00')
  await page.evaluate(()=>{
-  const {snapshot,apply,cook,tick,kitchenSnapshot,kitchenBusy,bulkSauceLevels,equipped,take,openFridge}=check
+  const {snapshot,apply,cook,tick,kitchenSnapshot,kitchenBusy,bulkSauceLevels,equipped,take,toggleFridge}=check
   const state=snapshot(),k=state.kitchen
   state.day.minute=720;state.day.open=true;state.day.openingWait=0
   state.lighting.breakers.fill(true)
-  k.inventory.slots=[{kind:'supplyBox',productId:'emptyBox',quantity:0,variant:0},null,null]
   k.inventory.active=0
-  apply(state)
-  if(!openFridge('drinks',3.21,1.65)||!openFridge('cold',-3.85,5.25))throw Error('Empty carton blocks fridge')
+  for(const item of [null,{kind:'raw',variant:0},{kind:'supplyBox',productId:'emptyBox',quantity:0,variant:0},
+   {kind:'supplyBox',productId:'ayran',quantity:6,variant:0}]){
+   k.inventory.slots=[item,null,null];apply(state)
+   for(const [id,x,z] of [['drinks',3.21,1.65],['cold',-3.85,5.25]]){
+    if(!toggleFridge(id,x,z)||toggleFridge(id,x,z)||equipped()?.kind!==item?.kind||
+     equipped()?.quantity!==item?.quantity)throw Error('Fridge door blocked by '+item?.kind+' at '+id)
+   }
+  }
+  k.ayran.fill(false);apply(state)
+  if(!toggleFridge('drinks',3.21,1.65))throw Error('Filled Ayran carton blocks opening')
+  check.stockDrinks()
+  if(equipped()?.quantity!==0||kitchenSnapshot().ayran.filter(Boolean).length!==6)throw Error('Open fridge blocks stocking')
 
   k.inventory.slots=[null,null,null]
   k.sauces=[7,4,0];k.bulkSauces=[100,2,0]
@@ -276,10 +303,35 @@ try{
   if(height<=.37*.97||height>=.37)throw Error('Tank level did not animate')
   tick(1)
   cook('food7',true)
-  if(equipped()?.variant!==7||kitchenSnapshot().sauceSlots[1]!==0)throw Error('Bottle swap')
+  if(equipped()?.variant!==7||kitchenSnapshot().sauceSlots[1]!==null||
+   !kitchenSnapshot().inventory.slots.some(item=>item?.kind==='sauce'&&item.variant===6))throw Error('Second bottle pickup')
   cook('sauceRefill1',true);tick(1.4)
   if(kitchenSnapshot().bulkSauces[1]!==0||kitchenSnapshot().sauces[1]!==6)throw Error('Nearly empty tank refill')
   take()
+  apply(state);cook('food6',true);cook('food7',true);cook('food8',true)
+  cook('food8',true)
+  if(kitchenSnapshot().sauceSlots[2]!==2)throw Error('Bottle return')
+  const full=kitchenSnapshot()
+  full.inventory.slots=[{kind:'raw',variant:0},{kind:'sauce',variant:7},{kind:'raw',variant:0}]
+  full.inventory.active=1;full.sauceSlots=[0,null,2];full.utensils[6]=true
+  check.apply({...state,kitchen:full})
+  cook('food8',true)
+  if(equipped()?.variant!==8||kitchenSnapshot().sauceSlots[2]!==1)throw Error('Full hotbar bottle swap')
+
+  k.inventory.slots=[{kind:'raw',variant:0},null,null];k.wasteCounts=[7,0,0]
+  apply(state);cook('trash',true);tick(.04)
+  const particles=check.scene.getObjectByName('disposalParticles')
+  if(particles.count===0||kitchenSnapshot().wasteCounts[0]!==8)throw Error('Indoor disposal particles')
+  cook('trash',true)
+  if(equipped()?.kind!=='trashBag')throw Error('Missing trash bag')
+  check.throwBag(0)
+  for(let i=0;i<16;i++)tick(.05)
+  if(kitchenSnapshot().inventory.world.some(entry=>entry.item.kind==='trashBag')||particles.count===0)throw Error('Throw into dumpster')
+  k.inventory.slots=[{kind:'trashBag',variant:0},null,null];apply(state)
+  check.throwBag(2.5)
+  for(let i=0;i<22;i++)tick(.05)
+  if(!kitchenSnapshot().inventory.world.some(entry=>entry.item.kind==='trashBag'))throw Error('Missed throw consumed bag')
+  k.wasteCounts=[0,0,0]
 
   const meal={kind:'meal',variant:0,recipe:{base:'plate',wrapped:false,onPlate:true,contents:[0,1,5,6]}}
   k.inventory.slots=[meal,null,null]
@@ -290,5 +342,5 @@ try{
   if(!kitchenSnapshot().pass?.recipe?.wrapped||equipped())throw Error('Wrapped meal rejected')
  })
  assert.deepEqual(errors,[])
- console.log('Day cycle and kitchen: opening delay, closing, next-day restore, outdoor light, empty cartons, sauce transfer, bottle swap, and wrapped handoff passed')
+ console.log('Day cycle and kitchen: opening, outdoor light, fridge doors and stocking, sauce pickup and swap, trash throws, and wrapped handoff passed')
 }finally{await browser.close()}

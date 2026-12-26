@@ -108,6 +108,9 @@ async function imprint(page,lang){
  assert.equal(license,readFileSync('node_modules/three/LICENSE','utf8').replace(/\r\n/g,'\n'))
  assert.equal(await page.locator('#legalContent a[href="tel:+491727791861"]').count(),1)
  assert.equal(await page.locator('#legalContent a[href="mailto:Work@rezan.me"]').count(),1)
+ const support=page.locator('#legalContent a[href="mailto:kebapshift@gmx.de"]')
+ assert.equal(await support.textContent(),'kebapshift@gmx.de')
+ assert.match(await support.locator('..').textContent(),lang==='en'?/Support and feedback/:/Support und Feedback/)
  const content=await page.locator('#legalContent').textContent()
  assert.match(content,/Felix Mertens/)
  assert.match(content,lang==='en'?/Technical Development and Maintenance/:/Technische Entwicklung und Betreuung/)
@@ -118,6 +121,8 @@ async function imprint(page,lang){
  assert.ok(await page.locator('#legalContent a[href^="https:"]').evaluateAll(links=>links.every(link=>link.target==='_blank'&&link.rel==='noopener noreferrer')))
 }
 try{
+ for(const path of ['dist/impressum.html','dist/legal-notice.html'])
+  assert.match(readFileSync(path,'utf8'),/href="mailto:kebapshift@gmx\.de"/)
  const page=await pages({width:1920,height:1080})
  assert.equal(await page.locator('.menu-version').textContent(),'Version 0.9.9.7')
  await layout(page)

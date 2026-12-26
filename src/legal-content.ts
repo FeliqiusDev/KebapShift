@@ -18,6 +18,7 @@ type Provider={
  country:string
  countryEN:string
  email:string
+ supportEmail:string
  phone:string
  internationalPhone:string
  technicalDevelopment:string
@@ -37,6 +38,7 @@ export const provider:Provider={
  country:'Deutschland',
  countryEN:'Germany',
  email:'Work@rezan.me',
+ supportEmail:'kebapshift@gmx.de',
  phone:'0172 7791861',
  internationalPhone:'+49 172 7791861',
  technicalDevelopment:'Lukas Commer, Felix Mertens',
@@ -97,6 +99,7 @@ function imprint(language:Language):LegalBlock[]{
   lines(provider.product,en?'Information pursuant to Section 5 of the German Digital Services Act (DDG)':'Angaben gemäß § 5 DDG'),
   heading(en?'Service Provider':'Diensteanbieter'),address(en),
   heading(en?'Contact':'Kontakt'),contact(en),
+  lines((en?'Support and feedback: ':'Support und Feedback: ')+provider.supportEmail),
   heading(en?'Tax number':'Steuernummer'),paragraph(provider.taxNumber)
  ]
  if(provider.vatId)blocks.push(heading(en?'VAT Identification Number':'Umsatzsteuer-Identifikationsnummer'),paragraph(provider.vatId))

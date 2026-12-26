@@ -24,7 +24,8 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
   state.orders.index=7
   state.orders.recipes=generateOrders();delete state.orders.seed
   Object.assign(state.orders.recipes[7],{contents:[0,5],sauces:[6],extras:[],ayran:true})
-  state.kitchen.pass={kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:true,contents:[0,5,6]}}
+  state.kitchen.mysteryBottleTaken=true
+  state.kitchen.pass={kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:true,contents:[0,5,6],yellowSauce:true}}
   state.kitchen.drinkPass={kind:'ayran',variant:0}
   apply(state)
   tick(6)
@@ -80,6 +81,8 @@ try{
  await host.evaluate(()=>{check.cook('bell',true);check.tick(1.3)})
  await guest.waitForFunction(()=>check.orderSnapshot().index===8&&check.orderSnapshot().cents===11900&&
   check.scene.getObjectByName('LieferAli').children.length>=3)
+ assert.equal(await host.evaluate(()=>!!check.scene.getObjectByName('LieferAli').getObjectByName('slickBlondWave')),false)
+ assert.equal(await guest.evaluate(()=>!!check.scene.getObjectByName('LieferAli').getObjectByName('slickBlondWave')),false)
  await guest.locator('#mobilePause').tap()
  await guest.locator('#privacyButton').tap()
  assert.ok(await guest.locator('#legalPanel').isVisible())

@@ -182,6 +182,8 @@ function validateState(s:Json,l:Ledger){
    if(d.slot!==undefined){assert(integer(d.slot,0,10)&&!slots.has(d.slot));slots.add(d.slot)}
    const r=d.recipe
    assert(Number.isFinite(d.remaining)&&d.remaining>=0&&d.remaining<=30&&object(r)&&typeof r.wrapped==='boolean'&&typeof r.ayran==='boolean'&&Array.isArray(r.contents)&&r.contents.length<=12&&r.contents.every((i:unknown)=>integer(i,0,9)))
+   assert(r.yellowSauce===undefined||typeof r.yellowSauce==='boolean'&&(!r.yellowSauce||k.mysteryBottleTaken===true))
+   assert(d.yellowHair===undefined||typeof d.yellowHair==='boolean'&&(!d.yellowHair||r.yellowSauce===true&&!courierRecipe(recipeAt(l.recipes,d.index,l.seed))))
   }
   add('plates',k.diners.length)
  }
@@ -206,6 +208,8 @@ function validateState(s:Json,l:Ledger){
  assert(Array.isArray(k.grills)&&k.grills.length===2)
  k.grills.forEach((g:Json)=>{assert(object(g)&&typeof g.occupied==='boolean'&&typeof g.closed==='boolean'&&Number.isFinite(g.time)&&g.time>=-10&&g.time<=15);if(g.occupied)add('bread',1)})
  const seenFurniture=new Set<string>()
+ assert(k.mysteryBottleTaken===undefined||typeof k.mysteryBottleTaken==='boolean')
+ let seenMysteryBottle=false
  function item(it:unknown,depth=0){
   if(it===null)return
   assert(object(it)&&depth<2)
@@ -227,12 +231,16 @@ function validateState(s:Json,l:Ledger){
    case 'paper': add('paper',1);break
    case 'ayran': add('ayran',1);break
    case 'sauce': assert(integer(v.variant,6,8));break
+   case 'mysteryBottle':
+    assert(!seenMysteryBottle&&k.mysteryBottleTaken===true&&l.installed.includes('cold')&&v.variant===0&&integer(v.servings,0,sauceCapacity)&&!v.recipe&&!v.rawBread)
+    seenMysteryBottle=true;break
    case 'meal':case 'tool':case 'knife':case 'shopKey':case 'trashBag':case 'jar':break
    default: invalid()
   }
   if(v.recipe){
    const r=v.recipe;assert(object(r)&&['plate','paper'].includes(r.base)&&Array.isArray(r.contents)&&r.contents.length<=12&&r.contents.every((i:unknown)=>integer(i,0,9)))
    assert(typeof r.onPlate==='boolean'&&typeof r.wrapped==='boolean')
+   assert(r.yellowSauce===undefined||typeof r.yellowSauce==='boolean'&&(!r.yellowSauce||r.onPlate&&k.mysteryBottleTaken===true))
    if(r.onPlate)add('bread',1)
    if(v.kind==='meal')add(r.base==='plate'?'plates':'paper',1)
    if(r.wrapped)add('paper',1)

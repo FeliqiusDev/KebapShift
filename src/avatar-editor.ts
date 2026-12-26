@@ -58,6 +58,7 @@ export function setupAvatarEditor(editor:HTMLElement,drag:HTMLElement,headIcon:(
 },purchase:(id:number)=>boolean){
  let category:AvatarCategory|null=null,preview:number|null=null
  let pointer:number|null=null,lastX=0,lastMove=-Infinity,angle=0
+ const headCloseup=()=>category!==null&&category!=='outfit'&&category!=='skin'
  function labelDrag(){
   drag.setAttribute('aria-label',words('Figur drehen. Ziehen oder Pfeiltasten drücken.','Rotate character. Drag or use the arrow keys.'))
   drag.dataset.hint=words('Ziehen zum Drehen','Drag to rotate')
@@ -83,6 +84,7 @@ export function setupAvatarEditor(editor:HTMLElement,drag:HTMLElement,headIcon:(
  function back(){
   if(!category)return false
   const previous=category
+  if(headCloseup())lastMove=-Infinity
   category=null;preview=null;render()
   editor.querySelector<HTMLElement>('[data-category="'+previous+'"]')?.focus()
   return true
@@ -211,5 +213,5 @@ export function setupAvatarEditor(editor:HTMLElement,drag:HTMLElement,headIcon:(
   return controls
  }
  document.addEventListener('language-change',()=>{labelDrag();if(!editor.hidden)render()})
- return {show,back,rotation,previewOutfit:()=>preview}
+ return {show,back,rotation,headCloseup,previewOutfit:()=>preview}
 }

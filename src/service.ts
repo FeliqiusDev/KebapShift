@@ -22,6 +22,7 @@ import {beginSleep,clockMinutes,restoreDay,shopOpen,sleepHint,toggleShop} from '
 import {guestsInside} from './customer'
 import {exteriorLightFrame,openingSignHit,shopSignFrame} from './restaurant'
 import {resetArrival} from './arrival-notice'
+import {yardOilTarget,yardRegularTarget} from './yard-regular'
 
 const ray=new T.Raycaster()
 ray.far=2.16
@@ -43,6 +44,8 @@ export function hoverInfo(){
   return tr(circuits[zone])+' · '+tr(!supplied(zone)?'Sicherung aus':power[zone]?'An':'Aus')
  }
  if(focus==='bell')return tr(cook('bell'))
+ if(focus==='yardOil')return tr(cook('yardOil'))
+ if(focus==='mysteryBottle')return itemInfo(focus)
  const id=passiveItem||focus
  if(id==='outdoorTrash'&&equipped()?.kind!=='trashBag')return tr('Müllcontainer')+' · '+tr('Restmüll · Müllsack bringen')
  if(/^trash[12]?$/.test(id)){
@@ -58,7 +61,7 @@ export function hoverInfo(){
 }
 let hint=''
 const stationNames:Record<string,string>={
- trash:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',
+ trash:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',yardRegular:'T',
  cold:'Kühlschrank',drinks:'Getränkekühlschrank',recall:'Rückholknopf',computer:'Kebab OS',
  spitRack:'Spießhalter',supplyShelf:'Trockenlager',coldShelf:'Kühlschrank',woodShelf:'Holzregal',dirtyStack:'Schmutzige Teller',
  chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',drinkPass:'Ayran',grill:'Grill'
@@ -90,9 +93,21 @@ export function aim(cam:T.PerspectiveCamera){
  ray.setFromCamera(center,cam)
  hideFurniturePreviews()
  const held=equipped()
+ const yardHit=yardRegularTarget(ray.ray,ray.far)
+ const oilHit=held?.kind==='mysteryBottle'?yardOilTarget(ray.ray,ray.far):undefined
+ const yardTrace=yardHit===undefined&&oilHit===undefined?undefined:trace(ray,false,true)
+ if(oilHit!==undefined&&yardTrace&&oilHit<=yardTrace.obstruction+.035&&(!yardTrace.id||oilHit<yardTrace.distance)){
+  focus='yardOil';return cook('yardOil')
+ }
+ if(yardHit!==undefined&&yardTrace&&yardHit<=yardTrace.obstruction+.035&&(!yardTrace.id||yardHit<yardTrace.distance)){
+  focus='';passiveItem='yardRegular';return ''
+ }
+ const hits=ray.intersectObjects([...targets,...controls,openingSignHit],false)
  if(held instanceof FurniturePackage){
  focus=''
- const doorHit=ray.intersectObjects(targets.filter(target=>target.userData.id==='back'),false)[0]
+ const fridge=aimFridge(hits)
+ if(fridge)return fridge
+ const doorHit=hits.find(hit=>hit.object.userData.id==='back')
  if(entered()&&doorHit){
   const door=doors.find(d=>d.id==='back')!
   if(staffDoorClosing(door))return ''
@@ -107,8 +122,7 @@ export function aim(cam:T.PerspectiveCamera){
   if(object.id&&canPlace()&&insideShop(player.x,player.z)){focus='place';return held.label+' frei ablegen'}
  return ''
  }
- const object=trace(ray,entered()&&insideShop(player.x,player.z))
- const hits=ray.intersectObjects([...targets,...controls,openingSignHit],false)
+ const object=yardTrace??trace(ray,entered()&&insideShop(player.x,player.z))
  focus=''
  if(keyTarget(ray.ray)){focus='introKey';return 'Schlüssel nehmen'}
  if(caseTarget(ray.ray)){focus='introCase';return 'Koffer öffnen'}
@@ -129,14 +143,9 @@ export function aim(cam:T.PerspectiveCamera){
  const label=strikeGuest(guest.index)
  if(label){focus='guest'+guest.index;return label}
  }
+ const fridge=aimFridge(hits,object.id?object.distance:Infinity)
+ if(fridge)return fridge
  if(supplyBox(held)&&entered()&&insideShop(player.x,player.z)){
-  const fridge=doors.find(door=>{
-   if(door.open||!stationAvailable(door.id))return false
-   if(door.id==='cold'&&player.z<3.5||door.id==='drinks'&&player.z>3.5)return false
-   if(door.id!=='cold'&&door.id!=='drinks')return false
-   return (player.z-door.z)*door.front>0&&hits.some(hit=>hit.object.userData.id===door.id&&hit.distance<object.distance)
-  })
-  if(fridge){focus=fridge.id;return fridge.label+' öffnen'}
   const shelfHit=hits.find(hit=>/^woodShelf\d+_\d+$/.test(hit.object.userData.id))
   if(shelfHit){const id=shelfHit.object.userData.id,label=cook(id);if(label){focus=id;hint=label;return label}}
  }
@@ -163,6 +172,7 @@ export function aim(cam:T.PerspectiveCamera){
  }
  for(const hit of hits){
  const id=hit.object.userData.id
+ if(id==='cold'||id==='drinks')continue
  if(!stationAvailable(id))continue
  if(!entered()&&id!=='back')continue
  if(id==='back'&&!entered()){focus=id;return equipped()?.kind==='shopKey'?'E/LMB · Aufschließen':'Abgeschlossen'}
@@ -179,11 +189,9 @@ export function aim(cam:T.PerspectiveCamera){
   focus=id;return 'Licht'}
  if(/^(tap|plate|sink|dirtyStack|cold|supplyShelf|spitRack|fresh|computer|recall|trash$)/.test(id)&&player.z<3.5)continue
  if(/^(veg|chop|knifeRack|sauceRefill|tool|grill|spit$|trash[12]|bread|paper|drinks|ayran)/.test(id)&&player.z>3.5)continue
- if((id==='cold'||id==='drinks')&&(player.z-o!.z)*o!.front<0)continue
  if(id!=='back'&&!id.startsWith('outdoorTrash')&&!insideShop(player.x,player.z))continue
  if(!mains()&&['computer','recall','bell'].includes(id)){focus='noPower';return 'Kein Strom'}
  if(id==='computer'){focus=id;hint='Öffnen';return computerHint()}
- if(id==='drinks'&&supplyBox(held)&&held.quantity>0&&o?.open)continue
  if(!o&&!names[id]){
  if(id.startsWith('outdoorTrash')&&player.z<7.6)continue
  let station=id
@@ -198,12 +206,21 @@ export function aim(cam:T.PerspectiveCamera){
  focus=station;hint=label;return label
  }
  focus=id
- if(id==='tap'){if(canWash()){hint='Teller spülen';return hint}passiveItem=id;focus='';continue}
+ if(id==='tap'){if(canWash()){hint='Teller spülen';return hint}const action=cook(id);if(action){hint=action;return action}passiveItem=id;focus='';continue}
  if(names[id])return names[id]
  if(o){hint=o.open?'Schließen':'Öffnen';return o.label+(o.open?' schließen':' öffnen')}
  }
  if(canPlace()){focus='place';return equipped()!.label+' ablegen'}
  return ''
+}
+function aimFridge(hits:T.Intersection[],limit=Infinity){
+ if(!entered()||!insideShop(player.x,player.z))return ''
+ const id=player.z<3.5?'drinks':'cold'
+ const fridge=doors.find(door=>door.id===id)!
+ if(!stationAvailable(id)||(player.z-fridge.z)*fridge.front<0||
+  !hits.some(hit=>hit.distance<=limit&&hit.object.userData.id===id))return ''
+ focus=id;hint=fridge.open?'Schließen':'Öffnen'
+ return fridge.label+(fridge.open?' schließen':' öffnen')
 }
 const zones=[0,0,1,2],power=[false,false,false],positions=[false,false,false,false]
 export const lightSnapshot=()=>power[0]
@@ -264,7 +281,7 @@ export function use(guestWash?:()=>void){
  const o=doors.find(d=>d.id===id)
  if(o){if(interact(id))slide(o.x,o.z,!o.hinge);return}
  if(id.startsWith('light')){const i=Number(id.slice(5)),zone=zones[i];if(!supplied(zone))return;positions[i]=!positions[i];power[zone]=!power[zone];lights()}
- else if(id==='tap'){if(canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
+ else if(id==='tap'){if(canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}else cook(id,true)}
  else cook(id,true)
  focus=''
 }

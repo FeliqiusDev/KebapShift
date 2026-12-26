@@ -89,6 +89,7 @@ export const freshStock:T.Mesh[][]=[]
 export const wasteLayers:T.Group[][]=[]
 export const clockHands:T.Group[]=[]
 export const outsideBinLid=new T.Group()
+export const outsideBin={x:-1.98,z:8.24,top:1.17}
 export const sauceLevels:T.Mesh[]=[]
 export const bulkSauceLevels:T.Mesh[]=[]
 export const paperStack:T.Group[]=[]
@@ -562,6 +563,7 @@ function fridge(x:number,z:number,front:1|-1){
  target('coldShelf'+i,x,y+.17,z,.76,.32,.55)
 
  }
+ target('mysteryBottle',mysteryBottleSpot.x,mysteryBottleSpot.y+.102,mysteryBottleSpot.z,.15,.25,.16)
  }
  const o=addPanel(drinks?'drinks':'cold','Kühlschrank',x,face+.033*front,.84,1.07,1.6,front)
  const leaf=movable(o,()=>{
@@ -580,7 +582,11 @@ function fridge(x:number,z:number,front:1|-1){
  else b(x+.315,1.07,face+front*.057,.058,.15,.025,steel)
  })
  attachLever(leaf,.315,0,front*.098,-1,drinks?steel:dark,()=>o.open)
+ const handleTarget=new T.Mesh(new T.BoxGeometry(.14,.27,.15),new T.MeshBasicMaterial({visible:false}))
+ handleTarget.position.set(.315,0,front*.088)
+ handleTarget.userData.id=o.id;leaf.add(handleTarget);targets.push(handleTarget)
 }
+export const mysteryBottleSpot={x:-4.12,y:.32+3*.37+.013,z:3.79}
 function pantry(){
  beginFurniture('cold');fridge(-3.85,4,1);endFurniture()
  // Keep the entire door arc and the cold cabinet's swing clear.
@@ -691,13 +697,14 @@ function island(){
  group(props['sauce'+i]=new T.Group())
  props['sauce'+i].position.y=-.014
  const shell=new T.Mesh(new T.CylinderGeometry(.047,.047,.165,12),new T.MeshLambertMaterial({color:0xe9eddd,transparent:true,opacity:.32,depthWrite:false}))
+ shell.name='shell'
  shell.position.set(x,1.098,.065);props['sauce'+i].add(shell)
  cy(x,1.195,.065,.037,.028,cream).name='cap'
  cy(x,1.222,.065,.012,.042,[cream,red,'#66854a'][i]).name='nozzle'
  const fill=cy(x,1.016,.065,.042,.16,[cream,'#d0441c','#93a75a'][i])
  fill.name='fill'
  sauceLevels.push(fill)
- sign(x,1.119,.114,.08,.039,[['KNOBI','SCHARF','KRÄUTER'][i]])
+ sign(x,1.119,.114,.08,.039,[['KNOBI','SCHARF','KRÄUTER'][i]]).name='sauceLabel'
  group(null)
 
  }
@@ -769,7 +776,7 @@ function produceRack(){
  }
 }
 function outdoorBins(){
- const x=-1.98,z=8.24
+ const {x,z}=outsideBin
  solid(x,z,2.12,1.12)
  b(x,.57,z,2,.92,1.04,'#386556');b(x,1.032,z,2.11,.085,1.12,dark)
  for(const side of [-1,1]){

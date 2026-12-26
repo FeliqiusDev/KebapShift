@@ -10,13 +10,36 @@ const eyeShapes=[
  [8,2,31,0],[9,4,30,0],[8,1,32,0],[6,4,30,0],
  [10,3,31,-1],[7,2,32,0],[8,2,32,1],[9,2,30,0],[8,3,31,-1],[7,3,31,1]
 ]
-function portraitMap(look:Look,female=0){
+const yardLook:Look={outfit:0,skin:0,hair:3,facial:3,glasses:0,eyes:9,colors:{skin:'#d7a076',eyes:'#645032'}}
+function yardFace(){
+ return canvas(128,64,c=>{
+  const fill=(color:string,x:number,y:number,w:number,h:number)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+  fill('#d7a076',0,0,128,64)
+  fill('#ae744e',0,16,43,14);fill('#ae744e',85,16,43,14)
+  for(const x of [56,72]){
+   fill('#a6694a',x-6,29,12,6);fill('#855d3f',x-5,26,10,2)
+   fill('#59412d',x-4,29,9,4);fill('#f1d8be',x-3,30,7,2)
+   fill('#665248',x-1,30,4,3);fill('#352921',x,30,2,2);fill('#f1dcbe',x+1,30,1,1)
+   fill('#c38762',x-6,36,8,2);fill('#d1936e',x-6,38,7,1)
+  }
+  fill('#bc7c55',61,32,1,6);fill('#e8b88b',63,32,3,6)
+  fill('#8f553a',61,38,6,1)
+  fill('#a7634e',58,42,12,3);fill('#724533',59,43,10,1)
+  fill('#724533',69,42,2,1);fill('#e5ac84',61,44,7,1)
+  for(const [x,y] of [[52,37],[54,39],[57,37],[68,36],[72,39],[75,37],[66,22],[59,23]]){
+   fill('#ba7658',x,y,1,1);if(y===39||y===22)fill('#e4aa80',x,y-1,1,1)
+  }
+  let seed=1223
+  for(let i=0;i<2300;i++){seed=seed*16807%2147483647;fill(i%2?'#55341c1b':'#f6dfb71a',seed%128,(seed>>9)%64,1,1)}
+ })
+}
+function portraitMap(look:Look,female=0,paintHair=true){
  return canvas(128,64,c=>{
  const rect=(color:string,x:number,y:number,w:number,h:number)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
  const skin=lookColor(look,'skin')
  rect(skin,0,0,128,64)
  const hair=female?'#'+guestHairColors[female].toString(16):lookColor(look,'hair')
- if(female||look.hair!==3){
+ if(paintHair&&(female||look.hair!==3)){
  rect(hair,0,15,44,21);rect(hair,84,15,44,21)
  rect(hair,43,20,3,11);rect(hair,82,20,3,11)
  if(female||look.hair>0)rect(hair,0,0,128,look.hair===7?13:17)
@@ -182,7 +205,7 @@ function courierGear(head:T.Group,chest:T.Group){
  courierPrint(chest,'LieferAli',.302,.083,1.294,.245)
  courierPrint(chest,'LA',.292,.169,1.219,-.453,true)
 }
-export function createAvatarHead(look:Look,guest=false,female=0){
+export function createAvatarHead(look:Look,guest=false,female=0,yard=false){
  const head=new T.Group(),skin=skinTone(look)
  head.name='head'
  const skull=new T.SphereGeometry(1,14,12)
@@ -190,25 +213,30 @@ export function createAvatarHead(look:Look,guest=false,female=0){
  for(let i=0;i<pos.count;i++){
  const y=pos.getY(i),z=pos.getZ(i),x=pos.getX(i)
  const nose=Math.max(0,1-Math.abs(x)*4)*Math.max(0,1-Math.abs(y+.22)*3)
- pos.setXYZ(i,x*.15,y*.182,z*.156+(z>0?nose*.036:0))
+ const width=yard?.151-Math.max(0,-y-.35)*.027:.15
+ pos.setXYZ(i,x*width,y*.182,z*.156+(z>0?nose*(yard?.027:.036):0))
  skull.attributes.uv.setX(i,skull.attributes.uv.getX(i)+.25)
  }
  skull.computeVertexNormals()
- head.add(new T.Mesh(skull,new T.MeshLambertMaterial({map:portraitMap(look,female)})))
+ const face=new T.Mesh(skull,new T.MeshLambertMaterial({map:yard?yardFace():portraitMap(look,female)}))
+ face.name='avatarFace';head.add(face)
  for(const s of [-1,1])oval(skin,s*.147,-.008,.015,.022,.042,.026)
  if(female){
+ flush(head)
+ const originalHair=new T.Group();originalHair.name='guestHair';head.add(originalHair)
  const hair=guestHairColors[female]
  oval(hair,0,.097,-.037,.157,.111,.16)
  oval(hair,0,.004,-.103,.152,.147,.079)
  for(const side of [-1,1]){
  const length=female===1||female===4?.18:female===5?.12:.08
  oval(hair,side*.132,-.018-length*.28,-.04,.046,length,.093,side*.09)
- if(female!==3)oval(brass,side*.153,-.044,.023,.013,.021,.012)
  }
  if(female===2)oval(hair,0,.087,-.174,.092,.093,.092)
  if(female===3){oval(hair,0,-.055,-.166,.074,.135,.066);oval(hair,.025,-.185,-.167,.067,.117,.06,-.2)}
  if(female===4)oval(hair,0,-.151,-.099,.147,.177,.067)
  if(female===5)oval(hair,-.071,.084,.085,.098,.064,.083,-.18)
+ flush(originalHair)
+ if(female!==3)for(const side of [-1,1])oval(brass,side*.153,-.044,.023,.013,.021,.012)
  }
  if(!guest){
  const hair=parseInt(lookColor(look,'hair').slice(1),16)
@@ -225,26 +253,28 @@ export function createAvatarHead(look:Look,guest=false,female=0){
  tube(0xf0b337,-.155,.076,.021,.005,.005,.166,-.05,-.32)
  tube(0xde6453,-.15,.157,-.006,.006,.006,.017,-.05,-.32)
  }
- flush(head)
+ if(parts.length)flush(head)
  tube(skin,0,-.16,-.028,.083,.089,.147)
  flush(head)
  if(look.glasses)fitGlasses(head,look.glasses)
+ if(yard)yardHair(head)
  return head
 }
 export function disposeAvatarModel(root:T.Object3D){
  root.removeFromParent()
  root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();if(m.material!==cloth){m.material.map?.dispose();m.material.dispose()}}})
 }
-export function createUsta(look:Look,guest=false,female=0,courier=false){
+export function createUsta(look:Look,guest=false,female=0,courier=false,yard=false){
  const skin=skinTone(look),design=outfits[look.outfit]
- const {cut}=design,pants=guest?0x303641:design.pants
+ const {cut}=design,pants=yard?0x282e29:guest?0x303641:design.pants
  let {shirt:red,apron,trim:edge}=design
  if(female){
  const palette=[[0x88564c,0x413033],[0x5e7184,0x343e4c],[0x7d6853,0x4c3b35],[0x496b62,0x314941],[0x79637f,0x4f4057]]
  ;[red,edge]=palette[female-1]
  }
  if(courier){red=courierOrange;edge=courierTrim}
- const root=new T.Group(),head=createAvatarHead(look,guest,female)
+ if(yard){red=0x202923;edge=0x15201b}
+ const root=new T.Group(),head=createAvatarHead(look,guest,female,yard)
  const arms:T.Group[]=[],legs:T.Group[]=[],elbows:T.Group[]=[],knees:T.Group[]=[],wrists:T.Group[]=[],ankles:T.Group[]=[]
  root.name=courier?'LieferAli':guest?'Gast':'Hasan Usta'
  if(female){root.scale.set(.91,.97,.94);root.userData.female=true}
@@ -252,7 +282,7 @@ export function createUsta(look:Look,guest=false,female=0,courier=false){
  hips.name="hips";chest.name="chest";hips.position.y=.90;hipBody.position.y=-.90;hips.add(hipBody);root.add(hips)
  chest.position.y=1.03;chestBody.position.y=-1.03;chest.add(chestBody);hipBody.add(chest)
  chestBody.add(head);head.position.set(0,1.595,.044)
- tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
+ if(!yard)tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
  oval(red,0,1.37,0,.26,.085,.189)
  tube(edge,0,1.439,0,.105,.119,.024)
  if(guest){
@@ -263,11 +293,30 @@ export function createUsta(look:Look,guest=false,female=0,courier=false){
  box(edge,0,1.2,.226,.018,.39,.012)
  for(let j=0;j<4;j++)oval(0xc5ac86,0,1.08+j*.08,.24,.011,.011,.007)
  for(const side of [-1,1])box(edge,side*.112,1.07,.228,.11,.015,.017,side*.12)
+ }else if(yard){
+  flush(chestBody)
+  const collar=new T.Group();collar.name='yardPoloCollar';chestBody.add(collar)
+  for(const side of [-1,1]){
+   const outline=new T.Shape([
+    new T.Vector2(side*.018,1.432), new T.Vector2(side*.082,1.458),
+    new T.Vector2(side*.153,1.417), new T.Vector2(side*.130,1.339),
+    new T.Vector2(side*.038,1.381)
+   ])
+   const flap=new T.ExtrudeGeometry(outline,{depth:.014,bevelEnabled:false})
+   const vertices=flap.attributes.position
+   for(let i=0;i<vertices.count;i++)vertices.setZ(i,vertices.getZ(i)+.238+(1.38-vertices.getY(i))*.58)
+   flap.computeVertexNormals()
+   piece(flap,edge,0,0,0)
+  }
+  box(0x151e19,0,1.358,.229,.046,.109,.016)
+  for(const y of [1.338,1.371])oval(0x52654d,0,y,.240,.005,.006,.003)
+  flush(collar)
+  chestBody.add(yardJersey())
  }else if(!courier){
  for(const s of [-1,1])tube(0xeee7d0,s*.066,1.31,.229,.007,.007,.178,s*.09,.11)
  box(edge,0,1.059,.237,.263,.096,.038)
  }
- flush(chestBody)
+ if(!yard)flush(chestBody)
  }else if(cut==='waist'||cut==='chef'){
  const bib=new T.Group(),chef=cut==='chef'
  bib.name='apronBib';chestBody.add(bib)
@@ -365,7 +414,7 @@ export function createUsta(look:Look,guest=false,female=0,courier=false){
  oval(skin,s*.066,-.615,.153,.045,.077,.056)
  for(let j=0;j<4;j++)oval(skin,s*.06,-.674+j*.005,.122+j*.022,.015,.047,.013,-s*.26)
  oval(skin,s*.036,-.616,.191,.021,.043,.022,-s*.35)
- if(s===1){
+ if(s===1&&!yard){
  tube(charcoal,.067,-.538,.112,.049,.048,.043,0,-.41)
  tube(brass,.067,-.529,.154,.034,.034,.016,0,Math.PI/2)
  tube(0xe8dbc4,.067,-.529,.164,.028,.028,.006,0,Math.PI/2)
@@ -387,8 +436,71 @@ export function createUsta(look:Look,guest=false,female=0,courier=false){
  flush(ankle)
  ankle.children[0].position.copy(knee.position).add(ankle.position).negate()
  }
- function dispose(){
- disposeAvatarModel(root)
+ const face=head.getObjectByName('avatarFace') as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+ const baseFace=face.material.map,originalHair=head.getObjectByName('guestHair')
+ let transformedFace:T.CanvasTexture|undefined,wave:T.Group|undefined
+ function setYellowHair(active:boolean){
+  if(active&&!wave){
+   transformedFace=portraitMap(look,female,false)
+   wave=yardHair(head)
+  }
+  if(wave)wave.visible=active
+  if(originalHair)originalHair.visible=!active
+  face.material.map=active?transformedFace??baseFace:baseFace
  }
- return {root,head,hips,chest,arms,legs,elbows,knees,wrists,ankles,dispose}
+ function dispose(){
+  setYellowHair(false);transformedFace?.dispose();disposeAvatarModel(root)
+ }
+ return {root,head,hips,chest,arms,legs,elbows,knees,wrists,ankles,setYellowHair,dispose}
+}
+export const createYardRegular=()=>createUsta(yardLook,true,0,false,true)
+
+function yardJersey(){
+ const map=canvas(128,96,c=>{
+  const base=c.createLinearGradient(0,0,0,96)
+  base.addColorStop(0,'#69a352');base.addColorStop(.40,'#187d61')
+  base.addColorStop(.55,'#1c2a23');base.addColorStop(1,'#476536')
+  c.fillStyle=base;c.fillRect(0,0,128,96)
+  c.strokeStyle='#153e31';c.lineWidth=2
+  for(let row=8;row<46;row+=5)for(let face=0;face<=128;face+=64){
+   c.beginPath();c.moveTo(face-32,row-12);c.lineTo(face-3,row)
+   c.moveTo(face+3,row);c.lineTo(face+32,row-12);c.stroke()
+  }
+  c.fillStyle='#19241f';c.fillRect(62,0,4,23);c.fillRect(0,0,3,23);c.fillRect(125,0,3,23)
+  let seed=917
+  for(let i=0;i<950;i++){seed=seed*16807%2147483647;c.fillStyle=i%2?'#081e171e':'#f5f2d717';c.fillRect(seed%128,(seed>>8)%96,1,1)}
+ })
+ const shirt=new T.Mesh(new T.CylinderGeometry(.224,.267,.452,12),new T.MeshLambertMaterial({map,flatShading:true}))
+ shirt.name='yardPolo';shirt.position.y=1.205
+ return shirt
+}
+function yardHair(head:T.Group){
+ const hair=new T.Group()
+ hair.name='slickBlondWave';head.add(hair)
+ const base=new T.Mesh(new T.SphereGeometry(1,12,8),new T.MeshPhongMaterial({
+  color:0xb99151,specular:0xf5c775,shininess:54,flatShading:true
+ }))
+ base.position.set(0,.115,-.024);base.scale.set(.147,.104,.153);hair.add(base)
+ for(let i=0;i<7;i++){
+  const x=(i-3)*.035,side=Math.abs(i-3)/3
+  const path=new T.CatmullRomCurve3([
+   new T.Vector3(x*.88,.119,-.128),new T.Vector3(x,.181-side*.025,-.054),
+   new T.Vector3(x+.015,.196-side*.033,.035),new T.Vector3(x+.026,.169-side*.029,.112),
+   new T.Vector3(x+.026,.178-side*.041,.159),new T.Vector3(x+.018,.196-side*.043,.182)
+  ])
+  const geometry=new T.TubeGeometry(path,9,.027,6,false),positions=geometry.attributes.position
+  for(let ring=0;ring<=9;ring++){
+   const t=ring/9,center=path.getPointAt(t),taper=.44+.56*Math.sin(Math.PI*t*.92)
+   for(let j=0;j<=6;j++){
+    const index=ring*7+j
+    positions.setXYZ(index,center.x+(positions.getX(index)-center.x)*taper,
+     center.y+(positions.getY(index)-center.y)*taper,center.z+(positions.getZ(index)-center.z)*taper)
+   }
+  }
+  geometry.computeVertexNormals()
+  hair.add(new T.Mesh(geometry,new T.MeshPhongMaterial({
+   color:[0xd9ae62,0xc49852,0xe2bb71][i%3],specular:0xffe6a3,shininess:72,flatShading:true
+  })))
+ }
+ return hair
 }

@@ -324,7 +324,7 @@ function crossesHandoff(ray:T.Ray){
  const x=ray.origin.x+distance*ray.direction.x,y=ray.origin.y+distance*ray.direction.y
  return x>handoff.left+.025&&x<handoff.right-.025&&y>handoff.top&&y<handoff.lintel-.026
 }
-export function trace(ray:T.Raycaster,allowHandoffReach=false){
+export function trace(ray:T.Raycaster,allowHandoffReach=false,checkObstruction=false){
  const throughOpening=allowHandoffReach&&crossesHandoff(ray.ray)
  const towardsShelf=allowHandoffReach&&ray.ray.intersectsBox(handoffBounds)
  const reach=throughOpening||towardsShelf?handoff.reach:ray.far
@@ -347,7 +347,7 @@ export function trace(ray:T.Raycaster,allowHandoffReach=false){
  const d=point.distanceTo(ray.ray.origin)
  if(d<distance&&(d<=ray.far||plateReach)){distance=d;id=key}
  }
- if(!id&&!equipped()&&!throughOpening)return {id,distance,throughOpening,obstruction:Infinity}
+ if(!id&&!equipped()&&!throughOpening&&!checkObstruction)return {id,distance,throughOpening,obstruction:Infinity}
  const meshes=new Set<T.Mesh>()
  const end=ray.ray.at(reach,new T.Vector3()),origin=ray.ray.origin
  for(const collider of nearby(Math.min(end.x,origin.x),Math.max(end.x,origin.x),Math.min(end.z,origin.z),Math.max(end.z,origin.z)))meshes.add(collider.mesh)
@@ -532,7 +532,7 @@ function land(o:Loose,floor:number,step:number){
  }
  v.set(0,0,0);o.fall=false;o.projectile=false;o.settled=true
 }
-type ProjectileImpact=(item:Item,id:string,from:T.Vector3,to:T.Vector3,landing:boolean)=>boolean
+type ProjectileImpact=(item:Item,id:string,from:T.Vector3,to:T.Vector3,landing:boolean,bounds?:T.Box3)=>boolean
 const projectileFrom=new T.Vector3()
 const worldBox=new T.Box3()
 const skin=.0015
@@ -689,6 +689,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
   }
  }
  if(o.projectile&&o.item.kind==='knife'&&impact?.(o.item,o.id,projectileFrom,p,false)){o.projectile=false;v.set(0,.12,0)}
+ if(o.projectile&&o.item.kind==='trashBag'&&impact?.(o.item,o.id,projectileFrom,p,!!contact,worldBox.copy(shapeAt(o.item)).translate(p)))break
  for(const {d,i} of drawers()){
  const top=d.y+d.h/2
  if(prev+shape.min.y>=top&&p.y+shape.min.y<=top&&compartment(i,p)&&d.t>.55&&(p.z-d.z)*d.front>.025&&fitsDrawer(o.item,d)){

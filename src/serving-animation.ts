@@ -81,6 +81,13 @@ function focus(cam:T.Camera,eye:T.Vector3,target:T.Vector3,t:number){
  view.position.copy(eye);view.lookAt(target)
  cam.position.lerp(eye,weight);cam.quaternion.slerp(view.quaternion,weight)
 }
+function swingBottleCap(bottle:T.Group,open:number){
+ const cap=bottle.getObjectByName('cap')!,tip=bottle.getObjectByName('nozzle')!
+ for(const part of [cap,tip]){
+  part.rotation.z=2.15*open
+  part.position.set(.037,part===cap?.014:.041,0).applyQuaternion(part.quaternion).add(new V(-.037,.165,0))
+ }
+}
 
 export function animateRefill(model:T.Group,tank:T.Group,initial:number,filled:number,reservoir:T.Mesh,tankBefore:number,tankAfter:number){
  const drain=(progress:number)=>{
@@ -93,7 +100,6 @@ export function animateRefill(model:T.Group,tank:T.Group,initial:number,filled:n
  const bottle=model.clone()
  bottle.visible=true
  const fill=bottle.getObjectByName('fill') as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
- const cap=bottle.getObjectByName('cap')!,tip=bottle.getObjectByName('nozzle')!
  const outlet=tank.localToWorld(new V(0,-.275,0))
  const base=outlet.clone().add(new V(0,-.285,0))
  stream.material.color.copy(fill.material.color)
@@ -107,10 +113,7 @@ export function animateRefill(model:T.Group,tank:T.Group,initial:number,filled:n
   bottle.quaternion.copy(cam.quaternion);bottle.rotateX(.29)
   bottle.quaternion.slerp(new T.Quaternion().setFromAxisAngle(new V(0,1,0),Math.PI),extend)
   // Swing the lid away from the liquid around the left rim.
-  for(const piece of [cap,tip]){
-   piece.rotation.z=2.15*open
-   piece.position.set(.037,piece===cap?.014:.041,0).applyQuaternion(piece.quaternion).add(new V(-.037,.165,0))
-  }
+  swingBottleCap(bottle,open)
   const flow=smooth(t,.30,.36)*(1-smooth(t,.68,.74))
   const level=lerp(initial,filled,smooth(t,.33,.74))
   drain(smooth(t,.30,.74))
@@ -118,6 +121,39 @@ export function animateRefill(model:T.Group,tank:T.Group,initial:number,filled:n
   stream.visible=flow>0
   stream.scale.set(.011*flow,length,.011*flow)
   stream.position.copy(outlet);stream.position.y-=length*.5
+  fill.visible=level>0;fill.scale.y=.16*level;fill.position.y=.08*level
+  reach(cam,bottle,new V(),true)
+ }}
+}
+
+const scrapeFilm=new T.Mesh(new T.CircleGeometry(1,9),new T.MeshPhongMaterial({
+ color:0xca9619,specular:0xffdc61,shininess:52,transparent:true,opacity:.85,depthWrite:false
+}))
+scrapeFilm.rotation.x=-Math.PI/2
+export function animateOilScrape(model:T.Group,point:T.Vector3,initial:number,filled:number){
+ const bottle=model.clone(),fill=bottle.getObjectByName('fill') as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+ bottle.visible=true
+ stream.material.color.copy(fill.material.color)
+ scrapeFilm.position.copy(point);scrapeFilm.scale.set(.17,.11,1)
+ rig.add(bottle,scrapeFilm);scene.add(rig)
+ motion={time:0,duration:1.55,finish:()=>{rig.remove(bottle,scrapeFilm)},draw(t,cam){
+  const approach=cam.position.clone().sub(point);approach.y=0;approach.normalize()
+  const eye=point.clone().addScaledVector(approach,.62).add(new V(0,.64,0))
+  focus(cam,eye,point,t)
+  const reachDown=smooth(t,.05,.33)*(1-smooth(t,.77,.99))
+  const opening=smooth(t,.12,.32)*(1-smooth(t,.69,.88))
+  const sweep=smooth(t,.34,.69),side=new V(-approach.z,0,approach.x)
+  scrapeFilm.scale.set(.17*(1-sweep),.11*(1-sweep),1)
+  const tip=point.clone().addScaledVector(side,lerp(-.11,.12,sweep)).add(new V(0,.041+.018*Math.sin(Math.PI*sweep),0))
+  const scooping=new T.Quaternion().setFromUnitVectors(new V(0,1,0),side.clone().multiplyScalar(.8).setY(-.6).normalize())
+  const base=tip.clone().sub(new V(0,.164,0).applyQuaternion(scooping))
+  bottle.position.set(.177,-.192,-.52).applyQuaternion(cam.quaternion).add(cam.position).lerp(base,reachDown)
+  bottle.quaternion.copy(cam.quaternion);bottle.rotateX(.29);bottle.quaternion.slerp(scooping,reachDown)
+  swingBottleCap(bottle,opening)
+  const flow=smooth(t,.37,.45)*(1-smooth(t,.63,.69))
+  stream.visible=flow>0;stream.scale.x=stream.scale.z=.011*flow
+  connect(stream,point.clone().lerp(tip.clone().setY(point.y),.65),tip)
+  const level=lerp(initial,filled,sweep)
   fill.visible=level>0;fill.scale.y=.16*level;fill.position.y=.08*level
   reach(cam,bottle,new V(),true)
  }}

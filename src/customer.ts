@@ -6,6 +6,7 @@ import {customerIndex,recipeForGuest,courierOrder,speechAt,advanceOrderClock,can
 import {courierGuestSlot,recipeSlot} from './rules'
 import {acceptingGuests} from './day'
 import {tutorialActive} from './tutorial-state'
+import {setGuestOil} from './guest-oil'
 
 const looks:(Look&{female?:number})[]=[
  {skin:2,outfit:2,hair:1,facial:3,glasses:1},
@@ -29,11 +30,11 @@ import {looseItems} from './inventory'
 
 type Phase='outside'|'line'|'carry'|'sit'|'eat'|'rise'|'exit'|'sidewalk'|'gone'
 type Point=[number,number]
-export type GuestMeal={contents:number[],wrapped:boolean,ayran:boolean}
+export type GuestMeal={contents:number[],wrapped:boolean,ayran:boolean,yellowSauce?:boolean}
 const guestModels=looks.map((look,index)=>{
  const character=createUsta(look,true,look.female??0,index===courierGuestSlot)
  scene.add(character.root)
- return {...character,phase:'outside' as Phase,elapsed:0,seat:-1,time:0,duration:0,
+ return {...character,phase:'outside' as Phase,elapsed:0,seat:-1,time:0,duration:0,yellowHair:false,
  route:[] as Point[],meal:null as T.Group|null,drink:null as T.Group|null,recipe:null as GuestMeal|null,
  upset:false,index:-1}
 })
@@ -61,6 +62,7 @@ const speechHeight=(index:number)=>courierOrder(index)?1.94:1.87
 export const crowdSnapshot=()=>guests.map(g=>({
  index:g.index,visible:g.root.visible,x:g.root.position.x,y:g.root.position.y,z:g.root.position.z,yaw:g.root.rotation.y,
  eating:g.phase==='eat'?g.time:null,ordering:atCounter(g),
+ ...(g.yellowHair?{yellowHair:true}:{}),
  leaving:g.phase==='exit'||g.phase==='sidewalk'?{time:g.time,upset:g.upset,recipe:g.recipe}:undefined
 }))
 export function showCrowd(crowd:ReturnType<typeof crowdSnapshot>,makeTakeaway:(r:GuestMeal)=>[T.Group,T.Group|null],occupied?:boolean){
@@ -72,6 +74,7 @@ export function showCrowd(crowd:ReturnType<typeof crowdSnapshot>,makeTakeaway:(r
   g.root.visible=state.visible
   g.root.position.set(state.x,state.y,state.z)
   g.root.rotation.y=state.yaw
+  setGuestYellow(g,state.visible&&state.yellowHair===true)
   if(state.eating!=null&&g.meal){
    g.time=state.eating
    mirroredEating.add(g)
@@ -102,7 +105,12 @@ export function animateMirroredGuests(dt:number){
   if(exitPose(guest))guest.legs.forEach((leg,j)=>leg.rotation.x=(j?1:-1)*.34*Math.sin(guest.time*11))
  }
 }
-export const diners=()=>guests.flatMap((g,slot)=>g.recipe&&g.seat>=0?[{index:g.index,slot,seat:g.seat,recipe:g.recipe,remaining:Math.max(0,g.phase==='eat'?g.duration-g.time:g.duration)}]:[])
+export const diners=()=>guests.flatMap((g,slot)=>g.recipe&&g.seat>=0?[{index:g.index,slot,seat:g.seat,recipe:g.recipe,remaining:Math.max(0,g.phase==='eat'?g.duration-g.time:g.duration),...(g.yellowHair?{yellowHair:true}:{})}]:[])
+function setGuestYellow(g:Guest,active:boolean){
+ if(g.root.name==='LieferAli')active=false
+ if(g.yellowHair===active)return
+ g.yellowHair=active;g.setYellowHair(active);setGuestOil(g.head,active)
+}
 function clearGuestMeal(g:Guest){
  g.meal?.removeFromParent();g.drink?.removeFromParent()
  g.meal=g.drink=g.recipe=null
@@ -113,6 +121,7 @@ export function resetGuest(){
  mirroredEating.clear();mirroredExits.clear()
  mirroredOccupancy=undefined
  for(const g of guestModels){
+  setGuestYellow(g,false)
   clearGuestMeal(g);g.seat=-1;g.phase='outside';g.route=[];g.upset=false;g.index=-1
   g.root.visible=false;g.root.position.set(entranceX,0,-9.6);g.root.rotation.y=0
   g.elapsed=g.time=0
@@ -126,6 +135,7 @@ function assignGuest(index:number,preferred=recipeSlot(recipeForGuest(index))){
  const guest=match&&free(match)?match:preferred!==courierGuestSlot?guests.find((g,i)=>i!==courierGuestSlot&&free(g)):undefined
  if(!guest)return
  guest.index=index;guest.time=guest.elapsed=0;guest.upset=false
+ setGuestYellow(guest,false)
  guest.root.position.set(entranceX,0,-9.6);guest.root.rotation.y=0
  for(const part of [guest.head,...guest.legs,...guest.arms,...guest.elbows,...guest.knees])part.rotation.set(0,0,0)
  return guest
@@ -140,6 +150,7 @@ export function restoreDiners(saved:ReturnType<typeof diners>,make:(r:GuestMeal)
   ;[g.meal,g.drink]=make(d.recipe)
   g.root.visible=true;g.root.position.set(s.x,0,s.z);g.root.rotation.y=-s.side*Math.PI/2
   g.phase='eat';g.root.add(g.meal);if(g.drink)g.root.add(g.drink)
+  if(d.yellowHair&&d.recipe.yellowSauce&&!courierOrder(d.index))setGuestYellow(g,true)
   seated(g,1,1)
  }
 }
@@ -220,6 +231,7 @@ function seated(g:Guest,t:number,setDown:number){
  }
  if(!g.meal)return
  const bite=Math.pow(Math.max(0,Math.sin(g.time*2.35)),3)*setDown
+ if(g.phase==='eat'&&g.seat>=0&&g.recipe?.yellowSauce&&!courierOrder(g.index)&&bite>=.90)setGuestYellow(g,true)
  const sip=g.drink&&Math.sin(g.time*1.1)<-.65?(-Math.sin(g.time*1.1)-.65)/.35*setDown:0
  g.head.rotation.x=.15*t+.035*bite-.23*sip
  const y=(1.18-.39*setDown-g.root.position.y)/g.root.scale.y
@@ -333,6 +345,7 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
   if(g.phase==='sidewalk'){
    exitPose(g)
    if(go(g,dt,...g.route[0],2.08)){
+    setGuestYellow(g,false)
     clearGuestMeal(g);g.root.visible=false;g.phase='gone';g.upset=false
    }
    return

@@ -1,5 +1,23 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- 26.12.2026 – Gelbe Soße als optionalen Zusatz am Belegbrett ergänzt. Build, Edge-Kartentest, D1-Speichertests und Mehrspieler-Browsertest bestanden. Geprüft wurden Portionsverbrauch, Weiterbelegen und Verpacken, volle Bezahlung, Haarwechsel und Tropfen beim ersten Bissen, Laden eines veränderten Tischgasts und LieferAlis normale Abholung.
+
+- 26.12.2026 – kebapshift@gmx.de als klickbaren Kontakt für Support und Feedback im deutschen und englischen Impressum ergänzt. Build, generierte Impressumsseiten und Edge-Test bestanden.
+
+- 26.12.2026 – Rötlichen prozeduralen Bodenschatten unter T entfernt. Build und Karten-Browsertest in Edge bestanden.
+
+- 26.12.2026 – T hält die Zigarette durchgehend in der Hand. Leichte Rauchfahnen steigen in den Pausen von der Spitze auf. Beim Zug glimmt die Spitze heller, danach klopft T Asche ab. Build und Karten-Browsertest in Edge bestanden.
+
+- 26.12.2026 – Schwarze Soßenflasche im obersten Fach des Lagerkühlschranks. Ts Pfütze lässt sich pro Tropfen einmal mit animiertem Öffnen und Aufschaben aufnehmen. Anzeige „???“ bzw. „Gelbe Soße“, maximal zehn Portionen, Ausleeren an der Spüle. Build, Edge-Kartentest, D1-Speichertests und der bestehende Mehrspielertest bestanden.
+
+- 26.12.2026 – T hat jetzt die Größe der normalen Kunden, einen schwarzen spitzen Polokragen nach Vorlage und kürzere Rauchpausen von 7–12 Sekunden. Build und Karten-Browsertest in Edge bestanden, einschließlich Namensanzeige auf der neuen Kopfhöhe.
+
+- 26.12.2026 – Die Hoffigur heißt T. Das Fadenkreuz zeigt seinen Namen in der Item-Anzeige an. Build und Karte in Edge geprüft, einschließlich Erscheinen beim Anvisieren und Ausblenden beim Wegschauen.
+
+- 26.12.2026 – Neue Hoffigur an der hinteren rechten Zaunecke mit handgezeichnetem Gesicht, schwarz-grünem Polo und glänzender blonder Haarwelle. Leerlauf, Zigarettenbewegung, Rauch, Öltropfen und Bodenspritzer in Edge geprüft. Build und Karten-Browsertest bestanden.
+
+- 26.12.2026 – Fixes für 0.9.9.7. Aufgeladene Müllsackwürfe in den Hofcontainer entsorgen den Sack und öffnen den Deckel. Abfall erzeugt Partikel. Kühlschrankgriffe funktionieren mit beliebigen gehaltenen Items, Soßen belegen freie Hotbar-Slots. Zentrierte Farbregler und animierter Kopfzoom für Haare, Bart, Brille und Augen. Build, Edge-Küchentest mit Treffer und Fehlwurf, Kühlschranktüren und Ayran-Einräumen sowie Charaktereditor auf Desktop- und Handybreite bestanden.
+
 - 26.12.2026 – Charakterlayout vereinheitlicht. Größere senkrechte Farbregler stehen in allen vier Farbansichten mittig über dem Zurück-Button. Auf kleinen Displays scrollt die Auswahl separat. Build und Edge-Charaktertest mit Desktop-, Handy- und Touch-Ansicht bestanden.
 
 - 26.12.2026 – Midnight Blue und Head Chef haben jetzt vollständige Schürzen. Naturton- und RGB-Regler stehen in vier Charakterkategorien senkrecht nebeneinander. Haare, Bart, Brillen und Augen zeigen Vorschauen aus dem 3D-Modell. Brillen haben passende Fassungen, Bügel und Gläser. Build sowie Charaktereditor-, Tagesablauf- und Küchen-Browsertest in Edge bestanden.
