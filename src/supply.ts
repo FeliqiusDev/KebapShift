@@ -1,3 +1,4 @@
+import {trackTruck,clearTruckBody,truckOverlap} from './world'
 import {lightVolume,lightVolumeGroup} from './light-volume'
 import {clearLane,truckRoad} from './traffic'
 import {street} from './layout'
@@ -66,11 +67,12 @@ const cargo=new Set<Item>()
 const pending=()=>manifest.length>0||furnitureQueue.length>0
 export const deliveryBusy=()=>pending()||truck.visible
 function deliveryBlock(){
- if(!entered()||!insideShop(player.x,player.z))return 'Für die Lieferung in den Laden gehen'
+ if(!entered())return 'Für die Lieferung in den Laden gehen'
  return ''
 }
-export function deliveryHint(){return pending()?deliveryBlock():''}
+export function deliveryHint(){return phase==='idle'&&pending()?deliveryBlock():''}
 export function deliveryStatus(){
+ if(phase==='inbound'||phase==='lowering')return 'Lieferung unterwegs'
  if(pending())return 'Lieferung wartet · '+(manifest.length+furnitureQueue.length)+' Pakete'
  if(truck.visible)return cargo.size?'LKW hinten · '+cargo.size+' Pakete':'LKW wird abgeholt'
  return 'Lieferung frei'
@@ -355,15 +357,28 @@ function drive(dt:number){
  const blocked=onRoad&&!waiting&&(arrival?p.x> -7:p.x> -9)&&!clearLane(p.x+direction*6,p.z,direction,.35)
  const distance=route.getLength()-travel
  const limit=backwards?1.95:onRoad&&p.x>0?9:4.7
- const stop=waiting||merging||blocked||Math.hypot(player.x-p.x,player.z-p.z)<2.1
+ const brakingDistance=speed*speed/24
+ route.getPointAt(Math.min(1,(travel+brakingDistance)/route.getLength()),location)
+ const approachingPlayer=truckOverlap(location.x,location.z,truck.rotation.y,player.x,player.z)
+ const stop=waiting||merging||blocked||approachingPlayer
  const target=stop?0:Math.min(limit,Math.sqrt(9*Math.max(0,distance)))
  speed+=T.MathUtils.clamp(target-speed,-12*dt,4*dt)
+ const previousTravel=travel
  travel=Math.min(route.getLength(),travel+speed*dt)
  const u=travel/route.getLength()
  route.getPointAt(u,location);route.getTangentAt(u,heading)
- p.copy(location)
+
  const yaw=Math.atan2(-heading.x,-heading.z)+(backwards?Math.PI:0)
- truck.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(yaw-truck.rotation.y),Math.cos(yaw-truck.rotation.y)),-1.7*dt,1.7*dt)
+ const nextYaw=truck.rotation.y+T.MathUtils.clamp(Math.atan2(Math.sin(yaw-truck.rotation.y),Math.cos(yaw-truck.rotation.y)),-1.7*dt,1.7*dt)
+ if(truckOverlap(location.x,location.z,nextYaw,player.x,player.z)){
+  travel=previousTravel
+  speed=0
+  truckAudio(p.x,p.z,true,0)
+  return
+ }
+ p.copy(location)
+ truck.rotation.y=nextYaw
+ trackTruck(p.x,p.z,nextYaw)
  truckRoad(p.x,waiting?-15.35:merging?-8:p.z)
  fadeTruck(1-T.MathUtils.smoothstep(Math.abs(p.x),street.fogStart,street.fogEnd-2))
  if(backwards)beepTime-=dt
@@ -380,7 +395,7 @@ function drive(dt:number){
  }else if(++leg===routes.length)resetDelivery()
 }
 export function resetDelivery(){
- phase='idle';travel=speed=leg=beepTime=0;truckRoad();truckAudio(0,0,false,0)
+ clearTruckBody();phase='idle';travel=speed=leg=beepTime=0;truckRoad();truckAudio(0,0,false,0)
  truckBeams.visible=false;for(const f of fumes){f.age=2;f.puff.visible=false}truck.rotation.z=0;fadeTruck(1)
  manifest=[];furnitureQueue=[];cargo.clear();secondHorn=departing=0
  truck.visible=false;setDeliveryPresent(false)
@@ -416,8 +431,8 @@ function loadFurniture(){
 export function deliveryTick(dt:number,ordering=false){
  if(truck.visible)truckEffects(dt)
  if(secondHorn>0){secondHorn-=dt;if(secondHorn<=0)truckHorn()}
- if(phase==='idle'&&pending()&&!deliveryBlock()&&!ordering){
-  phase='inbound';truck.visible=true;truck.position.set(45,0,-15.35);truck.rotation.y=Math.PI/2
+ if(phase==='idle'&&pending()&&!deliveryBlock()&&!ordering&&clearLane(45,-15.35,-1,0)){
+  phase='inbound';travel=speed=leg=0;truck.visible=true;truck.position.set(45,0,-15.35);truck.rotation.y=Math.PI/2
   ramp.rotation.x=-Math.PI/2;fadeTruck(0)
  }
  if(phase==='inbound'||phase==='outbound'){drive(dt);return}
@@ -426,12 +441,13 @@ export function deliveryTick(dt:number,ordering=false){
   travel+=dt
   const t=T.MathUtils.smoothstep(travel,.85,2.1)
   truck.rotation.z=-.035*(down?1-t:t)*Math.sin(Math.min(1,travel/.85)*Math.PI)
-  if(travel>=.65){truckAudio(0,0,false,0)}
+  if(down&&travel>=.65)truckAudio(0,0,false,0)
+  if(!down)truckAudio(deliveryX,deliveryZ,true,0,false,false,deliveryX-2,deliveryZ,travel)
   ramp.rotation.x=T.MathUtils.lerp(-Math.PI/2,Math.asin(.70/2.06),down?t:1-t)
   if(t<1)return
   travel=0
   if(!down){phase='outbound';return}
-  phase='parked';setDeliveryPresent(true)
+  phase='parked';clearTruckBody();setDeliveryPresent(true)
   manifest.forEach((id,i)=>{
  const slot=i%12,x=(slot%3-1)*.57,z=-1.42+Math.floor(slot/3)*.65
  const box=new SupplyBox(id)
@@ -457,7 +473,7 @@ export function deliveryTick(dt:number,ordering=false){
  }
  if(!cargo.size&&!near&&!onTruck){
  departing+=dt
- if(departing>=2){truckHorn();secondHorn=.19;phase='raising';setDeliveryPresent(false);departing=0}
+ if(departing>=2){truckHorn();secondHorn=.19;phase='raising';trackTruck(truck.position.x,truck.position.z,truck.rotation.y);setDeliveryPresent(false);departing=0}
  }else departing=0
 }
 

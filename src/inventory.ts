@@ -44,6 +44,12 @@ function select(i:number){
  if(held)scene.add(held.model)
  cells.forEach(({cell},j)=>cell.classList.toggle('on',i===j))
 }
+export function giveInFreeSlot(item:Item){
+ const previous=active
+ if(!give(item))return false
+ if(slots[previous])select(previous)
+ return true
+}
 export function give(item:Item){
  const i=free()
  if(i<0||slots.includes(item)||!roomFor(item))return false

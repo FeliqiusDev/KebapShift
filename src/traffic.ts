@@ -1,3 +1,4 @@
+import {passBy} from './audio'
 import * as T from 'three'
 import {box,cyl,group,shape} from './art'
 import {street} from './layout'
@@ -92,10 +93,14 @@ export function clearLane(x:number,z:number,direction:number,seconds:number){
  })
 }
 export function trafficFrame(dt:number){
- for(const car of cars)if(car.root.visible){
+ for(const [index,car] of cars.entries()){
+  const before=car.root.position.x
+  if(car.root.visible){
   const delta=(deliveryRoadX-car.root.position.x)*Math.sign(car.velocity)
   if(Math.abs(deliveryRoadZ-car.root.position.z)>2.35||delta<0||delta>6.5)car.root.position.x+=car.velocity*dt
   if(car.root.position.x*car.velocity>=carLimit*Math.abs(car.velocity))car.root.visible=false
+ }
+  passBy(index,car.root.position.x,car.root.position.z,car.root.visible&&dt>0?(car.root.position.x-before)/dt:0)
  }
  arrival-=dt
  if(arrival<=0&&cars.length===2){

@@ -1,3 +1,4 @@
+import * as T from 'three'
 import {insideShop} from './world'
 let ctx:AudioContext,master:GainNode,sleepMix:GainNode
 let sleeping=false
@@ -73,6 +74,7 @@ let last=0
 export function listen(x:number,z:number,yaw:number,phase:number,volume:number){
  if(!ctx)return
  master.gain.value=volume
+ listenerX=x;listenerZ=z
  ctx.listener.setPosition(x,1.5,z);ctx.listener.setOrientation(-Math.sin(yaw),0,-Math.cos(yaw),0,1,0)
  if(phase-last>2*Math.PI){last=phase;sound(x,z,insideShop(x,z)?1850:700,.145,.16,true);sound(x,z,85,.045,.13,false)}
 }
@@ -176,8 +178,26 @@ export function kitchenAmbience(heating:readonly (number|undefined)[]){
  })
 }
 
-let motor:OscillatorNode|undefined,motorVolume:GainNode,motorLocation:PannerNode
-export function truckAudio(x:number,z:number,running:boolean,speed:number,beep=false,hiss=false,rearX=x,rearZ=z){
+// Two seconds at 680 rpm: 68 firing pulses, with six distinct cylinder accents.
+let dieselLoop:AudioBuffer|undefined
+function dieselSample(){
+ const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
+ const data=buffer.getChannelData(0),accent=[1,.87,.96,.91,1.04,.93]
+ let rumble=0
+ for(let i=0;i<data.length;i++){
+  const cycle=i/data.length*68,index=Math.floor(cycle),t=(cycle-index)/34
+  const pulse=Math.sin(2*Math.PI*cycle)
+  const exhaust=Math.sin(2*Math.PI*cycle*2+.38)*.28
+  const knock=Math.exp(-t*245)*(.44*Math.sin(t*1430)+.24*Math.sin(t*2870))
+  rumble+=.14*(Math.random()*2-1-rumble)
+  data[i]=Math.tanh((pulse*.46+exhaust+knock+rumble*(.13+.92*Math.exp(-t*180)))*accent[index%6])
+ }
+ return buffer
+}
+let gear=0,shiftAt=-1,lastSpeed=0
+const ratios=[0,3.2,6.1,8.4]
+let motor:AudioBufferSourceNode|undefined,motorVolume:GainNode,motorLocation:PannerNode
+export function truckAudio(x:number,z:number,running:boolean,speed:number,beep=false,hiss=false,rearX=x,rearZ=z,restart=-1){
  if(!ctx)return
  if(hiss)sound(x,z,3100,.52,.78,true)
  if(beep){
@@ -204,8 +224,10 @@ export function truckAudio(x:number,z:number,running:boolean,speed:number,beep=f
   return
  }
  if(!motor){
-  motor=ctx.createOscillator()
-  motor.type='triangle'
+  motor=ctx.createBufferSource()
+  motor.buffer=dieselLoop??=dieselSample()
+  motor.loop=true
+  gear=0;lastSpeed=0;shiftAt=-1
   motorVolume=ctx.createGain();motorVolume.gain.value=0
   motorLocation=ctx.createPanner();motorLocation.rolloffFactor=.45
   motor.connect(motorVolume).connect(motorLocation).connect(master)
@@ -213,7 +235,68 @@ export function truckAudio(x:number,z:number,running:boolean,speed:number,beep=f
   motor.onended=()=>{location.disconnect();gain.disconnect()}
   motor.start()
  }
- motorLocation.setPosition(x,.6,z)
- motor.frequency.setTargetAtTime(53+speed*5+Math.sin(ctx.currentTime*32)*1.8,ctx.currentTime,.035)
- motorVolume.gain.setTargetAtTime(.32+speed*.032,ctx.currentTime,.065)
+ motorLocation.setPosition(2*x-rearX,.78,2*z-rearZ)
+ const now=ctx.currentTime
+ let rate=1,volume=.39
+ if(restart>=0){
+  // First crank catches briefly, stalls, then the second crank settles to idle.
+  const keys=[[0,.29,0],[.12,.35,.32],[.36,1.12,.58],[.62,.25,0],[.94,.25,0],[1,.32,.32],[1.32,.42,.35],[1.48,1.52,.62],[1.98,1,.39]]
+  for(let i=1;i<keys.length;i++){
+   const [a,r,v]=keys[i-1],[b,end,level]=keys[i]
+   if(restart>b)continue
+   const t=Math.min(1,Math.max(0,(restart-a)/(b-a)))
+   rate=r+(end-r)*t;volume=v+(level-v)*t
+   break
+  }
+ }else{
+  if(gear>0&&speed<ratios[gear]-.85)gear--
+  if(gear<ratios.length-1&&speed>=ratios[gear+1]&&now-shiftAt>.5){
+   gear++;shiftAt=now
+  }
+  const load=Math.max(0,Math.min(1,(speed-lastSpeed)*6))
+  const shift=Math.max(0,1-(now-shiftAt)/.32)
+  rate=1+(speed-ratios[gear]*.72)*.32+load*.13+Math.sin(now*21)*.012
+  volume=(.39+speed*.034+load*.11)*(1-.68*shift)
+  lastSpeed=speed
+ }
+ motor.playbackRate.setTargetAtTime(rate,now,.055)
+ motorVolume.gain.setTargetAtTime(volume,now,.042)
+}
+
+let listenerX=0,listenerZ=0
+function roadVoice(){
+ const noise=ctx.createBufferSource(),low=ctx.createBiquadFilter(),tires=ctx.createBiquadFilter()
+ const level=ctx.createGain(),position=ctx.createPanner()
+ noise.buffer=noiseBufferSource();noise.loop=true
+ low.type='highpass';low.frequency.value=80
+ tires.type='lowpass';tires.Q.value=.45
+ level.gain.value=0
+ position.rolloffFactor=0
+ noise.connect(low).connect(tires).connect(level).connect(position).connect(master)
+ noise.start(0,Math.random()*2)
+ return {noise,tires,level,position}
+}
+const roadVoices:ReturnType<typeof roadVoice>[]=[]
+export function passBy(index:number,x:number,z:number,velocity:number){
+ if(!ctx)return
+ const dx=x-listenerX,dz=z-listenerZ,distance=Math.hypot(dx,dz,1)
+ const speed=Math.abs(velocity)
+ const volume=speed*.022*(1-T.MathUtils.smoothstep(distance,6,31))/(1+.035*distance*distance)
+ const now=ctx.currentTime
+ if(!volume){
+  const voice=roadVoices[index]
+  if(voice){
+   voice.level.gain.setTargetAtTime(0,now,.04)
+   voice.noise.stop(now+.24)
+   voice.noise.onended=()=>voice.position.disconnect()
+   delete roadVoices[index]
+  }
+  return
+ }
+ const {noise,tires,level,position}=roadVoices[index]??=roadVoice()
+ const doppler=343/(343+velocity*dx/distance)
+ position.setPosition(x,.28,z)
+ noise.playbackRate.setTargetAtTime(doppler*speed/9,now,.04)
+ tires.frequency.setTargetAtTime((insideShop(listenerX,listenerZ)?720:2200)*doppler,now,.06)
+ level.gain.setTargetAtTime(volume,now,.055)
 }

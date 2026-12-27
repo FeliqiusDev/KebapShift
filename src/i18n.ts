@@ -14,6 +14,8 @@ export function setLanguageRemembered(remember:boolean){
  rememberPreference(languageKey,remember?language:undefined)
 }
 const translations:Record<string,string>={
+ 'Lieferung unterwegs':'Delivery on the way',
+ 'Sack entnehmen':'Take out trash bag',
  'Hitze erhöhen':'Increase heat','Hitze reduzieren':'Decrease heat',
  'Kebap Shift auf YouTube':'Kebap Shift on YouTube',
  ...(developerContent?{'??? nehmen':'Take ???','Gelbe Soße':'Yellow sauce','Pfütze aufschaben':'Scrape up puddle','Flasche ausleeren':'Empty bottle','Gelbe Soße auflegen':'Add yellow sauce','Soßenflasche leer':'Bottle empty'}:{}),

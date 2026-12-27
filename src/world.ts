@@ -31,6 +31,17 @@ export const deliveryX=.2,deliveryZ=13.1
 // Local truck x/z, with the truck pointing toward the opposite end of the rear boundary.
 export const deliveryLocal=(x:number,z:number)=>({x:z-deliveryZ,z:deliveryX-x})
 let deliveryPresent=false
+let movingTruck:{x:number,z:number,yaw:number}|undefined
+export function trackTruck(x:number,z:number,yaw:number){
+ movingTruck={x,z,yaw}
+}
+export function clearTruckBody(){movingTruck=undefined}
+export function truckOverlap(x:number,z:number,yaw:number,px:number,pz:number,margin=0){
+ const c=Math.cos(yaw),s=Math.sin(yaw),dx=px-x,dz=pz-z
+ const lateral=Math.abs(c*dx-s*dz),along=s*dx+c*dz
+ const radius=.247+margin
+ return lateral<1.15+radius&&along> -3.51-radius&&along<2.1+radius
+}
 export function setDeliveryPresent(present:boolean){deliveryPresent=present}
 export function deliveryGround(x:number,z:number){
  const local=deliveryLocal(x,z)
@@ -38,6 +49,7 @@ export function deliveryGround(x:number,z:number){
  return local.z<=2?.72:.72*Math.max(0,(3.938-local.z)/1.938)
 }
 export function blocked(x:number,z:number){
+ if(movingTruck&&truckOverlap(movingTruck.x,movingTruck.z,movingTruck.yaw,x,z))return true
  const local=deliveryLocal(x,z)
  if(deliveryPresent&&([{x:-1.04,z:0,w:.12,d:4},{x:1.04,z:0,w:.12,d:4},{x:0,z:-2.70,w:2.1,d:1.55}].some(b=>hit(local.x,local.z,b))))return true
  return walls.some(b=>(!b.station||owned(b.station))&&hit(x,z,b))||doors.some(o=>stationAvailable(o.id)&&touches(x,z,o))

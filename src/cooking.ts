@@ -10,7 +10,7 @@ import {developerContent} from './developer-content'
 import * as T from 'three'
 import {scene,canvas,box as b,cyl as cy,lump,group,collisionGroups} from './art'
 import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,spitPortions,setSpitPortions,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
-import {Item,equipped,space,give,take,loose,emptyContainer,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
+import {giveInFreeSlot,Item,equipped,space,give,take,loose,emptyContainer,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
 import {rejectOrder,announceShift,diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget,guestOrdering,type GuestMeal} from './customer'
@@ -74,10 +74,26 @@ function availablePan(type:number,amount:number){
 function releasePan(slot:number){if(!veg[slot])panTypes[slot]=-1}
 function fillFresh(slot:number,type:number,amount:number){freshTypes[slot]=type;freshCounts[slot]+=amount}
 function fillPan(slot:number,type:number,amount:number){panTypes[slot]=type;veg[slot]+=amount}
-function showWaste(){wasteLayers.forEach((levels,i)=>levels.forEach((g,j)=>g.visible=j<wasteCounts[i]))}
-function addWaste(index:number){
+const wasteCapacity=32
+function wasteVolume(kind:string){
+ if(kind==='supplyBox')return 5
+ if(['raw','toast','burnt','meal'].includes(kind))return 4
+ return 1
+}
+function fitsWaste(index:number,kind:string){
+ return wasteCounts[index]+wasteVolume(kind)<=wasteCapacity
+}
+function showWaste(){
+ wasteLayers.forEach((levels,i)=>levels.forEach((g,j)=>{
+  const fraction=T.MathUtils.clamp(wasteCounts[i]*levels.length/wasteCapacity-j,0,1)
+  g.visible=fraction>0
+  g.scale.y=fraction
+  g.position.y=(.07+j*.075)*(1-fraction)
+ }))
+}
+function addWaste(index:number,kind:string){
  const {x,z}=wasteLayers[index][0].parent!.position
- wasteCounts[index]++;showWaste();disposalBurst(x,.74,z)
+ wasteCounts[index]+=wasteVolume(kind);showWaste();disposalBurst(x,.74,z)
 }
 const returnNotice=document.createElement('div')
 returnNotice.id='returnNotice'
@@ -1122,9 +1138,9 @@ function projectileImpact(it:Item,id:string,from:T.Vector3,to:T.Vector3,landing:
   if(carton){
    const index=wasteLayers.findIndex((layers,i)=>{
     const {x,z}=layers[0].parent!.position
-    return wasteCounts[i]<8&&hitsBin(x,z,.275,.275,.74)
+    return fitsWaste(i,it.kind)&&hitsBin(x,z,.275,.275,.74)
    })
-   if(index>=0&&removeLoose(id)){addWaste(index);return true}
+   if(index>=0&&removeLoose(id)){addWaste(index,it.kind);return true}
   }
   return false
  }
@@ -1449,16 +1465,24 @@ export function cook(id:string,act=false):string{
  }
  if(/^trash[12]?$/.test(id)){
  const index=Number(id.slice(5))
- if(wasteCounts[index]>=8)return receive('Müll voll · Sack entnehmen',()=>{wasteCounts[index]=0;showWaste();return item('trashBag')})
- if(supplyBox(current)){if(current.quantity)return 'Kiste zuerst leeren';if(act){take();addWaste(index)}return 'Leere Kiste entsorgen'}
+ const count=wasteCounts[index]
+ const tooLarge=(supplyBox(current)?!current.quantity:['raw','toast','burnt','meat','meal','fresh','sliced','ayran'].includes(held))&&!fitsWaste(index,held)
+ if(!current&&!count)return ''
+ if(count&&(!current||tooLarge||count>=wasteCapacity)){
+  if(!space())return 'Hotbar voll'
+  if(act&&giveInFreeSlot(item('trashBag'))){wasteCounts[index]=0;showWaste()}
+  return 'Sack entnehmen'
+ }
+ if(supplyBox(current)){if(current.quantity)return 'Kiste zuerst leeren';;if(act){take();addWaste(index,held)}return 'Leere Kiste entsorgen'}
  if(!['raw','toast','burnt','meat','meal','fresh','sliced','ayran'].includes(held))return ''
  if(tutorialActive()&&tutorialStage()!=='wash'&&held!=='burnt')return 'Vorräte für die Einführung behalten'
+ 
  const label=held==='meat'?'Fleisch':current!.label
  if(act){
  take()
  if(held==='meal'&&current?.recipe?.base==='plate')give(item('dirtyPlate'))
  if(held==='meat'){cut=0;give(item('tool',current!.variant))}
- addWaste(index)
+ addWaste(index,held)
  blink=1.2;message=label+' entsorgt'
  }
  return label+' entsorgen'
@@ -1648,7 +1672,7 @@ export function tutorialKitchen(){
 export function kitchenSnapshot(){
  return {
  stock:[...stock],veg:[...veg],saucePortions:true,sauces:[...sauces],bulkSauces:[...bulkSauces],freshCounts:[...freshCounts],...(developerContent?{mysteryBottleTaken}:{}),
- freshTypes:[...freshTypes],panTypes:[...panTypes],wasteCounts:[...wasteCounts],papers,meatRemaining,plates,dirtyPlates,
+ freshTypes:[...freshTypes],panTypes:[...panTypes],wasteVolumeVersion:1,wasteCounts:[...wasteCounts],papers,meatRemaining,plates,dirtyPlates,
  ayran:ayranStock.map(c=>c.visible),utensils:utensils.map((g,i)=>i<6||g.visible),sauceSlots:[...sauceSlots],
  grills:grills.map(({occupied,closed,time,heat})=>({occupied,closed,time,heat})),
  tools:tools.map(encodeOptional),knifeHome:encodeOptional(knifeHome),chopping:chopping.map(encodeOptional),
@@ -1679,7 +1703,7 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  const tankPortions=state.saucePortions?state.bulkSauces:state.bulkSauces.map(n=>n*legacySauceCapacity)
  const values=[state.stock,state.veg,state.sauces,tankPortions,state.freshCounts,state.freshTypes,state.panTypes]
  arrays.forEach((arr,i)=>arr.splice(0,arr.length,...values[i]))
- wasteCounts.forEach((_,i)=>wasteCounts[i]=state.wasteCounts[i]??0)
+ wasteCounts.forEach((_,i)=>wasteCounts[i]=Math.min(wasteCapacity,(state.wasteCounts[i]??0)*(state.wasteVolumeVersion===1?1:4)))
  ;({papers,meatRemaining,plates,dirtyPlates,submitted,submittedCorrect,review,chopTime,chopFromX}=state)
  ayranStock.forEach((cup,i)=>cup.visible=state.ayran[i])
  const restoredSauceSlots=state.sauceSlots??[0,1,2].map(flavor=>state.utensils[flavor+6]?flavor:null)

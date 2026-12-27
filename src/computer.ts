@@ -16,7 +16,7 @@ import {tutorialActive,tutorialPurchased} from './tutorial-state'
 import type {StockEntry} from './cooking'
 
 type Page='home'|'stock'|'categories'|'shop'|'furniture'|'settings'|'multiplayer'
-const pages=['stock','categories','settings','multiplayer'] as const
+const pages=['categories','settings','multiplayer'] as const
 const labels={multiplayer:'Mehrspieler',settings:'Einstellungen',home:'Kebab OS',stock:'Bestand',categories:'Einkauf',shop:'Lebensmittel',furniture:'Möbel'}
 let page:Page='home',selected=0,active=false,pending=false,version=0,busyUntil=0,escapeHeld=false
 let access:ComputerAccess=new LocalComputerAccess(),ownerId='local-player'
@@ -79,7 +79,7 @@ export async function openComputer(){
  const lease=await authority.acquire(user)
  if(attempt!==version){if(lease)release({access:authority,lease});return false}
  if(!lease){busyUntil=performance.now()+2200;return false}
- session={access:authority,lease};active=true;page='home';selected=shopReady()?0:1;busyUntil=0
+ session={access:authority,lease};active=true;page='home';selected=0;busyUntil=0
  keys.clear();render()
  document.dispatchEvent(new CustomEvent('computer-open'))
  return active
@@ -122,7 +122,7 @@ function render(){
  for(let i=0;i<pages.length;i++){
  const y=151+i*78
  if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,70)}
- c.fillStyle=i===0&&!shopReady()?'#45644c':selected===i?'#ceffd0':'#82b78c';c.font='bold 44px monospace'
+ c.fillStyle=pages[i]==='categories'&&!shopReady()?'#45644c':selected===i?'#ceffd0':'#82b78c';c.font='bold 44px monospace'
  if(selected===i)c.fillText('>',52,y+51)
  if(pages[i]==='multiplayer'&&!multiplayerEnabled){
   c.fillStyle='#82b78c';c.font='bold 32px monospace'
@@ -226,7 +226,7 @@ function render(){
  document.getElementById('computerKeys')!.textContent=currentLanguage()==='en'?(touchMode?'Tap a row or use the navigation buttons.':'Use arrow keys or scroll. Enter to select, Escape to go back.'):page==='shop'?'Mausrad oder Pfeiltasten: Produkte scrollen. Klick: hinzufügen. Minus: entfernen. Escape: Zurück.':page==='stock'?'Pfeiltasten oder Mausrad: Bestand scrollen. Escape: Zurück.':'Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.'
  buttons.forEach((button,i)=>{
  button.textContent=tr(labels[pages[i]]);button.setAttribute('aria-label',tr(labels[pages[i]]))
- button.hidden=page!=='home';button.disabled=i===0&&!shopReady()||pages[i]==='multiplayer'&&!multiplayerEnabled
+ button.hidden=page!=='home';button.disabled=pages[i]==='categories'&&!shopReady()||pages[i]==='multiplayer'&&!multiplayerEnabled
  button.setAttribute('aria-current',String(selected===i))
  })
 }
@@ -252,13 +252,13 @@ async function changeRoom(){
  try{await toggleHosting()}catch(error){roomMessage=error instanceof Error?error.message:'Mehrspieler ist gerade nicht verfügbar.'}
  finally{roomPending=false;render()}
 }
-function select(i:number){if(page!=='home'||selected===i||pages[i]==='multiplayer'&&!multiplayerEnabled||i===0&&!shopReady())return;selected=i;render()}
+function select(i:number){if(page!=='home'||selected===i||pages[i]==='multiplayer'&&!multiplayerEnabled||pages[i]==='categories'&&!shopReady())return;selected=i;render()}
 function stockSignature(rows:StockEntry[]){return rows.map(r=>r.id+'|'+r.count+'|'+r.detail+'|'+r.icon.length).join(';')}
 function scrollStock(delta:number){
  const next=Math.max(0,Math.min(stockRows.length-pageSize,stockScroll+delta))
  if(stockScroll!==next){stockScroll=next;render()}
 }
-function enter(){if(!multiplayerEnabled&&pages[selected]==='multiplayer')return;if(page!=='home'||selected===0&&!shopReady())return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
+function enter(){if(!multiplayerEnabled&&pages[selected]==='multiplayer')return;if(page!=='home'||pages[selected]==='categories'&&!shopReady())return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
 export function setupComputer(source:()=>StockEntry[]=()=>[]){
  sliders.forEach((input,i)=>input.oninput=()=>adjust(i,input.valueAsNumber))
  toggleRoom.onclick=()=>void changeRoom()
@@ -297,8 +297,8 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  buttons.forEach((button,i)=>{
  button.addEventListener('pointermove',e=>{if(active&&e.pointerType!=='touch')select(i)})
  button.addEventListener('focus',()=>{if(active&&!touchMode)select(i)})
- button.addEventListener('pointerup',e=>{if(active&&e.pointerType==='touch'){e.preventDefault();if(i===0&&!shopReady())return;selected=i;enter()}})
- button.addEventListener('click',()=>{if(active){if(i===0&&!shopReady())return;selected=i;enter()}})
+ button.addEventListener('pointerup',e=>{if(active&&e.pointerType==='touch'){e.preventDefault();if(pages[i]==='categories'&&!shopReady())return;selected=i;enter()}})
+ button.addEventListener('click',()=>{if(active){if(pages[i]==='categories'&&!shopReady())return;selected=i;enter()}})
  })
  stockTable.addEventListener('wheel',event=>{
  if(!active||page!=='stock'||!event.deltaY)return

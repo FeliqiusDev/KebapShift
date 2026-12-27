@@ -36,6 +36,7 @@ stackRay.far=handoff.reach
 const center=new T.Vector2()
 let focus='',passiveItem=''
 export function hoverInfo(){
+ if(hint==='Sack entnehmen')return tr(hint)
  if(hint===assignedPanHint||hint===unpoweredSpitHint)return tr(hint)
  if(focus==='shopSign'||focus==='sleepBag')return tr(focus==='shopSign'?'Ladenschild':'Schlafsack')+' · '+tr(hint)
  if(focus==='fuseCover')return tr('Sicherungskasten')+' · '+tr(electrical.open?'Schließen':'Öffnen')
@@ -82,6 +83,7 @@ function reachableGuest(){
 export type InteractionIcon='grab'|'place'|'use'|''
 export function interactionIcon(label:string):InteractionIcon{
  if(!label||!focus)return ''
+ if(label==='Sack entnehmen')return 'grab'
  if(focus==='introCase')return 'use'
  if(focus==='introKey')return 'grab'
  if(doors.some(door=>door.id===focus))return 'use'

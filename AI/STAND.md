@@ -202,3 +202,17 @@ LKW: hohe Heckklappe, 90-Grad-Bogen nach dem Tor, Warnsignal im Sekundentakt.
 LKW: aufsteigender Auspuffrauch und vier Lichtvolumen.
 
 Spiess: zusammenhaengendes Lathe-Modell mit 58 Portionen und abnehmendem Radius.
+
+Kleine Eimer 32 Einheiten, Karton 5, Brot 4, Gemuese und Fleisch 1.
+
+Sackentnahme bei Teilfuellung mit leerer Hand oder fehlendem Restplatz.
+
+Dieselklang und mitdrehende LKW-Kollision mit Bremsweg.
+
+Lieferung darf nach Freigabe auch im Hof starten, Abstand beim Wiederanfahren korrigiert.
+
+Diesel: Fehlstart beim Hochklappen, Drehzahlwechsel in vier Gaengen.
+
+KebabOS: Bestand aus dem Hauptmenue entfernt.
+
+Strassenverkehr: Raeumliches Vorbeirauschen mit Doppler und Innenraumfilter.
