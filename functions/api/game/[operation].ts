@@ -262,6 +262,13 @@ function validateState(s:Json,l:Ledger){
  for(const v of [k.knifeHome,k.pass,k.drinkPass,k.dirtyPass])item(v)
  assert(Array.isArray(s.delivery.manifest)&&s.delivery.manifest.length<=14&&Array.isArray(s.delivery.furnitureQueue)&&typeof s.delivery.visible==='boolean'&&Number.isFinite(s.delivery.departing))
  for(const id of s.delivery.manifest){const p=products.find(p=>p.id===id);assert(p);add(id,p!.units*portions(id))}
+ if(s.delivery.supplyQueue!==undefined){
+  assert(Array.isArray(s.delivery.supplyQueue))
+  for(const order of s.delivery.supplyQueue){
+   assert(Array.isArray(order)&&order.length>0&&order.length<=14)
+   for(const id of order){const p=products.find(p=>p.id===id);assert(p);add(id,p!.units*portions(id))}
+  }
+ }
  for(const id of s.delivery.furnitureQueue){assert(l.bought.includes(id)&&!l.installed.includes(id)&&!seenFurniture.has(id));seenFurniture.add(id)}
  for(const [id,n] of Object.entries(count))assert(n<=(l.stock[id]??0))
  // Never reload a client-provided payment verdict.

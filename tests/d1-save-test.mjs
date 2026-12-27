@@ -154,6 +154,9 @@ const devRoomState={
  crowd:[{visible:true,yellowHair:true,leaving:{recipe:{contents:[0,9],yellowSauce:true}}}]
 }
 const devRoom=await post('room-open',{id:clockLoaded.data.id,state:devRoomState},clockLoaded.cookie)
+if(devRoom.status===503){
+ assert.equal(devRoom.data.error,'Coming Soon')
+}else{
 assert.equal(devRoom.status,200,JSON.stringify(devRoom.data))
 const production='https://kebap-shift.de'
 const publicGuest=await post('room-join',{code:devRoom.data.code},'',production,production)
@@ -165,6 +168,7 @@ assert.equal(publicRoom.game.kitchen.inventory.slots[0],null)
 const polledRoom=await post('room-guest',{code:devRoom.data.code,member:publicGuest.data.id,pose:publicGuest.data.spawn},publicGuest.cookie,production,production)
 assert.equal(polledRoom.status,200,JSON.stringify(polledRoom.data))
 assert.deepEqual(polledRoom.data.state,publicRoom)
+}
 const pickupState=structuredClone(clockLoaded.data.state)
 Object.assign(pickupState.orders,{index:7,cents:delivered.orders.cents+1900})
 delete pickupState.orders.timeLeft
@@ -206,6 +210,20 @@ const loadedDawn=await post('load',{code:slept.data.code})
 assert.deepEqual(loadedDawn.data.state.day,dawn.day)
 assert.equal(loadedDawn.data.state.orders.index,19)
 assert.equal(loadedDawn.data.state.orders.seed,continuous.data.seed)
+const queued=structuredClone(loadedDawn.data.state)
+queued.orders.cents-=960
+queued.day.expenses+=960
+queued.delivery.supplyQueue=[['bread'],['bread']]
+const queueRequest={
+ id:loadedDawn.data.id,code:loadedDawn.data.code,revision:loadedDawn.data.revision,state:queued,
+ actions:[{type:'supplies',ids:['bread']},{type:'supplies',ids:['bread']}]
+}
+const forgedQueue=structuredClone(queueRequest)
+forgedQueue.state.delivery.supplyQueue.push(['bread'])
+assert.equal((await post('save',forgedQueue,loadedDawn.cookie)).status,422)
+const queueSave=await post('save',queueRequest,loadedDawn.cookie)
+assert.equal(queueSave.status,200,JSON.stringify(queueSave.data))
+assert.deepEqual((await post('load',{code:loadedDawn.data.code})).data.state.delivery.supplyQueue,[['bread'],['bread']])
 const wardrobe=await post('start',{})
 const buyer=structuredClone(state)
 buyer.orders.recipes=wardrobe.data.recipes

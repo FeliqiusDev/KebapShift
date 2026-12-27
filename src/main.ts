@@ -12,7 +12,7 @@ import {tutorialFrame} from './tutorial'
 import {startTestShift,saveGame,loadGame,startAutosave,stopAutosave,autosaveError,saveAfterDay} from './save'
 import {startServerGame,clearServerGame,serverRunId,hasCurrentSave,recordAction} from './server-game'
 import {balance,orderSnapshot,restoreOrders,spend} from './orders'
-import {deliveryHint} from './supply'
+import {deliveryHint,truckContact} from './supply'
 import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,washAppearance,cutCameraPosition,cutCameraTarget} from './cooking'
 import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,hoverInfo,lights,powerOn,restoreLight,lightingSnapshot} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
@@ -25,7 +25,7 @@ import {setupAvatarEditor} from './avatar-editor'
 import {avatarIcon} from './avatar-icons'
 import {tutorialActive} from './tutorial-state'
 import * as T from 'three'
-import {scene,canvas} from './art'
+import {scene,worldHud,canvas} from './art'
 import {renderWithLightVolumes} from './light-volume'
 import {build,spit,ventRotor,panels,targets,hideFurniturePreviews,furniturePreview} from './environment'
 import {trafficFrame} from './traffic'
@@ -36,8 +36,8 @@ import {daySnapshot,presentDay,setClockMinutes,sleepActive,recapPhase} from './d
 import {guestsInside} from './customer'
 import {player as p,jump,step,doors,interact,panel} from './world'
 import {input,keys} from './input'
-import {audio,slide,listen} from './audio'
-import {setupIntro,introActive,introFrame,entranceFrame,entranceActive} from './intro'
+import {audio,slide,listen,truckImpact} from './audio'
+import {setupIntro,introActive as tutorialIntroActive,introFrame,entranceFrame,entranceActive,truckRecoveryActive,beginTruckRecovery,truckRecoveryFrame} from './intro'
 import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeComputer,computerView,computerCamera} from './computer'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
 const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(90,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
@@ -139,6 +139,14 @@ $('#fx').style.backgroundImage='url('+grain.image.toDataURL()+'),'+getComputedSt
 resize();window.onresize=resize;document.addEventListener('input-mode-change',resize)
 let playing=false,menu=true
 const localTesting=location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+const introActive=()=>tutorialIntroActive()||truckRecoveryActive()
+let captureView=false
+document.addEventListener('keydown',event=>{
+ if(!developerContent||event.code!=='KeyU'||event.repeat||!playing)return
+ captureView=!captureView
+ event.preventDefault()
+ event.stopImmediatePropagation()
+},true)
 let sessionStarted=false,testShift=false
 function menuButtons(){
  localized($('#start'),sessionStarted?'Fortsetzen':'Neues Spiel')
@@ -314,7 +322,7 @@ document.onpointerlockchange=()=>{
   beginPlay()
  }else if(!sleepActive())releaseMouse()
 }
-$('#return').onclick=()=>{stopMultiplayer();menu=true;sessionStarted=testShift=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
+$('#return').onclick=()=>{stopMultiplayer();menu=true;sessionStarted=testShift=captureView=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
  cancelAnimation();resetKitchen();restoreAvatar()
  doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1});menuButtons()}
 document.addEventListener('multiplayer-ended',()=>{
@@ -429,6 +437,10 @@ function draw(now:number){
  if(!isGuest())tick(elapsed,computerActive()||computerOpening())
  updateAnimation(elapsed)
  if(!introActive()&&!entranceActive()&&!computerFocused()&&!busy&&!kitchenBusy())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
+ if(!introActive()&&!entranceActive()&&!sleepActive()&&truckContact()){
+  truckImpact(p.x,p.z);beginTruckRecovery();cancelThrow();cancelWash();cancelAnimation();cancelEmoteWheel()
+  cancelPanSelection();clearMobile();keys.clear()
+ }
  listen(p.x,p.z,p.yaw,p.phase,opts.Volume/100)
  }else if(hasRoom()){
   tick(Math.min(elapsed,.15))
@@ -457,7 +469,7 @@ function draw(now:number){
  cam.position.lerp(pcView.position,pcBlend);cam.quaternion.slerp(pcView.quaternion,pcBlend)
  cam.fov=T.MathUtils.lerp(opts.FOV,pcView.fov,pcBlend);cam.updateProjectionMatrix()
  }
- if(introActive()&&!menu)introFrame(playing?elapsed:0,cam)
+ if(tutorialIntroActive()&&!menu)introFrame(playing?elapsed:0,cam)
  const skin=skinTone(look),shirt=outfits[look.outfit].shirt
  if(entranceActive()&&playing&&entranceFrame(elapsed,cam,skin,shirt)){
   powerOn()
@@ -467,6 +479,7 @@ function draw(now:number){
   servingAppearance(skin,shirt)
   servingFrame(cam)
  }
+ if(truckRecoveryActive())truckRecoveryFrame(playing?elapsed:0,cam)
  cam.updateMatrixWorld()
  if(washActive()||cuttingKnife())washAppearance(skin,shirt)
  serviceFrame(cam,now)
@@ -480,14 +493,17 @@ function draw(now:number){
  if(previous!==hint+'|'+currentLanguage()){previous=hint+'|'+currentLanguage();$('#hud span').textContent=tr(hint)}
  }
  mobileFrame(playing&&!computerFocused(),!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy())
- tutorialFrame(now,playing&&!introActive()&&!entranceActive()&&!servingActive())
+ const capture=developerContent&&playing&&captureView
+ document.body.classList.toggle('capture-view',capture)
+ worldHud.visible=!capture
+ tutorialFrame(now,playing&&!introActive()&&!entranceActive()&&!servingActive(),!capture)
  computerView(cam,pcBlend)
  $('#hud').hidden=!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
  presentDay(playing&&!introActive()&&!entranceActive()&&!computerFocused(),guestsInside())
  $('#introBlink').hidden=!playing||!introActive();if(!playing||computerFocused())$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()
- if(held)held.model.visible=!computerFocused()&&!emotePlaying()&&!kitchenBusy()
- grip.visible=!!held&&!computerFocused()&&!menu&&settings.hidden&&!entranceActive()&&!emotePlaying()&&!kitchenBusy()&&!washActive()
+ if(held)held.model.visible=!truckRecoveryActive()&&!computerFocused()&&!emotePlaying()&&!kitchenBusy()
+ grip.visible=!!held&&!truckRecoveryActive()&&!computerFocused()&&!menu&&settings.hidden&&!entranceActive()&&!emotePlaying()&&!kitchenBusy()&&!washActive()
  if(held&&grip.visible){
  skinMat.color.setHex(skinTone(look))
  grip.position.copy(held.model.position)

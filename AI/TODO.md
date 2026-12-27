@@ -152,6 +152,12 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Zuletzt abgeschlossen
 
+- 27.12.2026 – Datenschutz, YouTube und Impressum erscheinen im Pausemenü in derselben Leiste wie im Hauptmenü. Build und Browsertest einschließlich Kanal-Link und Öffnen und Schließen der Rechtsseiten in einer pausierten Schicht bestanden.
+
+- 27.12.2026 – Der U-Modus blendet auch die Kunden- und Grillanzeigen aus. Am Dönerspieß nehmen Höhe und Durchmesser pro Portion ab, bis nur die Halterung sichtbar ist. Build und gezielter Edge-Test bestanden. Die breitere Kartenprüfung hat abweichende Erwartungen für Grillzeit und Müllvolumen.
+
+- 27.12.2026 – Warenbestellungen laufen über eine speicherbare Warteschlange mit Freigabe auf der Rückfahrt. Kebab OS öffnet den Einkauf im Tutorial. Fahrende LKW lösen den Respawn im Laden aus. U schaltet die Einblendungen im Entwickler-Build um. Beide Builds, Browser-Test mit Starterbestellung und vier Folgelieferungen, Entwickleruhr und D1-Speicherung der Warteschlange geprüft.
+
 - 26.12.2026 – T, die versteckte Flasche und Gelbe Soße in den Entwickler-Build verschoben. Die öffentliche API bereinigt alte Spielstände und Mehrspieler-Snapshots. Beide Builds, Edge-Start des öffentlichen Builds, Hinterhof mit Soßeneffekt im Entwickler-Build, Entwickleruhr, D1-Speicherung und Mehrspieler geprüft. Keine Veröffentlichung vorgenommen.
 
 - 22.12.2026 – Sechstes Gemüse (gelbe Paprika), sechs gestützte Kisten, 14 Starterkartons, Hovertexte, animierter Tankpegel, Sicherungskasten und Lichtregler. Build, D1-Test, kompletter Startup-Test und serving-test.mjs bestanden. Browserprüfungen umfassen Paprika schneiden und belegen, ältere Fünfer-Arrays, Tankzwischenstand, Sicherungssperre, Spießstopp, beide Uhren und PC-Regler. Kein Test mit echten alten Produktionsspielständen.

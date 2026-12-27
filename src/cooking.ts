@@ -8,7 +8,7 @@ import {recordAction} from './server-game'
 import {tr,localized,currentLanguage} from './i18n'
 import {developerContent} from './developer-content'
 import * as T from 'three'
-import {scene,canvas,box as b,cyl as cy,lump,group,collisionGroups} from './art'
+import {scene,worldHud,canvas,box as b,cyl as cy,lump,group,collisionGroups} from './art'
 import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,spitPortions,setSpitPortions,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
 import {giveInFreeSlot,Item,equipped,space,give,take,loose,emptyContainer,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
@@ -228,7 +228,9 @@ export function setup(){
  crust.material=crust.material.clone()
  bread.position.set(z-4.05,1.122,3);lines.position.copy(bread.position)
  clock.position.set(z-4.05,1.89,3);clock.scale.set(.55,.18,1);clock.visible=false
- scene.add(clock,bread,lines)
+ clock.name='grillTimer'
+ worldHud.add(clock)
+ scene.add(bread,lines)
  }
  indexSurfaces();initItems()
 }

@@ -18,6 +18,8 @@ import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurc
 const panel=document.getElementById('tutorial')!
 const title=document.getElementById('tutorialTitle')!
 const outlines:T.Box3Helper[]=[]
+const markers=new T.Group()
+scene.add(markers)
 const yellow=new T.LineBasicMaterial({color:0xffdf3e,transparent:true,opacity:.8,depthTest:true})
 const fillMaterial=new T.MeshBasicMaterial({color:0xffd52a,transparent:true,opacity:.07,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
 const fillGeometry=new T.BoxGeometry()
@@ -28,7 +30,7 @@ function highlight(bounds:T.Box3){
  if(!helper){
  helper=new T.Box3Helper(new T.Box3(),0xffdf3e);helper.material=yellow
  const fill=new T.Mesh(fillGeometry,fillMaterial);fill.scale.setScalar(2);helper.add(fill)
- scene.add(helper);outlines.push(helper)
+ markers.add(helper);outlines.push(helper)
  }
  helper.box.copy(bounds).expandByScalar(.012);helper.visible=true;used++
 }
@@ -46,7 +48,8 @@ function hud(name:string){
 const supplies=()=>starterProducts.filter(p=>!tutorialStocked(p.id))
 function truckMarker(){spot(deliveryX,.75,deliveryZ,4,.12,2.1)}
 function advance(){advanceTutorial()}
-export function tutorialFrame(now:number,visible:boolean){
+export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
+ markers.visible=showMarkers
  panel.hidden=!visible||!tutorialActive()
  if(panel.hidden){outlines.slice(0,used).forEach(o=>o.visible=false);last=0;used=0;return}
  const pulse=.5+.5*Math.sin(now*.006)

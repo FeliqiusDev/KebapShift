@@ -3,6 +3,9 @@ import * as T from 'three'
 import {solid} from './world'
 import {lightVolume,type LightFace} from './light-volume'
 export const scene=new T.Scene()
+export const worldHud=new T.Group()
+worldHud.name='worldHud'
+scene.add(worldHud)
 scene.background=new T.Color(0x192941)
 scene.fog=new T.FogExp2(0x192941,.036)
 const skyLight=new T.HemisphereLight(0xcadfff,0x927678,1.05)

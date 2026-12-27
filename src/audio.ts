@@ -137,6 +137,12 @@ export function cartonSound(x:number,z:number,opened:boolean){
  sound(x,z,opened?840:390,.16,.22,true)
  sound(x,z,opened?145:89,.035,.10,false)
 }
+export function truckImpact(x:number,z:number){
+ sound(x,z,68,.49,.28,false)
+ sound(x,z,310,.65,.25,true)
+ sound(x,z,2600,.24,.14,true)
+ sound(x,z,790,.17,.48,true)
+}
 export function grillClick(x:number,closing:boolean){
  sound(x,3,closing?138:188,closing?.075:.055,.13,false)
  sound(x,3,closing?1450:1050,closing?.075:.052,.105,true)

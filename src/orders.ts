@@ -1,7 +1,7 @@
 import {mains} from './electricity'
 import {tr,currentLanguage} from './i18n'
 import * as T from 'three'
-import {canvas,scene} from './art'
+import {canvas,worldHud} from './art'
 import {tutorialActive,tutorialStage} from './tutorial-state'
 import {shopReady} from './progression'
 
@@ -230,7 +230,7 @@ const speech=new T.Sprite(new T.SpriteMaterial({map:countdown,transparent:true,d
 let hasSpeechAnchor=false
 speech.name='orderSpeech'
 speech.center.set(.5,0);speech.scale.set(.42,.42,1)
-scene.add(speech);speech.visible=false
+worldHud.add(speech);speech.visible=false
 export function speechAt(p?:T.Vector3,height=1.87){
  hasSpeechAnchor=!!p
  speech.visible=hasSpeechAnchor&&clockActive

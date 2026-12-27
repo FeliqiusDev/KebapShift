@@ -127,8 +127,8 @@ export const spitBody=new T.Group()
 export function setSpitPortions(count:number){
  const fraction=T.MathUtils.clamp(count/spitPortions,0,1)
  spitBody.visible=fraction>0
- const thickness=Math.sqrt(fraction)
- spitBody.scale.set(thickness,1,thickness)
+ // Scale all three axes so each cut removes the same volume and exposes more of the skewer.
+ spitBody.scale.setScalar(Math.cbrt(fraction))
 }
 export const freshStock:T.Mesh[][]=[]
 export const wasteLayers:T.Group[][]=[]

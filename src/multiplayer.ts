@@ -10,7 +10,7 @@ import {guestMealModels,kitchenBusy,restoreKitchen,syncGrillTimers,washActive,wa
 import {crowdSnapshot,showCrowd,animateMirroredGuests,guestsInside} from './customer'
 import {animateMirroredOrderClock,orderDisplay,restoreOrders,syncOrderClock} from './orders'
 import {frontDoor,frontDoorMotion} from './restaurant'
-import {restoreDelivery,deliverySnapshot} from './supply'
+import {restoreDelivery,deliverySnapshot,movingDelivery,mirrorMovingDelivery} from './supply'
 import {stream} from './environment'
 import {scene} from './art'
 import {createUsta} from './usta'
@@ -21,7 +21,7 @@ import {yardOilSnapshot,mirrorYardOil} from './yard-regular'
 import type {GuestAction,GuestCommand,GuestPresence,Pose} from './room-protocol'
 
 type RoomState={game:GameSave,crowd:ReturnType<typeof crowdSnapshot>,door:number,frontDoorOpen?:boolean,host:Pose,member:string|null,
- ack:string|null,washing:boolean,sleeping?:boolean,recap?:ReturnType<typeof recapPhase>,occupied?:boolean,arrival?:ReturnType<typeof arrivalSnapshot>,yardOil?:ReturnType<typeof yardOilSnapshot>}
+ ack:string|null,washing:boolean,sleeping?:boolean,recap?:ReturnType<typeof recapPhase>,occupied?:boolean,arrival?:ReturnType<typeof arrivalSnapshot>,yardOil?:ReturnType<typeof yardOilSnapshot>,truckMotion?:ReturnType<typeof movingDelivery>}
 type Hosting={id:string,code:string}
 type Visiting={id:string,code:string,command?:GuestCommand}
 let hosting:Hosting|undefined,visiting:Visiting|undefined
@@ -86,7 +86,7 @@ export function multiplayerFrame(dt:number,now:number){
 }
 function roomState():RoomState{
  return {
-  game:withGuest(snapshot),crowd:crowdSnapshot(),door:frontDoor.rotation.y,frontDoorOpen:frontDoorMotion.open,host:playerPose(),sleeping:sleepActive(),
+  game:withGuest(snapshot),crowd:crowdSnapshot(),door:frontDoor.rotation.y,frontDoorOpen:frontDoorMotion.open,host:playerPose(),sleeping:sleepActive(),truckMotion:movingDelivery(),
   member,ack,washing:washActive()||guestWashing>0,arrival:arrivalSnapshot(),recap:recapPhase(),occupied:guestsInside(),...(developerContent?{yardOil:yardOilSnapshot()}:{})
  }
 }
@@ -113,6 +113,7 @@ function applyMirror(state:RoomState,first=false){
  else syncGrillTimers(kitchen.grills)
  const delivery=JSON.stringify(game.delivery)
  if(delivery!==deliveryKey||deliverySnapshot().visible!==game.delivery.visible){deliveryKey=delivery;restoreDelivery(game.delivery)}
+ mirrorMovingDelivery(state.truckMotion)
  const lighting=JSON.stringify(game.lighting)
  if(lighting!==lightingKey){lightingKey=lighting;restoreLight(game.light,game.lighting)}
  for(const door of doors){

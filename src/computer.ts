@@ -8,7 +8,7 @@ import {canvas} from './art'
 import {pcScreen} from './environment'
 import {keys} from './input'
 import {LocalComputerAccess,type ComputerAccess,type ComputerLease} from './computer-access'
-import {products,starterProducts,orderFurniture,deliveryLimit,deliveryStatus,deliveryBusy,orderSupplies,type ProductId} from './supply'
+import {products,starterProducts,orderFurniture,deliveryLimit,deliveryStatus,orderSupplies,type ProductId} from './supply'
 import {validSupplyOrder} from './rules'
 import {balance,moneyText} from './orders'
 import {furniture,owned,ordered,shopReady,entered} from './progression'
@@ -19,6 +19,7 @@ type Page='home'|'stock'|'categories'|'shop'|'furniture'|'settings'|'multiplayer
 const pages=['categories','settings','multiplayer'] as const
 const labels={multiplayer:'Mehrspieler',settings:'Einstellungen',home:'Kebab OS',stock:'Bestand',categories:'Einkauf',shop:'Lebensmittel',furniture:'Möbel'}
 let page:Page='home',selected=0,active=false,pending=false,version=0,busyUntil=0,escapeHeld=false
+let category=0
 let access:ComputerAccess=new LocalComputerAccess(),ownerId='local-player'
 let session:{access:ComputerAccess,lease:ComputerLease}|null=null
 let texture:T.CanvasTexture
@@ -49,7 +50,7 @@ const canCheckout=()=>validSupplyOrder(cartIds(),tutorialActive(),tutorialPurcha
 function checkout(){
  const ids=cartIds()
  if(!canCheckout()){shopMessage=tutorialActive()&&!tutorialPurchased()?'Alle 14 Produkte je einmal auswählen':'Warenkorb leer oder Guthaben zu gering';render();return}
- if(orderSupplies(ids)){cart.clear();shopMessage='Bestellt · LKW kommt hinten an'}else shopMessage=deliveryBusy()?'Erst die aktuelle Lieferung abholen':'Warenkorb leer oder Guthaben zu gering'
+ if(orderSupplies(ids)){cart.clear();shopMessage='Bestellung in Auftrag gegeben'}else shopMessage='Warenkorb leer oder Guthaben zu gering'
  render()
 }
 export function resetShop(){cart.clear();shopScroll=0;shopMessage=''}
@@ -122,7 +123,7 @@ function render(){
  for(let i=0;i<pages.length;i++){
  const y=151+i*78
  if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,70)}
- c.fillStyle=pages[i]==='categories'&&!shopReady()?'#45644c':selected===i?'#ceffd0':'#82b78c';c.font='bold 44px monospace'
+ c.fillStyle=selected===i?'#ceffd0':'#82b78c';c.font='bold 44px monospace'
  if(selected===i)c.fillText('>',52,y+51)
  if(pages[i]==='multiplayer'&&!multiplayerEnabled){
   c.fillStyle='#82b78c';c.font='bold 32px monospace'
@@ -159,7 +160,7 @@ function render(){
  const entries=page==='categories'?[{name:'Lebensmittel',disabled:!shopReady(),detail:shopReady()?'Vorräte bestellen':'Zuerst alle Möbel kaufen',action:()=>{if(shopReady()){page='shop';render()}}},{name:'Möbel',disabled:false,detail:'Laden ausstatten',action:()=>{page='furniture';render()}}]:furniture.map(f=>({name:f.name,disabled:ordered(f.id)||balance()<f.price,detail:owned(f.id)?'Installiert':ordered(f.id)?'Bestellt':moneyText(f.price),action:()=>{if(orderFurniture(f.id))render()}}))
  entries.forEach((entry,i)=>{
  const y=153+i*47
- c.fillStyle=i%2?'#102921':'#173a2b';c.fillRect(30,y,708,45)
+ c.fillStyle=page==='categories'&&category===i?'#1f4430':i%2?'#102921':'#173a2b';c.fillRect(30,y,708,45)
  c.fillStyle=entry.disabled?'#62816b':'#d3efd5';c.textAlign='left';c.font='bold 25px monospace';c.fillText(tr(entry.name),44,y+30,430)
  c.textAlign='right';c.font='19px monospace';c.fillText(tr(entry.detail),719,y+30,280)
  const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%';row.style.height=(45/520*100)+'%'
@@ -226,7 +227,7 @@ function render(){
  document.getElementById('computerKeys')!.textContent=currentLanguage()==='en'?(touchMode?'Tap a row or use the navigation buttons.':'Use arrow keys or scroll. Enter to select, Escape to go back.'):page==='shop'?'Mausrad oder Pfeiltasten: Produkte scrollen. Klick: hinzufügen. Minus: entfernen. Escape: Zurück.':page==='stock'?'Pfeiltasten oder Mausrad: Bestand scrollen. Escape: Zurück.':'Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.'
  buttons.forEach((button,i)=>{
  button.textContent=tr(labels[pages[i]]);button.setAttribute('aria-label',tr(labels[pages[i]]))
- button.hidden=page!=='home';button.disabled=pages[i]==='categories'&&!shopReady()||pages[i]==='multiplayer'&&!multiplayerEnabled
+ button.hidden=page!=='home';button.disabled=pages[i]==='multiplayer'&&!multiplayerEnabled
  button.setAttribute('aria-current',String(selected===i))
  })
 }
@@ -252,13 +253,13 @@ async function changeRoom(){
  try{await toggleHosting()}catch(error){roomMessage=error instanceof Error?error.message:'Mehrspieler ist gerade nicht verfügbar.'}
  finally{roomPending=false;render()}
 }
-function select(i:number){if(page!=='home'||selected===i||pages[i]==='multiplayer'&&!multiplayerEnabled||pages[i]==='categories'&&!shopReady())return;selected=i;render()}
+function select(i:number){if(page!=='home'||selected===i||pages[i]==='multiplayer'&&!multiplayerEnabled)return;selected=i;render()}
 function stockSignature(rows:StockEntry[]){return rows.map(r=>r.id+'|'+r.count+'|'+r.detail+'|'+r.icon.length).join(';')}
 function scrollStock(delta:number){
  const next=Math.max(0,Math.min(stockRows.length-pageSize,stockScroll+delta))
  if(stockScroll!==next){stockScroll=next;render()}
 }
-function enter(){if(!multiplayerEnabled&&pages[selected]==='multiplayer')return;if(page!=='home'||pages[selected]==='categories'&&!shopReady())return;page=pages[selected];stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
+function enter(){if(page!=='home'||!multiplayerEnabled&&pages[selected]==='multiplayer')return;page=pages[selected];category=shopReady()?0:1;stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
 export function setupComputer(source:()=>StockEntry[]=()=>[]){
  sliders.forEach((input,i)=>input.oninput=()=>adjust(i,input.valueAsNumber))
  toggleRoom.onclick=()=>void changeRoom()
@@ -297,8 +298,8 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  buttons.forEach((button,i)=>{
  button.addEventListener('pointermove',e=>{if(active&&e.pointerType!=='touch')select(i)})
  button.addEventListener('focus',()=>{if(active&&!touchMode)select(i)})
- button.addEventListener('pointerup',e=>{if(active&&e.pointerType==='touch'){e.preventDefault();if(pages[i]==='categories'&&!shopReady())return;selected=i;enter()}})
- button.addEventListener('click',()=>{if(active){if(pages[i]==='categories'&&!shopReady())return;selected=i;enter()}})
+ button.addEventListener('pointerup',e=>{if(active&&e.pointerType==='touch'){e.preventDefault();selected=i;enter()}})
+ button.addEventListener('click',()=>{if(active){selected=i;enter()}})
  })
  stockTable.addEventListener('wheel',event=>{
  if(!active||page!=='stock'||!event.deltaY)return
@@ -333,7 +334,8 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  }
  if(event.code==='ArrowUp'||event.code==='ArrowDown'){
  if(page==='home'){select((selected+(event.code==='ArrowUp'?pages.length-1:1))%pages.length);buttons[selected].focus({preventScroll:true})}
- }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='multiplayer')void changeRoom();else if(page==='shop')checkout();else if(page==='categories'){page='furniture';render()}else enter()}
+ else if(page==='categories'&&shopReady()){category=1-category;render()}
+ }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='multiplayer')void changeRoom();else if(page==='shop')checkout();else if(page==='categories'){page=category===0?'shop':'furniture';render()}else enter()}
  else if(event.code==='Escape'&&!event.repeat){
  escapeHeld=true
  backPage()
@@ -351,7 +353,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
 const topLeft=new T.Vector3(),bottomRight=new T.Vector3()
 export function computerView(camera:T.PerspectiveCamera,blend:number){
  if(!active){ui.hidden=true;return}
- if(page==='shop'&&shopKey!==balance()+'|'+deliveryStatus()){if(shopMessage.startsWith('Bestellt'))shopMessage='';render()}
+ if(page==='shop'&&shopKey!==balance()+'|'+deliveryStatus()){if(shopMessage==='Bestellung in Auftrag gegeben')shopMessage='';render()}
  if(page==='stock'&&performance.now()-stockCheck>=100){
  stockCheck=performance.now()
  if(stockSignature(stockSource())!==stockKey)render()

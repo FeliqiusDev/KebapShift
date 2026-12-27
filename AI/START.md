@@ -52,6 +52,7 @@ Unter Einstellungen → Charakter lassen sich Kategorien einzeln öffnen. Die Vo
 Die Morgen-Checkliste verlangt den Hauptschalter am Sicherungskasten und das offene Schild an der Vordertür. Das Schild mit E wenden. Der erste Gast kommt frühestens zehn Sekunden, nachdem beide Punkte erfüllt sind. Ab 20:00 zeigt die Checkliste nach dem letzten Gast den Zustand von Ladenschild und Sicherungen. Zum Tageswechsel den Laden schließen, alle Lichtkreise trennen und am Schlafsack rechts vom Container E drücken. Im Rückblick „Nächsten Tag starten“ wählen.
 
 Lokal auf localhost oder in Spielen.html öffnet gehaltenes T das Entwickler-Uhrzeitrad. Mit der Maus 07:00, 12:00, 16:00 oder 20:00 wählen und T loslassen.
+Im Entwickler-Build schaltet **U** während des Spiels die Einblendungen und Tutorialmarkierungen für Aufnahmen aus oder wieder ein.
 
 In der Online-Version nach dem Tutorial am Laden-PC **Mehrspieler** öffnen und einschalten. Ein Gast gibt den sechsstelligen Code unter **Spiel laden / beitreten** ein. Der 32-stellige Speichercode lädt weiterhin den eigenen Spielstand.
 

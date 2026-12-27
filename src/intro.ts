@@ -21,6 +21,33 @@ function placeIntroKey(){
  keyModel.rotation.set(0,0,0);keyModel.scale.setScalar(1.65)
 }
 let elapsed=0,active=true,collected=false,doorTime=0,openingDoor=false
+let recoveryTime=-1,recoveryPitch=0,recoveryYaw=0
+export const truckRecoveryActive=()=>recoveryTime>=0
+
+export function beginTruckRecovery(){
+ recoveryTime=0;recoveryPitch=player.pitch;recoveryYaw=player.yaw
+ player.vx=player.vy=player.vz=0
+}
+
+export function truckRecoveryFrame(dt:number,cam:T.PerspectiveCamera){
+ if(recoveryTime<0)return
+ const previous=recoveryTime
+ recoveryTime+=Math.min(.1,dt)
+ const t=recoveryTime,smooth=T.MathUtils.smoothstep
+ if(t<.32){
+  const fall=smooth(t,0,.32)
+  cam.rotation.set(recoveryPitch-.25*fall,recoveryYaw,.22*fall,'YXZ')
+  blink.style.opacity=String(fall)
+  return
+ }
+ if(previous<.32)Object.assign(player,{x:-.55,y:0,z:1.55,yaw:0,pitch:-.14,eye:1.65,vx:0,vy:0,vz:0})
+ const rise=smooth(t,2.95,4.35)
+ cam.position.set(player.x,.31+1.34*rise,player.z)
+ cam.rotation.set(T.MathUtils.lerp(1.43,player.pitch,rise),player.yaw,.16*(1-rise),'YXZ')
+ const flashes=[2.09,2.62,3.03]
+ blink.style.opacity=String(Math.max(1-smooth(t,1.65,2.06),...flashes.map(peak=>Math.max(0,1-Math.abs(t-peak)*8))))
+ if(t>=4.35)recoveryTime=-1
+}
 export const entranceActive=()=>openingDoor
 const doorRig=new T.Group(),doorHands=[new T.Group(),new T.Group()]
 const skin=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true}),sleeve=new T.MeshLambertMaterial({color:0x952429,flatShading:true})
@@ -67,6 +94,7 @@ export function setupIntro(){
  resetIntro()
 }
 export function resetIntro(){
+ recoveryTime=-1
  resetProgression();resetEntranceBoards();elapsed=0;active=true;collected=false;openingDoor=false;doorTime=0;doorRig.visible=false;camp.visible=true;caseModel.visible=false;keyModel.visible=false;suit.root.visible=true
  suit.root.position.set(-6.42,0,13.1);suit.root.rotation.y=0
  prompt.hidden=true;blink.style.opacity='1'
@@ -191,6 +219,7 @@ export function introItemPosition(){
 }
 export function introSnapshot(){return {elapsed,active,collected,doorTime,openingDoor}}
 export function restoreIntro(state:ReturnType<typeof introSnapshot>){
+ recoveryTime=-1
  elapsed=state.elapsed;active=state.active;collected=state.collected;doorTime=state.doorTime;openingDoor=state.openingDoor
  camp.visible=active;suit.root.visible=active;doorRig.visible=openingDoor
  caseModel.position.copy(casePosition);caseModel.visible=!active&&!collected
