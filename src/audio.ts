@@ -12,7 +12,7 @@ export function audio(){
  musicMix.gain.value=audioSettings.musicVolume/100;musicMix.connect(gameMix)
  for(const [x,z,f,v] of [[3,3,63,.055],[-4,0,350,.085],[1,1,118,.016],[0,13,170,.34],[7,-6,580,.13],[-8,4,420,.15]])sound(x,z,f,v,0,f>150)
 }
-export function fadeSleepAudio(muted:boolean){
+export function fadeSleepAudio(muted:boolean,duration=muted?.65:.95){
  if(sleeping===muted)return
  sleeping=muted
  if(!ctx)return
@@ -23,7 +23,7 @@ export function fadeSleepAudio(muted:boolean){
   gain.cancelScheduledValues(now)
   gain.setValueAtTime(level,now)
  }
- gain.linearRampToValueAtTime(muted?0:1,now+(muted?.65:.95))
+ gain.linearRampToValueAtTime(muted?0:1,now+duration)
 }
 let noiseBuffer:AudioBuffer|undefined
 function noiseBufferSource(){

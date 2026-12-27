@@ -36,7 +36,7 @@ import {daySnapshot,presentDay,setClockMinutes,sleepActive,recapPhase} from './d
 import {guestsInside} from './customer'
 import {player as p,jump,step,stepDoors,doors,interact,panel} from './world'
 import {input,keys} from './input'
-import {audio,slide,listen,truckImpact} from './audio'
+import {audio,fadeSleepAudio,slide,listen,truckImpact} from './audio'
 import {setupIntro,introActive as tutorialIntroActive,introFrame,entranceFrame,entranceActive,truckRecoveryActive,beginTruckRecovery,truckRecoveryFrame} from './intro'
 import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeComputer,computerView,computerCamera} from './computer'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
@@ -195,6 +195,7 @@ function showMenu(){
  listen(p.x,p.z,p.yaw,p.phase,0)
 }
 function releaseMouse(){
+ revealGame()
  pcReturn=false
  wantsLock=false;requesting=false;lockVersion++;clearLockTimeout()
  if(document.pointerLockElement===view)document.exitPointerLock()
@@ -215,6 +216,7 @@ function beginPlay(){
  $('main').hidden=true;$('#hud').hidden=false;$('#cash').hidden=false;$('#return').hidden=false
  menuButtons();localized($('#error'),'')
  audio()
+ revealGame()
 }
 view.tabIndex=-1
 document.addEventListener('pointerlockerror',()=>{
@@ -246,16 +248,28 @@ $('#skip').onclick=()=>{
  testShift=sessionStarted=true;menuButtons()
  void requestPlay()
 }
+const curtain=document.createElement('div')
+curtain.style.cssText='position:fixed;inset:0;background:black;z-index:2147483647;opacity:0'
+function revealGame(){
+ if(!curtain.isConnected)return
+ fadeSleepAudio(false,1.6)
+ curtain.animate([{opacity:1},{opacity:0}],1600).onfinish=()=>curtain.remove()
+}
 $('#start').onclick=async()=>{
  if(!sessionStarted){
   const button=$('#start') as HTMLButtonElement;button.disabled=true;($('#skip') as HTMLButtonElement).disabled=true
   try{
+   document.body.append(curtain)
+   void audio()
+   fadeSleepAudio(true,.45)
+   const blackout=curtain.animate([{opacity:0},{opacity:1}],{duration:450,fill:'forwards'})
+   await blackout.finished
    resetKitchen();electrical.breakers[3]=false;lights()
    doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})
    if(location.protocol==='file:')clearServerGame()
    else{const orderSetup=await startServerGame();restoreOrders({...orderSnapshot(),...orderSetup})}
    sessionStarted=true;menuButtons();startAutosave()
-  }catch(e){localized($('#error'),'Spielserver nicht verfügbar.');return}
+  }catch(e){revealGame();localized($('#error'),'Spielserver nicht verfügbar.');return}
   finally{button.disabled=false;($('#skip') as HTMLButtonElement).disabled=false}
  }
  void requestPlay()
@@ -504,7 +518,7 @@ function draw(now:number){
  cam.position.lerp(pcView.position,pcBlend);cam.quaternion.slerp(pcView.quaternion,pcBlend)
  cam.fov=T.MathUtils.lerp(opts.FOV,pcView.fov,pcBlend);cam.updateProjectionMatrix()
  }
- if(tutorialIntroActive()&&!menu)introFrame(playing?elapsed:0,cam)
+ if(!menu)introFrame(playing?elapsed:0,cam)
  const skin=skinTone(look),shirt=outfits[look.outfit].shirt
  if(entranceActive()&&playing&&entranceFrame(elapsed,cam,skin,shirt)){
   powerOn()

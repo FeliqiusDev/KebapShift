@@ -262,7 +262,7 @@ let exteriorMinute=-1
 function updateExterior(minute:number){
  exteriorMinute=minute
  const night=daylightFrame(minute)
- exteriorLightFrame(night,mains()?electrical.brightness/100:0,tint,scene.background as T.Color)
+ exteriorLightFrame(night,electrical.brightness/100,tint,scene.background as T.Color)
 }
 export function lights(){
  const lit=(i:number)=>power[i]&&supplied(i)
