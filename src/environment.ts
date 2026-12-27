@@ -1,4 +1,5 @@
-import {developerContent} from './developer-content'
+import {durumBread} from './durum'
+﻿import {developerContent} from './developer-content'
 import {attachLever} from './door-handles'
 import {circuits,panelZ,breakerY} from './electricity'
 import {diningRoom,surroundings} from './restaurant'
@@ -366,6 +367,7 @@ export function ayranCup(){
  return cup
 }
 export const grillCenters=[.24,.95]
+export const wraps:T.Group[][]=[[],[]]
 export const loaves:T.Group[][]=[[],[]]
 export const vegetables:T.Group[]=[]
 export const ingredientMarkers:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
@@ -418,7 +420,11 @@ function kitchen(){
  b(-3.84,2.122,z,.215,.133,.216,dark)
  function knob(a:number,color:string){
   cy(-3.475,.778,a,.044,.08,dark).rotation.z=half
-  cy(-3.427,.778,a,.037,.018,color).rotation.z=half
+  const button=new T.Group()
+  if(a===z)group(button)
+  const face=cy(-3.427,.778,a,.037,.018,color)
+  face.rotation.z=half
+  if(a===z){props.meatOrderKnob=button;group(null)}
   b(-3.416,.798,a,.008,.025,.008,cream)
  }
  for(const offset of [-.24,0,.24])knob(z+offset,dark)
@@ -463,7 +469,27 @@ function kitchen(){
  target('grill'+i,-3.93,1.37,center,.66,.78,.56)
  })
  target('spit',-3.81,1.54,-.62,.65,1.09,.69)
- counter(-4,2.14,.76,1.56)
+
+ solid(-4,2.14,.76,1.56)
+ b(-4,.915,2.14,.795,.075,1.595,steel)
+ b(-4,.38,2.14,.795,.075,1.595,steel)
+ b(-4,.17,2.14,.76,.34,1.56,wood,'wood')
+ b(-4.35,.64,2.14,.05,.52,1.56,wood,'wood')
+ for(const z of [1.39,2.89])b(-4,.64,z,.76,.52,.04,wood,'wood')
+ const sheet=durumBread()
+ for(let row=0;row<2;row++){
+  const z=1.79+row*.68
+  target('bread'+(row+2),-3.96,.58,z,.68,.32,.61)
+  b(-4,.444,z,.62,.053,.59,wood,'wood')
+  for(let n=0;n<10;n++){
+   const stackPiece=new T.Group()
+   stackPiece.add(sheet.clone())
+   stackPiece.position.set(-3.94,.475+n*.009,z)
+   stackPiece.rotation.y=n*.74
+   scene.add(stackPiece)
+   wraps[row].push(stackPiece)
+  }
+ }
  for(let row=0;row<2;row++){
  const z=1.79+row*.68
  target('bread'+row,-4,1.19,z,.64,.48,.67)
@@ -548,11 +574,43 @@ function kitchen(){
  b(1.365,1.034,2.91,.34,.012,.46,'#eadfbf')
  b(1.715,1.034,2.91,.34,.012,.46,'#f4ebd0')
  b(1.54,1.042,2.91,.018,.018,.47,'#9b7955')
- for(let i=0;i<5;i++){
-  b(1.365,1.043,2.77+i*.055,.20,.002,.003,'#927b5e')
-  b(1.715,1.043,2.77+i*.055,.20,.002,.003,'#927b5e')
+
+ const sheets=[1.715,1.365].map(x=>{
+  const map=canvas(256,352,()=>{})
+  const sheet=new T.Mesh(new T.PlaneGeometry(.334,.452),new T.MeshLambertMaterial({map}))
+  sheet.rotation.x=-Math.PI/2
+  sheet.position.set(x,1.041,2.91)
+  props.recipeBook.add(sheet)
+  return map
+ })
+ function printBook(){
+  const pages=document.querySelectorAll<HTMLElement>('#recipeSpread section')
+  sheets.forEach((map,i)=>{
+   const c=map.image.getContext('2d'),page=pages[i]
+   c.fillStyle='#f4e5c4';c.fillRect(0,0,256,352)
+   c.fillStyle='#663723';c.textAlign='center';c.font='bold 22px monospace'
+   c.fillText(page?.querySelector('h2')?.textContent??(i?'Contents':'KebapShift Index'),128,48,222)
+   const icon=page?.querySelector('svg')
+   const image=icon?new Image():page?.querySelector('img')
+   if(icon&&image){
+    const vector=icon.cloneNode(true) as SVGElement
+    vector.setAttribute('xmlns','http://www.w3.org/2000/svg')
+    if(icon.classList.contains('locked'))vector.querySelectorAll('*').forEach(node=>{node.setAttribute('fill','#76736d');node.setAttribute('stroke','#76736d')})
+    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector.outerHTML)
+   }
+   if(image){
+    const paint=()=>{if(page.isConnected){c.drawImage(image,48,66,160,icon?120:160);map.needsUpdate=true}}
+    if(image.naturalWidth)paint();else image.onload=paint
+   }
+   c.font='bold 16px monospace'
+   page?.querySelectorAll('li,.recipe-meta,p').forEach((row,j)=>c.fillText((row.textContent??'').replace(/\s+/g,' '),128,(page.classList.contains('recipe-library')?95:240)+j*36,220))
+   map.needsUpdate=true
+  })
  }
+ document.addEventListener('book-print',printBook)
+ printBook()
  group(null)
+
  target('recipeBook',1.54,1.095,2.91,.78,.24,.60)
  endFurniture();beginFurniture('sink')
  wash()
@@ -951,5 +1009,5 @@ function wash(){
 
 export function build(){building();kitchen();outdoorBins();surroundings();finish()
  group(entranceBoards);for(let i=0;i<3;i++)b(-4.3,.6+i*.48,7.69,1.42,.16,.07,'#986c42','wood').rotation.z=(i%2?.13:-.13)
- group(null);collisionGroups.push(...panels,entranceBoards,spit,props.lid0,props.lid1,props.bell,props.recallButton,props.washSoap,props.washBrush,props.washTowel,...[0,1,2].map(i=>props['bulkSauce'+i]),...loaves.flat(),...vegetables,...paperStack,...ayranStock,...freshStock.flat());updateFurniture()
+ group(null);collisionGroups.push(...panels,entranceBoards,spit,props.lid0,props.lid1,props.bell,props.recallButton,props.washSoap,props.washBrush,props.washTowel,...[0,1,2].map(i=>props['bulkSauce'+i]),...loaves.flat(),...wraps.flat(),...vegetables,...paperStack,...ayranStock,...freshStock.flat());updateFurniture()
 }

@@ -4,7 +4,7 @@ import * as T from 'three'
 import {scene,surfaces,collisionGroups} from './art'
 import {panels} from './environment'
 import {owned,stationAvailable,type FurnitureId} from './progression'
-import {doors,panel,deliveryGround} from './world'
+import {player,doors,panel,deliveryGround} from './world'
 import {handoff} from './layout'
 
 export class Item{
@@ -117,7 +117,10 @@ export function loose(item:Item,p:T.Vector3,drawer=-1){
  const id='loose'+next++
  const m=item.model
  if(drawer>=0&&!item.home)item.home={position:p.clone(),drawer}
- m.position.copy(p);m.rotation.set(0,0,0)
+ m.position.copy(p)
+ // The serving edge is local +Z, including plates prepared after placement.
+ const food=item.kind==='meal'||item.kind==='plate'||item.kind==='paper'
+ m.rotation.set(0,food?player.yaw:0,0)
  ;(drawer<0?scene:panels[drawer]).add(m)
  measure(item)
  world.set(id,{id,item,velocity:new T.Vector3(),fall:false,drawer})

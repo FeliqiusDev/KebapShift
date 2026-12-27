@@ -217,7 +217,7 @@ Spiesstextur und LKW-Fahrphasen mit Verkehr, Luftbremse und Rueckfahrwarner.
 
 Grill: nach Fertig 20 bis 5 Sekunden bis zum Verbrennen je nach Hitze.
 
-Version 0.9.9.9
+Version 1.0.1
 
 LKW: hohe Heckklappe, 90-Grad-Bogen nach dem Tor, Warnsignal im Sekundentakt.
 
@@ -249,3 +249,5 @@ Neues Spiel mit Schwarz- und Tonblende. Investor laeuft ueber Zufahrt und Gehweg
 
 - Passanten und eintretende Kunden nutzen dieselben Spawnpunkte am Gehweg. Kunden laufen zum Laden, oeffnen die Vordertuer und gehen hinein.
 - Der Streamer-Modus ist eine Website-Einstellung. Bei englischer Sprache erscheint Ali als erster Kunde an Tag 2, mit VIP-Kennzeichnung, drei Minuten Wartezeit, fuenffachem Bestellpreis, garantiertem Trinkgeld von 50 Prozent des Originalpreises und einem zusaetzlichen Tempo-Bonus. Ali ist eine eigene Figur und unabhaengig von LieferAli. Beim Annehmen des Essens bedankt er sich per Sprechblase.
+
+- [x] Ab Level 10 wird Ali als naechster neu eintreffender Gast eingeplant; bereits zugewiesene Gaeste bleiben unveraendert. Bestellmonitor-Zutaten stehen nur als Text/Abhakstatus; PNGs zeigen Gericht und Getraenk.

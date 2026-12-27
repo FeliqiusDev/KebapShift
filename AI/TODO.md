@@ -313,3 +313,6 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 
 
 - 27.12.2026 - Gemeinsamer Gehweg-Spawn und englischer VIP-Kunde an Tag 2 ergaenzt. Build bestanden; Trinkgeld steigt mit verbleibender Bestellzeit; Ablauf nicht im Browser manuell durchgespielt.
+
+
+- 28.12.2026 - Bestellmonitor-Zutatenbilder entfernt; Level-10-Uebergang plant Ali fuer den naechsten neu eintreffenden Gast; bereits zugewiesene Gaeste werden nicht veraendert. Ali-Ausloeser, VIP-Slot und Developer-Level-Up werden serverseitig validiert und mit dem Save gespeichert. Version 1.0.1. `npm run build`, `node tests/legal-test.mjs` und `node tests/seo-test.mjs` bestanden. Bestehende `test:saves` scheitert in Zeile 190 (erwartet 422, erhaelt 200); `test:startup` scheitert in Zeile 61 an der alten Koffer-Zielposition (Guthaben bleibt 0). Diese beiden Testfehler sind offen.

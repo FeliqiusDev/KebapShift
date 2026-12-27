@@ -1,13 +1,15 @@
 import type {generateOrders,FurnitureId,ProductId} from './rules'
 
 export type GameAction=
+ | {type:'returnCargo'|'collectCargo',id:ProductId|FurnitureId}
  | {type:'claim'|'key'|'unlock'|'wash'|'sleep'}
  | {type:'furniture'|'install',id:FurnitureId}
  | {type:'supplies',ids:ProductId[]}
  | {type:'outfit',id:number}
  | {type:'streamer',enabled:boolean}
+ | {type:'levelBoost'}
  | {type:'cancel'|'expire',index:number}
- | {type:'serve'|'pickup',index:number,contents:number[],ayran:boolean,wrapped:boolean,timeLeft?:number,vip?:boolean}
+ | {type:'serve'|'pickup',index:number,contents:number[],ayran:boolean,wrapped:boolean,durum?:boolean,timeLeft?:number,vip?:boolean}
 
 type Recipes=ReturnType<typeof generateOrders>
 type Run={id:string,revision:number,code:string,recipes:Recipes,seed?:number}

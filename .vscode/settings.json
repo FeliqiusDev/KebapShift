@@ -1,0 +1,22 @@
+{
+  "todo-tree.general.tags": [
+    "TODO",
+    "FIXME",
+    "BUG",
+    "HACK",
+    "XXX",
+    "[ ]"
+  ],
+  "todo-tree.general.tagGroups": {
+    "TODO": [
+      "[ ]"
+    ]
+  },
+  "todo-tree.filtering.excludeGlobs": [
+    "**/dist/**",
+    "**/dist-developer/**",
+    "**/node_modules/**",
+    "**/Spielen.html"
+  ],
+  "todo-tree.general.showActivityBarBadge": true
+}

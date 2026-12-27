@@ -3,7 +3,7 @@ import * as T from 'three'
 import {scene,canvas} from './art'
 import {createUsta,type Look} from './usta'
 import {shopReady} from './progression'
-import {customerIndex,recipeForGuest,courierOrder,speechAt,advanceOrderClock,cancelOrder,setVipCustomer} from './orders'
+import {customerIndex,recipeForGuest,courierOrder,speechAt,advanceOrderClock,cancelOrder,setVipCustomer,aliCustomerDue} from './orders'
 import {courierGuestSlot,recipeSlot} from './rules'
 import {acceptingGuests,daySnapshot} from './day'
 import {currentLanguage} from './i18n'
@@ -35,7 +35,7 @@ import {looseItems} from './inventory'
 
 type Phase='outside'|'line'|'carry'|'sit'|'eat'|'rise'|'exit'|'sidewalk'|'gone'
 type Point=[number,number]
-export type GuestMeal={contents:number[],wrapped:boolean,ayran:boolean,yellowSauce?:boolean}
+export type GuestMeal={durum?:boolean,contents:number[],wrapped:boolean,ayran:boolean,yellowSauce?:boolean}
 type Guest=ReturnType<typeof createUsta>&{phase:Phase;elapsed:number;seat:number;time:number;duration:number;yellowHair?:boolean;route:Point[];meal:T.Group|null;drink:T.Group|null;recipe:GuestMeal|null;upset:boolean;leaveWithMeal?:boolean;index:number;isVip:boolean;thanks:T.Sprite|null;thanksTime:number;hitRun:boolean;hitKick:T.Vector3;hitKickTime:number}
 type SlapEffect={burst:T.Group;burstMaterial:T.MeshBasicMaterial;cheeks:T.Mesh[];smoke:{mesh:T.Mesh;side:number;delay:number}[];burstTime:number;reaction:boolean;smokeClock:number}
 const slapEffects=new WeakMap<Guest,SlapEffect>()
@@ -181,7 +181,7 @@ export function resetGuest(){
  }
 }
 resetGuest()
-function assignGuest(index:number,preferred=recipeSlot(recipeForGuest(index)),vip=false){
+function assignGuest(index:number,preferred=recipeSlot(recipeForGuest(index)),vip=false):Guest|undefined{
  const free=(g:Guest)=>g.phase==='outside'||g.phase==='gone'
  const match=vip?vipGuest:guests[preferred]
  const guest=match&&free(match)?match:!vip&&preferred!==courierGuestSlot?guests.find((g,i)=>i!==courierGuestSlot&&!g.isVip&&free(g)):undefined
@@ -393,6 +393,7 @@ type GuestEvent='served'|'expired'
 function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,recipe:GuestMeal|null,dirty:(x:number,z:number)=>void){
  let event:GuestEvent|undefined
  const index=customerIndex()
+ const levelVip=aliCustomerDue()
  const hasOrder=guests.some(g=>g.index===index&&g.phase==='line')
  const active=guests.filter(g=>g.phase!=='outside'&&g.phase!=='gone'&&g.phase!=='sidewalk')
  const awaitingDeparture=active.some(g=>g.phase==='exit'&&(g.upset||g.recipe))
@@ -400,7 +401,8 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
  announcementTime=Math.max(0,announcementTime-dt)
  const goingOut=active.some(g=>g.phase==='exit'&&g.root.position.z< -7&&g.root.position.x>3)
  const today=daySnapshot()
- const vipEligible=today.number===2&&today.served===0&&today.missed===0&&streamerModeEnabled()&&currentLanguage()==='en'
+ const streamerVip=today.number===2&&today.served===0&&today.missed===0&&streamerModeEnabled()&&currentLanguage()==='en'
+ const vipEligible=levelVip||streamerVip
  const canAdmit=acceptingGuests()&&(index===0||!tutorialActive()&&!announcementTime)
  if(!hasOrder&&canAdmit&&!arrival&&active.length<8&&!awaitingDeparture&&!goingOut){
   const next=assignGuest(index,recipeSlot(recipeForGuest(index)),vipEligible)

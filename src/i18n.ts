@@ -14,6 +14,7 @@ export function setLanguageRemembered(remember:boolean){
  rememberPreference(languageKey,remember?language:undefined)
 }
 const translations:Record<string,string>={
+ 'D\u00fcr\u00fcm einwickeln':'Roll and wrap the wrap',
  'Rezeptbuch öffnen':'Open recipe book',
  'Lieferung unterwegs':'Delivery on the way',
  'Bestellung in Auftrag gegeben':'Order placed',

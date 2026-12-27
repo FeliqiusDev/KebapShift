@@ -11,6 +11,10 @@ export const tutorialPurchased=()=>purchased
 export function advanceTutorial(){stage=tutorialStages[Math.min(tutorialStages.length-1,tutorialStages.indexOf(stage)+1)]}
 export function completeTutorial(){stage='done'}
 export function tutorialServed(){if(tutorialActive())stage='wash'}
+export function retryDelivery(equipment:boolean){
+ if(stage==='install'&&equipment)stage='furniture'
+ if(stage==='stock'&&!equipment){stage='supplies';purchased=false}
+}
 export function tutorialPurchase(){purchased=true}
 export const tutorialStocked=(id:string)=>stocked.has(id)
 export function tutorialMarkStocked(id:string){stocked.add(id)}

@@ -10,6 +10,7 @@ export type FurnitureId=typeof furniture[number]['id']
 
 export const products=[
  {id:'bread',name:'Fladenbrot',units:8,price:480,color:'#dba05d'},
+ {id:'durum',name:'D\u00fcr\u00fcm',units:10,price:600,color:'#efcf94'},
  {id:'fresh0',name:'Tomaten',units:6,price:240,color:'#c33f2a'},
  {id:'fresh1',name:'Salat',units:6,price:300,color:'#73a34f'},
  {id:'fresh2',name:'Zwiebeln',units:6,price:180,color:'#dfcec0'},
@@ -34,7 +35,7 @@ export const sauceCapacity=10,sauceTankCapacity=100,legacySauceCapacity=8
 export type DayTotals={sales:number,expenses:number,served:number,missed:number}
 export type DayState=DayTotals&{number:number,minute:number,open:boolean,openingWait?:number}
 export const emptyTotals=():DayTotals=>({sales:0,expenses:0,served:0,missed:0})
-export const starterProducts=products.filter(p=>p.id!=='emptyBox')
+export const starterProducts=products.filter(p=>p.id!=='emptyBox'&&p.id!=='durum')
 export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchased:boolean){
  if(!ids.length||ids.length>deliveryLimit||ids.some(id=>!products.some(p=>p.id===id)))return false
  if(!learning)return true
@@ -52,13 +53,14 @@ export const orderPrice=(ayran:boolean,courier=false,vip=false)=>(750+(ayran?200
 export const isSauce=(id:number)=>id===6||id===7||id===8
 const toppingIds=[0,1,2,3,4,5,9]
 export type OrderRecipe={
+ durum?:boolean
  name:string
  contents:number[]
  sauces:number[]
  extras:{ingredient:number,quantity:number}[]
  ayran:boolean
 }
-export const aliVipOrder:OrderRecipe={name:'Ali',contents:[2,4,5],sauces:[6],extras:[{ingredient:5,quantity:1}],ayran:false}
+export const aliVipOrder:OrderRecipe={durum:true,name:'Ali',contents:[2,4,5],sauces:[6],extras:[{ingredient:5,quantity:1}],ayran:false}
 type StoredOrder=Pick<OrderRecipe,'contents'|'ayran'>&Partial<Omit<OrderRecipe,'contents'|'ayran'>>
 export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
  if(!Array.isArray(recipes)||![1,guestNames.length-1,guestNames.length].includes(recipes.length))throw Error('Ungültige Bestellungen')
@@ -140,6 +142,12 @@ function randomRecipe(name:string,random:()=>number,extraAllowed=true):OrderReci
     extras.push({ingredient,quantity:1})
    }
    return {name,contents:contents.sort((a,b)=>a-b),sauces:sauces.sort((a,b)=>a-b),extras,ayran:random()<.5}
+}
+// Use a stable slot so the ticket survives reloads and server replay.
+export function shiftRecipe(recipes:readonly OrderRecipe[],index:number,seed:number|undefined,xp:number){
+ const order=recipeAt(recipes,index,seed)
+ if(experienceProgress(xp).level<10||index%3!==0)return order
+ return {...order,durum:true}
 }
 export function recipeAt(recipes:readonly OrderRecipe[],index:number,seed=1):OrderRecipe{
  if(recipes[index])return recipes[index]

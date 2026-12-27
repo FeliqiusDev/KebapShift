@@ -1,3 +1,4 @@
+import {shopLevel} from './orders'
 import {multiplayerEnabled} from './feature-flags'
 import {canHost,inviteCode,toggleHosting} from './multiplayer'
 import {electrical} from './electricity'
@@ -34,7 +35,7 @@ let roomMessage='',roomPending=false
 const shop=document.getElementById('computerShop')!
 const cart=new Map<ProductId,number>()
 let shopScroll=0,shopMessage='',shopKey=''
-const shopProducts=()=>tutorialActive()&&!tutorialPurchased()?starterProducts:products
+const shopProducts=()=>tutorialActive()&&!tutorialPurchased()?starterProducts:products.filter(p=>p.id!=='durum'||shopLevel()>=10)
 const canAddProduct=(id:ProductId,count:number)=>!tutorialActive()||(tutorialPurchased()?id==='emptyBox':id!=='emptyBox'&&count===0)
 const cartSize=()=>[...cart.values()].reduce((a,b)=>a+b,0)
 const cartTotal=()=>products.reduce((sum,p)=>sum+p.price*(cart.get(p.id)??0),0)
@@ -319,9 +320,9 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  lastWheel=now;scrollStock(Math.sign(event.deltaY))
  },{passive:false})
  shop.addEventListener('wheel',event=>{if(active&&page==='shop'&&event.deltaY){event.preventDefault();scrollShop(Math.sign(event.deltaY))}},{passive:false})
- document.addEventListener('keydown',event=>{
+ window.addEventListener('keydown',event=>{
  // The PC owns the entire Escape press, including repeats after it closes.
- if(event.code==='Escape'&&escapeHeld){event.preventDefault();event.stopImmediatePropagation();return}
+ if(event.code==='Escape'&&(escapeHeld||pending)){event.preventDefault();event.stopImmediatePropagation();return}
  if(!active)return
  event.preventDefault();event.stopImmediatePropagation()
  if(page==='settings'&&event.code.startsWith('Arrow')){
@@ -353,7 +354,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  backPage()
  }
  },true)
- document.addEventListener('keyup',event=>{
+ window.addEventListener('keyup',event=>{
  if(event.code!=='Escape'||!escapeHeld)return
  event.preventDefault();event.stopImmediatePropagation();escapeHeld=false
  document.dispatchEvent(new CustomEvent('computer-escape-release'))

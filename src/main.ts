@@ -1,3 +1,4 @@
+import {boostLevel} from './orders'
 import {multiplayerEnabled} from './feature-flags'
 import {streamerModeEnabled,syncStreamerMode,setStreamerMode} from './streamer-mode'
 import {developerContent} from './developer-content'
@@ -186,6 +187,7 @@ function clearLockTimeout(){
  window.clearTimeout(lockTimeout);lockTimeout=0
 }
 function showMenu(){
+ if(recipeBookActive())return
  playing=false
  spectator=null
  closeComputer(false)
@@ -198,6 +200,8 @@ function showMenu(){
  listen(p.x,p.z,p.yaw,p.phase,0)
 }
 function releaseMouse(){
+ if((recipeBookActive()||computerActive()||computerOpening()||computerEscapeHeld()||pcReturn)&&!document.hidden&&document.hasFocus())return
+ bookReturn=false
  revealGame()
  pcReturn=false
  wantsLock=false;requesting=false;lockVersion++;clearLockTimeout()
@@ -205,6 +209,11 @@ function releaseMouse(){
  showMenu()
 }
 function lockFailed(){
+ if(pcReturn&&playing&&document.hasFocus()&&!document.hidden){
+  requesting=wantsLock=false
+  clearLockTimeout()
+  return
+ }
  if(document.pointerLockElement===view&&playing)return
  if(sleepActive()&&playing){requesting=wantsLock=false;clearLockTimeout();return}
  releaseMouse()
@@ -335,18 +344,38 @@ function resumeComputer(){
  if(!pcReturn||computerEscapeHeld()||requesting||!playing||document.hidden||!document.hasFocus()||document.pointerLockElement===view)return
  void requestPlay()
 }
+// Browsers can require a fresh click after Escape before locking again.
+view.addEventListener('pointerdown',event=>{
+ if(!pcReturn||!playing||computerActive())return
+ event.stopImmediatePropagation()
+ resumeComputer()
+},true)
 document.addEventListener('computer-escape-release',()=>{window.setTimeout(resumeComputer,0)})
 document.addEventListener('recipe-book-open',()=>{
  bookReturn=playing&&!touchMode;keys.clear();clearMobile();cancelThrow();cancelEmoteWheel();cancelAnimation();p.vx=p.vz=0
  $('#hud').hidden=true;$('#cash').hidden=true
  if(document.pointerLockElement===view)document.exitPointerLock()
 })
-document.addEventListener('recipe-book-close',()=>{
+function resumeBook(){
+ if(!bookReturn||recipeBookActive()||!playing||document.hidden||!document.hasFocus())return
+ bookReturn=false
+ void requestPlay()
+}
+window.addEventListener('keyup',event=>{
+ if(event.code==='Escape'&&bookReturn&&!recipeBookActive()){
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  window.setTimeout(resumeBook,0)
+ }
+},true)
+document.addEventListener('recipe-book-close',event=>{
+ if((event as CustomEvent).detail?.escape)return
  if(!bookReturn||!playing||document.hidden||!document.hasFocus())return
- bookReturn=false;window.setTimeout(()=>{if(playing&&!recipeBookActive())void requestPlay()},0)
+ bookReturn=false;void requestPlay()
 })
 document.addEventListener('keydown',e=>{
- if(e.code!=='Escape'||e.repeat||e.defaultPrevented||computerEscapeHeld()||computerActive()||computerOpening()||pcReturn)return
+ if(developerContent&&playing&&!e.repeat&&e.code==='KeyL'&&!computerFocused()&&!recipeBookActive()&&!introActive())boostLevel()
+ if(e.code!=='Escape'||e.repeat||e.defaultPrevented||computerEscapeHeld()||computerActive()||computerOpening()||pcReturn||bookReturn||recipeBookActive())return
  if(!settings.hidden){backFromOptions();e.preventDefault();return}
  if(playing||requesting)releaseMouse()
 })

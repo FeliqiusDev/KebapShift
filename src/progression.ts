@@ -17,6 +17,9 @@ export function buyFurniture(id:FurnitureId,spend:(amount:number)=>boolean){
  if(!unlocked||!product||ordered(id)||!spend(product.price))return false
  bought.add(id);recordAction({type:'furniture',id});return true
 }
+export function returnFurniture(id:FurnitureId){
+ if(!installed.has(id))bought.delete(id)
+}
 export function resetProgression(){bought.clear();installed.clear();key=unlocked=false}
 export function progressionSnapshot(){return {bought:[...bought],installed:[...installed],key,unlocked}}
 export function restoreProgression(state:ReturnType<typeof progressionSnapshot>){

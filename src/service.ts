@@ -100,7 +100,7 @@ export function interactionIcon(label:string):InteractionIcon{
 // Apply the room boundary before carton placement and normal interactions.
 function reachableStockTarget(id:string,z:number){
  if(/^(supplyShelf|woodShelf|coldShelf|fresh)/.test(id))return z>3.5
- if(/^bread[01]$/.test(id))return z<3.5
+ if(/^bread[0-3]$/.test(id))return z<3.5
  return true
 }
 export function aim(cam:T.PerspectiveCamera){
@@ -164,7 +164,7 @@ export function aim(cam:T.PerspectiveCamera){
  if(fridge)return fridge
  if(supplyBox(held)&&entered()&&insideShop(player.x,player.z)){
   // A shelf behind a refill target must not take the held carton.
-  const refillHit=hits.find(hit=>/^(bread[01]|fresh[0-9]+|sauceRefill[0-9]+|plate|paper|ayran|spit)$/.test(hit.object.userData.id))
+  const refillHit=hits.find(hit=>/^(bread[0-3]|fresh[0-9]+|sauceRefill[0-9]+|plate|paper|ayran|spit)$/.test(hit.object.userData.id))
   const shelfHit=hits.find(hit=>hit.distance<Math.min(refillHit?.distance??Infinity,object.id?object.distance:Infinity)&&/^(?:wood|supply)Shelf\d+_\d+$/.test(hit.object.userData.id))
   if(shelfHit){const id=shelfHit.object.userData.id,label=cook(id);if(label){focus=id;hint=label;return label}}
  }

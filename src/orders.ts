@@ -1,3 +1,5 @@
+import {shiftRecipe,experienceProgress} from './rules'
+import {developerContent} from './developer-content'
 import {mains} from './electricity'
 import {tr,currentLanguage} from './i18n'
 import * as T from 'three'
@@ -9,18 +11,22 @@ import {showSaleReward,updateSaleRewards,resetSaleRewards} from './sale-effects'
 import {recipeBookLevelUp,syncRecipeBookExperience} from './recipe-book'
 
 export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße','Gelbe Paprika']
-import {generateOrders,normalizeOrders,expectedContents,matchesOrder,courierRecipe,orderPrice,orderExperience,orderTip,recipeAt,recipeTime,aliVipOrder,type OrderRecipe} from './rules'
+import {generateOrders,normalizeOrders,expectedContents,matchesOrder,courierRecipe,orderPrice,orderExperience,orderTip,recipeTime,aliVipOrder,type OrderRecipe} from './rules'
 import {recordAction} from './server-game'
 import {acceptingGuests,recordExpense,recordMiss,recordSale} from './day'
 const orders=generateOrders(true)
 let seed=Math.floor(Math.random()*4294967296)
-let cachedIndex=-1,cachedRecipe:OrderRecipe
+let cachedLevel=0,cachedIndex=-1,cachedRecipe:OrderRecipe
 function recipe(i:number){
  if(i===vipIndex)return aliVipOrder
- if(i!==cachedIndex){cachedIndex=i;cachedRecipe=recipeAt(orders,i,seed)}
+ if(i!==cachedIndex||cachedLevel!==shopLevel()){
+  cachedLevel=shopLevel()
+  cachedIndex=i
+  cachedRecipe=shiftRecipe(orders,i,seed,xp)
+ }
  return cachedRecipe
 }
-export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:OrderRecipe[];timeLeft?:number;seed?:number;xp?:number}
+export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:OrderRecipe[];timeLeft?:number;seed?:number;xp?:number;aliDue?:boolean;vipIndex?:number}
 const startingBalance=0
 export function grantStartingFunds(){
  recordAction({type:'claim'});cents=150000
@@ -28,9 +34,22 @@ export function grantStartingFunds(){
  payment.hidden=false;paymentAge=0
  payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid')
 }
-let index=0, cents=startingBalance, shown=startingBalance, xp=0
+let index=0, cents=startingBalance, shown=startingBalance, xp=0,aliDue=false
+export const shopLevel=()=>experienceProgress(xp).level
+let nextBoost=0
+export function boostLevel(){
+ if(!developerContent||performance.now()<nextBoost)return
+ nextBoost=performance.now()+500
+ const progress=experienceProgress(xp),before=xp,previousLevel=progress.level
+ recordAction({type:'levelBoost'})
+ xp+=progress.required-progress.remaining
+ if(previousLevel<10&&experienceProgress(xp).level>=10)aliDue=true
+ showExperience(xp)
+ recipeBookLevelUp(before,xp)
+}
 let vipIndex=-1
 export const isVipOrder=(i=index)=>i===vipIndex
+export const aliCustomerDue=()=>aliDue
 export function setVipCustomer(i:number|null){vipIndex=i??-1;last='';orderDisplay()}
 export const courierOrder=(i:number)=>!isVipOrder(i)&&courierRecipe(recipe(i))
 let pendingCash=0,pendingXp=0
@@ -45,6 +64,12 @@ export function syncOrderClock(seconds?:number){
  timeLeft=index>0&&typeof seconds==='number'&&Number.isFinite(seconds)?T.MathUtils.clamp(seconds,0,recipeTime(recipe(index),isVipOrder())):undefined
 }
 export const balance=()=>cents
+export function refundDelivery(amount:number){
+ cents+=amount
+ recordExpense(-amount)
+ shown=collectedCash()
+ money.textContent=moneyText(shown)
+}
 export function spend(amount:number){
  if(!Number.isSafeInteger(amount)||amount<=0||amount>cents)return false
  cents-=amount;recordExpense(amount);shown=collectedCash();money.textContent=moneyText(shown);return true
@@ -55,7 +80,7 @@ function advance(){while(cancelled.has(index))index++;for(const past of cancelle
 export function cancelOrder(i:number,reason:'cancel'|'expire'='cancel'){
  if(i!==index||cancelled.has(i))return false
  if(i===index)syncOrderClock()
- recordAction({type:reason,index:i});recordMiss();cancelled.add(i);advance();last='';return true
+ recordAction({type:reason,index:i});recordMiss();if(isVipOrder(i)&&aliDue)aliDue=false;if(isVipOrder(i))vipIndex=-1;cancelled.add(i);advance();last='';return true
 }
 let paymentAge=2
 const money=document.getElementById('moneyTotal')!
@@ -64,6 +89,11 @@ const display=new T.MeshBasicMaterial()
 const displayOff=new T.MeshLambertMaterial({color:'#111918'})
 let orderBoard:T.Mesh|undefined
 export const currentOrder=()=>recipe(index)
+export function displayedOrder(atCounter:boolean){
+ if(!shopReady()||(!atCounter&&index!==0)||(index!==0&&tutorialActive()))return
+ return currentOrder()
+}
+
 export const recipeForGuest=recipe
 export const customerIndex=()=>index
 export const moneyText=(value:number)=>'$'+(value/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
@@ -81,7 +111,7 @@ export const price=(order:OrderRecipe)=>isVipOrder()?orderPrice(order.ayran,fals
 let last=''
 type ProductImage={img:HTMLImageElement;bounds?:[number,number,number,number]}
 const productImages=new Map<string,ProductImage>()
-let renderMeal:((contents:number[])=>string)|undefined
+let renderMeal:((contents:number[],durum:boolean)=>string)|undefined
 let drinkImage:ProductImage|undefined
 function productImage(url:string):ProductImage{
  const img=new Image(),image:ProductImage={img}
@@ -102,15 +132,15 @@ function productImage(url:string):ProductImage{
  img.src=url
  return image
 }
-export function setProductImages(meal:(contents:number[])=>string,drink:string){
+export function setProductImages(meal:(contents:number[],durum:boolean)=>string,drink:string){
  renderMeal=meal;productImages.clear()
  drinkImage=productImage(drink)
 }
-function mealImage(contents:number[]){
- const key=contents.join(',')
+function mealImage(contents:number[],durum:boolean){
+ const key=Number(durum)+'|'+contents.join(',')
  let img=productImages.get(key)
  if(!img&&renderMeal){
-  img=productImage(renderMeal(contents));productImages.set(key,img)
+  img=productImage(renderMeal(contents,durum));productImages.set(key,img)
   if(productImages.size>48)productImages.delete(productImages.keys().next().value!)
  }
  return img
@@ -131,7 +161,7 @@ function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readon
  c.fillStyle='#182f28';c.fillRect(0,0,cardWidth,boardHeight)
  c.fillStyle=vip?'#62502a':headerColor(courier);c.fillRect(0,0,cardWidth,headerHeight)
  c.fillStyle='#fff0cd';c.font='bold 44px monospace';c.textBaseline='middle'
- c.fillText(vip?'Ali':order.name,16,35,470)
+ c.fillText((vip?'Ali':order.name)+' / '+(order.durum?'D\u00dcR\u00dcM':currentLanguage()==='de'?'D\u00d6NER':'KEBAB'),16,35,470)
  if(vip){c.fillStyle='#d5ad4e';c.fillRect(532,15,91,40);c.fillStyle='#2d2618';c.font='bold 25px monospace';c.textAlign='center';c.fillText('VIP',577,35);c.textAlign='left'}
  const counts=new Map<number,number>()
  for(const id of contents)counts.set(id,(counts.get(id)??0)+1)
@@ -165,7 +195,7 @@ function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readon
 
  const productTop=141+Math.max(1,order.sauces.length,extras.length)*27
  const productHeight=footer-productTop-3
- const meal=mealImage(expectedContents(order))
+ const meal=mealImage(expectedContents(order),!!order.durum)
  if(order.ayran){
   drawProduct(c,meal,290,productTop,228,productHeight)
   drawProduct(c,drinkImage,524,productTop-4,86,productHeight+4)
@@ -180,12 +210,12 @@ export function orderDisplay(contents:readonly number[]|undefined=undefined,hasD
  const ready=shopReady(),powered=ready&&mains()
  if(orderBoard)orderBoard.material=powered?display:displayOff
  const training=index===0,finishingTutorial=tutorialActive()&&!training
- const order=(training||atCounter)&&!finishingTutorial?currentOrder():undefined
+ const order=displayedOrder(atCounter)
  const learning=tutorialActive()&&training
  const stage=tutorialStage(),emphasize=learning&&['bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell'].includes(stage)
  const flash=emphasize&&Math.floor(performance.now()/450)%2===0
  const vip=isVipOrder()
- const key=ready?[index,contents?.join(','),hasDrink,submitted,!!order,acceptingGuests(),finishingTutorial,flash,vip,currentLanguage()].join('|'):'off'
+ const key=ready?[index,contents?.join(','),hasDrink,submitted,!!order,order?.durum,acceptingGuests(),finishingTutorial,flash,vip,currentLanguage()].join('|'):'off'
  if(last===key){drawOrderClock();return}
  last=key
  clockKey=''
@@ -267,47 +297,49 @@ let orderBoardAspect=.565/.902
 export function attachOrderBoard(mesh:T.Mesh,aspect:number){mesh.name='orderBoard';orderBoard=mesh;orderBoardAspect=aspect;orderDisplay()}
 export function resetOrders(){
  orders.splice(0,orders.length,...generateOrders(true));seed=Math.floor(Math.random()*4294967296);cachedIndex=-1;productImages.clear()
- index=0;vipIndex=-1;syncOrderClock();cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
+ index=0;vipIndex=-1;xp=0;aliDue=false;syncOrderClock();cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
  pendingCash=pendingXp=0;resetSaleRewards()
- xp=0;showExperience(xp)
+ xp=0;syncRecipeBookExperience(xp);showExperience(xp)
  money.textContent=moneyText(cents);payment.hidden=true
  orderDisplay()
 }
 export function orderSnapshot():OrderSnapshot{
- return {index,cents,xp,cancelled:[...cancelled],recipes:normalizeOrders(orders),...(orders.length===1?{seed}:{}),...(timeLeft===undefined?{}:{timeLeft})}
+ return {index,cents,xp,aliDue,vipIndex,cancelled:[...cancelled],recipes:normalizeOrders(orders),...(orders.length===1?{seed}:{}),...(timeLeft===undefined?{}:{timeLeft})}
 }
 export function restoreOrders(state:OrderSnapshot){
  orders.splice(0,orders.length,...normalizeOrders(state.recipes));productImages.clear()
  seed=state.seed??1;cachedIndex=-1
- index=state.index;vipIndex=-1;syncOrderClock(state.timeLeft);cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
+ index=state.index;vipIndex=state.vipIndex===state.index?state.index:-1;aliDue=state.aliDue===true;cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
  xp=typeof state.xp==='number'&&Number.isSafeInteger(state.xp)&&state.xp>=0?state.xp:0
+ syncOrderClock(state.timeLeft)
  syncRecipeBookExperience(xp)
  pendingCash=pendingXp=0;resetSaleRewards()
  showExperience(xp)
  money.textContent=moneyText(cents);payment.hidden=true
  orderDisplay()
 }
-export function matches(contents:number[]|undefined,drink:boolean){
+export function matches(contents:number[]|undefined,drink:boolean,durum=false){
  const order=currentOrder()
  if(!order||!contents||order.ayran!==drink)return false
- return matchesOrder(order,contents,drink)
+ return !!order.durum===durum&&matchesOrder(order,contents,drink)
 }
-export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrapped=false){
+export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrapped=false,durum=false){
  const order=currentOrder()
  if(!order)return 0
  // The guest clock stops as soon as the correct order is submitted at the bell.
  const remaining=timeLeft
  const vip=isVipOrder(),original=correct?orderPrice(order.ayran,false):0,limit=recipeTime(order,vip)
- recordAction({type:courierOrder(index)?'pickup':'serve',index,contents:[...contents],ayran,wrapped,timeLeft:remaining,...(vip?{vip:true}:{})})
+ recordAction({type:courierOrder(index)?'pickup':'serve',index,contents:[...contents],ayran,wrapped,durum,timeLeft:remaining,...(vip?{vip:true}:{})})
  const base=correct?price(order):0,tip=correct&&vip?orderTip(base,limit,remaining,original):orderTip(base,limit,remaining),total=base+tip
- cents+=total;recordSale(total);index++;advance();syncOrderClock()
+ cents+=total;recordSale(total);if(vip&&aliDue)aliDue=false;vipIndex=-1;index++;advance()
  if(correct){
  const earned=orderExperience(order)
- const previousXp=xp
- xp+=earned;pendingCash+=total;pendingXp+=earned
+ const previousXp=xp,previousLevel=experienceProgress(xp).level
+ xp+=earned;if(!vip&&previousLevel<10&&experienceProgress(xp).level>=10)aliDue=true;pendingCash+=total;pendingXp+=earned
  recipeBookLevelUp(previousXp,xp)
  showSaleReward(base,earned,tip,moneyText,collectReward)
  }
+ syncOrderClock()
  return total
 }
 export function updateMoney(dt:number){

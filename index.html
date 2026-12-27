@@ -369,6 +369,15 @@ body:has(main:not([hidden])) #tasks{display:none}
 .touch-mode #computerUI #mobilePCNav button:active{background:#92efa1;color:#102921}
 #returnNotice{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:5;pointer-events:none;background:#171b17ed;color:#f5e8c8;border-left:3px solid #d5ab64;font:700 12px/1.35 monospace;padding:7px 10px;max-width:min(80vw,320px)}
 body:has(main:not([hidden])) #returnNotice{display:none}
+#recipeBook span,#recipeUnlock span{all:unset;display:block}
+#recipeSpread{grid-template-columns:repeat(2,minmax(0,1fr));min-height:0}
+#recipeSpread .recipe-page{min-width:0;overflow:auto;background:linear-gradient(90deg,#c7ae8244,transparent 12%,transparent 90%,#98714633),repeating-linear-gradient(#f6e8c9 0 23px,#e6d5b5 23px 24px);padding:clamp(10px,3vmin,32px)}
+#recipeSpread .recipe-library li{grid-template-columns:1fr auto;align-items:center}
+#recipeSpread .recipe-library li i{display:none}
+#recipeSpread .recipe-icon.locked *{fill:#88847c;stroke:#88847c}
+#recipeSpread h2{font-size:clamp(14px,3vmin,30px);overflow-wrap:anywhere}
+#recipeSpread .recipe-art{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+#recipeSpread .recipe-meta{flex-wrap:wrap}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><img id="interactionIcon" alt="" hidden><span></span><div id="belt"></div></div>
 <div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
 <div id="mobileControls" hidden><div id="moveStick" role="group" aria-label="Movement"><div id="moveThumb"></div></div><button id="mobilePause" data-control="pause" aria-label="Pause">&#10074;&#10074;</button></div><div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>

@@ -35,6 +35,22 @@ const releases:readonly Release[]=[
     ['Character and controls','Outfits and detailed appearance options, emotes, a hotbar and throwing physics. Play with mouse and keyboard or use touch controls on phones and tablets.']
    ]
   }
+ },
+ {
+  version:'1.0.1',
+  title:{de:'D\u00fcr\u00fcm und Level 10',en:'Durum and Level 10'},
+  notes:{
+   de:[
+    ['D\u00fcr\u00fcm','D\u00fcr\u00fcm-Fladen werden auf der abgesenkten Grillplatte gebraten, belegt und mit einer eigenen Rollanimation eingewickelt.'],
+    ['Level 10 und Ali','Ab Level 10 sind D\u00fcr\u00fcm-Bestellungen verf\u00fcgbar. Danach kommt Ali als n\u00e4chster neu eintreffender Gast; bereits zugewiesene G\u00e4ste bleiben unver\u00e4ndert.'],
+    ['Bestellmonitor','Die Zutaten stehen als klare Checkliste auf dem Monitor. Die kleinen Zutatenbilder sind entfernt; das bestellte Gericht und Ayran bleiben als Vorschau sichtbar.']
+   ],
+   en:[
+    ['Durum','Durum flatbreads can be grilled on the lowered plate, filled and wrapped with their own rolling animation.'],
+    ['Level 10 and Ali','Durum orders unlock at level 10. After reaching the level, Ali is the next newly arriving customer; customers already assigned keep their orders.'],
+    ['Order display','Ingredients remain a clear checklist on the monitor. Small ingredient pictures are removed while the ordered meal and ayran previews remain.']
+   ]
+  }
  }
 ]
 

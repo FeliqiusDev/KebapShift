@@ -160,7 +160,87 @@ export function animateOilScrape(model:T.Group,point:T.Vector3,initial:number,fi
  }}
 }
 
+export function animateDurum(dish:T.Group,openDish:T.Group){
+ const roll=dish.children.at(-1)!
+ const wrapper=roll.getObjectByName('sleeve')!
+ const shell=roll.getObjectByName('flatbreadRoll') as T.Mesh<T.CylinderGeometry>
+ const vertices=shell.geometry.getAttribute('position') as T.BufferAttribute
+ const rest=vertices.clone()
+ const parts=roll.children.filter(part=>part!==shell&&part!==wrapper)
+ const layers=openDish.children.slice(2)
+ const startHeights=layers.map(part=>part.position.y)
+ dish.add(...layers)
+ const paper=new T.Mesh(new T.PlaneGeometry(.31,.28),new T.MeshLambertMaterial({color:0xfff3da,side:T.DoubleSide}))
+ paper.rotation.x=-Math.PI/2
+ dish.add(paper)
+ rig.add(leftPalm,leftArm,leftSleeve)
+ scene.add(rig)
+ palm.visible=arm.visible=hand.visible=sleeve.visible=true
+ bottleGrip.visible=false
+ const updateShell=()=>{
+  vertices.needsUpdate=true
+  shell.geometry.computeVertexNormals()
+  shell.geometry.computeBoundingSphere()
+ }
+ motion={time:0,duration:2.45,finish(){
+  rig.remove(leftPalm,leftArm,leftSleeve)
+  for(const layer of layers)layer.removeFromParent()
+  paper.removeFromParent()
+  paper.geometry.dispose()
+  paper.material.dispose()
+  vertices.copyArray(rest.array)
+  updateShell()
+  roll.position.set(0,.088,0)
+  roll.rotation.z=0
+  for(const part of parts)part.visible=true
+  wrapper.visible=true;wrapper.scale.y=1
+  wrapper.position.y=-.066
+ },draw(t,cam){
+  const center=dish.localToWorld(new V(0,.07,0))
+  focus(cam,dish.localToWorld(new V(0,.67,.34)),center,t)
+  const curl=smooth(t,.1,.69),wrap=smooth(t,.69,.94)
+  const reach=smooth(t,0,.13)*(1-smooth(t,.90,1))
+  const gather=smooth(t,.08,.42)
+  const lift=smooth(t,.12,.43)
+  const x=.117*(1-curl)
+  roll.position.set(x,.026+.062*lift+.008*Math.sin(Math.PI*wrap),0)
+  roll.rotation.z=-wrap*Math.PI*2
+  // Bend a growing length of the sheet around the filling. The rest lies flat.
+  for(let i=0;i<rest.count;i++){
+   const u=(i%33)/32
+   const y=rest.getY(i)
+   const radius=.0605+.009*y/.305
+   const angle=Math.PI*2*Math.max(0,curl-u)
+   const tail=Math.max(0,u-curl)
+   const width=.185*Math.sqrt(Math.max(0,1-(y/.185)**2))
+   const flat=width*(1-2*u)-x
+   const bent=radius*Math.sin(angle)-tail*(width+x)/(1-curl||1)
+   const blend=smooth(curl,0,.55)
+   vertices.setXYZ(i,lerp(flat,bent,blend),y,-radius*Math.cos(angle)*lift)
+  }
+  updateShell()
+  for(const [i,layer] of layers.entries()){
+   layer.position.y=lerp(startHeights[i],.083,gather)
+   layer.visible=gather<1
+   layer.scale.z=1-.85*gather
+   layer.position.x=x*gather
+  }
+  for(const part of parts)part.visible=gather>=1
+  paper.position.set(0,.021,.35*(1-smooth(t,.48,.69)))
+  paper.visible=t>.48&&wrap<1
+  paper.scale.z=Math.max(.001,1-wrap)
+  wrapper.visible=wrap>0
+  wrapper.scale.y=Math.max(.001,wrap)
+  wrapper.position.y=-.156+.09*wrap
+  for(const side of [-1,1]){
+   const point=new V(x+.036*(1-curl)+side*.012,.065+.105*lift,side*.082)
+   pressPaper(cam,dish,side,point,curl,reach)
+  }
+ }}
+}
+
 function breadLid(dish:T.Group){
+ if(dish.getObjectByName('durumBase'))return (_lift:number)=>{}
  const lid=dish.children[dish.children.length-1],rest=lid.position.clone(),angle=lid.rotation.x
  const hinge=new V(0,.046,-.134)
  return (lift:number)=>{
@@ -189,16 +269,16 @@ export function animateWrap(dish:T.Group,wrapper:T.Group){
   vertices.copyArray(rest.array);vertices.needsUpdate=true;mesh.geometry.computeVertexNormals()
  },draw(t,cam){
   const target=dish.localToWorld(new V(0,.085,0))
-  focus(cam,target.clone().add(new V(0,.60,.34)),target,t)
+  focus(cam,dish.localToWorld(new V(0,.685,.34)),target,t)
   const slide=smooth(t,.08,.36)
   const lift=smooth(t,0,.15)*(1-smooth(t,.34,.49))
   for(const {part,y} of food)part.position.y=y+.056*lift
-  wrapper.position.z=.42*(1-slide)
+  wrapper.position.z=.335*(1-slide)
   wrapper.position.y=.045*(1-slide)
   folds.forEach((indices,k)=>{
    const side=k?1:-1
-   const fold=smooth(t,.29+k*.19,.59+k*.19)
-   const angle=(1-fold)*2.15
+   const fold=smooth(t,.28+k*.18,.62+k*.18)
+   const angle=(1-fold)*1.84
    const curl=Math.sin(angle),width=.146*(1-Math.cos(angle))
    const lean=.54*(1-fold)
    for(const i of indices){
