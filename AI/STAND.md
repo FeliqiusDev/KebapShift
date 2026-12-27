@@ -238,3 +238,5 @@ Diesel: Fehlstart beim Hochklappen, Drehzahlwechsel in vier Gaengen.
 KebabOS: Bestand aus dem Hauptmenue entfernt.
 
 Strassenverkehr: Raeumliches Vorbeirauschen mit Doppler und Innenraumfilter.
+
+- Gegenüber dem Laden reichen Grünfläche und gestaffelte Baumreihen weiter in den Nebel. Nebelbeginn unverändert, Übergang tiefenabhängig.

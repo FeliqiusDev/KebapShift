@@ -31,6 +31,10 @@ const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     float streetFog=smoothstep(fogRange.x,fogRange.y,abs(surface.x))*(1.0-smoothstep(-8.0,-6.0,surface.z));
     float forestFog=max(smoothstep(26.0,42.0,abs(surface.x)),smoothstep(20.0,34.0,surface.z));
     float fog=max(max(streetFog,forestFog),smoothstep(22.0,33.0,-surface.z));
+    // Blend the two street haze layers by surface depth, including through tree crowns.
+    float haze=0.56*smoothstep(17.45,25.0,-surface.z);
+    haze+=0.94*(1.0-haze)*smoothstep(25.0,33.0,-surface.z);
+    fog=max(fog,haze*(1.0-smoothstep(2.15,9.35,surface.y)));
     gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fog);
    }
    #include <colorspace_fragment>
