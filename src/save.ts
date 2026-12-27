@@ -95,6 +95,7 @@ export function startTestShift(){
  state.orders.index=1
  delete state.orders.timeLeft
  state.orders.cents=10000
+ state.orders.xp=0
  state.day.open=true;state.day.openingWait=0
  state.light=true;state.lighting.power.fill(true);state.lighting.positions.fill(true)
  state.lighting.breakers.fill(true)

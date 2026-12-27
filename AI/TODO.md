@@ -152,6 +152,20 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Zuletzt abgeschlossen
 
+- 27.12.2026 – Radio auf den vorderen Getränkekühlschrank versetzt und zum Gang gedreht. Beide Builds, Hover, Bedienung, Ton und Noten am neuen Standort in Edge geprüft.
+
+- 27.12.2026 – Trinkgeld für korrekt abgegebene Bestellungen bei mindestens halber Restzeit. Berechnung in Browser und API, separate Anzeige und goldene Scheine. Beide Builds, D1-Test an beiden Zeitgrenzen und Edge-Test für verspätete Abgabe, Auszahlung und Partikelfarben bestanden.
+
+- 27.12.2026 – Interaktives Radio auf dem Lagerkühlschrank mit original generierter Jazzschleife, 3D-Ton und aufsteigenden Noten. Kebab OS hat getrennte Lautstärkeregler für Effekte und Radiomusik. Beide Builds, Originalexport im Browser, Noten, Ein- und Ausschalten und unabhängige Pegel in Edge geprüft.
+
+- 27.12.2026 – Korrekte Bestellungen zeigen eine zentrierte Auszahlung. Sechs Pixelscheine und sechs XP-Orbs fliegen zu den Anzeigen unten rechts, lösen dort einzelne Pings aus und schreiben ihren Anteil in der Anzeige gut. Edge-Test für Partikelfarben, Ankunftstöne, überlappende XP und reduzierte Bewegung sowie Screenshot der Mobilansicht geprüft.
+
+- 27.12.2026 – Auszahlungen zeigen Geld grün und XP blau. Beim Stufenwechsel füllt sich der Ring, dann pulsiert die neue Levelzahl und der Ring übernimmt die restlichen XP. Beide Builds, Browser-Test für mehrere überlappende XP-Gutschriften und reduzierte Bewegung sowie D1-Spielstände geprüft.
+
+- 27.12.2026 – Vier alte Werbeschilder durch sechs gerahmte Originalposter ersetzt. Linke und rechte Wand in Edge kontrolliert, unveränderte PNG-Dateien und Seitenverhältnisse in beiden Builds geprüft.
+
+- 27.12.2026 – XP für korrekt abgeschlossene Bestellungen, steigender Stufenaufwand und blauer Levelring neben dem Guthaben. Beide Builds, Levelaufstieg und Anzeige in Edge sowie Speicherung, Altstände und XP-Prüfung in D1 getestet.
+
 - 27.12.2026 – Datenschutz, YouTube und Impressum erscheinen im Pausemenü in derselben Leiste wie im Hauptmenü. Build und Browsertest einschließlich Kanal-Link und Öffnen und Schließen der Rechtsseiten in einer pausierten Schicht bestanden.
 
 - 27.12.2026 – Der U-Modus blendet auch die Kunden- und Grillanzeigen aus. Am Dönerspieß nehmen Höhe und Durchmesser pro Portion ab, bis nur die Halterung sichtbar ist. Build und gezielter Edge-Test bestanden. Die breitere Kartenprüfung hat abweichende Erwartungen für Grillzeit und Müllvolumen.

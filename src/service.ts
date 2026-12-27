@@ -2,6 +2,7 @@ import {flyingFurniture} from './inventory'
 import {powerDisplays} from './art'
 import {ingredientMarkers,freshMarkers,props as kitchenProps} from './environment'
 import {developerContent} from './developer-content'
+import {radioUse,radioFrame,resetRadio} from './radio'
 import {electrical,mains,supplied,spitPowered,circuits,breakerY,panelZ} from './electricity'
 import {daylightFrame,dimDownlight,scene} from './art'
 import {fuseCover,breakerKeys,electricLoads,pcScreen,spitHeating} from './environment'
@@ -68,7 +69,7 @@ export function hoverInfo(){
 let hint=''
 const stationNames:Record<string,string>={
  trash:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',...(developerContent?{yardRegular:'T'}:{}),
- cold:'Kühlschrank',drinks:'Getränkekühlschrank',recall:'Rückholknopf',computer:'Kebab OS',
+ cold:'Kühlschrank',drinks:'Getränkekühlschrank',recall:'Rückholknopf',computer:'Kebab OS',radio:'Radio',
  spitRack:'Spießhalter',supplyShelf:'Trockenlager',coldShelf:'Kühlschrank',woodShelf:'Holzregal',dirtyStack:'Schmutzige Teller',
  chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',drinkPass:'Ayran',grill:'Grill'
 }
@@ -209,6 +210,7 @@ export function aim(cam:T.PerspectiveCamera){
  if(id!=='back'&&!id.startsWith('outdoorTrash')&&!insideShop(player.x,player.z))continue
  if(!mains()&&['computer','recall','bell'].includes(id)){focus='noPower';return 'Kein Strom'}
  if(id==='computer'){focus=id;hint='Öffnen';return computerHint()}
+ if(id==='radio'){focus=id;hint=radioUse();return hint}
  if(!o&&!names[id]){
  if(id.startsWith('outdoorTrash')&&player.z<7.6)continue
  let station=id
@@ -301,6 +303,7 @@ export function use(guestWash?:()=>void){
  if(id.startsWith('loose')){useLoose(id,true);return}
 
  if(id==='computer'){if(!guestWash)void openComputer();return}
+ if(id==='radio'){radioUse(true);return}
  const o=doors.find(d=>d.id===id)
  if(o){if(interact(id))slide(o.x,o.z,!o.hinge);return}
  if(id.startsWith('light')){const i=Number(id.slice(5)),zone=zones[i];if(!supplied(zone))return;positions[i]=!positions[i];power[zone]=!power[zone];lights()}
@@ -319,8 +322,9 @@ export function serviceFrame(cam:T.Camera,now:number){
  fuseCover.rotation.y=T.MathUtils.lerp(fuseCover.rotation.y,electrical.open?-1.77:0,1-Math.exp(-dt*12))
  switches.forEach((key,i)=>key.rotation.x=T.MathUtils.lerp(key.rotation.x,positions[i]?.22:-.22,1-Math.exp(-dt*20)))
  waterFrame(now,washActive())
+ radioFrame(dt)
  mealFrame(cam)
 }
 export function resetKitchen(){
- resetArrival();restoreDay();resetTutorial();resetIntro();hideFurniturePreviews();restoreLight(false);stream.visible=false;focus='';resetShop();resetMeal();updateFurniture();indexSurfaces()
+ resetArrival();restoreDay();resetTutorial();resetIntro();hideFurniturePreviews();restoreLight(false);stream.visible=false;focus='';resetShop();resetRadio();resetMeal();updateFurniture();indexSurfaces()
 }

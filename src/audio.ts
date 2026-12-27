@@ -1,12 +1,15 @@
 import * as T from 'three'
 import {insideShop} from './world'
-let ctx:AudioContext,master:GainNode,sleepMix:GainNode
+import {audioSettings} from './audio-settings'
+let ctx:AudioContext,master:GainNode,musicMix:GainNode,gameMix:GainNode,sleepMix:GainNode
 let sleeping=false
 export function audio(){
  if(ctx)return ctx.resume()
- ctx=new AudioContext();master=ctx.createGain();sleepMix=ctx.createGain()
+ ctx=new AudioContext();master=ctx.createGain();musicMix=ctx.createGain();gameMix=ctx.createGain();sleepMix=ctx.createGain()
  sleepMix.gain.value=sleeping?0:1
- sleepMix.connect(ctx.destination);master.connect(sleepMix)
+ sleepMix.connect(ctx.destination);gameMix.connect(sleepMix)
+ master.gain.value=audioSettings.effectsVolume/100;master.connect(gameMix)
+ musicMix.gain.value=audioSettings.musicVolume/100;musicMix.connect(gameMix)
  for(const [x,z,f,v] of [[3,3,63,.055],[-4,0,350,.085],[1,1,118,.016],[0,13,170,.34],[7,-6,580,.13],[-8,4,420,.15]])sound(x,z,f,v,0,f>150)
 }
 export function fadeSleepAudio(muted:boolean){
@@ -73,14 +76,67 @@ export function waterFlowing(active:boolean,x:number,z:number){
 let last=0
 export function listen(x:number,z:number,yaw:number,phase:number,volume:number){
  if(!ctx)return
- master.gain.value=volume
+ gameMix.gain.value=volume
+ master.gain.value=audioSettings.effectsVolume/100
+ musicMix.gain.value=audioSettings.musicVolume/100
  listenerX=x;listenerZ=z
  ctx.listener.setPosition(x,1.5,z);ctx.listener.setOrientation(-Math.sin(yaw),0,-Math.cos(yaw),0,1,0)
  if(phase-last>2*Math.PI){last=phase;sound(x,z,insideShop(x,z)?1850:700,.145,.16,true);sound(x,z,85,.045,.13,false)}
 }
+let radioBuffer:Promise<AudioBuffer>|undefined
+export async function playRadioTrack(x:number,y:number,z:number,isCurrent:()=>boolean){
+ await audio()
+ if(!isCurrent())return
+ const embedded=document.getElementById('radioTrack')?.textContent
+ const url=embedded||(location.protocol==='file:'?'':'./audio/kitchen-jazz.wav')
+ if(!url)throw Error('Radio audio unavailable')
+ radioBuffer??=(async()=>{
+  const response=await fetch(url)
+  if(!response.ok)throw Error('Radio audio unavailable')
+  return ctx.decodeAudioData(await response.arrayBuffer())
+ })().catch(error=>{radioBuffer=undefined;throw error})
+ const buffer=await radioBuffer
+ if(!isCurrent())return
+ const source=ctx.createBufferSource(),speaker=ctx.createBiquadFilter(),meter=ctx.createAnalyser(),panner=ctx.createPanner()
+ source.buffer=buffer;source.loop=true
+ speaker.type='lowpass';speaker.frequency.value=4200
+ meter.fftSize=256
+ const signal=new Uint8Array(meter.fftSize)
+ panner.setPosition(x,y,z);panner.refDistance=1.6;panner.rolloffFactor=1.25
+ const volume=ctx.createGain();volume.gain.value=.62
+ source.connect(speaker).connect(meter).connect(panner).connect(volume).connect(musicMix)
+ source.onended=()=>{source.disconnect();speaker.disconnect();meter.disconnect();panner.disconnect();volume.disconnect()}
+ source.start()
+ return {
+  stop:()=>source.stop(),
+  energy(){
+   meter.getByteTimeDomainData(signal)
+   let energy=0
+   for(const sample of signal)energy+=(sample-128)**2
+   return Math.sqrt(energy/signal.length)/128
+  }
+ }
+}
 export function registerSound(){
  sound(5.15,.18,880,.09,.18,false)
  sound(5.15,.18,1320,.06,.36,false)
+}
+export function rewardPing(xp:boolean,variation:number){
+ if(!ctx||ctx.state!=='running')return
+ const now=ctx.currentTime
+ const frequency=(xp?1120:820)+(variation%7)*43
+ for(const [ratio,volume,length] of [[1,.045,.1],[xp?2.04:2.63,.023,.042]]){
+  const tone=ctx.createOscillator(),gain=ctx.createGain()
+  tone.type='sine'
+  tone.frequency.setValueAtTime(frequency*ratio,now)
+  tone.frequency.exponentialRampToValueAtTime(frequency*ratio*.94,now+length)
+  gain.gain.setValueAtTime(.0001,now)
+  gain.gain.exponentialRampToValueAtTime(volume,now+.004)
+  gain.gain.exponentialRampToValueAtTime(.0001,now+length)
+  tone.connect(gain);gain.connect(master)
+  tone.onended=()=>{tone.disconnect();gain.disconnect()}
+  tone.start(now);tone.stop(now+length)
+ }
 }
 export function entryChime(){
  sound(4.75,-8,1175,.48,.52,false);sound(4.75,-8,1568,.24,.8,false)

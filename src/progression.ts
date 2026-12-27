@@ -30,7 +30,7 @@ export function stationFor(id:string):FurnitureId|undefined{
  if(/^(prep|food|board$|paper$|toolBoard)/.test(id))return 'prep'
  if(/^(spit$|bread|grill)/.test(id))return 'grill'
  if(/^(veg|fresh|chop|knifeRack$|sauceRefill|tool$|tool2$)/.test(id))return 'veg'
- if(/^(drinks$|ayran$)/.test(id))return 'drinks'
+ if(/^(drinks$|ayran$|radio$)/.test(id))return 'drinks'
  if(/^(cold$|coldShelf)/.test(id)||developerContent&&id==='mysteryBottle')return 'cold'
 }
 export const stationAvailable=(id:string)=>{const station=stationFor(id);return !station||owned(station)}

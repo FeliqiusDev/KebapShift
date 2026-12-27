@@ -2,6 +2,8 @@ import {developerContent} from './developer-content'
 import {attachLever} from './door-handles'
 import {circuits,panelZ,breakerY} from './electricity'
 import {diningRoom,surroundings} from './restaurant'
+import {mountWallPosters} from './wall-posters'
+import {mountRadio} from './radio'
 import {flatbread,flatbreadRadius} from './flatbread'
 import {panX,sauceX,passX,drinkX,handoff} from './layout'
 import * as T from 'three'
@@ -149,12 +151,8 @@ function building(){
   b(x,.52,-.2,.06,1.04,15.46,'#25443c','wood')
   b(x,1.06,-.2,.105,.065,15.46,wood)
   for(let z=-7.75;z<7.53;z+=.31)b(x,.52,z,.08,.91,.032,'#88673d','wood')
-  for(const z of [-5.8,-2.36]){
-   const angle=x<0?half:-half
-   b(x,1.9,z,.07,.87,1.44,wood,'wood')
-   sign(x-Math.sign(x)*.04,1.9,z,1.34,.77,z===-5.8?['KEBAP','★ SHIFT ★']:['DÖNER   $7.50','AYRAN   $2.00'],angle,'#193d34')
-  }
  }
+ mountWallPosters()
  for(const x of [-5.6,-1.45,2.69,5.56])b(x,2.83,-.2,.17,.13,15.6,wood,'wood')
  diningRoom(tubes,ceiling)
 
@@ -537,7 +535,7 @@ function kitchen(){
  indoorBin(2.94,4.02,0)
  indoorBin(-5.57,2.98,1)
  indoorBin(-.73,3.10,2)
- beginFurniture('drinks');fridge(3.21,3,-1);endFurniture()
+ beginFurniture('drinks');fridge(3.21,3,-1);mountRadio(3.21,2.1,2.95,-1);target('radio',3.21,2.25,2.95,.60,.29,.34);endFurniture()
  f(4.67,7.07,2.12,.755,.765,wood,'wood')
  b(4.67,.78,7.07,2.19,.065,.8,'#be8854','wood')
  const beige='#cec4a5'

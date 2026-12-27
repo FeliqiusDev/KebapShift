@@ -4,9 +4,9 @@ import {testApi} from './d1-test-adapter.mjs'
 
 const sqlite=new DatabaseSync(':memory:')
 const api=await testApi(sqlite,true),origin='https://kebap.test'
-async function post(operation,body,cookie='',requestOrigin=origin,hostOrigin=origin){
+async function post(operation,body,cookie='',requestOrigin=origin,hostOrigin=origin,ip='192.0.2.1'){
  const result=await api(new Request(hostOrigin+'/api/game/'+operation,{
-  method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(body)
+  method:'POST',headers:{Origin:requestOrigin,'Content-Type':'application/json',Cookie:cookie,'CF-Connecting-IP':ip},body:JSON.stringify(body)
  }))
  return {status:result.status,data:await result.json(),cookie:result.headers.get('Set-Cookie')?.split(';')[0]}
 }
@@ -49,6 +49,7 @@ assert.equal(second.data.code,first.data.code)
 assert.equal((await post('save',{...claimed,revision:2},cookie)).status,422)
 const loaded=await post('load',{code:second.data.code})
 assert.equal(loaded.status,200);assert.equal(loaded.data.state.orders.cents,150000);assert.notEqual(loaded.data.id,id)
+assert.equal(loaded.data.state.orders.xp,0)
 assert.notEqual(loaded.cookie,cookie)
 assert.deepEqual(loaded.data.state.orders.recipes,recipes)
 assert.equal(loaded.data.code,code)
@@ -99,7 +100,7 @@ const furniture=['sink','prep','grill','veg','drinks','cold']
 const starter=['bread','fresh0','fresh1','fresh2','fresh3','fresh4','fresh5','sauce0','sauce1','sauce2','ayran','spit','paper','plates']
 delivered.progression={bought:furniture,installed:furniture,key:true,unlocked:true}
 delivered.tutorial={purchased:true,stage:'done',stocked:starter,roastSeconds:0}
-delivered.orders={...delivered.orders,index:2,cents:150000-140000-9240+1500}
+delivered.orders={...delivered.orders,index:2,cents:150000-140000-9240+1575,xp:90}
 delivered.kitchen.diners=[{index:1,seat:0,recipe:{contents:[0,9],wrapped:true,ayran:false,yellowSauce:true},remaining:10,yellowHair:true}]
 delivered.kitchen.pass={kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:true,contents:[0,5,6],yellowSauce:true}}
 delivered.kitchen.drinkPass={kind:'ayran',variant:0}
@@ -110,7 +111,7 @@ const restaurantRequest={
  actions:[{type:'key'},{type:'unlock'},...furniture.map(id=>({type:'furniture',id})),
   ...furniture.map(id=>({type:'install',id})),{type:'supplies',ids:starter},
   {type:'serve',index:0,contents:[0,1,5,6],ayran:false,wrapped:true},{type:'wash'},
-  {type:'serve',index:1,contents:[0,9],ayran:false,wrapped:true}]
+  {type:'serve',index:1,contents:[0,9],ayran:false,wrapped:true,timeLeft:120}]
 }
 const unwrapped=structuredClone(restaurantRequest)
 unwrapped.actions.at(-1).wrapped=false
@@ -118,6 +119,9 @@ assert.equal((await post('save',unwrapped,migrated.cookie)).status,422)
 const doubledBottle=structuredClone(restaurantRequest)
 doubledBottle.state.kitchen.inventory.slots[1]=doubledBottle.state.kitchen.inventory.slots[0]
 assert.equal((await post('save',doubledBottle,migrated.cookie)).status,422)
+const forgedXp=structuredClone(restaurantRequest)
+forgedXp.state.orders.xp+=100
+assert.equal((await post('save',forgedXp,migrated.cookie,origin,origin,'192.0.2.2')).status,422)
 const restaurantSave=await post('save',restaurantRequest,migrated.cookie)
 assert.equal(restaurantSave.status,200,JSON.stringify(restaurantSave.data))
 assert.equal(migrated.data.state.orders.recipes[6].name,'LieferAli')
@@ -133,6 +137,7 @@ assert.equal(clockSaved.status,200,JSON.stringify(clockSaved.data))
 const clockLoaded=await post('load',{code})
 assert.equal(clockLoaded.data.state.orders.timeLeft,104.5)
 assert.equal(clockLoaded.data.state.orders.cents,delivered.orders.cents)
+assert.equal(clockLoaded.data.state.orders.xp,90)
 assert.deepEqual(clockLoaded.data.state.kitchen.inventory.slots[0],{kind:'mysteryBottle',variant:0,servings:1})
 assert.equal(clockLoaded.data.state.kitchen.diners[0].yellowHair,true)
 assert.equal(clockLoaded.data.state.kitchen.pass.recipe.yellowSauce,true)
@@ -170,17 +175,24 @@ assert.equal(polledRoom.status,200,JSON.stringify(polledRoom.data))
 assert.deepEqual(polledRoom.data.state,publicRoom)
 }
 const pickupState=structuredClone(clockLoaded.data.state)
-Object.assign(pickupState.orders,{index:7,cents:delivered.orders.cents+1900})
+Object.assign(pickupState.orders,{index:7,cents:delivered.orders.cents+2090,xp:140})
 delete pickupState.orders.timeLeft
 Object.assign(pickupState.kitchen,{pass:null,drinkPass:null,plates:1})
 const pickup={
  id:clockLoaded.data.id,code,revision:clockLoaded.data.revision,state:pickupState,
- actions:[{type:'pickup',index:6,contents:[0,5,6],wrapped:true,ayran:true}]
+ actions:[{type:'pickup',index:6,contents:[0,5,6],wrapped:true,ayran:true,timeLeft:60}]
 }
+const invalidTipTime=structuredClone(pickup)
+invalidTipTime.actions[0].timeLeft=121
+assert.equal((await post('save',invalidTipTime,clockLoaded.cookie,origin,origin,'192.0.2.2')).status,422)
+const lateTip=structuredClone(pickup)
+lateTip.actions[0].timeLeft=59.99
+assert.equal((await post('save',lateTip,clockLoaded.cookie,origin,origin,'192.0.2.2')).status,422)
 const pickupSaved=await post('save',pickup,clockLoaded.cookie)
 assert.equal(pickupSaved.status,200,JSON.stringify(pickupSaved.data))
 const pickupLoaded=await post('load',{code})
-assert.equal(pickupLoaded.data.state.orders.cents,delivered.orders.cents+1900)
+assert.equal(pickupLoaded.data.state.orders.cents,delivered.orders.cents+2090)
+assert.equal(pickupLoaded.data.state.orders.xp,140)
 assert.deepEqual(pickupLoaded.data.state.orders.cancelled,expired)
 const continuous=await post('start',{days:true})
 assert.equal(continuous.status,200)
@@ -210,6 +222,7 @@ const loadedDawn=await post('load',{code:slept.data.code})
 assert.deepEqual(loadedDawn.data.state.day,dawn.day)
 assert.equal(loadedDawn.data.state.orders.index,19)
 assert.equal(loadedDawn.data.state.orders.seed,continuous.data.seed)
+assert.equal(loadedDawn.data.state.orders.xp,50)
 const queued=structuredClone(loadedDawn.data.state)
 queued.orders.cents-=960
 queued.day.expenses+=960

@@ -4,7 +4,7 @@ import {isLocalDeveloperHost,isOfficialHost} from '../../../src/developer-host'
 import {publicState} from './public-state'
 import {tutorialStages, normalizeTutorialStage} from '../../../src/tutorial-state'
 import {isLook,outfitAvailable,outfitPrice} from '../../../src/avatar-catalog'
-import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,recipeAt,recipeTime,emptyTotals,morning,openingDelay,sauceCapacity,sauceTankCapacity,legacySauceCapacity,type DayTotals} from '../../../src/rules'
+import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,orderExperience,orderTip,recipeAt,recipeTime,emptyTotals,morning,openingDelay,sauceCapacity,sauceTankCapacity,legacySauceCapacity,type DayTotals} from '../../../src/rules'
 
 // Minimal structural D1 interfaces keep the Pages build independent of Wrangler.
 interface Statement {
@@ -74,7 +74,7 @@ async function rate(db:Database,operation:string,identity:string){
   await db.batch([db.prepare('DELETE FROM game_rates WHERE expires<?').bind(now),db.prepare('DELETE FROM game_runs WHERE updated<?').bind(now-30*86400),db.prepare('DELETE FROM game_run_slots WHERE run_id NOT IN (SELECT id FROM game_runs)')])
  }
 }
-function newLedger(days=false){return {cents:0,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
+function newLedger(days=false){return {cents:0,xp:0,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(days),seed:days?Math.floor(Math.random()*4294967296):undefined,
  daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,ownedOutfits:[] as number[],saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
 type Ledger=ReturnType<typeof newLedger>
@@ -92,6 +92,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean){
  assert(Array.isArray(actions)&&actions.length<=1000)
  l.daily??={number:1,...emptyTotals()}
  l.ownedOutfits??=[]
+ l.xp??=0
  for(const a of actions as Json[]){
   assert(object(a))
   switch(a.type){
@@ -120,14 +121,19 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean){
     // Older clients still submit regular counter sales at this position.
     const pickup=a.type==='pickup'
     const r=recipeAt(l.recipes,l.index,l.seed)
+    const limit=recipeTime(r)
     assert(!pickup||courierRecipe(r))
+    assert(a.timeLeft===undefined||l.index>0&&Number.isFinite(a.timeLeft)&&a.timeLeft>=0&&a.timeLeft<=limit)
     assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
     assert(l.stock.plates>0&&a.wrapped);use(l,'bread');use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
     if(a.ayran)use(l,'ayran')
     const correct=matchesOrder(r,a.contents,a.ayran)
     assert(l.washed||correct)
-    if(correct){const amount=orderPrice(r.ayran,pickup);l.cents+=amount;l.daily.sales+=amount;l.daily.served++}
+    if(correct){
+     const base=orderPrice(r.ayran,pickup),amount=base+orderTip(base,limit,a.timeLeft)
+     l.cents+=amount;l.xp+=orderExperience(r);l.daily.sales+=amount;l.daily.served++
+    }
     else l.daily.missed++
     l.index++;advance(l);break
    }
@@ -147,6 +153,7 @@ function validateState(s:Json,l:Ledger){
    outfitAvailable(look.outfit,l.ownedOutfits,l.washed,l.daily?.number??1))
  }else assert(!l.ownedOutfits.length)
  assert(o.cents===l.cents&&o.index===l.index&&o.seed===l.seed&&same(o.cancelled,l.cancelled)&&same(normalizeOrders(o.recipes),l.recipes))
+ assert(o.xp===undefined||o.xp===l.xp)
  if(o.timeLeft!==undefined)assert(Number.isFinite(o.timeLeft)&&o.timeLeft>=0&&o.timeLeft<=recipeTime(recipeAt(l.recipes,l.index,l.seed)))
  if(s.day!==undefined){
   assert(object(s.day)&&typeof s.day.open==='boolean'&&Number.isFinite(s.day.minute)&&s.day.minute>=morning&&s.day.minute<=1440)
@@ -388,7 +395,8 @@ export async function onRequest({request,env,params}:Context){
     const saved=await db.prepare('SELECT ledger,state,revision FROM game_saves WHERE code_hash=?').bind(await hash(data.code)).first<SaveRow>()
     if(!saved)throw new Invalid(404,'Spielstand nicht gefunden.')
     ledger=JSON.parse(saved.ledger);ledger.recipes=normalizeOrders(ledger.recipes);migrateSauceLedger(ledger)
-    const savedState=JSON.parse(saved.state);savedState.orders.recipes=ledger.recipes
+    ledger.xp??=0
+    const savedState=JSON.parse(saved.state);savedState.orders.recipes=ledger.recipes;savedState.orders.xp=ledger.xp
     state=developer?savedState:publicState(savedState)
     revision=saved.revision;code=data.code
    }
@@ -416,6 +424,7 @@ export async function onRequest({request,env,params}:Context){
    if(!developer)data.state=publicState(data.state)
    validateState(data.state,ledger)
    data.state.orders.recipes=ledger.recipes
+   data.state.orders.xp=ledger.xp
   }
   catch(error){if(error instanceof Invalid)throw error;invalid()}
   const ledgerJson=JSON.stringify(ledger),stateJson=JSON.stringify(data.state)

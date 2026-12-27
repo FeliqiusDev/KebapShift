@@ -1,6 +1,7 @@
 import {multiplayerEnabled} from './feature-flags'
 import {canHost,inviteCode,toggleHosting} from './multiplayer'
 import {electrical} from './electricity'
+import {audioSettings,setAudioSetting} from './audio-settings'
 import {tr,currentLanguage} from './i18n'
 import {touchMode} from './mobile'
 import * as T from 'three'
@@ -102,15 +103,25 @@ function backPage(){
  if(page==='home')closeComputer()
  else{page=(page==='shop'||page==='furniture')?'categories':'home';render();if(page==='home')buttons[selected].focus({preventScroll:true});else ui.focus({preventScroll:true})}
 }
-const settings=['brightness','warmth'] as const
-const sliders=settings.map(id=>document.getElementById(id) as HTMLInputElement)
+const settings=[
+ {id:'brightness',label:'Helligkeit',colors:['#315248','#d5ffc9']},
+ {id:'warmth',label:'Lichtfarbe',colors:['#a1ceff','#ffbf6a']},
+ {id:'effectsVolume',label:'Soundeffekte',colors:['#263e32','#8ae1b2']},
+ {id:'musicVolume',label:'Radiomusik',colors:['#263b53','#8ad4ff']}
+] as const
+const sliders=settings.map(({id})=>document.getElementById(id) as HTMLInputElement)
+function settingValue(index:number){
+ const {id}=settings[index]
+ return id==='brightness'||id==='warmth'?electrical[id]:audioSettings[id]
+}
 let currentSlider=0
 function adjust(index:number,value:number){
  const input=sliders[index]
  currentSlider=index
  input.value=String(value)
- electrical[settings[index]]=Number(input.value)
- document.dispatchEvent(new Event('lighting-change'))
+ const {id}=settings[index],next=input.valueAsNumber
+ if(id==='brightness'||id==='warmth'){electrical[id]=next;document.dispatchEvent(new Event('lighting-change'))}
+ else setAudioSetting(id,next)
  render()
 }
 function render(){
@@ -138,20 +149,20 @@ function render(){
  sliders.forEach((input,i)=>{
   input.hidden=page!=='settings'
   if(input.hidden)return
-  const label=tr(i?'Lichtfarbe':'Helligkeit')
-  input.setAttribute('aria-label',label)
-  const value=electrical[settings[i]],y=244+141*i
+  const {id,label,colors}=settings[i]
+  input.setAttribute('aria-label',tr(label))
+  const value=settingValue(i),y=210+78*i
+  input.style.top=(y/520*100-5.5)+'%'
   input.value=String(value)
-  c.textAlign='left';c.fillStyle=currentSlider===i?'#ceffd0':'#82b78c';c.font='bold 34px monospace'
-  c.fillText(label,60,y-38)
-  c.textAlign='right';c.font='bold 26px monospace'
-  c.fillText(i?Math.round(6500-38*value)+' K':value+' %',706,y-38)
+  c.textAlign='left';c.fillStyle=currentSlider===i?'#ceffd0':'#82b78c';c.font='bold 26px monospace'
+  c.fillText(tr(label),60,y-21)
+  c.textAlign='right';c.font='bold 22px monospace'
+  c.fillText(id==='warmth'?Math.round(6500-38*value)+' K':value+' %',706,y-21)
   const gradient=c.createLinearGradient(64,0,704,0)
-  gradient.addColorStop(0,i?'#a1ceff':'#315248');gradient.addColorStop(1,i?'#ffbf6a':'#d5ffc9')
-  c.fillStyle=gradient;c.fillRect(64,y-7,640,14)
+  gradient.addColorStop(0,colors[0]);gradient.addColorStop(1,colors[1])
+  c.fillStyle=gradient;c.fillRect(64,y-5,640,10)
   const x=64+640*(value-Number(input.min))/(Number(input.max)-Number(input.min))
-  c.fillStyle='#edffec';c.fillRect(x-9,y-20,18,40)
-  if(i){c.font='22px monospace';c.fillText(tr('Warmweiß'),706,y+50);c.textAlign='left';c.fillText(tr('Kaltweiß'),60,y+50)}
+  c.fillStyle='#edffec';c.fillRect(x-7,y-13,14,26)
  })
  stockTable.hidden=page!=='stock'
  shop.hidden=page!=='shop'&&page!=='categories'&&page!=='furniture'
@@ -314,8 +325,9 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  if(!active)return
  event.preventDefault();event.stopImmediatePropagation()
  if(page==='settings'&&event.code.startsWith('Arrow')){
-  if(event.code==='ArrowUp'||event.code==='ArrowDown'){currentSlider=1-currentSlider;render()}
-  else adjust(currentSlider,electrical[settings[currentSlider]]+(event.code==='ArrowRight'?5:-5))
+  if(event.code==='ArrowUp'||event.code==='ArrowDown'){
+   currentSlider=(currentSlider+settings.length+(event.code==='ArrowDown'?1:-1))%settings.length;render()
+  }else adjust(currentSlider,settingValue(currentSlider)+(event.code==='ArrowRight'?5:-5))
   return
  }
  if(page==='shop'){

@@ -6,7 +6,7 @@ export type GameAction=
  | {type:'supplies',ids:ProductId[]}
  | {type:'outfit',id:number}
  | {type:'cancel'|'expire',index:number}
- | {type:'serve'|'pickup',index:number,contents:number[],ayran:boolean,wrapped:boolean}
+ | {type:'serve'|'pickup',index:number,contents:number[],ayran:boolean,wrapped:boolean,timeLeft?:number}
 
 type Recipes=ReturnType<typeof generateOrders>
 type Run={id:string,revision:number,code:string,recipes:Recipes,seed?:number}

@@ -80,6 +80,19 @@ export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
 export const expectedContents=(order:OrderRecipe)=>[
  ...order.contents,...order.sauces,...order.extras.flatMap(extra=>Array.from({length:extra.quantity},()=>extra.ingredient))
 ]
+export function orderExperience(order:OrderRecipe){
+ const portions=order.contents.length+order.sauces.length+order.extras.reduce((sum,extra)=>sum+extra.quantity,0)
+ return 30+5*(portions+Number(order.ayran))
+}
+export function experienceProgress(total:number){
+ let level=1,remaining=total
+ for(;;level++){
+  const steps=level-1
+  const required=50+steps*20+steps**2*10
+  if(remaining<required)return {level,remaining,required}
+  remaining-=required
+ }
+}
 export function matchesOrder(order:OrderRecipe,contents:readonly number[],ayran:boolean){
  const expected=expectedContents(order)
  if(order.ayran!==ayran||contents.length!==expected.length)return false
@@ -137,3 +150,6 @@ export function recipeAt(recipes:readonly OrderRecipe[],index:number,seed=1):Ord
 export const recipeSlot=(recipe:OrderRecipe)=>guestNames.indexOf(recipe.name)
 export const courierRecipe=(recipe:OrderRecipe)=>recipeSlot(recipe)===courierGuestSlot
 export const recipeTime=(recipe:OrderRecipe)=>courierRecipe(recipe)?120:240
+export function orderTip(cents:number,limit:number,remaining:number|undefined){
+ return remaining!==undefined&&remaining>=limit/2?Math.round(cents/10):0
+}

@@ -15,7 +15,7 @@ export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
 import {rejectOrder,announceShift,diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget,guestOrdering,type GuestMeal} from './customer'
 import {dayFrame,sleepActive} from './day'
-import {currentOrder,customerIndex,courierOrder,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,moneyText,ingredients,setProductImages} from './orders'
+import {currentOrder,customerIndex,courierOrder,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,ingredients,setProductImages} from './orders'
 import {owned,stationAvailable,shopReady,installFurniture,entered,type FurnitureId} from './progression'
 import {SupplyBox,FurniturePackage,supplyBox,product,type ProductId,setupDelivery,resetDelivery,deliveryTick} from './supply'
 import {tutorialActive,tutorialStage,tutorialMarkStocked,completeTutorial,tutorialServed} from './tutorial-state'
@@ -288,7 +288,7 @@ export function tick(dt:number,ordering=false){
  pass?.model.removeFromParent();pass=null;carriedFood=null;drinkPass=null;submitted=false;review=''
  if(courier)loose(item('plate'),new T.Vector3(passX,1.066,.40))
  if(tutorialActive()&&submittedCorrect&&customerIndex()===0)tutorialServed()
- const amount=finishOrder(submittedCorrect,servedContents,servedDrink,servedWrapped);if(submittedCorrect)registerSound();blink=2;message=submittedCorrect?'Danke! · +'+moneyText(amount):'Kunde sauer · $0.00'
+ finishOrder(submittedCorrect,servedContents,servedDrink,servedWrapped);blink=submittedCorrect?0:2;message=submittedCorrect?'':'Kunde sauer · $0.00'
  }else if(result==='expired'){
   submitted=false;submittedCorrect=false;review=''
   carriedFood?.removeFromParent();carriedFood=null
@@ -1361,7 +1361,7 @@ export function cook(id:string,act=false):string{
  if(order.ayran&&!drinkPass)problems.push('Ayran fehlt')
  if(!order.ayran&&drinkPass)problems.push('Ayran zurücknehmen')
  const correct=!!pass&&matches(contents,!!drinkPass)
- if(correct){submitted=true;submittedCorrect=true;review='';message='Bestellung stimmt!'}
+ if(correct){submitted=true;submittedCorrect=true;review='';message=''}
  else if(pass){
   submitted=submittedCorrect=false
   rejectOrder()

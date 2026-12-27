@@ -16,6 +16,9 @@ export function setLanguageRemembered(remember:boolean){
 const translations:Record<string,string>={
  'Lieferung unterwegs':'Delivery on the way',
  'Bestellung in Auftrag gegeben':'Order placed',
+ 'Trinkgeld':'Tip',
+ 'Soundeffekte':'Sound effects','Radiomusik':'Radio music',
+ 'Radio einschalten':'Turn radio on','Radio ausschalten':'Turn radio off','Radiomusik nicht verfügbar':'Radio music unavailable',
  'Sack entnehmen':'Take out trash bag',
  'Hitze erhöhen':'Increase heat','Hitze reduzieren':'Decrease heat',
  'Kebap Shift auf YouTube':'Kebap Shift on YouTube',

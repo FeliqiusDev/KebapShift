@@ -4,9 +4,11 @@ import * as T from 'three'
 import {canvas,worldHud} from './art'
 import {tutorialActive,tutorialStage} from './tutorial-state'
 import {shopReady} from './progression'
+import {showExperience,updateExperience} from './experience-hud'
+import {showSaleReward,updateSaleRewards,resetSaleRewards} from './sale-effects'
 
 export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße','Gelbe Paprika']
-import {generateOrders,normalizeOrders,expectedContents,matchesOrder,courierRecipe,orderPrice,recipeAt,recipeTime,type OrderRecipe} from './rules'
+import {generateOrders,normalizeOrders,expectedContents,matchesOrder,courierRecipe,orderPrice,orderExperience,orderTip,recipeAt,recipeTime,type OrderRecipe} from './rules'
 import {recordAction} from './server-game'
 import {acceptingGuests,recordExpense,recordMiss,recordSale} from './day'
 const orders=generateOrders(true)
@@ -17,10 +19,17 @@ function recipe(i:number){
  return cachedRecipe
 }
 export const courierOrder=(i:number)=>courierRecipe(recipe(i))
-export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:OrderRecipe[];timeLeft?:number;seed?:number}
+export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:OrderRecipe[];timeLeft?:number;seed?:number;xp?:number}
 const startingBalance=0
-export function grantStartingFunds(){recordAction({type:'claim'});cents=150000;payment.textContent='+$1,500.00';payment.hidden=false;payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid');paymentAge=0}
-let index=0, cents=startingBalance, shown=startingBalance
+export function grantStartingFunds(){
+ recordAction({type:'claim'});cents=150000
+ payment.textContent='+'+moneyText(cents)
+ payment.hidden=false;paymentAge=0
+ payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid')
+}
+let index=0, cents=startingBalance, shown=startingBalance, xp=0
+let pendingCash=0,pendingXp=0
+const collectedCash=()=>Math.max(0,cents-pendingCash)
 let timeLeft:number|undefined
 export function advanceOrderClock(dt:number){
  if(index===0)return false
@@ -33,7 +42,7 @@ export function syncOrderClock(seconds?:number){
 export const balance=()=>cents
 export function spend(amount:number){
  if(!Number.isSafeInteger(amount)||amount<=0||amount>cents)return false
- cents-=amount;recordExpense(amount);shown=cents;money.textContent=moneyText(cents);return true
+ cents-=amount;recordExpense(amount);shown=collectedCash();money.textContent=moneyText(shown);return true
 }
 const cancelled=new Set<number>()
 export const orderCancelled=(i:number)=>cancelled.has(i)
@@ -45,7 +54,7 @@ export function cancelOrder(i:number,reason:'cancel'|'expire'='cancel'){
 }
 let paymentAge=2
 const money=document.getElementById('moneyTotal')!
-const payment=document.getElementById('moneyPlus')!
+const payment=document.getElementById('grantAward')!
 const display=new T.MeshBasicMaterial()
 const displayOff=new T.MeshLambertMaterial({color:'#111918'})
 let orderBoard:T.Mesh|undefined
@@ -53,6 +62,16 @@ export const currentOrder=()=>recipe(index)
 export const recipeForGuest=recipe
 export const customerIndex=()=>index
 export const moneyText=(value:number)=>'$'+(value/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+function collectReward(kind:'cash'|'xp'|'tip',amount:number){
+ if(kind==='xp'){
+  pendingXp-=amount;showExperience(xp-pendingXp,true)
+ }else{
+  pendingCash-=amount
+  if(pendingCash===0){
+   money.parentElement!.classList.remove('cash-pulse');void money.offsetWidth;money.parentElement!.classList.add('cash-pulse')
+  }
+ }
+}
 export const price=(order:OrderRecipe)=>orderPrice(order.ayran,courierRecipe(order))
 let last=''
 type ProductImage={img:HTMLImageElement;bounds?:[number,number,number,number]}
@@ -241,16 +260,21 @@ export function attachOrderBoard(mesh:T.Mesh,aspect:number){mesh.name='orderBoar
 export function resetOrders(){
  orders.splice(0,orders.length,...generateOrders(true));seed=Math.floor(Math.random()*4294967296);cachedIndex=-1;productImages.clear()
  index=0;syncOrderClock();cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
+ pendingCash=pendingXp=0;resetSaleRewards()
+ xp=0;showExperience(xp)
  money.textContent=moneyText(cents);payment.hidden=true
  orderDisplay()
 }
 export function orderSnapshot():OrderSnapshot{
- return {index,cents,cancelled:[...cancelled],recipes:normalizeOrders(orders),...(orders.length===1?{seed}:{}),...(timeLeft===undefined?{}:{timeLeft})}
+ return {index,cents,xp,cancelled:[...cancelled],recipes:normalizeOrders(orders),...(orders.length===1?{seed}:{}),...(timeLeft===undefined?{}:{timeLeft})}
 }
 export function restoreOrders(state:OrderSnapshot){
  orders.splice(0,orders.length,...normalizeOrders(state.recipes));productImages.clear()
  seed=state.seed??1;cachedIndex=-1
  index=state.index;syncOrderClock(state.timeLeft);cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
+ xp=typeof state.xp==='number'&&Number.isSafeInteger(state.xp)&&state.xp>=0?state.xp:0
+ pendingCash=pendingXp=0;resetSaleRewards()
+ showExperience(xp)
  money.textContent=moneyText(cents);payment.hidden=true
  orderDisplay()
 }
@@ -262,23 +286,27 @@ export function matches(contents:number[]|undefined,drink:boolean){
 export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrapped=false){
  const order=currentOrder()
  if(!order)return 0
- recordAction({type:courierOrder(index)?'pickup':'serve',index,contents:[...contents],ayran,wrapped})
- const amount=correct?price(order):0
- cents+=amount;recordSale(amount);index++;advance();syncOrderClock()
- payment.textContent='+'+moneyText(amount);payment.hidden=!correct
+ // The guest clock stops as soon as the correct order is submitted at the bell.
+ const remaining=timeLeft
+ recordAction({type:courierOrder(index)?'pickup':'serve',index,contents:[...contents],ayran,wrapped,timeLeft:remaining})
+ const base=correct?price(order):0,tip=orderTip(base,recipeTime(order),remaining),total=base+tip
+ cents+=total;recordSale(total);index++;advance();syncOrderClock()
  if(correct){
- payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid')
- money.parentElement!.classList.remove('cash-pulse');void money.offsetWidth;money.parentElement!.classList.add('cash-pulse')
+ const earned=orderExperience(order)
+ xp+=earned;pendingCash+=total;pendingXp+=earned
+ showSaleReward(base,earned,tip,moneyText,collectReward)
  }
- paymentAge=correct?0:2
- return amount
+ return total
 }
 export function updateMoney(dt:number){
  dt=Math.min(.1,dt)
+ updateSaleRewards(dt)
+ updateExperience(dt)
  paymentAge+=dt
  if(paymentAge>1.8)payment.hidden=true
- if(shown<cents){
-  shown=Math.min(cents,shown+Math.max(1,(cents-shown)*Math.min(1,dt*9)))
+ const total=collectedCash()
+ if(shown<total){
+  shown=Math.min(total,shown+Math.max(1,(total-shown)*Math.min(1,dt*9)))
   money.textContent=moneyText(Math.round(shown))
  }
 }
