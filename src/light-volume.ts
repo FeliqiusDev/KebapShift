@@ -29,7 +29,8 @@ const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     vec4 world=worldFromClip*vec4(uvScreen*2.0-1.0,depth*2.0-1.0,1.0);
     vec3 surface=world.xyz/world.w;
     float streetFog=smoothstep(fogRange.x,fogRange.y,abs(surface.x))*(1.0-smoothstep(-8.0,-6.0,surface.z));
-    float fog=max(streetFog,smoothstep(22.0,31.0,abs(surface.z)));
+    float forestFog=max(smoothstep(26.0,42.0,abs(surface.x)),smoothstep(20.0,34.0,surface.z));
+    float fog=max(max(streetFog,forestFog),smoothstep(22.0,33.0,-surface.z));
     gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fog);
    }
    #include <colorspace_fragment>

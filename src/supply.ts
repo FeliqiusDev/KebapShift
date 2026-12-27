@@ -2,6 +2,7 @@ import {truckOverlap} from './world'
 import {lightVolume,lightVolumeGroup} from './light-volume'
 import {clearLane,truckRoad} from './traffic'
 import {street} from './layout'
+import {deliveryInbound,deliveryExitRoad,deliveryReverse} from './delivery-route'
 import {truckAudio} from './audio'
 import {cartonSound} from './audio'
 import * as T from 'three'
@@ -288,24 +289,7 @@ function addTruckBeams(group:T.Group,lights:ReturnType<typeof lightVolume>[]){
 }
 type Phase='idle'|'inbound'|'lowering'|'parked'|'raising'|'outbound'
 let phase:Phase='idle',travel=0,speed=0,beepTime=0
-const path=(points:number[][])=>new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
-const inbound=path([[45,-15.35],[-7,-15.35],[-10,-15.35],[-13,-13],[-13,-7],[-13,8],[-11,12.6],[-8,13.1],[deliveryX,deliveryZ]])
-// Keep the full body straight through the gate, then back around a quarter circle.
-const radius=4.5,straight=deliveryX+8.5
-const reverse={
- getLength:()=>straight+radius*Math.PI/2,
- getPointAt(u:number,out:T.Vector3){
-  const distance=u*this.getLength()
-  const a=Math.max(0,distance-straight)/radius
-  return out.set(deliveryX-Math.min(distance,straight)-radius*Math.sin(a),0,deliveryZ+radius*(1-Math.cos(a)))
- },
- getTangentAt(u:number,out:T.Vector3){
-  const a=Math.max(0,u*this.getLength()-straight)/radius
-  return out.set(-Math.cos(a),0,Math.sin(a))
- }
-}
-const exitRoad=path([[-13,17.6],[-13,10],[-13,-7],[-11.8,-10.7],[-8,-12.65],[3,-12.65],[45,-12.65]])
-const routes=[reverse,exitRoad]
+const routes=[deliveryReverse,deliveryExitRoad]
 let leg=0
 const heading=new T.Vector3(),location=new T.Vector3()
 const exhaust=new T.Group()
@@ -362,7 +346,7 @@ function fadeTruck(alpha:number,materials=paint){
  }
 }
 function drive(dt:number){
- const arrival=phase==='inbound',route=arrival?inbound:routes[leg]
+ const arrival=phase==='inbound',route=arrival?deliveryInbound:routes[leg]
  const backwards=!arrival&&leg===0
  const p=truck.position
  const direction=arrival?-1:1

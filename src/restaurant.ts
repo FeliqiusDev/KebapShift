@@ -1,10 +1,12 @@
 import {attachLever} from './door-handles'
 import * as T from 'three'
-import {scene,box as b,cyl as cy,lump,shade,canvas,light,downlight,dimDownlight,sign,group,rand,collisionGroups} from './art'
+import {scene,box as b,cyl as cy,lump,shade,canvas,downlight,dimDownlight,sign,group,rand,collisionGroups} from './art'
 import {buildTraffic} from './traffic'
 import {solid} from './world'
 import {seats,tables,entranceX,street} from './layout'
 import {shopOpen} from './day'
+import {buildYardLandscape} from './yard-landscape'
+import {buildSkyWeather} from './sky-weather'
 
 const oak='#b57240',green='#204a40',iron='#252c2e',brass='#cb9550',ivory='#fff1cd',wine='#942e23'
 export const frontDoor=new T.Group()
@@ -110,7 +112,7 @@ export function diningRoom(tubes:T.Mesh[],ceiling:T.SpotLight[]){
  for(const x of [-4,0,4.78])exteriorLamp(x,2.58,-8.56,-1.16,'facadeDownlight')
 }
 const shopLamps:{lamp:T.SpotLight,face:T.MeshBasicMaterial}[]=[]
-const streetLamps:{lamp:T.PointLight,face:T.MeshBasicMaterial}[]=[]
+const streetLamps:{lamp:T.SpotLight,face:T.MeshBasicMaterial}[]=[]
 const streetHaze:T.MeshBasicMaterial[]=[]
 export function exteriorLightFrame(night:number,level:number,tint:T.Color,sky:T.Color){
  const brightness=night*level
@@ -119,7 +121,7 @@ export function exteriorLightFrame(night:number,level:number,tint:T.Color,sky:T.
   face.color.setScalar(.29).lerp(tint,Math.min(1,brightness))
  }
  for(const {lamp,face} of streetLamps){
-  lamp.intensity=6*night
+  dimDownlight(lamp,night)
   face.color.setRGB(.29+.71*night,.29+.57*night,.29+.35*night)
  }
  for(const haze of streetHaze)haze.color.copy(sky)
@@ -137,16 +139,24 @@ function exteriorLamp(x:number,y:number,z:number,throwZ:number,name:string){
  lamp.name=name
  shopLamps.push({lamp,face:lens})
 }
+function streetLamp(x:number,z:number,side=0){
+ const y=3.63,lensX=x+side*.68,lensZ=z+(side===0?-.46:0)
+ cy(x,y/2,z,.06,y,iron)
+ cy(x,.13,z,.127,.26,iron)
+ b((x+lensX)/2,y+.035,(z+lensZ)/2,.12+Math.abs(lensX-x),.075,.12+Math.abs(lensZ-z),iron)
+ const face={width:.40,depth:.24}
+ b(lensX,y+.087,lensZ,.48,.13,.31,iron)
+ const lens=lampFace(new T.BoxGeometry(face.width,.035,face.depth),lensX,y,lensZ)
+ const lamp=downlight(lensX,y-.024,lensZ,-1,12,6.65,.66,side===0?-.58:0,face)
+ lamp.name=side===0?'streetDownlight':'accessRoadDownlight'
+ lamp.color.set('#ffd69a')
+ streetLamps.push({lamp,face:lens})
+}
 export function surroundings(){
- b(0,-.11,0,street.halfLength*2,.18,64,'#262c35')
+ buildYardLandscape()
+ buildSkyWeather(scene)
  b(0,-.062,-9.6,street.halfLength*2,.12,3.3,'#514f50','tile')
- b(0,-.067,-14,street.halfLength*2,.09,5.5,'#161b25')
- for(let x=-street.halfLength+2;x<street.halfLength;x+=4)b(x,-.018,-14,1.65,.006,.12,'#756a59')
- for(let i=0;i<16;i++){
-  const x=-24+i*3.1,z=-18-rand()*3
-  cy(x,1.36,z,.19,2.72,'#30252a')
-  for(let j=0;j<3;j++)lump(x,2.7+j*.85,z,1.45-j*.26,1.37,1.35-j*.25,'#142d27')
- }
+ for(let x=-street.halfLength+2;x<street.halfLength;x+=4)if(x< -16||x> -7)b(x,-.018,-14,1.65,.006,.12,'#756a59')
  // Tint the street haze with the same sky color as the distance fog.
  for(const [z,density] of [[-25,.94],[-17.45,.56]]){
   const map=canvas(16,128,c=>{
@@ -162,11 +172,8 @@ export function surroundings(){
   haze.position.set(0,4.35,z);haze.renderOrder=-2;haze.name='streetFog';scene.add(haze)
  }
  buildTraffic()
- for(const x of [-10,-3,6,14]){
-  cy(x,1.82,-11,.064,3.64,iron)
-  const face=lampFace(new T.CylinderGeometry(.24,.24,.14,12),x,3.65,-11)
-  streetLamps.push({lamp:light(x,3.53,-11,6,7),face})
- }
+ for(const x of [-7,-3,6,14])streetLamp(x,-11)
+ for(const [x,z,side] of [[-16.2,-6.4,1],[-9.65,.8,-1],[-16.3,9.3,1],[-9.35,16.75,-1]])streetLamp(x,z,side)
  b(0,-.052,11.8,12,.10,8.4,'#55514b','tile')
  for(const z of [11.42,14.78])for(let i=0;i<8;i++)b(-5+i*1.35,.006,z,.82,.008,.072,'#c99c4e')
  for(const x of [-2.08,1.6,5])exteriorLamp(x,2.48,7.78,1.23,'yardDownlight')

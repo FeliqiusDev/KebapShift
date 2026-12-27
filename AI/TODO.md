@@ -152,6 +152,10 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Zuletzt abgeschlossen
 
+- 27.12.2026 – Version 1.0 „Die erste Schicht“. Patch Notes sind aus Haupt- und Pausemenü erreichbar und verwenden die scrollbare Dokumentansicht. Die Versionshistorie beginnt mit einer zweisprachigen Zusammenfassung der wichtigsten bisherigen Funktionen. Beide Builds, Desktop und Touch, Pause, Tastaturnavigation und Standalone in Edge geprüft.
+
+- 27.12.2026 – Hauptstraße und Hof über asphaltierte LKW-Kurven verbunden. Waldsaum, Fernnebel, volumetrische Straßenlaternen, ziehende Pixelwolken und zeitabhängige Sonnen- und Mondbahnen ergänzt. Beide Builds, Abdeckung der LKW-Fahrspur, Lieferfolge und Entwickleruhr in Edge geprüft. Außenbereich bei Tag und Nacht visuell kontrolliert.
+
 - 27.12.2026 – Radio auf den vorderen Getränkekühlschrank versetzt und zum Gang gedreht. Beide Builds, Hover, Bedienung, Ton und Noten am neuen Standort in Edge geprüft.
 
 - 27.12.2026 – Trinkgeld für korrekt abgegebene Bestellungen bei mindestens halber Restzeit. Berechnung in Browser und API, separate Anzeige und goldene Scheine. Beide Builds, D1-Test an beiden Zeitgrenzen und Edge-Test für verspätete Abgabe, Auszahlung und Partikelfarben bestanden.

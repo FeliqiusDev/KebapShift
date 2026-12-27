@@ -2,6 +2,7 @@ import {tr} from './i18n'
 import * as T from 'three'
 import {solid} from './world'
 import {lightVolume,type LightFace} from './light-volume'
+import {sunrise,nightfall,skyWeatherFrame,sunPath,moonPath} from './sky-weather'
 export const scene=new T.Scene()
 export const worldHud=new T.Group()
 worldHud.name='worldHud'
@@ -17,7 +18,7 @@ const fog=scene.fog
 const nightSky=new T.Color(0x192941),daySky=new T.Color(0x9caec2)
 const dawnSky=new T.Color(0xa4868a),duskSky=new T.Color(0xb77d63)
 const nightLight=new T.Color(0xa8c6ed),dayLight=new T.Color(0xffeed9),horizonLight=new T.Color(0xffac76)
-const sunrise=8*60,peak=13*60,sunset=18*60,nightfall=20*60
+const peak=13*60,sunset=18*60
 let lastMinute=-1
 export function daylightFrame(minute:number){
  const morning=T.MathUtils.smoothstep(minute,sunrise,peak)
@@ -34,8 +35,10 @@ export function daylightFrame(minute:number){
   skyLight.color.copy(nightLight).lerp(dayLight,daylight*.64)
   sun.intensity=T.MathUtils.lerp(.36,1.24,daylight)
   sun.color.copy(nightLight).lerp(dayLight,daylight).lerp(horizonLight,(dawn+dusk)*.73)
-  const azimuth=Math.PI*T.MathUtils.clamp((minute-sunrise)/(sunset-sunrise),0,1)
-  sun.position.set(-12*Math.cos(azimuth)*daylight,2+14*daylight,-7)
+  skyWeatherFrame(minute,daylight,dawn+dusk)
+  const direction=T.MathUtils.smoothstep(daylight,0,.45)
+  sun.position.copy(moonPath).lerp(sunPath,direction)
+  sun.position.y+=8
  }
  return 1-T.MathUtils.smoothstep(daylight,.43,.85)
 }

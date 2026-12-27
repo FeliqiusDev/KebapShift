@@ -63,6 +63,11 @@ main[data-legal-open]{overflow:hidden}
 #legalContent .legal-chapter{max-width:75ch;margin:0 auto}
 #legalContent .legal-callout{padding:0 12px;margin:1.25em auto;border:1px solid #ad7948;background:#2c1e15}
 #legalContent .legal-callout h3{margin-top:.65em}
+#legalContent .release-entry{max-width:75ch;margin:0 auto;padding:15px 0 3px}
+#legalContent .release-entry+.release-entry{margin-top:20px;border-top:1px solid #805632}
+#legalContent .release-entry h3{margin:0;color:#ffbb69;font-size:1em}
+#legalContent .release-entry h4{margin:.14em 0 .76em;color:#fff0cd;font-size:clamp(20px,4vw,27px)}
+#legalContent .release-entry li+li{margin-top:.6em}
 #legalContent pre{white-space:pre-wrap;background:#18100c;padding:12px;border:1px solid #805632;font:inherit}
 #legalContent a,#legalContent .legal-inline{color:#ffcb87;text-decoration:underline;text-underline-offset:.2em}
 #legalContent .legal-inline{width:auto;display:inline;margin:0;padding:0;background:none;border:0;text-align:left;font:inherit}
@@ -82,7 +87,10 @@ main:not([data-legal-open]):has(>section:not([hidden])) > #error{bottom:calc(max
  main:not([data-legal-open])>section>button{padding:6px 15px;font-size:clamp(14px,2.4vh,18px)}
  #legalTitle{padding-block:10px}
 }
-@media(max-height:430px) and (min-width:601px){#legalFooter{bottom:max(10px,env(safe-area-inset-bottom))}}
+@media(max-height:430px) and (min-width:601px){
+ #legalFooter{bottom:max(10px,env(safe-area-inset-bottom))}
+ main:not([data-legal-open]):has(>section:not([hidden]))>h1{font-size:min(19vw,12vh,130px);margin-bottom:2vh}
+}
 h1{font:1000 italic min(23vw,17vh,180px)/.82 Arial;letter-spacing:-.075em;margin:0 0 7vh;padding-right:.09em;text-shadow:4px 5px #782515,0 8px 26px #150600aa;transform:rotate(-4deg);pointer-events:none}strong{color:#ffa537}
 h1{transform-origin:50% 55%;animation:titleSway 2.8s ease-in-out infinite alternate}
 @keyframes titleSway{from{transform:translate(-3px,1px) rotate(-5.5deg)}to{transform:translate(3px,-3px) rotate(-2.5deg)}}
@@ -355,8 +363,8 @@ body:has(main:not([hidden])) #returnNotice{display:none}
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small data-translation="F loslassen">Release F</small></div><div id="emoteCursor"></div></div></div>
 <div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcClose" aria-label="Close">&times;</button></div><div id="computerHitArea"><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" type="range" min="50" max="150" step="5" hidden><input id="warmth" type="range" min="0" max="100" step="1" hidden><input id="effectsVolume" type="range" min="0" max="100" step="1" hidden><input id="musicVolume" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
 <div id="shiftStart" role="status" hidden><div><strong data-translation="Die Schicht beginnt">The shift begins</strong><p data-translation="Einführung abgeschlossen">Tutorial complete</p><i aria-hidden="true"></i></div></div>
-<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="return" hidden>Hauptmenü</button></section>
-<div id="avatarDrag" tabindex="0" role="group" hidden></div><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version">Version 0.9.9.9</small>
+<main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="patchNotesButton" type="button">Patch Notes</button><button id="return" hidden>Hauptmenü</button></section>
+<div id="avatarDrag" tabindex="0" role="group" hidden></div><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version"></small>
 <div id="legalFooter" role="group" aria-label="Rechtliche Informationen" data-translation-label="Rechtliche Informationen">
 <a href="./datenschutz.html" id="privacyButton" data-translation="Datenschutz">Datenschutz</a>
 <a id="youtubeChannel" href="https://www.youtube.com/@KebapShift" target="_blank" rel="noopener noreferrer" aria-label="Kebap Shift auf YouTube" data-translation-label="Kebap Shift auf YouTube"><i aria-hidden="true"></i></a>

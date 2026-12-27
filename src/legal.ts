@@ -2,6 +2,7 @@
 import {currentLanguage,localized,tr} from './i18n'
 import {provider,type LegalKind} from './legal-content'
 import {legalFile,legalHtml} from './legal-html'
+import {currentVersion,releaseHistory} from './release-notes'
 
 const menu=document.querySelector<HTMLElement>('main')!
 const panel=document.getElementById('legalPanel')!
@@ -10,16 +11,23 @@ const content=document.getElementById('legalContent')!
 const back=document.getElementById('legalBack')!
 const privacy=document.querySelector<HTMLAnchorElement>('#privacyButton')!
 const imprint=document.querySelector<HTMLAnchorElement>('#imprintButton')!
+const patchNotes=document.querySelector<HTMLButtonElement>('#patchNotesButton')!
 
-let view:LegalKind|null=null
+type MenuDocument=LegalKind|'patchNotes'
+let view:MenuDocument|null=null
 let previousFocus:HTMLElement|null=null
 let escapeHeld=false
-export const legalOpen=()=>view!==null
+export const menuDocumentOpen=()=>view!==null
 
 function render(){
  if(!view)return
- localized(title,view==='privacy'?'Datenschutzerklärung':'Impressum')
  content.setAttribute('aria-label',tr('Dokumentinhalt'))
+ if(view==='patchNotes'){
+  localized(title,'Patch Notes')
+  content.replaceChildren(...releaseHistory(currentLanguage()))
+  return
+ }
+ localized(title,view==='privacy'?'Datenschutzerklärung':'Impressum')
  content.innerHTML=legalHtml(view,currentLanguage(),true)
  content.querySelector('.legal-inline')?.addEventListener('click',()=>open('privacy'))
 }
@@ -30,7 +38,7 @@ function updateLegalLinks(){
  imprint.href=base+legalFile('imprint',currentLanguage())
 }
 
-function open(kind:LegalKind){
+function open(kind:MenuDocument){
  if(!view)previousFocus=document.activeElement instanceof HTMLElement?document.activeElement:null
  view=kind
  panel.hidden=false
@@ -48,7 +56,10 @@ function close(){
  previousFocus=null
 }
 
-export function setupLegalMenu(canOpen:()=>boolean){
+export function setupMenuDocuments(canOpen:()=>boolean){
+ menu.querySelector('.menu-version')!.textContent='Version '+currentVersion
+ patchNotes.setAttribute('aria-haspopup','dialog')
+ patchNotes.addEventListener('click',()=>{if(canOpen())open('patchNotes')})
  updateLegalLinks()
  for(const [link,kind] of [[privacy,'privacy'],[imprint,'imprint']] as const){
   link.setAttribute('aria-haspopup','dialog')
