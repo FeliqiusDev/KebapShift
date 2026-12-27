@@ -152,6 +152,8 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Zuletzt abgeschlossen
 
+- 27.12.2026 – Freie Entwicklerkamera über O ergänzt. Beide Builds erstellt. In Edge Wanddurchflug, Auf- und Abstieg, gespeicherte Spielerposition, Rückkehr mit normaler Physik und Sperre auf der offiziellen Domain geprüft.
+
 - 27.12.2026 – Version 1.0 „Die erste Schicht“. Patch Notes sind aus Haupt- und Pausemenü erreichbar und verwenden die scrollbare Dokumentansicht. Die Versionshistorie beginnt mit einer zweisprachigen Zusammenfassung der wichtigsten bisherigen Funktionen. Beide Builds, Desktop und Touch, Pause, Tastaturnavigation und Standalone in Edge geprüft.
 
 - 27.12.2026 – Hauptstraße und Hof über asphaltierte LKW-Kurven verbunden. Waldsaum, Fernnebel, volumetrische Straßenlaternen, ziehende Pixelwolken und zeitabhängige Sonnen- und Mondbahnen ergänzt. Beide Builds, Abdeckung der LKW-Fahrspur, Lieferfolge und Entwickleruhr in Edge geprüft. Außenbereich bei Tag und Nacht visuell kontrolliert.

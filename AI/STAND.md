@@ -94,6 +94,8 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Inventar & Kontrolle
 
+- [x] Nur im Entwickler-Build schaltet O im Spiel die freie Aufnahmekamera um. WASD bewegt sie horizontal, Leertaste und Shift vertikal mit 1,65 m/s. Die Kamera durchquert Geometrie, die Spielfigur bleibt am Ausgangsort. Erneutes O oder Pause beendet den Flug. U schaltet die Einblendungen unabhängig davon um.
+
 - [x] Automatische Touch-Steuerung für Smartphone und Tablet in Hoch-/Querformat. Analogstick, gleichzeitige Wischkamera, Interaktion/Alternativaktion, Sprung, aufladbarer Wurf, Sprinten, Ducken, Emotes, Hotbar und Pause. PC-Touch-Navigation. Tablet-Tastatur zusätzlich für WASD, Pfeil-Kamera, E/R/Q/F, 1–3 und Modifikatortasten; Touch bleibt parallel aktiv. Mobile Renderbreite maximal 960 Pixel. Englisch/Deutsch per Settings, Sprache bleibt lokal gespeichert; Texte, Tutorial, Schilder, PC und Bestelltafel werden übersetzt.
 
 - [x] Minimalistische weiße Pixel-Icons mittig (Greifen, Ablegen, Interagieren); keine Hover-Texte mit Tastenbelegung.
