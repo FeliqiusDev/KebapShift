@@ -255,8 +255,8 @@ function timer(grill:typeof grills[number]){
  map.needsUpdate=true
  if(!clock.material.map){clock.material.map=map;clock.material.needsUpdate=true}
 }
-export function tick(dt:number,ordering=false){
- if(dayFrame(introActive()?0:dt))return
+export function tick(dt:number,ordering=false,fastClock=false){
+ if(dayFrame(introActive()?0:dt,fastClock))return
  deliveryTick(dt,ordering)
  cartonFrame(dt)
  recallTime=Math.max(0,recallTime-dt)

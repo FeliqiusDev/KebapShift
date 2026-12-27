@@ -5,10 +5,11 @@ import {chromium} from 'playwright-core'
 
 const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import './main'
- import {daySnapshot} from './day'
+ import {daySnapshot,restoreDay} from './day'
+ import {scene} from './art'
  import {startTestShift} from './save'
  import {generateOrders} from './rules'
- window.check={daySnapshot,startTestShift,generateOrders}
+ window.check={daySnapshot,restoreDay,scene,startTestShift,generateOrders}
 `},bundle:true,write:false})
 const html=readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,'')
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
@@ -30,7 +31,9 @@ try{
  await page.waitForFunction(()=>document.querySelector('main').hidden)
  await page.evaluate(()=>{
   const raf=window.requestAnimationFrame.bind(window),time=performance.now()
-  window.requestAnimationFrame=callback=>raf(()=>callback(time))
+  let now=time
+  window.requestAnimationFrame=callback=>raf(()=>callback(now))
+  check.advance=()=>{now+=1000}
   // Keep the keyboard in touch mode and exercise the usual relative mouse input.
   Object.defineProperty(document,'pointerLockElement',{get:()=>document.querySelector('canvas')})
  })
@@ -59,11 +62,49 @@ try{
  await page.keyboard.up('f')
  assert.equal(await page.evaluate(()=>window.emote),1)
 
+ const clockStep=async(rate)=>{
+  const before=await page.evaluate(()=>{
+   const state=check.daySnapshot()
+   check.advance()
+   return state
+  })
+  await page.waitForFunction(minute=>check.daySnapshot().minute>minute,before.minute)
+  const after=await page.evaluate(()=>check.daySnapshot())
+  assert.ok(Math.abs(after.minute-before.minute-rate)<1e-6)
+  assert.ok(Math.abs(after.openingWait-before.openingWait+1)<1e-6)
+ }
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+ await page.evaluate(()=>{
+  check.restoreDay({...check.daySnapshot(),minute:600,open:true,openingWait:10})
+ })
+ await clockStep(1)
+ const sky=()=>page.evaluate(()=>['sunDisc','passingCloud'].map(name=>check.scene.getObjectByName(name).position.x))
+ const beforeSky=await sky()
+ await page.keyboard.down('p')
+ await clockStep(25)
+ await clockStep(25)
+ await page.waitForFunction(x=>check.scene.getObjectByName('sunDisc').position.x!==x,beforeSky[0])
+ const afterSky=await sky()
+ assert.notEqual(afterSky[1],beforeSky[1])
+ await page.keyboard.up('p')
+ await clockStep(1)
+
  await open('https://kebap-shift.de/')
  assert.ok(await page.locator('#skip').isHidden())
  await page.locator('#start').tap()
  await page.waitForFunction(()=>document.querySelector('main').hidden)
  await page.evaluate(()=>check.startTestShift())
+ await page.evaluate(()=>{
+  const raf=window.requestAnimationFrame.bind(window),time=performance.now()
+  let now=time
+  window.requestAnimationFrame=callback=>raf(()=>callback(now))
+  check.advance=()=>{now+=1000}
+ })
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+ await page.evaluate(()=>check.restoreDay({...check.daySnapshot(),minute:600,open:true,openingWait:10}))
+ await page.keyboard.down('p')
+ await clockStep(1)
+ await page.keyboard.up('p')
  await page.keyboard.down('t')
  assert.ok(await page.locator('#emoteWheel').isHidden())
  await page.keyboard.up('t')

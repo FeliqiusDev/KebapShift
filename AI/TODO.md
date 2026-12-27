@@ -152,6 +152,12 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Zuletzt abgeschlossen
 
+- Entwickleruhr auf 25× bei gehaltener P-Taste erhöht. Beide Builds und Edge-Uhrtest bestanden.
+
+- 27.12.2026 – P beschleunigt während des Haltens nur die Tagesminute. Beide Builds erstellt. Edge-Test für 5×, Loslassen, normale Öffnungswartezeit, Sonne, Wolken und Sperre auf der offiziellen Domain bestanden.
+
+- 27.12.2026 – Laternen an der Hofkurve freigestellt und zum Asphalt ausgerichtet. Beide Builds erstellt, Lichtziele und Nachtansicht in Edge geprüft.
+
 - 27.12.2026 – Englischer Seitentitel und englische Beschreibung für Suche, Open Graph, Twitter und strukturierte Daten. Beide Builds und Edge-SEO-Test bestanden.
 
 - 27.12.2026 – Gehweg und Zufahrt teilen sich abgerundete Kanten. Hofkurve ohne Asphaltstummel, Rückfahrbogen entsprechend verkürzt. In Edge beide Übergänge von oben geprüft, Fahrspurabdeckung und Lieferfolge bestanden.

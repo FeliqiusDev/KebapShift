@@ -465,7 +465,7 @@ function draw(now:number){
  }
  const busy=kitchenBusy()
  if(busy){p.vx=p.vz=0;cancelThrow();clearMobile()}
- if(!isGuest())tick(elapsed,computerActive()||computerOpening())
+ if(!isGuest())tick(elapsed,computerActive()||computerOpening(),developerContent&&keys.has('KeyP'))
  updateAnimation(elapsed)
  if(spectator){
   flyCamera(spectator,dt)

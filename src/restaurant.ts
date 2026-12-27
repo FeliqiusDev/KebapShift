@@ -5,7 +5,7 @@ import {buildTraffic} from './traffic'
 import {solid} from './world'
 import {seats,tables,entranceX,street} from './layout'
 import {shopOpen} from './day'
-import {buildYardLandscape} from './yard-landscape'
+import {accessLamps,buildYardLandscape} from './yard-landscape'
 import {buildSkyWeather} from './sky-weather'
 
 const oak='#b57240',green='#204a40',iron='#252c2e',brass='#cb9550',ivory='#fff1cd',wine='#942e23'
@@ -139,16 +139,18 @@ function exteriorLamp(x:number,y:number,z:number,throwZ:number,name:string){
  lamp.name=name
  shopLamps.push({lamp,face:lens})
 }
-function streetLamp(x:number,z:number,side=0){
- const y=3.63,lensX=x+side*.68,lensZ=z+(side===0?-.46:0)
+function streetLamp(x:number,z:number,arm?:{dx:number,dz:number}){
+ const {dx,dz}=arm??{dx:0,dz:-.46}
+ const y=3.63,lensX=x+dx,lensZ=z+dz
  cy(x,y/2,z,.06,y,iron)
  cy(x,.13,z,.127,.26,iron)
  b((x+lensX)/2,y+.035,(z+lensZ)/2,.12+Math.abs(lensX-x),.075,.12+Math.abs(lensZ-z),iron)
  const face={width:.40,depth:.24}
  b(lensX,y+.087,lensZ,.48,.13,.31,iron)
  const lens=lampFace(new T.BoxGeometry(face.width,.035,face.depth),lensX,y,lensZ)
- const lamp=downlight(lensX,y-.024,lensZ,-1,12,6.65,.66,side===0?-.58:0,face)
- lamp.name=side===0?'streetDownlight':'accessRoadDownlight'
+ const reach=arm?2/Math.hypot(dx,dz):.58/.46
+ const lamp=downlight(lensX,y-.024,lensZ,-1,12,6.65,.66,dz*reach,face,dx*reach)
+ lamp.name=arm?'accessRoadDownlight':'streetDownlight'
  lamp.color.set('#ffd69a')
  streetLamps.push({lamp,face:lens})
 }
@@ -172,7 +174,7 @@ export function surroundings(){
  }
  buildTraffic()
  for(const x of [-7,-3,6,14])streetLamp(x,-11)
- for(const [x,z,side] of [[-16.2,-6.4,1],[-9.65,.8,-1],[-16.3,9.3,1],[-9.35,16.75,-1]])streetLamp(x,z,side)
+ for(const lamp of accessLamps)streetLamp(lamp.x,lamp.z,lamp)
  b(0,-.052,11.8,12,.10,8.4,'#55514b','tile')
  for(const z of [11.42,14.78])for(let i=0;i<8;i++)b(-5+i*1.35,.006,z,.82,.008,.072,'#c99c4e')
  for(const x of [-2.08,1.6,5])exteriorLamp(x,2.48,7.78,1.23,'yardDownlight')

@@ -5,6 +5,13 @@ import {street} from './layout'
 import {solid,deliveryZ} from './world'
 
 const asphaltWidth=4.45
+// Pole position and arm offset towards the asphalt, shared with the tree clearance check.
+export const accessLamps=[
+ {x:-16.2,z:-6.4,dx:.68,dz:0},
+ {x:-9.65,z:.8,dx:-.68,dz:0},
+ {x:-16.3,z:8.4,dx:1.28,dz:0},
+ {x:-9.35,z:17.1,dx:0,dz:-1.28}
+]
 const samples=(count:number)=>Array.from({length:count+1},(_,i)=>i/count)
 const arrival=deliveryInbound.getSpacedPoints(170).filter(p=>p.x< -6.7)
 const departure=deliveryExitRoad.getSpacedPoints(170).filter(p=>p.x< -6.7)
@@ -60,6 +67,9 @@ let seed=5247
 function random(){seed=seed*16807%2147483647;return seed/2147483647}
 function tree(x:number,z:number){
  const size=.72+random()*.8,shade=Math.floor(random()*canopy.length),pine=random()<.62
+ // Include the offset outer lobes of the broadleaf crown, not just its trunk.
+ const crown=size*(pine?1.34:1.92)
+ if(accessLamps.some(p=>Math.hypot(x-p.x,z-p.z)<crown+Math.hypot(p.dx,p.dz)+.65))return
  cyl(x,1.08*size,z,.15*size,2.18*size,pine?'#453a2b':'#4c3b2e')
  if(pine){
   for(let i=0;i<3;i++){

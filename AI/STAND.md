@@ -4,6 +4,8 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
+- [x] Nur im Entwickler-Build läuft die Uhr bei gehaltener P-Taste 25-mal schneller. Sonne, Mond und Wolken folgen der Uhr. Alle anderen Abläufe verwenden die normale Framezeit.
+
 - [x] Seitentitel und Linkvorschau sind auf Englisch. Die im Spiel ausgewählte Sprache ist davon unabhängig.
 
 - [x] Das Hauptmenü verlinkt zwischen Datenschutz und Impressum den YouTube-Kanal @KebapShift über ein kleines selbst gezeichnetes Play-Icon.
@@ -27,6 +29,8 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 - [x] Kompakte Einführung mit 18 Aufgaben, kurzen Titeln ohne Zähler, gelb pulsierenden Zielen und blinkender Bestellanzeige. Einstieg, alle Möbel kaufen/aufbauen, 14 Starterprodukte bestellen/einräumen, Fleisch rösten, Brot toasten, Teller und Brot aufs Brett, Fleisch holen, Tomate und Salat einzeln schneiden und direkt in ein Zutatenfach einräumen, Knoblauchsoße füllen, nach Murats Rezept belegen, einwickeln, ausgeben, klingeln und den dreckigen Teller vollständig spülen. Tutorialfortschritt und Bestellungen werden gespeichert. Ältere Rezepte mit Soßen in der Zutatenliste werden beim Laden in das aktuelle Bestellformat übernommen. Ältere Tutorialstufen werden beim Laden zugeordnet.
 
 ## Karte & Darstellung
+
+- [x] An der Hofzufahrt liegen die Lichtziele der vier Laternen auf dem Asphalt. Die Baumplatzierung hält Mast und Ausleger frei.
 
 - [x] An der Hauptstraße folgt der Gehweg beidseitig der gerundeten Einmündung. Die Zufahrt führt als durchgehende Asphaltfläche in einer kurzen Kurve direkt zum Hoftor.
 

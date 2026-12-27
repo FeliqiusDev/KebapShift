@@ -93,7 +93,7 @@ function showRecap(){
  recap.hidden=false
  if(!mirrored)recap.focus({preventScroll:true})
 }
-export function dayFrame(dt:number){
+export function dayFrame(dt:number,fastClock=false){
  if(phase){
   phaseTime+=dt
   if(phase==='fade'&&phaseTime>=1.2){
@@ -113,7 +113,7 @@ export function dayFrame(dt:number){
  if(day.openingWait&&workHours()){
   day.openingWait=mains()&&day.open?Math.max(0,day.openingWait-dt):openingDelay
  }
- day.minute=Math.min(1440,day.minute+dt)
+ day.minute=Math.min(1440,day.minute+dt*(fastClock?25:1))
  return false
 }
 export function presentDay(visible:boolean,guestsInside:boolean){
