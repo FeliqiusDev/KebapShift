@@ -323,7 +323,7 @@ export function serviceFrame(cam:T.Camera,now:number){
  switches.forEach((key,i)=>key.rotation.x=T.MathUtils.lerp(key.rotation.x,positions[i]?.22:-.22,1-Math.exp(-dt*20)))
  waterFrame(now,washActive())
  radioFrame(dt)
- mealFrame(cam)
+ mealFrame(cam,now/1000)
 }
 export function resetKitchen(){
  resetArrival();restoreDay();resetTutorial();resetIntro();hideFurniturePreviews();restoreLight(false);stream.visible=false;focus='';resetShop();resetRadio();resetMeal();updateFurniture();indexSurfaces()

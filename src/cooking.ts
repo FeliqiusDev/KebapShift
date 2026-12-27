@@ -491,8 +491,7 @@ function setupMarkers(){
  g.rotation.x=-Math.PI/2;scene.add(g);markers.push(g)
  }
 }
-function updateMarkers(){
- const t=performance.now()/1000
+function updateMarkers(t:number){
  markers.forEach((g,i)=>{
  g.visible=mains()&&shopReady()&&!!currentOrder()&&(i===0?!pass&&!dirtyPass:i===1?!!currentOrder()?.ayran&&!drinkPass:!!pass&&currentOrder()!.sauces.some(s=>!(pass as Dish|null)?.recipe?.contents.includes(s)))
  g.rotation.z=t*.7;g.scale.setScalar(1+.045*Math.sin(t*5))
@@ -1810,13 +1809,13 @@ export function itemInfo(id:string):string{
  }
 }
 export function notice(){return blink?message:equipped()?.kind==='burnt'?'Zum Abfall neben der Spüle':''}
-export function mealFrame(cam:T.Camera){
+export function mealFrame(cam:T.Camera,seconds:number){
  if(developerContent)showMysteryBottle()
  const powered=mains()
  const heating=grills.map((grill,i)=>powered&&grill.occupied&&grill.closed&&grill.time>0&&props['lid'+i].rotation.z===0
   ?grill.z-4.05:undefined)
  kitchenAmbience(heating)
- grillVapor(heating)
+ grillVapor(heating,seconds)
  stack.forEach((g,i)=>g.visible=owned('sink')&&i<plates)
  dirtyStack.forEach((g,i)=>g.visible=owned('sink')&&i<dirtyPlates)
  const slots=boardItems()
@@ -1833,7 +1832,7 @@ export function mealFrame(cam:T.Camera){
  tools.forEach((it,i)=>{if(it)it.model.visible=owned(i<2?'veg':'prep')})
  if(knifeHome)knifeHome.model.visible=owned('veg')&&!chopTime
  tongRack.visible=owned('prep')
- updateMarkers()
+ updateMarkers(seconds)
  if(washActive()){washFrame();return}
  const current=equipped()
  if(!current)return

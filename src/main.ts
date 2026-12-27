@@ -418,6 +418,7 @@ input((x,y)=>{
 },()=>touchMode&&playing&&!computerFocused()&&!document.hidden)
 setupMobile({enabled:()=>playing&&!spectator&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();interactAtCamera()}},alternate:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);alternateAtCamera()}},jump:()=>{if(washActive())cancelWash();else if(!kitchenBusy())jump()},throwStart:()=>{if(!isGuest()&&!washActive()&&!kitchenBusy())beginThrow('q')},throwEnd:()=>{if(!guestAction('drop'))finishThrow('q',cam)},cancel:cancelThrow,slot:i=>{cancelPanSelection();if(!washActive()&&!kitchenBusy())selectOrDrop('Digit'+(i+1))},pause:releaseMouse,emote:()=>{if(emoteReady()&&!kitchenBusy())openEmoteWheel()}})
 const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()||kitchenBusy()?0:+keys.has(s)
+let worldTime=0
 let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0,cutBlend=0
 const iconImage=document.getElementById('interactionIcon') as HTMLImageElement
 const itemInfo=document.createElement('div')
@@ -444,14 +445,27 @@ function draw(now:number){
  requestAnimationFrame(draw)
  const elapsed=Math.max(0,(now-last)/1000)
  let dt=Math.min(.09,elapsed);last=now
- doorHandleFrame(dt)
+ const paused=!playing&&!menu
+ if(!paused)worldTime+=elapsed*1000
+ if(paused){
+  multiplayerFrame(0,now)
+  mobileFrame(false,false)
+  tutorialFrame(worldTime,false,false)
+  presentDay(false,guestsInside())
+  if(settings.hidden){
+   renderWithLightVolumes(renderer,scene,cam)
+   return
+  }
+  dt=0
+ }
+ if(!paused)doorHandleFrame(dt)
  if(playing||menu){
   trafficFrame(dt)
   pedestrianFrame(dt)
   if(developerContent)yardRegularFrame(dt,isGuest())
  }
- multiplayerFrame(dt,now)
- if(developerContent)guestOilFrame(dt)
+ if(!paused)multiplayerFrame(dt,now)
+ if(!paused&&developerContent)guestOilFrame(dt)
  if(playing||menu){
   if(spitPowered())spit.rotation.y+=dt*.68
   if(mains())ventRotor.rotation.z+=dt*.85
@@ -517,7 +531,7 @@ function draw(now:number){
  if(truckRecoveryActive())truckRecoveryFrame(playing?elapsed:0,cam)
  cam.updateMatrixWorld()
  if(washActive()||cuttingKnife())washAppearance(skin,shirt)
- serviceFrame(cam,now)
+ if(!paused)serviceFrame(cam,worldTime)
  if(playing){updateThrow(now);drawBelt(renderer)}
  const blocked=!!spectator||introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()
  if(blocked)hideFurniturePreviews()
@@ -531,7 +545,7 @@ function draw(now:number){
  const capture=developerContent&&playing&&captureView
  document.body.classList.toggle('capture-view',capture)
  worldHud.visible=!capture
- tutorialFrame(now,playing&&!introActive()&&!entranceActive()&&!servingActive(),!capture)
+ tutorialFrame(worldTime,playing&&!introActive()&&!entranceActive()&&!servingActive(),!capture)
  computerView(cam,pcBlend)
  $('#hud').hidden=!!spectator||!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
  presentDay(playing&&!introActive()&&!entranceActive()&&!computerFocused(),guestsInside())

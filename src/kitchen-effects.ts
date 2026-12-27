@@ -68,9 +68,8 @@ const effects=Array.from({length:2},()=>{
  return {group,edge,glow,started:0}
 })
 
-export function grillVapor(heating:readonly (number|undefined)[]){
+export function grillVapor(heating:readonly (number|undefined)[],now:number){
  let used=0
- const now=performance.now()/1000
  effects.forEach(({group,edge,glow},index)=>{
   const x=heating[index]
   if(x===undefined){group.visible=false;return}

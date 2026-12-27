@@ -455,6 +455,8 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
  function dispose(){
   setYellowHair(false);transformedFace?.dispose();disposeAvatarModel(root)
  }
+ // Keep the joint references outside userData so model cloning stays serializable.
+ humanJoints.set(root,{head,hips,chest,knees,ankles,elbows,wrists})
  return {root,head,hips,chest,arms,legs,elbows,knees,wrists,ankles,setYellowHair,dispose}
 }
 export const createYardRegular=()=>createUsta(yardLook,true,0,false,true)
@@ -508,3 +510,6 @@ function yardHair(head:T.Group){
  }
  return hair
 }
+
+type HumanJoints=Pick<ReturnType<typeof createUsta>,'head'|'hips'|'chest'|'knees'|'ankles'|'elbows'|'wrists'>
+export const humanJoints=new WeakMap<T.Object3D,HumanJoints>()

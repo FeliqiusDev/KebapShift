@@ -1,3 +1,4 @@
+import {humanJoints} from './usta'
 import {tr} from './i18n'
 import * as T from 'three'
 import {scene,surfaces,collisionGroups} from './art'
@@ -793,8 +794,61 @@ function fallFloor(o:Loose,shape:T.Box3,list:Obstacle[],nextY:number){
  }
  return {floor:height-shape.min.y,dx,dz}
 }
+type BodyPart={point:T.Vector3,radius:number,velocity:T.Vector3}
+const people:BodyPart[]=[]
+const previousBody=new WeakMap<T.Object3D,T.Vector3>()
+const jointPosition=new T.Vector3(),bodyCenter=new T.Vector3(),hitNormal=new T.Vector3()
+function samplePeople(dt:number){
+ people.length=0
+ for(const root of scene.children){
+  if(!root.visible)continue
+  const body=humanJoints.get(root)
+  if(!body||root.name==='Hasan Usta')continue
+  root.updateWorldMatrix(true,true)
+  const point=root.position.clone()
+  const velocity=new T.Vector3()
+  const old=previousBody.get(root)
+  if(old&&dt>0&&old.distanceToSquared(point)<.64)velocity.subVectors(point,old).multiplyScalar(1/dt).clampLength(0,4)
+  previousBody.set(root,point)
+  const joint=(node:T.Object3D)=>new T.Vector3().setFromMatrixPosition(node.matrixWorld)
+  const add=(point:T.Vector3,radius:number)=>people.push({point,radius,velocity})
+  const hip=joint(body.hips),neck=joint(body.head)
+  add(neck,.17);add(hip,.20)
+  for(const t of [.29,.55,.73])add(hip.clone().lerp(neck,t),.205)
+  body.knees.forEach((knee,i)=>{
+   const k=joint(knee),foot=joint(body.ankles[i]),elbow=joint(body.elbows[i])
+   add(k,.11);add(k.clone().lerp(hip,.5),.135)
+   add(foot,.105);add(foot.clone().lerp(k,.5),.11)
+   add(elbow,.09);add(joint(body.wrists[i]),.083)
+  })
+ }
+}
+function bouncePerson(o:Loose,shape:T.Box3){
+ const pos=o.item.model.position,v=o.velocity
+ shape.getCenter(bodyCenter).add(pos)
+ let depth=0,person:BodyPart|undefined
+ for(const part of people){
+  const q=part.point
+  if(Math.abs(q.x-bodyCenter.x)>1.4||Math.abs(q.z-bodyCenter.z)>1.4)continue
+  jointPosition.copy(q).sub(pos).clamp(shape.min,shape.max).add(pos).sub(q)
+  const d=jointPosition.length()
+  if(d>=part.radius-depth)continue
+  depth=part.radius-d;person=part
+  if(d>.0001)hitNormal.copy(jointPosition).divideScalar(d)
+  else hitNormal.subVectors(bodyCenter,q).normalize()
+ }
+ if(!person)return
+ const inward=v.dot(hitNormal)-person.velocity.dot(hitNormal)
+ if(inward>=0)return
+ const bounce=o.item.kind==='plate'||o.item.kind==='dirtyPlate'?.29:discs.has(o.item.kind)?.16:.22
+ v.addScaledVector(hitNormal,-(1+bounce)*inward)
+ if(Math.abs(hitNormal.y)<.65&&inward<-.8)v.y=Math.max(v.y,.12+Math.min(.46,-inward*.05))
+ if(o.spin)o.spin.multiplyScalar(.52)
+}
 export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonly T.Object3D[]=[]){
  if(!world.size&&!canDropHeld())return
+ if([...world.values()].some(o=>o.fall))samplePeople(dt)
+ else people.length=0
  movingElapsed+=Math.min(dt,.1)
  if(movingElapsed>=1/30){refreshMoving(stationModels);movingElapsed=0}
  for(const o of world.values()){
@@ -820,6 +874,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
  const shape=shapeAt(o.item).clone(),list=obstacles(o,shape,step)
  if((o.item.kind==='trashBag'||o.item.kind==='supplyBox')&&impact?.(o.item,o.id,p,p,false,worldBox.copy(shape).translate(p),v))break
  if(o.projectile&&o.item.kind==='furniturePackage'&&impact?.(o.item,o.id,projectileFrom,p,false,worldBox.copy(shape).translate(p)))break
+ if(people.length)bouncePerson(o,shape)
  moveHorizontal(o,shape,'x',step,list);moveHorizontal(o,shape,'z',step,list)
  const prev=p.y
  v.y-=9.81*step

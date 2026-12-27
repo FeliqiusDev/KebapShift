@@ -238,3 +238,5 @@ Diesel: Fehlstart beim Hochklappen, Drehzahlwechsel in vier Gaengen.
 KebabOS: Bestand aus dem Hauptmenue entfernt.
 
 Strassenverkehr: Raeumliches Vorbeirauschen mit Doppler und Innenraumfilter.
+
+Pause: Weltzeit stoppt auch fuer Radio und Grilldampf. Figuren mit Gelenk-Hitboxen fuer Wurfobjekte.
