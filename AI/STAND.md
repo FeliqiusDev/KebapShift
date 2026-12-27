@@ -240,3 +240,6 @@ KebabOS: Bestand aus dem Hauptmenue entfernt.
 Strassenverkehr: Raeumliches Vorbeirauschen mit Doppler und Innenraumfilter.
 
 Pause: Weltzeit stoppt auch fuer Radio und Grilldampf. Figuren mit Gelenk-Hitboxen fuer Wurfobjekte.
+
+- Gegen�ber dem Laden reichen Gr�nfl�che und gestaffelte Baumreihen weiter in den Nebel. Nebelbeginn unver�ndert, �bergang tiefenabh�ngig.
+Neues Spiel mit Schwarz- und Tonblende. Investor l�uft �ber Zufahrt und Gehweg ab. Au�enlampen folgen der Tageszeit unabh�ngig vom Hauptschalter.

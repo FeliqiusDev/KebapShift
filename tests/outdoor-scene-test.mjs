@@ -74,7 +74,9 @@ try{
  assert.deepEqual(measured,{roads:1,uncovered:[],junction:true,bend:true,aimed:true,sunArc:true,moonArc:true,clouds:4,lamps:8,daylightOff:true,nightOn:true})
  if(process.env.KEBAP_OUTDOOR_REVIEW){
   await page.keyboard.press('u')
-  for(const [name,minute,x,z,yaw,pitch] of [
+  for(const [name,minute,x,z,yaw,pitch,height] of [
+   ['forest-above',780,-3,-12,.72,-.55,7],
+   ['forest-shop',780,0,-7.2,0,.03,1.65],
    ['junction-above',780,-13,-10,Math.PI,-1.51],
    ['bend-above',780,-11,13,Math.PI,-1.51],
    ['bend-night',1320,-11,13,Math.PI,-1.51],
@@ -84,15 +86,15 @@ try{
    ['sky',780,2,-11,0,.62],
    ['moon',120,0,11,Math.PI,.62]
   ]){
-   await page.evaluate(([minute,x,z,yaw,pitch])=>{
+   await page.evaluate(([minute,x,z,yaw,pitch,height])=>{
     const {setClockMinutes,player,scene}=outdoorTest
     setClockMinutes(minute);Object.assign(player,{x,z,yaw,pitch,y:0,vx:0,vz:0})
     scene.onBeforeRender=(_renderer,_scene,camera)=>{
-     if(pitch< -1.5){
-      camera.position.set(x,10,z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
+     if(height||pitch< -1.5){
+      camera.position.set(x,height||10,z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
      }
     }
-   },[minute,x,z,yaw,pitch])
+   },[minute,x,z,yaw,pitch,height])
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
    await page.screenshot({path:process.env.KEBAP_OUTDOOR_REVIEW+'/kebap-outdoor-'+name+'.jpg'})
   }

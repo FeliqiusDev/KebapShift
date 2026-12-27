@@ -88,7 +88,7 @@ function tree(x:number,z:number){
 
 export function buildYardLandscape(){
  // Ground extends into the distance fog on every side of the junction.
- box(0,-.116,1,130,.18,103,'#293b31')
+ box(0,-.116,-7,130,.18,119,'#293b31')
  const map=canvas(64,64,c=>{
   c.fillStyle='#eeeeef';c.fillRect(0,0,64,64)
   for(let i=0;i<1400;i++){
@@ -103,6 +103,7 @@ export function buildYardLandscape(){
  for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)-.5)*street.halfLength*2*.29,(2.75-uv.getY(i)*5.5-14)*.29)
  scene.add(main)
  accessRoad(asphalt)
+ const farTrees:{x:number,z:number}[]=[]
  for(let row=0;row<14;row++){
   for(let col=0;col<21;col++){
    const x=(col-10)*5.25+(random()-.5)*3.5,z=-23+row*4.65+(random()-.5)*3.3
@@ -111,6 +112,17 @@ export function buildYardLandscape(){
    if(z<17&&x>-18&&x< -6&&random()<.38)continue
    if(random()<.18)continue
    tree(x,z)
+   if(z<-18)farTrees.push({x,z})
+  }
+ }
+ // Fill the opposite verge and stagger the treeline into the haze.
+ for(const depth of [19.6,26,29.8,33]){
+  for(let col=-9;col<=9;col++){
+   const x=col*5+(random()-.5)*3,z=-depth+(random()-.5)*1.6
+   if(depth===19.6&&random()<.45)continue
+   if(farTrees.some(p=>(p.x-x)**2+(p.z-z)**2<3.2**2))continue
+   tree(x,z)
+   farTrees.push({x,z})
   }
  }
 }

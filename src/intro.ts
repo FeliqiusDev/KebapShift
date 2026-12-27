@@ -1,3 +1,5 @@
+import {accessX} from './delivery-route'
+import {street} from './layout'
 import {localized} from './i18n'
 import * as T from 'three'
 import {scene,group,box as b,lump} from './art'
@@ -114,9 +116,25 @@ export function resetIntro(){
  prompt.hidden=true;blink.style.opacity='1'
  Object.assign(player,{x:start.x,z:start.z,y:0,yaw:0,pitch:-.42,vx:0,vz:0,vy:0,eye:1.65})
 }
+// Follow the truck lane, then turn left onto the pavement beyond the junction.
+const exitPath=new T.CatmullRomCurve3([
+ [-6.42,13.1],[-9,13.1],[-11.8,12.4],[accessX,10],[accessX,0],
+ [accessX,-7.8],[-13.65,street.sidewalkZ],[-17,street.sidewalkZ],[-38,street.sidewalkZ]
+].map(([x,z])=>new T.Vector3(x,0,z)))
+const exitDuration=exitPath.getLength()/2.65
 export function introFrame(dt:number,cam:T.PerspectiveCamera){
- if(!active)return
+ if(!active&&!suit.root.visible)return
  elapsed+=Math.min(.1,dt)
+ if(elapsed>=8.5){
+  if(active)finishIntro()
+  const u=Math.min(1,(elapsed-8.5)/exitDuration)
+  suit.root.position.copy(exitPath.getPointAt(u))
+  const direction=exitPath.getTangentAt(u)
+  suit.root.rotation.y=Math.atan2(direction.x,direction.z)
+  suit.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*9+i*Math.PI)*.34)
+  suit.root.visible=u<1
+  return
+ }
  const t=elapsed
  const approach=T.MathUtils.smoothstep(t,0,3.8)
  // Walk through the gate and clear the dumpster before approaching the pillow.
@@ -142,12 +160,12 @@ export function introFrame(dt:number,cam:T.PerspectiveCamera){
  const rise=T.MathUtils.smoothstep(t,6.6,8.5)
  const look=suit.root.position.clone().add(new T.Vector3(0,1.3,0))
  wakeCamera(cam,rise,look.lerp(standView,T.MathUtils.smoothstep(t,4.9,6.45)),.18*(1-T.MathUtils.smoothstep(t,.3,3.9)))
- const flashes=[.24,1.15,2.1,6.64]
- blink.style.opacity=String(Math.max(0,1-t*3,...flashes.map(x=>Math.max(0,1-Math.abs(t-x)*7))))
- if(t>=8.5)finishIntro()
+ const flashes=[2.1,6.64]
+ blink.style.opacity=String(Math.max(0,...flashes.map(x=>Math.max(0,1-Math.abs(t-x)*7))))
+
 }
 function finishIntro(){
- active=false;camp.visible=false;suit.root.visible=false;blink.style.opacity='0';caseModel.position.copy(casePosition);caseModel.visible=true;keyModel.visible=true;placeIntroKey()
+ active=false;camp.visible=false;blink.style.opacity='0';caseModel.position.copy(casePosition);caseModel.visible=true;keyModel.visible=true;placeIntroKey()
  faceCase()
  localized(prompt,'Koffer · Linksklick');prompt.hidden=false
 }
@@ -232,7 +250,7 @@ export function introSnapshot(){return {elapsed,active,collected,doorTime,openin
 export function restoreIntro(state:ReturnType<typeof introSnapshot>){
  recoveryTime=-1
  elapsed=state.elapsed;active=state.active;collected=state.collected;doorTime=state.doorTime;openingDoor=state.openingDoor
- camp.visible=active;suit.root.visible=active;doorRig.visible=openingDoor
+ camp.visible=active;suit.root.visible=active||elapsed>=8.5&&elapsed<8.5+exitDuration;doorRig.visible=openingDoor
  caseModel.position.copy(casePosition);caseModel.visible=!active&&!collected
  placeIntroKey();keyModel.visible=!active&&!hasKey();if(openingDoor){keyModel.scale.setScalar(1);keyModel.visible=false}
  blink.style.opacity=active?'1':'0'

@@ -170,6 +170,7 @@ export function surroundings(){
   })
   const haze=new T.Mesh(new T.PlaneGeometry(105,10),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,fog:false}))
   streetHaze.push(haze.material)
+  haze.material.opacity=.06
   haze.position.set(0,4.35,z);haze.renderOrder=-2;haze.name='streetFog';scene.add(haze)
  }
  buildTraffic()

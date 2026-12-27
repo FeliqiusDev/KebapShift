@@ -305,3 +305,6 @@ ErgÃ¤nze hier kurz das Datum, die geÃ¤nderten Module, Verhalten, konkrete Tests/
 Mobile Bedienung auf echten Smartphones in beiden Ausrichtungen nachtesten.
 
 Touch-Abbruch bei Systemgesten auf Hardware nachtesten.
+
+- Wald gegenüber erweitert. Build und outdoor-scene-test bestanden, erhöhte Straßenansicht visuell geprüft.
+Build und gezielter Browsercheck für Koffer, Zufahrt, Gehweg und Despawn bestanden. startup-test.mjs:61 zielt auf alte Kofferposition.
