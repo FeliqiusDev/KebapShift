@@ -4,6 +4,8 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Spielstart
 
+- [x] Seitentitel und Linkvorschau sind auf Englisch. Die im Spiel ausgewählte Sprache ist davon unabhängig.
+
 - [x] Das Hauptmenü verlinkt zwischen Datenschutz und Impressum den YouTube-Kanal @KebapShift über ein kleines selbst gezeichnetes Play-Icon.
 
 - [x] Version 1.0 startet ohne Sprachpräferenz auf Englisch mit Empfindlichkeit 15, Sichtfeld 90, Lautstärke 100 und Renderauflösung 100. Datenschutz, Impressum und Patch Notes sind auf Deutsch und Englisch im Haupt- und Pausemenü lesbar.
@@ -25,6 +27,8 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 - [x] Kompakte Einführung mit 18 Aufgaben, kurzen Titeln ohne Zähler, gelb pulsierenden Zielen und blinkender Bestellanzeige. Einstieg, alle Möbel kaufen/aufbauen, 14 Starterprodukte bestellen/einräumen, Fleisch rösten, Brot toasten, Teller und Brot aufs Brett, Fleisch holen, Tomate und Salat einzeln schneiden und direkt in ein Zutatenfach einräumen, Knoblauchsoße füllen, nach Murats Rezept belegen, einwickeln, ausgeben, klingeln und den dreckigen Teller vollständig spülen. Tutorialfortschritt und Bestellungen werden gespeichert. Ältere Rezepte mit Soßen in der Zutatenliste werden beim Laden in das aktuelle Bestellformat übernommen. Ältere Tutorialstufen werden beim Laden zugeordnet.
 
 ## Karte & Darstellung
+
+- [x] An der Hauptstraße folgt der Gehweg beidseitig der gerundeten Einmündung. Die Zufahrt führt als durchgehende Asphaltfläche in einer kurzen Kurve direkt zum Hoftor.
 
 - [x] Spießmotor, Heizglühen und Fleischabschneiden brauchen Küchenstrom. Die Küchensicherung und der Hauptschalter können den Spieß abschalten. Der Wandschalter schaltet das Deckenlicht.
 - [x] Auf dem vorderen Getränkekühlschrank steht ein anklickbares Retro-Radio mit der Bedienseite zum Gang. Ein eigens erzeugter Jazz-Loop spielt räumlich aus dem Lautsprecher, der auf die Musik reagiert. Noten steigen auf und verblassen. In Kebab OS regeln „Soundeffekte“ und „Radiomusik“ getrennt von 0 bis 100 Prozent. Beide Werte bleiben im Browser gespeichert. Der Track ist auch offline in Spielen.html verfügbar.
@@ -94,7 +98,9 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 ## Inventar & Kontrolle
 
-- [x] Nur im Entwickler-Build schaltet O im Spiel die freie Aufnahmekamera um. WASD bewegt sie horizontal, Leertaste und Shift vertikal mit 1,65 m/s. Die Kamera durchquert Geometrie, die Spielfigur bleibt am Ausgangsort. Erneutes O oder Pause beendet den Flug. U schaltet die Einblendungen unabhängig davon um.
+- [x] Die freie Kamera hat eigene Blickwinkel. Der Skin bleibt beim Filmen mit Kopf und ursprünglicher Blickrichtung stehen. O bringt den Spieler wieder in die vorherige Ich-Perspektive.
+
+- [x] Nur im Entwickler-Build schaltet O im Spiel die freie Aufnahmekamera um. WASD bewegt sie horizontal mit 6 m/s, Leertaste und Shift vertikal mit 3 m/s. Die Kamera durchquert Geometrie ohne Schritte. I schaltet den anfangs sichtbaren Skin um. Erneutes O oder Pause beendet den Flug. U schaltet die Einblendungen unabhängig davon um.
 
 - [x] Automatische Touch-Steuerung für Smartphone und Tablet in Hoch-/Querformat. Analogstick, gleichzeitige Wischkamera, Interaktion/Alternativaktion, Sprung, aufladbarer Wurf, Sprinten, Ducken, Emotes, Hotbar und Pause. PC-Touch-Navigation. Tablet-Tastatur zusätzlich für WASD, Pfeil-Kamera, E/R/Q/F, 1–3 und Modifikatortasten; Touch bleibt parallel aktiv. Mobile Renderbreite maximal 960 Pixel. Englisch/Deutsch per Settings, Sprache bleibt lokal gespeichert; Texte, Tutorial, Schilder, PC und Bestelltafel werden übersetzt.
 

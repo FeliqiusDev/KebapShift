@@ -141,8 +141,10 @@ try{
   Object.assign(t.player,{x:truck.position.x,z:truck.position.z,vx:0,vz:0})
  })
  await page.waitForFunction(()=>!document.getElementById('introBlink').hidden)
+ await page.waitForFunction(()=>test.player.z===8.24&&document.getElementById('introBlink').style.opacity<1)
+ assert.deepEqual(await page.evaluate(()=>[test.player.x,test.player.z]),[1.03,8.24])
  await page.waitForFunction(()=>document.getElementById('introBlink').hidden,null,{timeout:10000})
- assert.deepEqual(await page.evaluate(()=>[test.player.x,test.player.z]),[-.55,1.55])
+ assert.deepEqual(await page.evaluate(()=>[test.player.x,test.player.z]),[1.03,8.24])
  assert.deepEqual(errors,[])
  console.log('Developer world HUD, meat portions, PC tutorial route, delivery queue and truck recovery passed')
 }finally{

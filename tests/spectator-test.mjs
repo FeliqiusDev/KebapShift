@@ -9,7 +9,7 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import {player} from './world'
  import {snapshot,startTestShift} from './save'
  import {generateOrders} from './rules'
- window.check={player,snapshot,startTestShift,generateOrders}
+ window.check={scene,player,snapshot,startTestShift,generateOrders}
  scene.onBeforeRender=(_renderer,_scene,camera)=>{window.check.camera=camera}
 `},bundle:true,write:false})
 const html=readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,'')
@@ -30,7 +30,7 @@ try{
   await page.waitForFunction(()=>document.querySelector('main').hidden)
   await page.evaluate(()=>{
    check.startTestShift()
-   Object.assign(check.player,{x:0,z:-7,yaw:0,pitch:0,y:0,vy:0})
+   Object.assign(check.player,{x:0,z:-7,yaw:0,pitch:.32,y:0,vy:0})
   })
   await page.waitForFunction(()=>check.camera.position.z===-7)
  }
@@ -43,6 +43,24 @@ try{
  await page.waitForFunction(()=>check.camera.position.z< -11&&check.camera.position.y>3.7)
  await page.keyboard.up('w')
  await page.keyboard.up('Space')
+ await page.evaluate(()=>{
+  Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>document.querySelector('canvas')})
+  document.dispatchEvent(new MouseEvent('mousemove',{movementX:250,movementY:120}))
+ })
+ await page.waitForFunction(()=>Math.abs(check.camera.rotation.y)>.1)
+ assert.deepEqual(await page.evaluate(()=>{
+  const body=check.scene.children.find(node=>node.visible&&node.getObjectByName('head')&&node.position.z===-7)
+  const head=body.getObjectByName('head')
+  return [body.position.x,body.rotation.y,head.visible,head.rotation.x,check.player.yaw,check.player.pitch]
+ }),[0,Math.PI,true,.32,0,.32])
+ const visible=shown=>page.waitForFunction(shown=>check.scene.children.some(node=>
+  node.position.z===-7&&node.getObjectByName('head')&&node.visible===shown),shown)
+ await page.keyboard.press('i')
+ await visible(false)
+ await page.keyboard.press('i')
+ await visible(true)
+ await page.keyboard.press('i')
+ await visible(false)
  assert.deepEqual(await page.evaluate(()=>{
   const {x,y,z}=check.snapshot().player
   return [x,y,z]
@@ -52,6 +70,11 @@ try{
  await page.keyboard.up('ShiftRight')
  await page.keyboard.press('o')
  await page.waitForFunction(()=>check.camera.position.z===-7)
+ assert.deepEqual(await page.evaluate(()=>[check.camera.rotation.y,check.camera.rotation.x]),[0,.32])
+ await page.keyboard.press('o')
+ await visible(true)
+ await page.keyboard.press('o')
+ await page.waitForFunction(()=>check.camera.position.z===-7&&!document.getElementById('hud').hidden)
  await page.keyboard.down('w')
  await page.keyboard.press('Space')
  await page.waitForFunction(()=>check.player.y>.05)

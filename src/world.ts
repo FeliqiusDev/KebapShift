@@ -93,14 +93,17 @@ function swing(o:Door,t:number){
  // Never squeeze through a wall when both sides are obstructed.
  o.t=prev
 }
-export function step(dt:number,x:number,z:number,sprint:boolean,crouch:boolean){
- const p=player
+export function stepDoors(dt:number){
  for(const o of doors){
  const delay=o.t===(o.open?0:1)?unlatching.get(o)??0:0
  if(delay>0){unlatching.set(o,Math.max(0,delay-dt));continue}
  const t=o.t+Math.sign(+o.open-o.t)*Math.min(dt*1.65,Math.abs(+o.open-o.t))
  swing(o,t)
  }
+}
+export function step(dt:number,x:number,z:number,sprint:boolean,crouch:boolean){
+ const p=player
+ stepDoors(dt)
  const speed=(crouch?1.7:sprint?5.5:3.5)/Math.max(1,Math.hypot(x,z)),c=Math.cos(p.yaw),s=Math.sin(p.yaw),k=1-Math.exp(-dt*15)
  p.vx+=((x*c+z*s)*speed-p.vx)*k
  p.vz+=((z*c-x*s)*speed-p.vz)*k

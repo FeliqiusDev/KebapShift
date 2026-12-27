@@ -34,12 +34,18 @@ try{
   const roads=scene.children.filter(node=>node.name==='deliveryAccessRoad')
   const lanes=[...deliveryInbound.getSpacedPoints(90),...deliveryExitRoad.getSpacedPoints(90),
    ...Array.from({length:24},(_,i)=>deliveryReverse.getPointAt(i/24,new Vector3()))]
-  const tested=lanes.filter(p=>p.x<-7.5&&p.z>=-13)
+  const tested=lanes.filter(p=>p.x<-7.5&&p.z>=-11.25)
   const ray=new Raycaster(),down=new Vector3(0,-1,0)
-  const covered=tested.every(p=>{
+  const uncovered=tested.filter(p=>{
    ray.set(new Vector3(p.x,1,p.z),down)
-   return ray.intersectObjects(roads,false).length>0
+   return ray.intersectObjects(roads,false).length===0
   })
+  const paved=(x,z)=>{
+   ray.set(new Vector3(x,1,z),down)
+   return ray.intersectObjects(roads,false).length>0
+  }
+  const junction=paved(-16,-11.2)&&paved(-10,-11.2)&&!paved(-16,-10)&&!paved(-10,-10)
+  const bend=paved(-13,13)&&paved(-8,13.1)&&!paved(-15,15.4)&&!paved(-13,17)
   const lamps=scene.children.filter(node=>node.name==='accessRoadDownlight'||node.name==='streetDownlight')
   const sun=scene.getObjectByName('sunDisc'),moon=scene.getObjectByName('moonDisc')
   const at=(minute,node)=>{
@@ -54,17 +60,19 @@ try{
    const beam=lamp.userData.beam,{sourceHalf,crossSection}=beam.material.uniforms
    return beam.visible&&Math.abs(sourceHalf.value.x*beam.scale.x/crossSection.value.x-.2)<1e-8
   })
-  return {roads:roads.length,covered,count:tested.length,
+  return {roads:roads.length,uncovered,junction,bend,count:tested.length,
    sunArc:morning.x>peak.x&&peak.x>evening.x&&peak.y>Math.max(morning.y,evening.y)&&!sun.visible,
    moonArc:firstMoon.x>highMoon.x&&highMoon.x>lastMoon.x&&highMoon.y>Math.max(firstMoon.y,lastMoon.y)&&moon.visible,
    clouds:scene.children.filter(node=>node.name==='passingCloud').length,lamps:lamps.length,daylightOff,nightOn}
  })
  assert.ok(measured.count>40)
  delete measured.count
- assert.deepEqual(measured,{roads:3,covered:true,sunArc:true,moonArc:true,clouds:4,lamps:8,daylightOff:true,nightOn:true})
+ assert.deepEqual(measured,{roads:1,uncovered:[],junction:true,bend:true,sunArc:true,moonArc:true,clouds:4,lamps:8,daylightOff:true,nightOn:true})
  if(process.env.KEBAP_OUTDOOR_REVIEW){
   await page.keyboard.press('u')
   for(const [name,minute,x,z,yaw,pitch] of [
+   ['junction-above',780,-13,-10,Math.PI,-1.51],
+   ['bend-above',780,-11,13,Math.PI,-1.51],
    ['junction',780,-6,-15.1,2.4,-.14],
    ['access-night',1320,-11,-5.7,Math.PI,.05],
    ['yard',780,0,10,Math.PI,.13],
@@ -72,8 +80,13 @@ try{
    ['moon',120,0,11,Math.PI,.62]
   ]){
    await page.evaluate(([minute,x,z,yaw,pitch])=>{
-    const {setClockMinutes,player}=outdoorTest
+    const {setClockMinutes,player,scene}=outdoorTest
     setClockMinutes(minute);Object.assign(player,{x,z,yaw,pitch,y:0,vx:0,vz:0})
+    scene.onBeforeRender=(_renderer,_scene,camera)=>{
+     if(pitch< -1.5){
+      camera.position.set(x,10,z);camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
+     }
+    }
    },[minute,x,z,yaw,pitch])
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
    await page.screenshot({path:process.env.KEBAP_OUTDOOR_REVIEW+'/kebap-outdoor-'+name+'.jpg'})

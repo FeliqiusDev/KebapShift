@@ -5,8 +5,8 @@ import {chromium} from 'playwright-core'
 import {preview} from 'vite'
 
 const official='https://kebap-shift.de/'
-const title='Kebap Shift – Kostenloser 3D-Dönerladen-Simulator'
-const description='Eröffne deinen eigenen Dönerladen, bediene Kunden und spiele kostenlos alleine oder mit Freunden direkt im Browser.'
+const title='Kebap Shift – Free 3D Kebab Shop Simulator'
+const description='Run your own retro 3D kebab shop. Make kebabs, serve customers and play for free right in your browser.'
 const server=await preview({preview:{host:'127.0.0.1',port:0,strictPort:true}})
 const local='http://127.0.0.1:'+server.httpServer.address().port
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
@@ -30,7 +30,7 @@ try{
  const response=await crawler.goto(local+'/?from=check')
  assert.equal(response.status(),200)
  assert.doesNotMatch(response.headers()['x-robots-tag']??'',/noindex/i)
- assert.equal(await crawler.locator('html').getAttribute('lang'),'de')
+ assert.equal(await crawler.locator('html').getAttribute('lang'),'en')
  assert.equal(await crawler.title(),title)
  const meta=(attr,key)=>crawler.locator('meta['+attr+'="'+key+'"]').getAttribute('content')
  assert.equal(await meta('name','description'),description)
@@ -48,6 +48,9 @@ try{
  assert.equal(await meta('property','og:url'),official)
  assert.equal(await meta('property','og:title'),'Kebap Shift')
  assert.equal(await meta('property','og:description'),description)
+ assert.equal(await meta('property','og:locale'),'en_US')
+ assert.equal(await meta('property','og:image:alt'),'Gold and orange KS initials on a dark brown background')
+ assert.equal(await meta('name','twitter:image:alt'),await meta('property','og:image:alt'))
  assert.equal(await meta('name','twitter:description'),description)
  assert.equal(await meta('name','twitter:card'),'summary_large_image')
  const image=await meta('property','og:image')

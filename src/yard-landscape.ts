@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {box,canvas,cyl,lump,scene,shape} from './art'
-import {deliveryInbound,deliveryExitRoad,deliveryReverse} from './delivery-route'
+import {accessX,deliveryInbound,deliveryExitRoad,deliveryReverse} from './delivery-route'
 import {street} from './layout'
-import {solid} from './world'
+import {solid,deliveryZ} from './world'
 
 const asphaltWidth=4.45
 const samples=(count:number)=>Array.from({length:count+1},(_,i)=>i/count)
@@ -11,23 +11,47 @@ const departure=deliveryExitRoad.getSpacedPoints(170).filter(p=>p.x< -6.7)
 const turning=samples(44).map(u=>deliveryReverse.getPointAt(u,new T.Vector3())).filter(p=>p.x< -5.9)
 const routePoints=[...arrival,...departure,...turning]
 
-function roadRibbon(path:T.Vector3[],height:number,material:T.Material,width=asphaltWidth,name='deliveryAccessRoad'){
- const vertices:number[]=[],uv:number[]=[],indices:number[]=[]
- path.forEach((point,i)=>{
-  const before=path[Math.max(0,i-1)],after=path[Math.min(path.length-1,i+1)]
-  const dx=after.x-before.x,dz=after.z-before.z,half=width/2/Math.hypot(dx,dz)
-  for(const side of [-1,1]){
-   const x=point.x-dz*half*side,z=point.z+dx*half*side
-   vertices.push(x,height,z);uv.push(x*.29,z*.29)
-  }
-  if(i){const start=(i-1)*2;indices.push(start,start+1,start+2,start+1,start+3,start+2)}
- })
- const geometry=new T.BufferGeometry()
- geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
- geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- geometry.setIndex(indices);geometry.computeVertexNormals()
- const road=new T.Mesh(geometry,material)
- road.name=name;scene.add(road)
+function paving(plan:T.Shape){
+ const geo=new T.ShapeGeometry(plan,24)
+ geo.rotateX(-Math.PI/2)
+ return geo
+}
+
+function accessRoad(asphalt:T.Material){
+ const left=accessX-asphaltWidth/2,right=accessX+asphaltWidth/2
+ const curb=11.25,back=7.95,corner=9.25,flare=curb-corner
+ const gate=-6,outer=deliveryZ+3.15,inner=deliveryZ-1.7
+ // Use the very same rounded edges for the pavement cut-outs and asphalt.
+ const west=new T.Shape()
+ west.moveTo(left,corner)
+ west.quadraticCurveTo(left,curb,left-flare,curb)
+ const east=new T.Shape()
+ east.moveTo(right+flare,curb)
+ east.quadraticCurveTo(right,curb,right,corner)
+ const road=new T.Shape()
+ road.moveTo(left,-8)
+ road.lineTo(left,corner)
+ for(const p of west.getPoints(24))road.lineTo(p.x,p.y)
+ road.lineTo(right+flare,curb)
+ for(const p of east.getPoints(24))road.lineTo(p.x,p.y)
+ road.lineTo(right,-8)
+ road.bezierCurveTo(right,-10.9,-9.6,-inner,-8,-inner)
+ road.lineTo(gate,-inner)
+ road.lineTo(gate,-outer)
+ road.lineTo(-9.45,-outer)
+ road.bezierCurveTo(left,-outer,left,-14,left,-8)
+ const surface=paving(road),uv=surface.getAttribute('uv')
+ for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*.29,-uv.getY(i)*.29)
+ const mesh=new T.Mesh(surface,asphalt)
+ mesh.position.y=-.022;mesh.name='deliveryAccessRoad';scene.add(mesh)
+
+ west.lineTo(-street.halfLength,curb);west.lineTo(-street.halfLength,back);west.lineTo(left,back)
+ east.lineTo(right,back);east.lineTo(street.halfLength,back);east.lineTo(street.halfLength,curb)
+ for(const side of [west,east]){
+  const tiles=paving(side),uv=tiles.getAttribute('uv')
+  for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)+street.halfLength)/(2*street.halfLength),(uv.getY(i)-back)/(curb-back))
+  shape(tiles,0,-.002,0,1,1,1,'#514f50','tile')
+ }
 }
 
 const firGeometry=new T.ConeGeometry(1,1,7)
@@ -63,10 +87,12 @@ export function buildYardLandscape(){
   }
  })
  const asphalt=new T.MeshLambertMaterial({color:'#1d242c',map})
- roadRibbon([new T.Vector3(-street.halfLength,0,-14),new T.Vector3(street.halfLength,0,-14)],-.022,asphalt,5.5,'mainStreet')
- roadRibbon(arrival,.003,asphalt)
- roadRibbon(departure,.004,asphalt)
- roadRibbon(turning,.005,asphalt)
+ const main=new T.Mesh(new T.PlaneGeometry(street.halfLength*2,5.5),asphalt)
+ main.rotation.x=-Math.PI/2;main.position.set(0,-.022,-14);main.name='mainStreet'
+ const uv=main.geometry.getAttribute('uv')
+ for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)-.5)*street.halfLength*2*.29,(2.75-uv.getY(i)*5.5-14)*.29)
+ scene.add(main)
+ accessRoad(asphalt)
  for(let row=0;row<14;row++){
   for(let col=0;col<21;col++){
    const x=(col-10)*5.25+(random()-.5)*3.5,z=-23+row*4.65+(random()-.5)*3.3

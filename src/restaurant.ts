@@ -155,7 +155,6 @@ function streetLamp(x:number,z:number,side=0){
 export function surroundings(){
  buildYardLandscape()
  buildSkyWeather(scene)
- b(0,-.062,-9.6,street.halfLength*2,.12,3.3,'#514f50','tile')
  for(let x=-street.halfLength+2;x<street.halfLength;x+=4)if(x< -16||x> -7)b(x,-.018,-14,1.65,.006,.12,'#756a59')
  // Tint the street haze with the same sky color as the distance fog.
  for(const [z,density] of [[-25,.94],[-17.45,.56]]){

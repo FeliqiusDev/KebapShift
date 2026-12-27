@@ -74,14 +74,14 @@ export function waterFlowing(active:boolean,x:number,z:number){
  current.source.stop(now+.16)
 }
 let last=0
-export function listen(x:number,z:number,yaw:number,phase:number,volume:number){
+export function listen(x:number,z:number,yaw:number,phase:number|undefined,volume:number){
  if(!ctx)return
  gameMix.gain.value=volume
  master.gain.value=audioSettings.effectsVolume/100
  musicMix.gain.value=audioSettings.musicVolume/100
  listenerX=x;listenerZ=z
  ctx.listener.setPosition(x,1.5,z);ctx.listener.setOrientation(-Math.sin(yaw),0,-Math.cos(yaw),0,1,0)
- if(phase-last>2*Math.PI){last=phase;sound(x,z,insideShop(x,z)?1850:700,.145,.16,true);sound(x,z,85,.045,.13,false)}
+ if(phase!==undefined&&phase-last>2*Math.PI){last=phase;sound(x,z,insideShop(x,z)?1850:700,.145,.16,true);sound(x,z,85,.045,.13,false)}
 }
 let radioBuffer:Promise<AudioBuffer>|undefined
 export async function playRadioTrack(x:number,y:number,z:number,isCurrent:()=>boolean){

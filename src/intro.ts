@@ -14,6 +14,18 @@ const prompt=document.getElementById('introPrompt')!
 suit.root.name='Investor'
 const start=new T.Vector3(1.03,0,8.24)
 const casePosition=new T.Vector3(.22,.02,9.03)
+const wakeView=new T.Vector3(-6.42,1.3,13.1)
+const standView=casePosition.clone().add(new T.Vector3(0,.15,0))
+function wakeCamera(cam:T.PerspectiveCamera,rise:number,look:T.Vector3,roll:number){
+ cam.position.set(start.x,.36+1.29*rise,start.z)
+ cam.lookAt(look)
+ cam.rotateZ(roll)
+}
+function faceCase(){
+ player.yaw=Math.atan2(start.x-casePosition.x,start.z-casePosition.z)
+ player.pitch=Math.atan2(.15-1.65,Math.hypot(start.x-casePosition.x,start.z-casePosition.z))
+}
+const recoveryLook=new T.Vector3()
 const keyOnCase=new T.Vector3(-.12,.255,.065)
 const keyOnGround=new T.Vector3(-.12,.005,.065)
 function placeIntroKey(){
@@ -40,10 +52,12 @@ export function truckRecoveryFrame(dt:number,cam:T.PerspectiveCamera){
   blink.style.opacity=String(fall)
   return
  }
- if(previous<.32)Object.assign(player,{x:-.55,y:0,z:1.55,yaw:0,pitch:-.14,eye:1.65,vx:0,vy:0,vz:0})
+ if(previous<.32){
+  Object.assign(player,{x:start.x,y:start.y,z:start.z,eye:1.65,vx:0,vy:0,vz:0})
+  faceCase()
+ }
  const rise=smooth(t,2.95,4.35)
- cam.position.set(player.x,.31+1.34*rise,player.z)
- cam.rotation.set(T.MathUtils.lerp(1.43,player.pitch,rise),player.yaw,.16*(1-rise),'YXZ')
+ wakeCamera(cam,rise,recoveryLook.lerpVectors(wakeView,standView,smooth(t,2.45,3.55)),.18*(1-smooth(t,2.05,3.45)))
  const flashes=[2.09,2.62,3.03]
  blink.style.opacity=String(Math.max(1-smooth(t,1.65,2.06),...flashes.map(peak=>Math.max(0,1-Math.abs(t-peak)*8))))
  if(t>=4.35)recoveryTime=-1
@@ -126,18 +140,15 @@ export function introFrame(dt:number,cam:T.PerspectiveCamera){
  else caseModel.position.copy(casePosition)
  if(t>=4.7)placeIntroKey()
  const rise=T.MathUtils.smoothstep(t,6.6,8.5)
- cam.position.set(start.x,.36+1.29*rise,start.z)
  const look=suit.root.position.clone().add(new T.Vector3(0,1.3,0))
- cam.lookAt(look.lerp(casePosition.clone().add(new T.Vector3(0,.15,0)),T.MathUtils.smoothstep(t,4.9,6.45)))
- cam.rotateZ(.18*(1-T.MathUtils.smoothstep(t,.3,3.9)))
+ wakeCamera(cam,rise,look.lerp(standView,T.MathUtils.smoothstep(t,4.9,6.45)),.18*(1-T.MathUtils.smoothstep(t,.3,3.9)))
  const flashes=[.24,1.15,2.1,6.64]
  blink.style.opacity=String(Math.max(0,1-t*3,...flashes.map(x=>Math.max(0,1-Math.abs(t-x)*7))))
  if(t>=8.5)finishIntro()
 }
 function finishIntro(){
  active=false;camp.visible=false;suit.root.visible=false;blink.style.opacity='0';caseModel.position.copy(casePosition);caseModel.visible=true;keyModel.visible=true;placeIntroKey()
- player.yaw=Math.atan2(start.x-casePosition.x,start.z-casePosition.z)
- player.pitch=Math.atan2(.15-1.65,Math.hypot(start.x-casePosition.x,start.z-casePosition.z))
+ faceCase()
  localized(prompt,'Koffer · Linksklick');prompt.hidden=false
 }
 export function caseTarget(ray:T.Ray){

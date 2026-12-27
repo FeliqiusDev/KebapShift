@@ -34,7 +34,7 @@ import {setupYardRegular,yardRegularFrame} from './yard-regular'
 import {guestOilFrame} from './guest-oil'
 import {daySnapshot,presentDay,setClockMinutes,sleepActive,recapPhase} from './day'
 import {guestsInside} from './customer'
-import {player as p,jump,step,doors,interact,panel} from './world'
+import {player as p,jump,step,stepDoors,doors,interact,panel} from './world'
 import {input,keys} from './input'
 import {audio,slide,listen,truckImpact} from './audio'
 import {setupIntro,introActive as tutorialIntroActive,introFrame,entranceFrame,entranceActive,truckRecoveryActive,beginTruckRecovery,truckRecoveryFrame} from './intro'
@@ -142,21 +142,26 @@ const localTesting=location.protocol==='file:'||['localhost','127.0.0.1','[::1]'
 const introActive=()=>tutorialIntroActive()||truckRecoveryActive()
 let captureView=false
 // Only the camera flies. Physics, saves and guest AI keep the player's real position.
-let spectator:T.Vector3|null=null
-function flyCamera(position:T.Vector3,dt:number){
+let spectator:{position:T.Vector3,velocity:T.Vector3,yaw:number,pitch:number,showSkin:boolean}|null=null
+const flightTarget=new T.Vector3()
+function flyCamera({position,velocity,yaw}:NonNullable<typeof spectator>,dt:number){
  const x=key('KeyD')-key('KeyA'),z=key('KeyS')-key('KeyW')
- const distance=dt*3.1/Math.max(1,Math.hypot(x,z))
- const cos=Math.cos(p.yaw),sin=Math.sin(p.yaw)
- position.x+=(x*cos+z*sin)*distance
- position.z+=(z*cos-x*sin)*distance
- position.y+=(key('Space')-Math.max(key('ShiftLeft'),key('ShiftRight')))*dt*1.65
+ const speed=6/Math.max(1,Math.hypot(x,z))
+ const cos=Math.cos(yaw),sin=Math.sin(yaw)
+ const vertical=key('Space')-Math.max(key('ShiftLeft'),key('ShiftRight'))
+ // Integrate the smoothed velocity over the frame, including a short braking tail.
+ flightTarget.set((x*cos+z*sin)*speed,vertical*3,(z*cos-x*sin)*speed)
+ const response=1-Math.exp(-dt*15),blendTime=response/15
+ position.addScaledVector(velocity,blendTime).addScaledVector(flightTarget,dt-blendTime)
+ velocity.lerp(flightTarget,response)
 }
 document.addEventListener('keydown',event=>{
  if(!developerContent||event.repeat||!playing||event.ctrlKey||event.metaKey||event.altKey)return
  if(event.code==='KeyU')captureView=!captureView
+ else if(event.code==='KeyI'&&spectator)spectator.showSkin=!spectator.showSkin
  else if(event.code==='KeyO'){
   if(introActive()||entranceActive()||computerFocused()||sleepActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy())return
-  spectator=spectator?null:cam.position.clone()
+  spectator=spectator?null:{position:cam.position.clone(),velocity:new T.Vector3(),yaw:p.yaw,pitch:p.pitch,showSkin:true}
   cancelThrow();cancelPanSelection();clearMobile()
   p.vx=p.vz=0
  }else return
@@ -385,8 +390,9 @@ document.addEventListener('time-select',event=>{
 input((x,y)=>{
  if(introActive()||entranceActive()||emotePlaying()||washActive()||kitchenBusy())return
  if(emoteWheelOpen()){moveEmoteCursor(x,y);return}
- p.yaw-=x*opts.Sensitivity*.0002
- p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
+ const lookTarget=spectator??p
+ lookTarget.yaw-=x*opts.Sensitivity*.0002
+ lookTarget.pitch=T.MathUtils.clamp(lookTarget.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
 },()=>{if(!spectator&&!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!washActive()&&!kitchenBusy()){cancelThrow();interactAtCamera()}},()=>{
  if(spectator)return
  if(washActive())cancelWash()
@@ -452,20 +458,24 @@ function draw(now:number){
  }
  if(playing){
  if(washActive()&&moving())cancelWash()
- if(touchMode&&!introActive()&&!entranceActive()&&!computerFocused()&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()){p.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6;p.pitch=T.MathUtils.clamp(p.pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.6,-1.52,1.52)}
+ if(touchMode&&!introActive()&&!entranceActive()&&!computerFocused()&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()){
+  const lookTarget=spectator??p
+  lookTarget.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6
+  lookTarget.pitch=T.MathUtils.clamp(lookTarget.pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.6,-1.52,1.52)
+ }
  const busy=kitchenBusy()
  if(busy){p.vx=p.vz=0;cancelThrow();clearMobile()}
  if(!isGuest())tick(elapsed,computerActive()||computerOpening())
  updateAnimation(elapsed)
  if(spectator){
   flyCamera(spectator,dt)
-  step(dt,0,0,false,false)
+  stepDoors(dt)
  }else if(!introActive()&&!entranceActive()&&!computerFocused()&&!busy&&!kitchenBusy())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
  if(!spectator&&!introActive()&&!entranceActive()&&!sleepActive()&&truckContact()){
   truckImpact(p.x,p.z);beginTruckRecovery();cancelThrow();cancelWash();cancelAnimation();cancelEmoteWheel()
   cancelPanSelection();clearMobile();keys.clear()
  }
- listen(spectator?.x??p.x,spectator?.z??p.z,p.yaw,p.phase,opts.Volume/100)
+ listen(spectator?.position.x??p.x,spectator?.position.z??p.z,spectator?.yaw??p.yaw,spectator?undefined:p.phase,opts.Volume/100)
  }else if(hasRoom()){
   tick(Math.min(elapsed,.15))
  }
@@ -482,8 +492,8 @@ function draw(now:number){
  if(menu){washBlend=pcBlend=cutBlend=0;cam.position.set(4.25,1.52,-13.7);cam.lookAt(.65,1.78,-8)}
  else{
  cam.position.set(p.x,p.y+p.eye+opts['Head bob']*.012*Math.sin(p.phase)*Math.min(1,Math.hypot(p.vx,p.vz)),p.z)
- cam.rotation.set(p.pitch,p.yaw,0,'YXZ')
- if(spectator)cam.position.copy(spectator)
+ cam.rotation.set(spectator?.pitch??p.pitch,spectator?.yaw??p.yaw,0,'YXZ')
+ if(spectator)cam.position.copy(spectator.position)
  if(cutBlend){washView.position.copy(cutCameraPosition);washView.lookAt(cutCameraTarget);cam.position.lerp(cutCameraPosition,cutBlend);cam.quaternion.slerp(washView.quaternion,cutBlend)}
  if(washBlend){
  washView.position.copy(washCameraPosition);washView.lookAt(washCameraTarget);washRotation.copy(washView.quaternion)
@@ -547,8 +557,8 @@ function draw(now:number){
   renderedLook=look;renderedOutfit=outfit
  }
  const {root,head,arms,legs}=usta
- root.visible=preview||(!spectator&&!menu&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused()&&!kitchenBusy())
- head.visible=preview
+ root.visible=preview||(!menu&&(spectator?.showSkin??true)&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused()&&!kitchenBusy())
+ head.visible=preview||!!spectator
  const stride=preview?0:Math.sin(p.phase*.5)*Math.min(1,Math.hypot(p.vx,p.vz)/3)
  for(let i=0;i<2;i++){
  const swing=stride*(i?1:-1)
@@ -575,10 +585,11 @@ function draw(now:number){
  root.rotation.y=p.yaw+Math.PI
  root.position.set(p.x+.269*Math.sin(p.yaw),p.y,p.z+.269*Math.cos(p.yaw))
  root.scale.set(.86,p.eye/1.65,.86)
- if(thirdPerson()){
+ if(spectator||thirdPerson()){
  root.position.set(p.x,p.y,p.z);root.scale.setScalar(1)
  }
  animateCharacter(usta)
+ if(spectator)head.rotation.x=p.pitch
  if(emotePlaying())animateCamera(cam)
  renderWithLightVolumes(renderer,scene,cam)
  }

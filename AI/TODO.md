@@ -152,6 +152,14 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Zuletzt abgeschlossen
 
+- 27.12.2026 – Englischer Seitentitel und englische Beschreibung für Suche, Open Graph, Twitter und strukturierte Daten. Beide Builds und Edge-SEO-Test bestanden.
+
+- 27.12.2026 – Gehweg und Zufahrt teilen sich abgerundete Kanten. Hofkurve ohne Asphaltstummel, Rückfahrbogen entsprechend verkürzt. In Edge beide Übergänge von oben geprüft, Fahrspurabdeckung und Lieferfolge bestanden.
+
+- 27.12.2026 – Entwicklerkamera mit I für die Skin-Sichtbarkeit, sanftem Anfahren und Abbremsen sowie unterdrückten Spielerschritten. Beide Builds und Edge-Test für Sichtbarkeit, erneuten Einstieg und normale Physik bestanden.
+
+- 27.12.2026 – Bei O bleibt der vollständige Skin samt Kopf am Ausgangsort in der ursprünglichen Blickrichtung sichtbar. Unabhängige Kameradrehung und Rückkehr in die ursprüngliche Perspektive in Edge geprüft, beide Builds erstellt.
+
 - 27.12.2026 – Freie Entwicklerkamera über O ergänzt. Beide Builds erstellt. In Edge Wanddurchflug, Auf- und Abstieg, gespeicherte Spielerposition, Rückkehr mit normaler Physik und Sperre auf der offiziellen Domain geprüft.
 
 - 27.12.2026 – Version 1.0 „Die erste Schicht“. Patch Notes sind aus Haupt- und Pausemenü erreichbar und verwenden die scrollbare Dokumentansicht. Die Versionshistorie beginnt mit einer zweisprachigen Zusammenfassung der wichtigsten bisherigen Funktionen. Beide Builds, Desktop und Touch, Pause, Tastaturnavigation und Standalone in Edge geprüft.
