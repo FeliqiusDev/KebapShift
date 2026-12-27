@@ -8,13 +8,13 @@ const releaseHint = wheel.querySelector('small')!
 
 export const emoteSlots = [
  {id: 1, label: 'Winken'},
- {id: 2, label: 'Handshake'},
+ {id: 2, label: 'H\u00e4ndesch\u00fctteln'},
  {id: 3, label: 'Breakdance'},
  {id: 4, label: 'Armwelle'},
- {id: 5, label: 'Backflip'},
+ {id: 5, label: 'R\u00fcckw\u00e4rtssalto'},
  {id: 6, label: 'Rauchen'},
  {id: 7, label: 'Hand am Mund'},
- {id: 8, label: 'Twerk'}
+ {id: 8, label: 'Twerken'}
 ]
 const timeSlots=[420,720,960,1200].map(minute=>({id:minute,label:String(minute/60).padStart(2,'0')+':00'}))
 wheel.addEventListener('pointerdown',e=>{if(touchMode&&(e.target===wheel||e.target===ring||e.target===caption))closeEmoteWheel(false)})

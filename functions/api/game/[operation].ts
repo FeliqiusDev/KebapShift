@@ -4,7 +4,7 @@ import {isLocalDeveloperHost,isOfficialHost} from '../../../src/developer-host'
 import {publicState} from './public-state'
 import {tutorialStages, normalizeTutorialStage} from '../../../src/tutorial-state'
 import {isLook,outfitAvailable,outfitPrice} from '../../../src/avatar-catalog'
-import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,orderExperience,orderTip,recipeAt,recipeTime,emptyTotals,morning,openingDelay,sauceCapacity,sauceTankCapacity,legacySauceCapacity,type DayTotals} from '../../../src/rules'
+import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,orderExperience,orderTip,recipeAt,recipeTime,aliVipOrder,emptyTotals,morning,openingDelay,sauceCapacity,sauceTankCapacity,legacySauceCapacity,type DayTotals} from '../../../src/rules'
 
 // Minimal structural D1 interfaces keep the Pages build independent of Wrangler.
 interface Statement {
@@ -76,7 +76,7 @@ async function rate(db:Database,operation:string,identity:string){
 }
 function newLedger(days=false){return {cents:0,xp:0,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(days),seed:days?Math.floor(Math.random()*4294967296):undefined,
- daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,ownedOutfits:[] as number[],saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
+ daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,ownedOutfits:[] as number[],streamerMode:false,saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
 type Ledger=ReturnType<typeof newLedger>
 function migrateSauceLedger(l:Ledger){
  if(l.saucePortions)return
@@ -103,6 +103,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean){
     const f=furniture.find(f=>f.id===a.id);assert(f&&l.unlocked&&!l.bought.includes(a.id));spend(l,f!.price);l.bought.push(a.id);break
    }
    case 'install': assert(l.bought.includes(a.id)&&!l.installed.includes(a.id));l.installed.push(a.id);break
+   case 'streamer': assert(typeof a.enabled==='boolean');l.streamerMode=a.enabled;break
    case 'outfit':{
     const price=outfitPrice(a.id)
     assert(hasSave&&Number.isInteger(a.id)&&price!==undefined&&!l.ownedOutfits.includes(a.id))
@@ -120,8 +121,11 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean){
    case 'serve':{
     // Older clients still submit regular counter sales at this position.
     const pickup=a.type==='pickup'
-    const r=recipeAt(l.recipes,l.index,l.seed)
-    const limit=recipeTime(r)
+    assert(a.vip===undefined||typeof a.vip==='boolean')
+    const vip=a.vip===true
+    assert(!vip||(l.streamerMode&&!pickup&&l.daily.number===2&&l.daily.served===0&&l.daily.missed===0))
+    const r=vip?aliVipOrder:recipeAt(l.recipes,l.index,l.seed)
+    const limit=recipeTime(r,vip)
     assert(!pickup||courierRecipe(r))
     assert(a.timeLeft===undefined||l.index>0&&Number.isFinite(a.timeLeft)&&a.timeLeft>=0&&a.timeLeft<=limit)
     assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
@@ -131,7 +135,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean){
     const correct=matchesOrder(r,a.contents,a.ayran)
     assert(l.washed||correct)
     if(correct){
-     const base=orderPrice(r.ayran,pickup),amount=base+orderTip(base,limit,a.timeLeft)
+     const original=orderPrice(r.ayran,false),base=orderPrice(r.ayran,pickup,vip),amount=base+(vip?orderTip(base,limit,a.timeLeft,original):orderTip(base,limit,a.timeLeft))
      l.cents+=amount;l.xp+=orderExperience(r);l.daily.sales+=amount;l.daily.served++
     }
     else l.daily.missed++

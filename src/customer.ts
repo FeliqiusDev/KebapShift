@@ -1,13 +1,17 @@
 import {developerContent} from './developer-content'
 import * as T from 'three'
-import {scene} from './art'
+import {scene,canvas} from './art'
 import {createUsta,type Look} from './usta'
 import {shopReady} from './progression'
-import {customerIndex,recipeForGuest,courierOrder,speechAt,advanceOrderClock,cancelOrder} from './orders'
+import {customerIndex,recipeForGuest,courierOrder,speechAt,advanceOrderClock,cancelOrder,setVipCustomer} from './orders'
 import {courierGuestSlot,recipeSlot} from './rules'
-import {acceptingGuests} from './day'
+import {acceptingGuests,daySnapshot} from './day'
+import {currentLanguage} from './i18n'
+import {streamerModeEnabled} from './streamer-mode'
+import {streetSpawnPoint} from './street-spawn'
 import {tutorialActive} from './tutorial-state'
 import {setGuestOil} from './guest-oil'
+import {registerNpcBody} from './npc-collision'
 
 const looks:(Look&{female?:number})[]=[
  {skin:2,outfit:2,hair:1,facial:3,glasses:1},
@@ -32,15 +36,57 @@ import {looseItems} from './inventory'
 type Phase='outside'|'line'|'carry'|'sit'|'eat'|'rise'|'exit'|'sidewalk'|'gone'
 type Point=[number,number]
 export type GuestMeal={contents:number[],wrapped:boolean,ayran:boolean,yellowSauce?:boolean}
-const guestModels=looks.map((look,index)=>{
- const character=createUsta(look,true,look.female??0,index===courierGuestSlot)
+type Guest=ReturnType<typeof createUsta>&{phase:Phase;elapsed:number;seat:number;time:number;duration:number;yellowHair?:boolean;route:Point[];meal:T.Group|null;drink:T.Group|null;recipe:GuestMeal|null;upset:boolean;leaveWithMeal?:boolean;index:number;isVip:boolean;thanks:T.Sprite|null;thanksTime:number;hitRun:boolean;hitKick:T.Vector3;hitKickTime:number}
+type SlapEffect={burst:T.Group;burstMaterial:T.MeshBasicMaterial;cheeks:T.Mesh[];smoke:{mesh:T.Mesh;side:number;delay:number}[];burstTime:number;reaction:boolean;smokeClock:number}
+const slapEffects=new WeakMap<Guest,SlapEffect>()
+function makeSlapEffect(g:Guest){
+ const burst=new T.Group();burst.name='spatulaComicBurst';burst.position.set(0,1.18,.31);burst.visible=false;g.root.add(burst)
+ const burstMaterial=new T.MeshBasicMaterial({color:0xffd12e,transparent:true,opacity:1,depthWrite:false,side:T.DoubleSide})
+ for(let i=0;i<12;i++){const angle=i*Math.PI/6,line=new T.Mesh(new T.BoxGeometry(i%2?.105:.073,.018,.009),burstMaterial);line.position.set(Math.cos(angle)*.145,Math.sin(angle)*.145,0);line.rotation.z=angle;burst.add(line)}
+ const starShape=new T.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,r=i%2?.045:.105,x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)starShape.moveTo(x,y);else starShape.lineTo(x,y)}starShape.closePath()
+ const starGeometry=new T.ShapeGeometry(starShape)
+ for(const [x,y,scale] of [[-.19,.18,.72],[.19,-.16,.58]] as const){const star=new T.Mesh(starGeometry,burstMaterial);star.position.set(x,y,.012);star.scale.setScalar(scale);burst.add(star)}
+ const cheeks:T.Mesh[]=[]
+ const blushMaterial=new T.MeshBasicMaterial({color:0xc96066,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide})
+ for(const side of [-1,1]){const cheek=new T.Mesh(new T.CircleGeometry(.019,8),blushMaterial.clone());cheek.position.set(side*.077,-.046,.164);cheek.visible=false;g.head.add(cheek);cheeks.push(cheek)}
+ const smoke:{mesh:T.Mesh;side:number;delay:number}[]=[]
+ for(const side of [-1,1])for(let i=0;i<3;i++){const mesh=new T.Mesh(new T.IcosahedronGeometry(.012,0),new T.MeshBasicMaterial({color:0xc6c2bf,transparent:true,opacity:0,depthWrite:false}));mesh.visible=false;g.head.add(mesh);smoke.push({mesh,side,delay:i*.13})}
+ slapEffects.set(g,{burst,burstMaterial,cheeks,smoke,burstTime:0,reaction:false,smokeClock:0})
+}
+function spatulaEffectFrame(g:Guest,dt:number){
+ const fx=slapEffects.get(g);if(!fx)return
+ fx.burstTime=Math.max(0,fx.burstTime-dt)
+ fx.burst.visible=fx.burstTime>0;fx.burst.scale.setScalar(.9+(1-fx.burstTime)*.36);fx.burstMaterial.opacity=Math.min(1,fx.burstTime*3.4)
+ for(const cheek of fx.cheeks){const material=cheek.material as T.MeshBasicMaterial;material.opacity=fx.reaction?.55:0;cheek.visible=fx.reaction}
+ if(!fx.reaction){for(const puff of fx.smoke){puff.mesh.visible=false;(puff.mesh.material as T.MeshBasicMaterial).opacity=0}return}
+ fx.smokeClock+=dt
+ for(const puff of fx.smoke){const t=(fx.smokeClock+puff.delay)%1.02,rise=t/.72,active=t<.72;puff.mesh.visible=active;if(!active)continue;puff.mesh.position.set(puff.side*(.155+.04*rise)+Math.sin(t*12)*.008,-.01+rise*.15,.028);puff.mesh.scale.setScalar(.62+rise*.95);(puff.mesh.material as T.MeshBasicMaterial).opacity=.34*(1-rise)}
+}
+function spatulaEffect(g:Guest){const fx=slapEffects.get(g);if(fx){fx.burstTime=.82;fx.reaction=true;fx.smokeClock=0}}
+function thanksBubble(){
+ const map=canvas(352,92,c=>{
+  c.fillStyle='#33271e';c.fillRect(8,7,336,72);c.fillStyle='#f0e5c8';c.fillRect(12,11,328,64)
+  c.fillStyle='#33271e';c.beginPath();c.moveTo(163,74);c.lineTo(181,74);c.lineTo(171,88);c.fill()
+  c.fillStyle='#28352e';c.font='bold 22px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText('Thank you for being here',176,42)
+ })
+ const bubble=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}))
+ bubble.position.set(0,2.24,0);bubble.scale.set(.91,.238,1);bubble.visible=false
+ return bubble
+}
+function makeGuest(look:Look,female:number,courier=false,isVip=false):Guest{
+ const character=createUsta(look,true,female,courier,false,isVip)
  scene.add(character.root)
- return {...character,phase:'outside' as Phase,elapsed:0,seat:-1,time:0,duration:0,...(developerContent?{yellowHair:false}:{}),
- route:[] as Point[],meal:null as T.Group|null,drink:null as T.Group|null,recipe:null as GuestMeal|null,
- upset:false,index:-1}
-})
-const guests=guestModels
-type Guest=typeof guests[number]
+ registerNpcBody(()=>character.root.visible?{x:character.root.position.x,z:character.root.position.z,radius:female?.255:.27}:null)
+ const thanks=isVip?thanksBubble():null
+ if(thanks)character.root.add(thanks)
+ const guest:Guest={...character,phase:'outside',elapsed:0,seat:-1,time:0,duration:0,...(developerContent?{yellowHair:false}:{}),
+  route:[],meal:null,drink:null,recipe:null,upset:false,index:-1,isVip,thanks,thanksTime:0,hitRun:false,hitKick:new T.Vector3(),hitKickTime:0}
+ makeSlapEffect(guest)
+ return guest
+}
+const guests:Guest[]=looks.map((look,index)=>makeGuest(look,look.female??0,index===courierGuestSlot))
+const vipGuest=makeGuest({skin:2,outfit:7,hair:8,facial:1,glasses:6},0,false,true)
+guests.push(vipGuest)
 const ease=T.MathUtils.smoothstep
 const guestInterval=()=>10+Math.random()*50
 const announcementDuration=3.2
@@ -119,27 +165,35 @@ function clearGuestMeal(g:Guest){
  g.meal=g.drink=g.recipe=null
 }
 export function resetGuest(){
- shakeTime=0;arrival=waiting=door=announcementTime=0;announcement.hidden=true
+ shakeTime=0;arrival=waiting=door=announcementTime=0;announcement.hidden=true;setVipCustomer(null)
  frontDoor.rotation.y=0;frontDoorMotion.open=false;speechAt()
  mirroredEating.clear();mirroredExits.clear()
  mirroredOccupancy=undefined
- for(const g of guestModels){
+ for(const g of guests){
   setGuestYellow(g,false)
-  clearGuestMeal(g);g.seat=-1;g.phase='outside';g.route=[];g.upset=false;g.index=-1
+  clearGuestMeal(g);g.seat=-1;g.phase='outside';g.route=[];g.upset=false;g.leaveWithMeal=false;g.index=-1
   g.root.visible=false;g.root.position.set(entranceX,0,-9.6);g.root.rotation.y=0
+  g.hitRun=false;g.hitKick.set(0,0,0);g.hitKickTime=0
+  const fx=slapEffects.get(g);if(fx){fx.burstTime=0;fx.reaction=false;fx.smokeClock=0}
+  g.thanksTime=0;if(g.thanks){g.thanks.visible=false;g.thanks.material.opacity=1}
   g.elapsed=g.time=0
   for(const part of [g.head,...g.legs,...g.arms,...g.elbows,...g.knees])part.rotation.set(0,0,0)
  }
 }
 resetGuest()
-function assignGuest(index:number,preferred=recipeSlot(recipeForGuest(index))){
+function assignGuest(index:number,preferred=recipeSlot(recipeForGuest(index)),vip=false){
  const free=(g:Guest)=>g.phase==='outside'||g.phase==='gone'
- const match=guests[preferred]
- const guest=match&&free(match)?match:preferred!==courierGuestSlot?guests.find((g,i)=>i!==courierGuestSlot&&free(g)):undefined
+ const match=vip?vipGuest:guests[preferred]
+ const guest=match&&free(match)?match:!vip&&preferred!==courierGuestSlot?guests.find((g,i)=>i!==courierGuestSlot&&!g.isVip&&free(g)):undefined
  if(!guest)return
- guest.index=index;guest.time=guest.elapsed=0;guest.upset=false
+ guest.index=index;guest.time=guest.elapsed=0;guest.upset=false;guest.leaveWithMeal=false;guest.isVip=vip;guest.thanksTime=0
+ guest.hitRun=false;guest.hitKick.set(0,0,0);guest.hitKickTime=0
+ const fx=slapEffects.get(guest);if(fx){fx.burstTime=0;fx.reaction=false;fx.smokeClock=0}
  setGuestYellow(guest,false)
- guest.root.position.set(entranceX,0,-9.6);guest.root.rotation.y=0
+ const spawn=streetSpawnPoint(Math.random()<.5?-1:1)
+ guest.root.position.set(spawn.x,0,spawn.z);guest.root.rotation.y=0
+ guest.route=[[entranceX,street.sidewalkZ],[entranceX,-2.4]]
+ if(guest.thanks){guest.thanks.visible=false;guest.thanks.material.opacity=1}
  for(const part of [guest.head,...guest.legs,...guest.arms,...guest.elbows,...guest.knees])part.rotation.set(0,0,0)
  return guest
 }
@@ -157,16 +211,67 @@ export function restoreDiners(saved:ReturnType<typeof diners>,make:(r:GuestMeal)
   seated(g,1,1)
  }
 }
-export function guestTarget(ray:T.Ray,range=1.65){
+function spatulaTargetAllowed(g:Guest,includeWalking:boolean){
+ if(g.phase==='line')return g.index===customerIndex()
+ if(g.phase==='eat')return true
+ return includeWalking&&['carry','rise','exit'].includes(g.phase)
+}
+export function guestTargetSegment(from:T.Vector3,to:T.Vector3,includeWalking=true,radius=.13){
+ const delta=to.clone().sub(from),length=delta.length();if(length<.00001)return null
+ const ray=new T.Ray(from,delta.multiplyScalar(1/length)),hit=new T.Vector3(),box=new T.Box3()
+ let best=-1,bestDistance=Infinity
+ for(const g of guests){
+  if(!g.root.visible||!spatulaTargetAllowed(g,includeWalking))continue
+  const p=g.root.position
+  box.min.set(p.x-.34-radius,.04-radius,p.z-.34-radius);box.max.set(p.x+.34+radius,1.9+radius,p.z+.34+radius)
+  if(ray.intersectBox(box,hit)){const distance=hit.distanceTo(from);if(distance<=length+.025&&distance<bestDistance){best=g.index;bestDistance=distance}}
+ }
+ return best<0?null:{index:best,distance:bestDistance}
+}
+export function guestTarget(ray:T.Ray,range=1.65,includeQueued=false,includeEating=false,includeWalking=false){
  let best=-1,distance=range
  const box=new T.Box3(),hit=new T.Vector3()
  guests.forEach(g=>{
-  if(g.phase!=='line'||g.index!==customerIndex())return
+  if(g.phase==='line'){if(!includeQueued&&g.index!==customerIndex())return}
+  else if(g.phase==='eat'){if(!includeEating)return}
+  else if(includeWalking&&['carry','rise','exit'].includes(g.phase)){}
+  else return
   const p=g.root.position
   box.min.set(p.x-.28,.12,p.z-.28);box.max.set(p.x+.28,1.79,p.z+.28)
   if(ray.intersectBox(box,hit)&&hit.distanceTo(ray.origin)<distance){best=g.index;distance=hit.distanceTo(ray.origin)}
  })
  return best<0?null:{index:best,distance}
+}
+export function spatulaHitGuest(i:number,source?:T.Vector3):'waiting-active'|'waiting'|'eating'|'leaving'|null{
+ const g=guests.find(g=>g.index===i&&g.root.visible)
+ if(!g)return null
+ spatulaEffect(g)
+ g.hitRun=true
+ if(source){const away=new T.Vector3(g.root.position.x-source.x,0,g.root.position.z-source.z);if(away.lengthSq()<.0001)away.set(0,0,1);away.normalize();g.hitKick.copy(away).multiplyScalar(1.05);g.hitKickTime=.22}
+ if(g.phase==='line'){
+  const active=i===customerIndex()
+  if(active&&!cancelOrder(i,'cancel'))return null
+  if(active){waiting=0;arrival=guestInterval();speechAt()}
+  leaveCounter(g,true)
+  return active?'waiting-active':'waiting'
+ }
+ if(g.phase==='eat'){
+  g.leaveWithMeal=true;g.phase='rise';g.time=0;g.upset=false
+  return 'eating'
+ }
+ if(g.phase==='carry'){
+  g.phase='exit';g.time=0;g.upset=true
+  g.route=[[3.55,-4.03],[3.55,-7.39],[entranceX,-7.39],[entranceX,street.sidewalkZ]]
+  return 'leaving'
+ }
+ if(g.phase==='rise'){
+  const seat=seats[g.seat]
+  g.route=[[seat.x,seat.approach],[3.55,seat.approach],[3.55,-7.39],[entranceX,-7.39],[entranceX,street.sidewalkZ]]
+  g.phase='exit';g.time=0;g.seat=-1;g.upset=true
+  return 'leaving'
+ }
+ if(g.phase==='exit')return 'leaving'
+ return null
 }
 export function transformGuest(i:number){
  const g=guests.find(g=>g.index===i&&g.phase==='line')
@@ -191,6 +296,7 @@ function chooseSeat(){
 }
 export const seatAvailable=()=>chooseSeat()>=0
 function go(g:Guest,dt:number,x:number,z:number,speed=1.72){
+ if(g.hitRun)speed=Math.max(speed,2.18)
  const p=g.root.position,dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)
  const step=Math.min(d,dt*speed)
  if(d>.001){
@@ -293,10 +399,12 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
  if(!awaitingDeparture)arrival=Math.max(0,arrival-dt)
  announcementTime=Math.max(0,announcementTime-dt)
  const goingOut=active.some(g=>g.phase==='exit'&&g.root.position.z< -7&&g.root.position.x>3)
+ const today=daySnapshot()
+ const vipEligible=today.number===2&&today.served===0&&today.missed===0&&streamerModeEnabled()&&currentLanguage()==='en'
  const canAdmit=acceptingGuests()&&(index===0||!tutorialActive()&&!announcementTime)
  if(!hasOrder&&canAdmit&&!arrival&&active.length<8&&!awaitingDeparture&&!goingOut){
-  const next=assignGuest(index)
-  if(next){next.phase='line';next.root.visible=true}
+  const next=assignGuest(index,recipeSlot(recipeForGuest(index)),vipEligible)
+  if(next){setVipCustomer(vipEligible?index:null);next.phase='line';next.root.visible=true}
  }
  const opening=guests.some(g=>g.root.visible&&g.root.position.x>3.6&&g.root.position.z< -6.95&&g.root.position.z> -9.14)
  frontDoorMotion.open=opening
@@ -306,15 +414,25 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
  guests.forEach(g=>{
   if(!g.root.visible)return
   const p=g.root.position
-  g.time+=dt;g.elapsed+=dt
+  g.time+=dt;g.elapsed+=dt;spatulaEffectFrame(g,dt)
+  if(g.hitKickTime>0){const active=Math.min(dt,g.hitKickTime);p.addScaledVector(g.hitKick,active);g.hitKick.multiplyScalar(Math.exp(-active*8));g.hitKickTime=Math.max(0,g.hitKickTime-dt)}
+  const sparkle=g.head.getObjectByName('vipSparkles')
+  if(sparkle){sparkle.rotation.y+=dt*.85;sparkle.scale.setScalar(.78+.22*(.5+.5*Math.sin(g.elapsed*6.2)))}
+  if(g.thanksTime>0&&g.thanks){g.thanksTime=Math.max(0,g.thanksTime-dt);g.thanks.material.opacity=Math.min(1,g.thanksTime/.55);if(!g.thanksTime)g.thanks.visible=false}
   if(g.phase==='line'){
+   if(g.route.length){
+    const old=p.z,reached=go(g,dt,...g.route[0]);if(reached)g.route.shift()
+    if(old< -8&&p.z>=-8){entryChime();const order=recipeForGuest(g.index);showArrival(g.index,g.isVip?'Ali':order.name,courierOrder(g.index),undefined,g.isVip)}
+    if(p.z< -7.25)g.arms[1].rotation.x=-1.17*door;else hold(g,0)
+    return
+   }
    const x=p.z>=-2.44?counterX:entranceX
    const old=p.z
    const reached=go(g,dt,x,x===entranceX?-2.4:-.79)
    if(old< -8&&p.z>=-8){
     entryChime()
     const order=recipeForGuest(g.index)
-    showArrival(g.index,order.name,courierOrder(g.index))
+    showArrival(g.index,g.isVip?'Ali':order.name,courierOrder(g.index),undefined,g.isVip)
    }
    if(p.z< -7.25)g.arms[1].rotation.x=-1.17*door
    else hold(g,0)
@@ -337,6 +455,7 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
     g.root.add(meal);meal.position.set(-.3,1.06,.83);meal.rotation.set(0,0,0)
     if(drink){g.root.add(drink);drink.position.set(.30,1.06,.83);drink.rotation.set(0,0,0)}
     g.time=waiting=0;arrival=guestInterval();event='served';speechAt()
+    if(g.isVip&&g.thanks){g.thanksTime=3.2;g.thanks.material.opacity=1;g.thanks.visible=true}
     if(courier){leaveCounter(g,false);return}
     g.duration=Math.min(30,10+recipe.contents.length*1.12+(drink?4:0)+Math.random()*7)
     const s=seats[seat]
@@ -350,6 +469,7 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
    exitPose(g)
    if(go(g,dt,...g.route[0],2.08)){
     setGuestYellow(g,false)
+    g.hitRun=false;const fx=slapEffects.get(g);if(fx)fx.reaction=false
     clearGuestMeal(g);g.root.visible=false;g.phase='gone';g.upset=false
    }
    return
@@ -380,6 +500,7 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
    hold(g,0);seated(g,1-ease(g.time,0,.65),0)
    if(g.time>.68){
     const s=seats[g.seat]
+    if(g.leaveWithMeal){dirty(s.plateX,s.z);g.leaveWithMeal=false}
     g.route=[[s.x,s.approach],[3.55,s.approach],[3.55,-7.39],[entranceX,-7.39],[entranceX,street.sidewalkZ]]
     g.phase='exit';g.seat=-1;g.head.rotation.set(0,0,0)
    }

@@ -48,7 +48,7 @@ export const courierGuestSlot=6
 // One courier slot and nine regular slots. Keep the bucket order stable for saved recipes.
 const arrivalSlots=[1,2,3,4,5,courierGuestSlot,7,8,9,10]
 export const guestSlot=(index:number,orderCount:number)=>orderCount===guestNames.length?(shiftGuestSlots[index]??index):index
-export const orderPrice=(ayran:boolean,courier=false)=>(750+(ayran?200:0))*(courier?2:1)
+export const orderPrice=(ayran:boolean,courier=false,vip=false)=>(750+(ayran?200:0))*(courier?2:vip?5:1)
 export const isSauce=(id:number)=>id===6||id===7||id===8
 const toppingIds=[0,1,2,3,4,5,9]
 export type OrderRecipe={
@@ -58,6 +58,7 @@ export type OrderRecipe={
  extras:{ingredient:number,quantity:number}[]
  ayran:boolean
 }
+export const aliVipOrder:OrderRecipe={name:'Ali',contents:[2,4,5],sauces:[6],extras:[{ingredient:5,quantity:1}],ayran:false}
 type StoredOrder=Pick<OrderRecipe,'contents'|'ayran'>&Partial<Omit<OrderRecipe,'contents'|'ayran'>>
 export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
  if(!Array.isArray(recipes)||![1,guestNames.length-1,guestNames.length].includes(recipes.length))throw Error('Ungültige Bestellungen')
@@ -149,7 +150,9 @@ export function recipeAt(recipes:readonly OrderRecipe[],index:number,seed=1):Ord
 }
 export const recipeSlot=(recipe:OrderRecipe)=>guestNames.indexOf(recipe.name)
 export const courierRecipe=(recipe:OrderRecipe)=>recipeSlot(recipe)===courierGuestSlot
-export const recipeTime=(recipe:OrderRecipe)=>courierRecipe(recipe)?120:240
-export function orderTip(cents:number,limit:number,remaining:number|undefined){
- return remaining!==undefined&&remaining>=limit/2?Math.round(cents/10):0
+export const recipeTime=(recipe:OrderRecipe,vip=false)=>vip?180:courierRecipe(recipe)?120:240
+export function orderTip(cents:number,limit:number,remaining:number|undefined,vipOriginal?:number){
+ const pace=remaining===undefined?0:Math.max(0,Math.min(1,remaining/limit))
+ if(vipOriginal!==undefined)return Math.round(vipOriginal*(.5+.25*pace))
+ return Math.round(cents*.2*pace)
 }

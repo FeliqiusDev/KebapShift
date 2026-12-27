@@ -29,6 +29,7 @@ import {guestsInside} from './customer'
 import {exteriorLightFrame,openingSignHit,shopSignFrame} from './restaurant'
 import {resetArrival} from './arrival-notice'
 import {yardOilTarget,yardRegularTarget} from './yard-regular'
+import {openRecipeBook} from './recipe-book'
 
 const ray=new T.Raycaster()
 ray.far=2.16
@@ -76,10 +77,10 @@ const stationNames:Record<string,string>={
 const stationName=(id:string)=>stationNames[id.replace(/_\d+$/,'').replace(/\d+$/,'')]
 const names:Record<string,string>={tap:'Spülbecken',light:'Licht'}
 function reachableGuest(){
- if(equipped()?.kind!=='knife')return null
- const hit=guestTarget(ray.ray)
- if(!hit)return null
- return hit
+ const kind=equipped()?.kind
+ if(kind==='knife')return guestTarget(ray.ray)
+ if(kind==='tool'||kind==='meat')return guestTarget(ray.ray,1.65,false,true)
+ return null
 }
 export type InteractionIcon='grab'|'place'|'use'|''
 export function interactionIcon(label:string):InteractionIcon{
@@ -210,6 +211,7 @@ export function aim(cam:T.PerspectiveCamera){
  if(id!=='back'&&!id.startsWith('outdoorTrash')&&!insideShop(player.x,player.z))continue
  if(!mains()&&['computer','recall','bell'].includes(id)){focus='noPower';return 'Kein Strom'}
  if(id==='computer'){focus=id;hint='Öffnen';return computerHint()}
+ if(id==='recipeBook'){focus=id;return tr('Rezeptbuch öffnen')}
  if(id==='radio'){focus=id;hint=radioUse();return hint}
  if(!o&&!names[id]){
  if(id.startsWith('outdoorTrash')&&player.z<7.6)continue
@@ -303,6 +305,7 @@ export function use(guestWash?:()=>void){
  if(id.startsWith('loose')){useLoose(id,true);return}
 
  if(id==='computer'){if(!guestWash)void openComputer();return}
+ if(id==='recipeBook'){if(!guestWash)openRecipeBook();return}
  if(id==='radio'){radioUse(true);return}
  const o=doors.find(d=>d.id===id)
  if(o){if(interact(id))slide(o.x,o.z,!o.hinge);return}

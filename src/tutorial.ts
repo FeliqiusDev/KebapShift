@@ -85,7 +85,7 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  else mark(electrical.open?'breaker3':'fuseCover')
  break
  case 'openShop':
- hud('Laden ?ffnen')
+ hud('Laden \u00f6ffnen')
  if(shopOpen())advance()
  else model(openingSignHit)
  break

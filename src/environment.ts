@@ -23,11 +23,20 @@ function endFurniture(offsetX=0){
  scene.add(g);const groups=furnishings.get(id)??[];groups.push(g);furnishings.set(id,groups)
  walls.slice(wallStart).forEach(w=>{w.station=id;w.x+=offsetX})
  surfaces.slice(surfaceStart).forEach(s=>{s.userData.station=id;s.position.x+=offsetX})
+ g.updateWorldMatrix(true,true)
+ const bounds=new T.Box3(),meshBounds=new T.Box3()
+ g.traverse(object=>{
+  if(!(object instanceof T.Mesh)||!object.visible||object.userData.id)return
+  if(object instanceof T.InstancedMesh)object.computeBoundingBox()
+  meshBounds.setFromObject(object);bounds.union(meshBounds)
+ })
+ if(!bounds.isEmpty())furnitureAreas.set(id,bounds)
  capture=null
 }
 export function updateFurniture(){for(const [id,groups] of furnishings)groups.forEach(g=>g.visible=owned(id));entranceBoards.visible=!entered()}
 export const entranceBoards=new T.Group()
-const previews=new Map<FurnitureId,{root:T.Group,bounds:T.Box3}>()
+type FurniturePreview={root:T.Group,bounds:T.Box3,placeholder:T.Mesh}
+const previews=new Map<FurnitureId,FurniturePreview>()
 const furnitureAreas=new Map<FurnitureId,T.Box3>()
 export function furnitureBounds(id:FurnitureId){
  let bounds=furnitureAreas.get(id)
@@ -45,47 +54,12 @@ export function furniturePreview(id:FurnitureId){
  let preview=previews.get(id)
  if(preview)return preview
  const root=new T.Group();root.name='preview:'+id
- const matrices:T.Matrix4[]=[],positions:number[]=[]
- const edges=new T.EdgesGeometry(new T.BoxGeometry(1,1,1))
- const edgePoints=edges.getAttribute('position'),corner=new T.Vector3()
- const matrix=new T.Matrix4(),instance=new T.Matrix4(),size=new T.Vector3(),center=new T.Vector3()
- function add(geometry:T.BufferGeometry,world:T.Matrix4){
-  if(!geometry.boundingBox)geometry.computeBoundingBox()
-  const box=geometry.boundingBox!
-  if(box.isEmpty())return
-  box.getSize(size);box.getCenter(center)
-  const transform=new T.Matrix4().compose(center,new T.Quaternion(),size)
-  matrix.multiplyMatrices(world,transform)
-  if(new T.Vector3().setFromMatrixPosition(matrix).y>3)return
-  matrices.push(matrix.clone())
-  for(let i=0;i<edgePoints.count;i++){
-   corner.fromBufferAttribute(edgePoints,i).applyMatrix4(matrix)
-   positions.push(corner.x,corner.y,corner.z)
-  }
- }
- for(const source of furnishings.get(id)??[]){
-  source.updateMatrixWorld(true)
-  source.traverse(object=>{
-   if(!(object instanceof T.Mesh)||object.userData.id||!object.visible)return
-   if(object.material instanceof T.Material&&!object.material.visible)return
-   let parent=object.parent;while(parent&&parent!==source){if(!parent.visible)return;parent=parent.parent}
-   if(object instanceof T.InstancedMesh){
-    for(let i=0;i<object.count;i++){object.getMatrixAt(i,instance);add(object.geometry,new T.Matrix4().multiplyMatrices(object.matrixWorld,instance))}
-   }else add(object.geometry,object.matrixWorld)
-  })
- }
- edges.dispose()
- if(matrices.length){
-  const fill=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0xffcf38,transparent:true,opacity:.10,depthWrite:false,polygonOffset:true,polygonOffsetFactor:1}),matrices.length)
-  matrices.forEach((m,i)=>fill.setMatrixAt(i,m))
-  fill.instanceMatrix.needsUpdate=true
-  root.add(fill)
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  root.add(new T.LineSegments(geometry,new T.LineBasicMaterial({color:0xffdc4f,transparent:true,opacity:.94,depthTest:true})))
- }
+ const bounds=furnitureBounds(id),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3())
+ const placeholder=new T.Mesh(new T.BoxGeometry(size.x,size.y,size.z),new T.MeshBasicMaterial({color:0xffdc4f,transparent:true,opacity:.11,depthWrite:false,wireframe:true}))
+ placeholder.position.copy(center);root.add(placeholder)
  root.visible=false;scene.add(root)
- preview={root,bounds:furnitureBounds(id)};previews.set(id,preview);return preview
+ preview={root,bounds,placeholder};previews.set(id,preview)
+ return preview
 }
 export function hideFurniturePreviews(){for(const p of previews.values())p.root.visible=false}
 export function resetEntranceBoards(){entranceBoards.children.forEach((board,i)=>{board.position.set(-4.3,.6+i*.48,7.69);board.rotation.set(0,0,i%2?.13:-.13);board.visible=true})}
@@ -129,8 +103,9 @@ export const spitBody=new T.Group()
 export function setSpitPortions(count:number){
  const fraction=T.MathUtils.clamp(count/spitPortions,0,1)
  spitBody.visible=fraction>0
- // Scale all three axes so each cut removes the same volume and exposes more of the skewer.
- spitBody.scale.setScalar(Math.cbrt(fraction))
+ // Keep the full vertical height and reduce only the roast's radial thickness.
+ const thickness=Math.sqrt(fraction)
+ spitBody.scale.set(thickness,1,thickness)
 }
 export const freshStock:T.Mesh[][]=[]
 export const wasteLayers:T.Group[][]=[]
@@ -567,6 +542,18 @@ function kitchen(){
  closedCabinet(1,2.59,2.6,.79,.895,-1)
  b(.32,.984,2.97,.78,.038,.49,'#b67b45','wood')
  bulkSauceStation()
+ // Open recipe book beside the sauce station.
+ group(props.recipeBook=new T.Group())
+ b(1.54,1.012,2.91,.70,.035,.50,'#58341f','wood')
+ b(1.365,1.034,2.91,.34,.012,.46,'#eadfbf')
+ b(1.715,1.034,2.91,.34,.012,.46,'#f4ebd0')
+ b(1.54,1.042,2.91,.018,.018,.47,'#9b7955')
+ for(let i=0;i<5;i++){
+  b(1.365,1.043,2.77+i*.055,.20,.002,.003,'#927b5e')
+  b(1.715,1.043,2.77+i*.055,.20,.002,.003,'#927b5e')
+ }
+ group(null)
+ target('recipeBook',1.54,1.095,2.91,.78,.24,.60)
  endFurniture();beginFurniture('sink')
  wash()
  // The nozzle and water share the same outlet position.

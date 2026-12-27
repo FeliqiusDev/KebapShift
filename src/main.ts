@@ -1,4 +1,5 @@
 import {multiplayerEnabled} from './feature-flags'
+import {streamerModeEnabled,syncStreamerMode,setStreamerMode} from './streamer-mode'
 import {developerContent} from './developer-content'
 import {furniture} from './progression'
 import {menuDocumentOpen,setupMenuDocuments} from './legal'
@@ -39,9 +40,10 @@ import {input,keys} from './input'
 import {audio,fadeSleepAudio,slide,listen,truckImpact} from './audio'
 import {setupIntro,introActive as tutorialIntroActive,introFrame,entranceFrame,entranceActive,truckRecoveryActive,beginTruckRecovery,truckRecoveryFrame} from './intro'
 import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeComputer,computerView,computerCamera} from './computer'
+import {recipeBookActive,setRecipeBookProductImages} from './recipe-book'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
 const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(90,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
-build();if(developerContent)setupYardRegular();setup();setupIntro();lights();setupComputer(stockEntries);makeOrderImages(renderer);makeStockImages(renderer)
+build();if(developerContent)setupYardRegular();setup();setupIntro();lights();setupComputer(stockEntries);setRecipeBookProductImages(makeOrderImages(renderer));makeStockImages(renderer)
 // Prepare furniture outlines between frames while the menu is idle.
 let previewIndex=0
 function warmFurniturePreviews(){
@@ -116,6 +118,7 @@ for(const [key,min,max,value] of [['Sensitivity',1,30,touchMode?30:15],['FOV',55
 const languageRow=document.createElement('label'),languageLabel=document.createElement('b'),languageSelect=document.createElement('select')
  languageLabel.style.fontWeight='inherit';localized(languageLabel,'Sprache');languageSelect.id='language';languageSelect.add(new Option('English','en'));languageSelect.add(new Option('Deutsch','de'));languageSelect.value=currentLanguage();languageSelect.onchange=()=>setLanguage(languageSelect.value as Language);languageRow.append(languageLabel,languageSelect)
 game.prepend(languageRow,rememberRow('remember-language','Sprache auf diesem Gerät 30 Tage merken',isLanguageRemembered(),setLanguageRemembered))
+game.append(rememberRow('streamer-mode','Streamermodus',streamerModeEnabled(),setStreamerMode))
 const back=document.createElement('button');localized(back,'← Zurück');settings.append(back)
 function options(show:boolean){
  document.body.classList.toggle('portrait',show)
@@ -177,7 +180,7 @@ function menuButtons(){
 for(const [id,label] of Object.entries({load:'Spiel laden / beitreten',save:'Spiel speichern',options:'Einstellungen',return:'Hauptmenü',gameTab:'Spiel',editTab:'Charakter',saveBack:'Zurück'}))localized($('#'+id),label)
  $('#saveCode').setAttribute('data-translation-label','Speicher- oder Beitrittscode')
  refreshLanguage();menuButtons()
-let wantsLock=false,requesting=false,lockVersion=0,pcReturn=false
+let wantsLock=false,requesting=false,lockVersion=0,pcReturn=false,bookReturn=false
 let lockTimeout=0
 function clearLockTimeout(){
  window.clearTimeout(lockTimeout);lockTimeout=0
@@ -267,7 +270,7 @@ $('#start').onclick=async()=>{
    resetKitchen();electrical.breakers[3]=false;lights()
    doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1})
    if(location.protocol==='file:')clearServerGame()
-   else{const orderSetup=await startServerGame();restoreOrders({...orderSnapshot(),...orderSetup})}
+   else{const orderSetup=await startServerGame();restoreOrders({...orderSnapshot(),...orderSetup});syncStreamerMode()}
    sessionStarted=true;menuButtons();startAutosave()
   }catch(e){revealGame();localized($('#error'),'Spielserver nicht verfügbar.');return}
   finally{button.disabled=false;($('#skip') as HTMLButtonElement).disabled=false}
@@ -308,7 +311,7 @@ $('#saveAction').onclick=async()=>{
  try{
   const code=saveCode.value.trim()
   if(/^\d{6}$/.test(code)){if(!multiplayerEnabled)throw new Error('Coming Soon');await joinRoom(code)}
-  else await loadGame(code)
+  else{await loadGame(code);syncStreamerMode()}
   sessionStarted=true;closeSavePanel();void requestPlay()
  }
  catch(e){localized($('#saveMessage'),e instanceof Error?e.message:'Laden fehlgeschlagen.')}
@@ -333,6 +336,15 @@ function resumeComputer(){
  void requestPlay()
 }
 document.addEventListener('computer-escape-release',()=>{window.setTimeout(resumeComputer,0)})
+document.addEventListener('recipe-book-open',()=>{
+ bookReturn=playing&&!touchMode;keys.clear();clearMobile();cancelThrow();cancelEmoteWheel();cancelAnimation();p.vx=p.vz=0
+ $('#hud').hidden=true;$('#cash').hidden=true
+ if(document.pointerLockElement===view)document.exitPointerLock()
+})
+document.addEventListener('recipe-book-close',()=>{
+ if(!bookReturn||!playing||document.hidden||!document.hasFocus())return
+ bookReturn=false;window.setTimeout(()=>{if(playing&&!recipeBookActive())void requestPlay()},0)
+})
 document.addEventListener('keydown',e=>{
  if(e.code!=='Escape'||e.repeat||e.defaultPrevented||computerEscapeHeld()||computerActive()||computerOpening()||pcReturn)return
  if(!settings.hidden){backFromOptions();e.preventDefault();return}
@@ -349,6 +361,7 @@ window.addEventListener('resize',()=>{if(!touchMode&&(playing||requesting)&&!com
 document.onpointerlockchange=()=>{
  if(touchMode||computerActive())return
  if(!document.pointerLockElement&&pcReturn){window.setTimeout(resumeComputer,0);return}
+ if(!document.pointerLockElement&&bookReturn)return
  if(!document.pointerLockElement&&requesting)return
  if(document.pointerLockElement===view){
   // A request can finish after blur, pause or a timeout. Never retain that lock.
@@ -431,9 +444,9 @@ input((x,y)=>{
  if(!isGuest())finishThrow('mouse',cam,interactAtCamera)
 },()=>touchMode&&playing&&!computerFocused()&&!document.hidden)
 setupMobile({enabled:()=>playing&&!spectator&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();interactAtCamera()}},alternate:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);alternateAtCamera()}},jump:()=>{if(washActive())cancelWash();else if(!kitchenBusy())jump()},throwStart:()=>{if(!isGuest()&&!washActive()&&!kitchenBusy())beginThrow('q')},throwEnd:()=>{if(!guestAction('drop'))finishThrow('q',cam)},cancel:cancelThrow,slot:i=>{cancelPanSelection();if(!washActive()&&!kitchenBusy())selectOrDrop('Digit'+(i+1))},pause:releaseMouse,emote:()=>{if(emoteReady()&&!kitchenBusy())openEmoteWheel()}})
-const key=(s:string)=>introActive()||entranceActive()||computerFocused()||emotePlaying()||emoteWheelOpen()||washActive()||kitchenBusy()?0:+keys.has(s)
+const key=(s:string)=>introActive()||entranceActive()||computerFocused()||recipeBookActive()||emotePlaying()||emoteWheelOpen()||washActive()||kitchenBusy()?0:+keys.has(s)
 let worldTime=0
-let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0,cutBlend=0
+let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0,cutBlend=0,bookBlend=0
 const iconImage=document.getElementById('interactionIcon') as HTMLImageElement
 const itemInfo=document.createElement('div')
 itemInfo.id='itemInfo';$('#hud').append(itemInfo)
@@ -449,7 +462,7 @@ const icons=Object.fromEntries(Object.entries(iconPatterns).map(([name,pattern])
 }))
 const computerFocused=()=>computerActive()||computerOpening()||pcReturn||pcBlend>0
 const pcView=new T.PerspectiveCamera()
-const washRotation=new T.Quaternion(),washView=new T.PerspectiveCamera()
+const washRotation=new T.Quaternion(),washView=new T.PerspectiveCamera(),bookView=new T.PerspectiveCamera()
 const movementKeys=['KeyW','KeyA','KeyS','KeyD','Space','ControlLeft']
 const moving=()=>movementKeys.some(code=>keys.has(code))||Math.abs(mobileMovement.x)+Math.abs(mobileMovement.z)>.1
 document.addEventListener('keydown',e=>{
@@ -459,14 +472,14 @@ function draw(now:number){
  requestAnimationFrame(draw)
  const elapsed=Math.max(0,(now-last)/1000)
  let dt=Math.min(.09,elapsed);last=now
- const paused=!playing&&!menu
- if(!paused)worldTime+=elapsed*1000
+ const paused=!playing&&!menu||recipeBookActive()
+ if(!paused){if(playing&&developerContent&&keys.has('KeyP'))dt*=5;worldTime+=dt*1000}
  if(paused){
   multiplayerFrame(0,now)
   mobileFrame(false,false)
   tutorialFrame(worldTime,false,false)
   presentDay(false,guestsInside())
-  if(settings.hidden){
+  if(settings.hidden&&!recipeBookActive()){
    renderWithLightVolumes(renderer,scene,cam)
    return
   }
@@ -493,8 +506,8 @@ function draw(now:number){
  }
  const busy=kitchenBusy()
  if(busy){p.vx=p.vz=0;cancelThrow();clearMobile()}
- if(!isGuest())tick(elapsed,computerActive()||computerOpening(),developerContent&&keys.has('KeyP'))
- updateAnimation(elapsed)
+ if(!isGuest()&&!recipeBookActive())tick(dt,computerActive()||computerOpening())
+ updateAnimation(dt)
  if(spectator){
   flyCamera(spectator,dt)
   stepDoors(dt)
@@ -504,7 +517,7 @@ function draw(now:number){
   cancelPanSelection();clearMobile();keys.clear()
  }
  listen(spectator?.position.x??p.x,spectator?.position.z??p.z,spectator?.yaw??p.yaw,spectator?undefined:p.phase,opts.Volume/100)
- }else if(hasRoom()){
+ }else if(hasRoom()&&!recipeBookActive()){
   tick(Math.min(elapsed,.15))
  }
  doors.forEach((o,i)=>{const a=panel(o);panels[i].rotation.y=a.angle;panels[i].position.set(a.x,o.y,a.z);panels[i].updateMatrixWorld()})
@@ -532,9 +545,17 @@ function draw(now:number){
  cam.position.lerp(pcView.position,pcBlend);cam.quaternion.slerp(pcView.quaternion,pcBlend)
  cam.fov=T.MathUtils.lerp(opts.FOV,pcView.fov,pcBlend);cam.updateProjectionMatrix()
  }
- if(!menu)introFrame(playing?elapsed:0,cam)
+ bookBlend=T.MathUtils.lerp(bookBlend,recipeBookActive()?1:0,1-Math.exp(-Math.min(.1,elapsed)*9))
+ if(bookBlend<.001)bookBlend=0
+ if(bookBlend>.999)bookBlend=1
+ if(bookBlend){
+  bookView.aspect=cam.aspect;bookView.fov=39;bookView.position.set(1.54,2.52,1.40);bookView.lookAt(1.54,1.03,2.91)
+  cam.position.lerp(bookView.position,bookBlend);cam.quaternion.slerp(bookView.quaternion,bookBlend)
+  cam.fov=T.MathUtils.lerp(cam.fov,bookView.fov,bookBlend);cam.updateProjectionMatrix()
+ }
+ if(!menu)introFrame(playing?dt:0,cam)
  const skin=skinTone(look),shirt=outfits[look.outfit].shirt
- if(entranceActive()&&playing&&entranceFrame(elapsed,cam,skin,shirt)){
+ if(entranceActive()&&playing&&entranceFrame(dt,cam,skin,shirt)){
   powerOn()
   if(tutorialActive())restoreLight(true,{...lightingSnapshot(),breakers:[true,true,true,false]})
  }
@@ -542,12 +563,12 @@ function draw(now:number){
   servingAppearance(skin,shirt)
   servingFrame(cam)
  }
- if(truckRecoveryActive())truckRecoveryFrame(playing?elapsed:0,cam)
+ if(truckRecoveryActive())truckRecoveryFrame(playing?dt:0,cam)
  cam.updateMatrixWorld()
  if(washActive()||cuttingKnife())washAppearance(skin,shirt)
  if(!paused)serviceFrame(cam,worldTime)
  if(playing){updateThrow(now);drawBelt(renderer)}
- const blocked=!!spectator||introActive()||entranceActive()||computerFocused()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()
+ const blocked=!!spectator||introActive()||entranceActive()||computerFocused()||recipeBookActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()
  if(blocked)hideFurniturePreviews()
  const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked?'':choosingDish()?'Döner auswählen':action==='Abgeschlossen'||action==='E/LMB · Aufschließen'?action:action?'':notice()||deliveryHint()
  if(previousIcon!==icon){previousIcon=icon;$('#hud').dataset.action=icon;iconImage.hidden=!icon;if(icon)iconImage.src=icons[icon]}
@@ -555,13 +576,13 @@ function draw(now:number){
  if(itemInfo.textContent!==info)itemInfo.textContent=info
  if(previous!==hint+'|'+currentLanguage()){previous=hint+'|'+currentLanguage();$('#hud span').textContent=tr(hint)}
  }
- mobileFrame(playing&&!spectator&&!computerFocused(),!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy())
+ mobileFrame(playing&&!spectator&&!computerFocused()&&!recipeBookActive(),!introActive()&&!entranceActive()&&!recipeBookActive()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy())
  const capture=developerContent&&playing&&captureView
  document.body.classList.toggle('capture-view',capture)
  worldHud.visible=!capture
- tutorialFrame(worldTime,playing&&!introActive()&&!entranceActive()&&!servingActive(),!capture)
+ tutorialFrame(worldTime,playing&&!introActive()&&!entranceActive()&&!servingActive()&&!recipeBookActive(),!capture)
  computerView(cam,pcBlend)
- $('#hud').hidden=!!spectator||!playing||introActive()||entranceActive()||computerFocused();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()
+ $('#hud').hidden=!!spectator||!playing||introActive()||entranceActive()||computerFocused()||recipeBookActive();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()||recipeBookActive()
  presentDay(playing&&!introActive()&&!entranceActive()&&!computerFocused(),guestsInside())
  $('#introBlink').hidden=!playing||!introActive();if(!playing||computerFocused())$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()

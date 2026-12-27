@@ -13,7 +13,7 @@ import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,spitPort
 import {giveInFreeSlot,Item,equipped,space,give,take,loose,emptyContainer,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
-import {rejectOrder,announceShift,diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget,guestOrdering,type GuestMeal} from './customer'
+import {rejectOrder,announceShift,diners,restoreDiners,seatAvailable,customer,resetGuest,transformGuest,guestTarget,guestTargetSegment,spatulaHitGuest,guestOrdering,type GuestMeal} from './customer'
 import {dayFrame,sleepActive} from './day'
 import {currentOrder,customerIndex,courierOrder,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,ingredients,setProductImages} from './orders'
 import {owned,stationAvailable,shopReady,installFurniture,entered,type FurnitureId} from './progression'
@@ -299,7 +299,7 @@ export function tick(dt:number,ordering=false,fastClock=false){
  const stationModels=[...tools,...chopping,...spareSpits,knifeHome,pass,drinkPass,dirtyPass].flatMap(it=>it?[it.model]:[])
  disposalFrame(dt)
  physics(dt,projectileImpact,[...stationModels,tongRack,...utensils.slice(6),...grills.map(g=>g.bread),...preparedVisuals.filter((g):g is T.Group=>!!g)]);updateCut(dt);tickWash(dt);tickServing(dt)
- stabTime=Math.max(0,stabTime-dt);cut=Math.max(0,cut-dt);blink=Math.max(0,blink-dt)
+ stabTime=Math.max(0,stabTime-dt);spatulaTime=Math.max(0,spatulaTime-dt);cut=Math.max(0,cut-dt);blink=Math.max(0,blink-dt)
 }
 
 let submitted=false,submittedCorrect=false,bellTime=0,recallTime=0,review=''
@@ -317,7 +317,7 @@ export function guestMealModels(recipe:GuestMeal,takeaway=false):[T.Group,T.Grou
 let pass:Item|null=null,drinkPass:Item|null=null
 const tools:(Item|null)[]=[null,null,null,null]
 let knifeHome:Item|null=null
-let cut=0,stabTime=0,blink=0,plates=0,dirtyPlates=0
+let cut=0,stabTime=0,spatulaTime=0,blink=0,plates=0,dirtyPlates=0
 const cleanLimit=22
 const recovered:Item[]=[]
 const boardSlots:string[]=[]
@@ -499,7 +499,9 @@ function updateMarkers(t:number){
  })
 }
 export function makeOrderImages(renderer:T.WebGLRenderer){
- setProductImages(contents=>thumbnail(renderer,buildDish('plate',true,true,contents),true),thumbnail(renderer,item('ayran'),true))
+ const doner=thumbnail(renderer,buildDish('plate',true,true,[5,1,0]),true),ayran=thumbnail(renderer,item('ayran'),true)
+ setProductImages(contents=>thumbnail(renderer,buildDish('plate',true,true,contents),true),ayran)
+ return {doner,ayran}
 }
 export function makeStockImages(renderer:T.WebGLRenderer){
  const add=(id:string,it:Item)=>stockImages[id]=thumbnail(renderer,it)
@@ -1065,7 +1067,7 @@ export function resetMeal(){
  pass?.model.removeFromParent();pass=null
  chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=cutGrip.visible=cutArm.visible=cutSleeve.visible=false
  dirtyPass?.model.removeFromParent();dirtyPass=null
- cancelWash();blink=cut=stabTime=0;plates=0;dirtyPlates=0
+ cancelWash();blink=cut=stabTime=spatulaTime=0;plates=0;dirtyPlates=0
  grills.forEach((grill,i)=>{
  grill.occupied=grill.closed=false;grill.time=breadTime;grill.heat=9;showHeat(i)
  props['lid'+i].rotation.z=1.36;timer(grill)
@@ -1114,10 +1116,28 @@ function transformCustomer(index:number){
  blink=2;message='Dönerspieß gedroppt';transformSound(position.x,position.z)
  return true
 }
+function hitGuestWithSpatula(index:number,source?:T.Vector3){
+ const result=spatulaHitGuest(index,source)
+ if(!result)return false
+ if(result==='waiting-active'){
+  submitted=false;submittedCorrect=false;carriedFood?.removeFromParent();carriedFood=null;review=''
+ }
+ return true
+}
 export function strikeGuest(index:number,act=false){
- if(equipped()?.kind!=='knife'||chopTime||stabTime||tutorialActive())return ''
- if(act){if(!transformCustomer(index))return '';stabTime=.32}
- return 'Zustechen'
+ const kind=equipped()?.kind
+ if(chopTime||tutorialActive())return ''
+ if(kind==='knife'){
+  if(stabTime)return ''
+  if(act){if(!transformCustomer(index))return '';stabTime=.32}
+  return 'Zustechen'
+ }
+ if(kind==='tool'||kind==='meat'){
+  if(spatulaTime)return ''
+  if(act){if(!hitGuestWithSpatula(index,new T.Vector3(player.x,0,player.z)))return '';spatulaTime=.38}
+  return 'Mit dem Spatel schlagen'
+ }
+ return ''
 }
 const throwRay=new T.Ray()
 const throwDirection=new T.Vector3(),buildArea=new T.Box3(),impactPoint=new T.Vector3()
@@ -1155,13 +1175,15 @@ function projectileImpact(it:Item,id:string,from:T.Vector3,to:T.Vector3,landing:
  registerSound();blink=2;message='Express-Aufbau!'
  return true
  }
- if(it.kind!=='knife'||landing)return false
+ if(!['knife','tool','meat'].includes(it.kind)||landing)return false
  throwDirection.subVectors(to,from)
  const distance=throwDirection.length()
  if(distance<.0001)return false
 
  throwRay.set(from,throwDirection.divideScalar(distance))
- const target=guestTarget(throwRay,distance+.025)
+ const spatula=it.kind==='tool'||it.kind==='meat'
+ if(spatula){const target=guestTargetSegment(from,to,true,.15);return !!target&&hitGuestWithSpatula(target.index,from)}
+ const target=guestTarget(throwRay,distance+.025,false,false,false)
  return !!target&&transformCustomer(target.index)
 }
 export function extractUnit(box:SupplyBox){
@@ -1844,7 +1866,7 @@ export function mealFrame(cam:T.Camera,seconds:number){
  if(current.kind==='replacementSpit'){m.position.set(.25,-.54,-.95).applyQuaternion(cam.quaternion).add(cam.position);m.rotation.set(0,cam.rotation.y,0)}
  if(current.kind==='knife'&&stabTime){const thrust=Math.sin(Math.PI*stabTime/.32);m.translateZ(-.32*thrust);m.rotateY(-.8*thrust)}
  if(current.kind==='meal'){m.position.set(.232,-.159,-.69).applyQuaternion(cam.quaternion).add(cam.position);m.rotateY(-.36)}
- if(current.kind==='meat'||current.kind==='tool')m.rotateY(-.74)
+ if(current.kind==='meat'||current.kind==='tool'){m.rotateY(-.74);if(spatulaTime){const swing=Math.sin(Math.PI*spatulaTime/.38);m.translateZ(-.22*swing);m.rotateX(-.82*swing);m.rotateZ(.34*swing)}}
  
  if(cut&&current.kind==='meat'){
  const t=1-cut/.52,reach=Math.min(1,t*4,(1-t)*4)

@@ -10,7 +10,7 @@ Ein eigenständiger First-Person-3D-Dönersimulator mit grober Retro-Texturierun
 
 - Für Felix: `Spielen.html` direkt im Browser öffnen (Spiel ohne Speicherung). Für Spielstände die veröffentlichte Pages-Website nutzen. `index.html` leitet beim Öffnen als lokale Datei auf `Spielen.html` weiter.
 - Für Entwicklung: im Projektordner `npm ci` (wenn Abhängigkeiten fehlen), dann `npm run dev`.
-- Für die finale Version: `npm run build`. Das Skript führt TypeScript-Prüfung, Vite-Build und `node standalone.mjs` aus. `scripts/standalone.mjs` bettet das erzeugte JS aus `dist/` in die HTML-Datei ein. `Spielen.html` nie direkt von Hand bearbeiten.
+- **Pflicht nach jeder Codeänderung: `npm run build` ausführen und den erfolgreichen Abschluss abwarten, bevor die Arbeit als fertig gemeldet wird.** Das gilt für jede KI bzw. jedes Modell und auch für kleine Änderungen. Nur `npm run build:pages` reicht für Felix' lokale Ansicht nicht: Der vollständige Build prüft TypeScript, erzeugt Pages und Developer-Build und aktualisiert die direkt startbare `Spielen.html`. Wenn der Build fehlschlägt, Ursache beheben und `npm run build` erneut ausführen. `Spielen.html` nie direkt von Hand bearbeiten.
 - Versionen stehen in `package.json` und `package-lock.json`. Aktuell Three.js 0.180, TypeScript 5.9, Vite 7.
 - Für Browsertests werden Playwright Core und Edge genutzt. Die Testskripte im Projektordner starten Edge und bündeln die Quellen mit esbuild, meist als lokale Testseite. Beispiel: `node tests/pointer-test.mjs`. Für D1-Tests: Node 22.13+ mit `node:sqlite`, `npm run test:saves`. `SAVE_ONLY=1` beim Startup-Test konzentriert sich auf Tutorial und Save/Load. Prüfe vor Ausführung, ob der jeweilige Test noch zur aktuellen Spiellogik passt.
 

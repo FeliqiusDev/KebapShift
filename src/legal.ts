@@ -23,7 +23,7 @@ function render(){
  if(!view)return
  content.setAttribute('aria-label',tr('Dokumentinhalt'))
  if(view==='patchNotes'){
-  localized(title,'Patch Notes')
+  localized(title,'Versionshinweise')
   content.replaceChildren(...releaseHistory(currentLanguage()))
   return
  }

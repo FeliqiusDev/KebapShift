@@ -243,3 +243,9 @@ Pause: Weltzeit stoppt auch fuer Radio und Grilldampf. Figuren mit Gelenk-Hitbox
 
 - Gegenueber dem Laden reichen Gruenflaeche und gestaffelte Baumreihen weiter in den Nebel. Nebelbeginn unveraendert, Uebergang tiefenabhaengig.
 Neues Spiel mit Schwarz- und Tonblende. Investor laeuft ueber Zufahrt und Gehweg ab. Aussenlampen folgen der Tageszeit unabhaengig vom Hauptschalter.
+
+
+## Kundenankunft
+
+- Passanten und eintretende Kunden nutzen dieselben Spawnpunkte am Gehweg. Kunden laufen zum Laden, oeffnen die Vordertuer und gehen hinein.
+- Der Streamer-Modus ist eine Website-Einstellung. Bei englischer Sprache erscheint Ali als erster Kunde an Tag 2, mit VIP-Kennzeichnung, drei Minuten Wartezeit, fuenffachem Bestellpreis, garantiertem Trinkgeld von 50 Prozent des Originalpreises und einem zusaetzlichen Tempo-Bonus. Ali ist eine eigene Figur und unabhaengig von LieferAli. Beim Annehmen des Essens bedankt er sich per Sprechblase.

@@ -1,5 +1,7 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- Dauerhafte Arbeitsregel für alle KI-Modelle: Nach jeder Codeänderung `npm run build` vollständig ausführen und Erfolg abwarten. Der vollständige Build erzeugt auch `Spielen.html`; `npm run build:pages` allein ist dafür nicht genug. Siehe `AI/START.md`.
+
 - 26.12.2026 – YouTube-Link zwischen Datenschutz und Impressum verschoben. Das quadratische Icon folgt der Höhe der Footer-Buttons.
 
 - 26.12.2026 – YouTube-Kanal @KebapShift im Hauptmenü mit eigenem CSS-Play-Icon verlinkt. Build und Edge-Test für Position, Sichtbarkeit und Öffnen in einem neuen Tab bestanden.
@@ -306,5 +308,8 @@ Mobile Bedienung auf echten Smartphones in beiden Ausrichtungen nachtesten.
 
 Touch-Abbruch bei Systemgesten auf Hardware nachtesten.
 
-- Wald gegen�ber erweitert. Build und outdoor-scene-test bestanden, erh�hte Stra�enansicht visuell gepr�ft.
-Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn bestanden. startup-test.mjs:61 zielt auf alte Kofferposition.
+- Wald gegen�ber erweitert. Build und outdoor-scene-test bestanden, erh�hte Stra�enansicht visuell gepr�ft.
+Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn bestanden. startup-test.mjs:61 zielt auf alte Kofferposition.
+
+
+- 27.12.2026 - Gemeinsamer Gehweg-Spawn und englischer VIP-Kunde an Tag 2 ergaenzt. Build bestanden; Trinkgeld steigt mit verbleibender Bestellzeit; Ablauf nicht im Browser manuell durchgespielt.

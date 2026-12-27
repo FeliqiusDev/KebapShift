@@ -138,6 +138,16 @@ export function rewardPing(xp:boolean,variation:number){
   tone.start(now);tone.stop(now+length)
  }
 }
+export function recipeUnlockChime(){
+ if(!ctx||ctx.state!=='running')return
+ const now=ctx.currentTime
+ for(const [index,frequency] of [784,988,1175].entries()){
+  const oscillator=ctx.createOscillator(),gain=ctx.createGain(),start=now+index*.085
+  oscillator.type='square';oscillator.frequency.setValueAtTime(frequency,start)
+  gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(.025,start+.008);gain.gain.exponentialRampToValueAtTime(.0001,start+.16)
+  oscillator.connect(gain);gain.connect(master);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect()};oscillator.start(start);oscillator.stop(start+.17)
+ }
+}
 export function entryChime(){
  sound(4.75,-8,1175,.48,.52,false);sound(4.75,-8,1568,.24,.8,false)
 }

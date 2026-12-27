@@ -34,13 +34,13 @@ function yardFace(){
   for(let i=0;i<2300;i++){seed=seed*16807%2147483647;fill(i%2?'#55341c1b':'#f6dfb71a',seed%128,(seed>>9)%64,1,1)}
  })
 }
-function portraitMap(look:Look,female=0,paintHair=true){
+function portraitMap(look:Look,female=0,paintHair=true,vip=false){
  return canvas(128,64,c=>{
  const rect=(color:string,x:number,y:number,w:number,h:number)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
  const skin=lookColor(look,'skin')
  rect(skin,0,0,128,64)
- const hair=female?'#'+guestHairColors[female].toString(16):lookColor(look,'hair')
- if(paintHair&&(female||look.hair!==3)){
+ const hair=vip?'#171719':female?'#'+guestHairColors[female].toString(16):lookColor(look,'hair')
+ if(paintHair&&!vip&&(female||look.hair!==3)){
  rect(hair,0,15,44,21);rect(hair,84,15,44,21)
  rect(hair,43,20,3,11);rect(hair,82,20,3,11)
  if(female||look.hair>0)rect(hair,0,0,128,look.hair===7?13:17)
@@ -60,14 +60,18 @@ function portraitMap(look:Look,female=0,paintHair=true){
  }
  rect('#602c245c',61,32,1,6);rect('#ffe4b02e',63,32,2,6)
  rect('#572619',60,38,3,1);rect('#572619',65,38,3,1)
- const beard=lookColor(look,'facial')
- if(look.facial===1||look.facial===2){
- const fill=look.facial===1?beard:beard+'55'
- rect(fill,42,39,10,19);rect(fill,76,39,10,19);rect(fill,42,45,44,17)
+ const beard=vip?'#211b1b':lookColor(look,'facial')
+ if(vip){
+  rect(beard,42,37,11,20);rect(beard,75,37,11,20)
+  rect(beard,47,41,34,14);rect(beard,50,51,28,8);rect(beard,55,57,18,3)
+  rect('#2b2020',55,39,18,4);rect('#402827',57,40,14,2)
+ }else if(look.facial===1||look.facial===2){
+  const fill=look.facial===1?beard:beard+'55'
+  rect(fill,42,39,10,19);rect(fill,76,39,10,19);rect(fill,42,45,44,17)
  }
- if(look.facial<2)for(let i=0;i<10;i++)for(const dir of [-1,1]){
- const y=39+Math.floor(i*i/23)
- rect(beard,64+dir*i,y,2,4);if(i%3===0)rect('#fff0d340',64+dir*i,y,1,3)
+ if(!vip&&look.facial<2)for(let i=0;i<10;i++)for(const dir of [-1,1]){
+  const y=39+Math.floor(i*i/23)
+  rect(beard,64+dir*i,y,2,4);if(i%3===0)rect('#fff0d340',64+dir*i,y,1,3)
  }
  if(look.facial===4){
  rect(beard,60,40,8,1)
@@ -166,6 +170,61 @@ function fitGlasses(head:T.Group,index:number){
  })))
  lenses.forEach(lens=>lens.dispose())
 }
+function torsoFrontZ(x:number,y:number,offset=.003){
+ const radius=.222+T.MathUtils.clamp((1.43-y)/.449,0,1)*.011
+ return Math.sqrt(Math.max(.001,radius*radius-x*x))+offset
+}
+function curvedFrontPanel(width:number,height:number,cx:number,cy:number,material:T.Material,offset=.004,segments=12){
+ const positions:number[]=[],uv:number[]=[],indices:number[]=[]
+ for(let row=0;row<=2;row++)for(let col=0;col<=segments;col++){
+  const u=col/segments,v=row/2,x=cx+(u-.5)*width,y=cy+(v-.5)*height
+  positions.push(x,y,torsoFrontZ(x,y,offset));uv.push(u,v)
+  if(row<2&&col<segments){const i=row*(segments+1)+col;indices.push(i,i+1,i+segments+1,i+1,i+segments+2,i+segments+1)}
+ }
+ const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals()
+ return new T.Mesh(geometry,material)
+}
+function vipHair(head:T.Group){
+ // Smooth, dense black hair sweeps over the crown into a clearly raised bun.
+ const group=new T.Group();group.name='vipTopknot';head.add(group)
+ const base=new T.MeshLambertMaterial({color:0x101012})
+ const sheen=new T.MeshLambertMaterial({color:0x151517})
+ const crown=new T.Mesh(new T.SphereGeometry(1,24,16,0,Math.PI*2,0,Math.PI*.59),base)
+ crown.scale.set(.153,.113,.159);crown.position.set(0,.068,-.002);group.add(crown)
+ const sweep=new T.Mesh(new T.SphereGeometry(1,20,14),base)
+ sweep.scale.set(.133,.086,.099);sweep.position.set(0,.103,-.078);group.add(sweep)
+ const bun=new T.Mesh(new T.SphereGeometry(1,20,14),base)
+ bun.scale.set(.076,.064,.075);bun.position.set(0,.194,-.139);group.add(bun)
+ for(const [x,y,z,sx,sy,sz] of [
+  [-.037,.192,-.158,.046,.046,.047],[.037,.192,-.158,.046,.046,.047],
+  [0,.222,-.145,.048,.040,.050],[0,.166,-.168,.045,.040,.045]
+ ] as const){
+  const coil=new T.Mesh(new T.SphereGeometry(1,16,12),sheen)
+  coil.scale.set(sx,sy,sz);coil.position.set(x,y,z);group.add(coil)
+ }
+}
+function vipHoodie(chest:T.Group){
+ // The strings, chest pocket and badge follow the rounded hoodie surface.
+ const purple=0x8053b8,lightPurple=0xb481f0
+ oval(0x202126,0,1.431,-.123,.145,.096,.112)
+ box(0x292a30,0,1.395,-.180,.132,.075,.025)
+ curvedFrontPanel(.218,.088,0,1.045,new T.MeshLambertMaterial({color:0x202126,flatShading:true}),.006)
+ curvedFrontPanel(.214,.008,0,1.091,new T.MeshBasicMaterial({color:purple,side:T.DoubleSide}),.009)
+ for(const side of [-1,1]){
+  const x=side*.022,z=torsoFrontZ(x,1.32,.004)
+  tube(purple,x,1.32,z,.004,.004,.145,side*.012)
+  oval(lightPurple,x,1.241,z+.002,.006,.010,.006)
+  curvedFrontPanel(.030,.052,side*.174,1.344,new T.MeshBasicMaterial({color:purple,side:T.DoubleSide}),.006,6)
+  curvedFrontPanel(.009,.034,side*.174,1.344,new T.MeshBasicMaterial({color:lightPurple,side:T.DoubleSide}),.009,4)
+ }
+ const plate=canvas(128,48,c=>{
+  c.fillStyle='#4b3512';c.fillRect(0,0,128,48)
+  c.fillStyle='#c89c3b';c.fillRect(3,3,122,42)
+  c.fillStyle='#f7e4a8';c.font='bold 34px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText('VIP',64,25)
+ })
+ const badge=curvedFrontPanel(.138,.054,0,1.337,new T.MeshBasicMaterial({map:plate,transparent:true,depthWrite:false,side:T.DoubleSide}),.004,14)
+ badge.name='vipNameplate';chest.add(badge)
+}
 const courierOrange=0xda702d,courierTrim=0x342c2b,courierAccent=0x7daca3
 function courierPrint(parent:T.Group,text:string,width:number,height:number,y:number,z:number,back=false){
  const map=canvas(192,back?110:52,c=>{
@@ -206,7 +265,7 @@ function courierGear(head:T.Group,chest:T.Group){
  courierPrint(chest,'LieferAli',.302,.083,1.294,.245)
  courierPrint(chest,'LA',.292,.169,1.219,-.453,true)
 }
-export function createAvatarHead(look:Look,guest=false,female=0,developerAvatar=false){
+export function createAvatarHead(look:Look,guest=false,female=0,developerAvatar=false,vip=false){
  const yard=developerContent&&developerAvatar
  const head=new T.Group(),skin=skinTone(look)
  head.name='head'
@@ -220,7 +279,7 @@ export function createAvatarHead(look:Look,guest=false,female=0,developerAvatar=
  skull.attributes.uv.setX(i,skull.attributes.uv.getX(i)+.25)
  }
  skull.computeVertexNormals()
- const face=new T.Mesh(skull,new T.MeshLambertMaterial({map:yard?yardFace():portraitMap(look,female)}))
+ const face=new T.Mesh(skull,new T.MeshLambertMaterial({map:yard?yardFace():portraitMap(look,female,true,vip)}))
  face.name='avatarFace';head.add(face)
  for(const s of [-1,1])oval(skin,s*.147,-.008,.015,.022,.042,.026)
  if(female){
@@ -259,14 +318,15 @@ export function createAvatarHead(look:Look,guest=false,female=0,developerAvatar=
  tube(skin,0,-.16,-.028,.083,.089,.147)
  flush(head)
  if(look.glasses)fitGlasses(head,look.glasses)
- if(yard)yardHair(head)
+ if(vip)vipHair(head)
+ else if(yard)yardHair(head)
  return head
 }
 export function disposeAvatarModel(root:T.Object3D){
  root.removeFromParent()
  root.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();if(m.material!==cloth){m.material.map?.dispose();m.material.dispose()}}})
 }
-export function createUsta(look:Look,guest=false,female=0,courier=false,developerAvatar=false){
+export function createUsta(look:Look,guest=false,female=0,courier=false,developerAvatar=false,vip=false){
  const yard=developerContent&&developerAvatar
  const skin=skinTone(look),design=outfits[look.outfit]
  const {cut}=design,pants=yard?0x282e29:guest?0x303641:design.pants
@@ -277,15 +337,16 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
  }
  if(courier){red=courierOrange;edge=courierTrim}
  if(yard){red=0x202923;edge=0x15201b}
- const root=new T.Group(),head=createAvatarHead(look,guest,female,yard)
+ if(vip){red=0x17181c;apron=0x1b1c21;edge=0x35363c}
+ const root=new T.Group(),head=createAvatarHead(look,guest,female,yard,vip)
  const arms:T.Group[]=[],legs:T.Group[]=[],elbows:T.Group[]=[],knees:T.Group[]=[],wrists:T.Group[]=[],ankles:T.Group[]=[]
- root.name=courier?'LieferAli':guest?'Gast':'Hasan Usta'
+ root.name=vip?'Ali':courier?'LieferAli':guest?'Gast':'Hasan Usta'
  if(female){root.scale.set(.91,.97,.94);root.userData.female=true}
  const hips=new T.Group(),hipBody=new T.Group(),chest=new T.Group(),chestBody=new T.Group()
  hips.name="hips";chest.name="chest";hips.position.y=.90;hipBody.position.y=-.90;hips.add(hipBody);root.add(hips)
  chest.position.y=1.03;chestBody.position.y=-1.03;chest.add(chestBody);hipBody.add(chest)
  chestBody.add(head);head.position.set(0,1.595,.044)
- if(!yard)tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
+if(!yard)tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
  oval(red,0,1.37,0,.26,.085,.189)
  tube(edge,0,1.439,0,.105,.119,.024)
  if(guest){
@@ -319,6 +380,7 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
  for(const s of [-1,1])tube(0xeee7d0,s*.066,1.31,.229,.007,.007,.178,s*.09,.11)
  box(edge,0,1.059,.237,.263,.096,.038)
  }
+ if(vip)vipHoodie(chestBody)
  if(!yard)flush(chestBody)
  }else if(cut==='waist'||cut==='chef'){
  const bib=new T.Group(),chef=cut==='chef'
@@ -403,7 +465,7 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
  oval(courier?courierTrim:red,s*.012,-.056,0,.091,.132,.104,s*.2)
  tube(courier?courierTrim:red,s*.034,-.138,0,.088,.084,.144,s*.18)
  tube(edge,s*.048,-.208,0,.091,.09,.04,s*.18)
- const longSleeve=!guest&&(cut==='chef'||cut==='hoodie')
+ const longSleeve=vip||!guest&&(cut==='chef'||cut==='hoodie')
  tube(longSleeve?red:skin,s*.06,-.285,.009,.068,.061,.14,s*.12,-.14)
  oval(skin,s*.065,-.348,.027,.063,.071,.061)
  flush(arm)

@@ -14,9 +14,12 @@ export function setLanguageRemembered(remember:boolean){
  rememberPreference(languageKey,remember?language:undefined)
 }
 const translations:Record<string,string>={
+ 'Rezeptbuch öffnen':'Open recipe book',
  'Lieferung unterwegs':'Delivery on the way',
  'Bestellung in Auftrag gegeben':'Order placed',
  'Trinkgeld':'Tip',
+ 'Mit dem Spatel schlagen':'Hit with spatula',
+ 'Streamermodus':'Streamer mode','VIP-Kunde':'VIP customer','Versionshinweise':'Patch Notes','H\u00e4ndesch\u00fctteln':'Handshake','R\u00fcckw\u00e4rtssalto':'Backflip','Twerken':'Twerk',
  'Soundeffekte':'Sound effects','Radiomusik':'Radio music',
  'Radio einschalten':'Turn radio on','Radio ausschalten':'Turn radio off','Radiomusik nicht verfügbar':'Radio music unavailable',
  'Sack entnehmen':'Take out trash bag',

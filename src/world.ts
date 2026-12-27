@@ -1,4 +1,5 @@
 import {owned,stationAvailable,entered,type FurnitureId} from './progression'
+import {npcBodies} from './npc-collision'
 export type Rect={x:number,z:number,w:number,d:number,station?:FurnitureId}
 export const walls:Rect[]=[]
 export function solid(x:number,z:number,w:number,d:number){walls.push({x,z,w,d})}
@@ -101,6 +102,16 @@ export function stepDoors(dt:number){
  swing(o,t)
  }
 }
+function npcBlockedMove(x:number,z:number,fromX:number,fromZ:number){
+ for(const body of npcBodies()){
+  const limit=.247+body.radius,limitSq=limit*limit
+  const dx=x-body.x,dz=z-body.z,next=dx*dx+dz*dz
+  if(next>=limitSq)continue
+  const oldX=fromX-body.x,oldZ=fromZ-body.z,previous=oldX*oldX+oldZ*oldZ
+  if(next<=previous+.000001)return true
+ }
+ return false
+}
 export function step(dt:number,x:number,z:number,sprint:boolean,crouch:boolean){
  const p=player
  stepDoors(dt)
@@ -108,8 +119,10 @@ export function step(dt:number,x:number,z:number,sprint:boolean,crouch:boolean){
  p.vx+=((x*c+z*s)*speed-p.vx)*k
  p.vz+=((z*c-x*s)*speed-p.vz)*k
  const before=[p.x,p.z]
- if(!blocked(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
- if(!blocked(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
+ const nextX=p.x+p.vx*dt
+ if(!blocked(nextX,p.z)&&!npcBlockedMove(nextX,p.z,p.x,p.z))p.x=nextX
+ const fromX=p.x,fromZ=p.z,nextZ=p.z+p.vz*dt
+ if(!blocked(p.x,nextZ)&&!npcBlockedMove(p.x,nextZ,fromX,fromZ))p.z=nextZ
  const floor=deliveryGround(p.x,p.z)
  p.vy-=9.81*dt;p.y=Math.max(floor,p.y+p.vy*dt);if(p.y===floor)p.vy=0
  p.eye+=((crouch?1.03:1.65)-p.eye)*k

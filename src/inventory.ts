@@ -860,7 +860,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
  }
  if(!o.fall)continue
  const m=o.item.model,p=m.position,v=o.velocity
- for(let t=Math.min(dt,.2);t>0&&o.fall;){
+ for(let t=Math.min(dt,.5);t>0&&o.fall;){
  // Fast throws need smaller collision steps to avoid skipping thin walls.
  const step=Math.min(t,.012,.035/Math.max(1,v.length()))
  t-=step
@@ -916,7 +916,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
    if(!tipBody(o,currentShape,list,0,0,step))land(o,p.y,step)
   }
  }
- if(o.projectile&&o.item.kind==='knife'&&impact?.(o.item,o.id,projectileFrom,p,false)){o.projectile=false;v.set(0,.12,0)}
+ if(o.projectile&&['knife','tool','meat'].includes(o.item.kind)&&impact?.(o.item,o.id,projectileFrom,p,false)){o.projectile=false;v.set(0,.12,0)}
 
  for(const {d,i} of drawers()){
  const top=d.y+d.h/2

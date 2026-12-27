@@ -4,7 +4,7 @@ import {recordAction} from './server-game'
 import {morning,closingTime,openingDelay,emptyTotals,type DayState} from './rules'
 import {fadeSleepAudio} from './audio'
 const startDay=(number=1):DayState=>({number,minute:morning,open:false,openingWait:openingDelay,...emptyTotals()})
-type RecapPhase='review'|'fade'|'dawn'
+type RecapPhase='review'|'shift'|'fade'|'dawn'
 let day=startDay(),phase:RecapPhase|null=null,phaseTime=0,mirrored=false,last=''
 const hud=document.getElementById('dayHud')!
 const clock=document.getElementById('dayClock')!
@@ -56,17 +56,25 @@ export function mirrorSleep(next:RecapPhase|null){
  if(next===phase)return
  setPhase(next)
  if(next==='review')showRecap()
+ if(next==='shift'){
+  recap.querySelector('#recapPrevious')!.textContent=String(day.number)
+  recap.querySelector('#recapCurrent')!.textContent=String(day.number+1)
+  recap.querySelector('#recapTitle')!.setAttribute('aria-label',tr('Tag')+' '+(day.number+1))
+ }
  if(next==='dawn')showMorning()
 }
 function setPhase(next:RecapPhase|null){
  phase=next;phaseTime=0
  recap.dataset.phase=next??''
- fadeSleepAudio(next==='review'||next==='fade')
+ fadeSleepAudio(next==='review'||next==='shift'||next==='fade')
 }
 recapButton.addEventListener('click',()=>{
  if(phase!=='review'||mirrored)return
  recapButton.disabled=true
- setPhase('fade')
+ recap.querySelector('#recapPrevious')!.textContent=String(day.number)
+ recap.querySelector('#recapCurrent')!.textContent=String(day.number+1)
+ recap.querySelector('#recapTitle')!.setAttribute('aria-label',tr('Tag')+' '+(day.number+1))
+ setPhase('shift')
  document.dispatchEvent(new Event('day-recap-continue'))
 })
 function showMorning(){
@@ -76,7 +84,7 @@ function showRecap(){
  const money=(cents:number)=>(cents<0?'−':'')+'$'+(Math.abs(cents)/100).toFixed(2)
  const net=day.sales-day.expenses
  recap.querySelector('#recapCurrent')!.textContent=String(day.number)
- recap.querySelector('#recapPrevious')!.textContent=String(day.number-1)
+ recap.querySelector('#recapPrevious')!.textContent=''
  recap.querySelector('#recapTitle')!.setAttribute('aria-label',tr('Tag')+' '+day.number)
  const stats=[['Einnahmen',money(day.sales)],['Ausgaben',money(day.expenses)],['Tagesergebnis',(net>0?'+':'')+money(net)],
  ['Bediente Gäste',day.served],['Verpasste Bestellungen',day.missed]] as const
@@ -96,7 +104,9 @@ function showRecap(){
 export function dayFrame(dt:number,fastClock=false){
  if(phase){
   phaseTime+=dt
-  if(phase==='fade'&&phaseTime>=1.2){
+  if(phase==='shift'&&phaseTime>=.72){
+   setPhase('fade')
+  }else if(phase==='fade'&&phaseTime>=1.2){
    recordAction({type:'sleep'})
    day=startDay(day.number+1)
    if(electrical.breakers.slice(0,3).every(on=>!on))electrical.breakers.fill(true,0,3)

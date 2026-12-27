@@ -37,6 +37,8 @@ Offizielle Dokumentation: https://developers.cloudflare.com/pages/get-started/gi
 
 `npm ci`, danach `npm run build`. Die lokale Spielen.html lässt sich ohne Server spielen, Speichern und Laden benötigen die Pages-API. Für lokale API-Entwicklung den Entwickler-Build mit Wrangler Pages Dev und D1-Binding `DB` starten.
 
+Nach **jeder Codeänderung** muss `npm run build` erfolgreich durchlaufen, bevor die Änderung als fertig gilt. Das aktualisiert neben dem Pages-Build auch die lokale `Spielen.html`. `npm run build:pages` allein aktualisiert diese Datei nicht.
+
 `npm run dev` und `npm run build:developer` enthalten T und die Gelbe Soße. Für eine separate Entwickler-Website `npm run build:developer` mit Ausgabe `dist-developer` verwenden. Ihre Pages-API benötigt für diese Inhalte die Umgebungsvariable `DEVELOPER_CONTENT=1`. Für kebap-shift.de gilt der öffentliche Build aus `dist`.
 
 ## Mehrspieler

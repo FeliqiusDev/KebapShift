@@ -2,6 +2,8 @@ import {scene} from './art'
 import {street} from './layout'
 import {createUsta,type Look} from './usta'
 import {secondsToClosing,workHours} from './day'
+import {streetSpawnPoint} from './street-spawn'
+import {registerNpcBody} from './npc-collision'
 
 const outfits:[Look,number][]=[
  [{outfit:1,skin:3,hair:1,facial:3,glasses:0},2],
@@ -11,6 +13,7 @@ const outfits:[Look,number][]=[
 ]
 const walkers=outfits.map(([look,hair])=>{
  const walker=createUsta(look,true,hair)
+ registerNpcBody(()=>walker.root.visible?{x:walker.root.position.x,z:walker.root.position.z,radius:.26}:null)
  walker.root.name='sidewalkPedestrian'
  walker.root.visible=false
  scene.add(walker.root)
@@ -23,10 +26,10 @@ let arrival=nextInterval()
 function enter(direction:number){
  const available=walkers.filter(walker=>!walker.root.visible)
  const walker=available[Math.floor(Math.random()*available.length)]
- const startFromCenter=6+5+Math.random()*5
+ const spawn=streetSpawnPoint(direction as -1|1)
  const speed=1.35+Math.random()*.32
- if((sidewalkEnd+startFromCenter)/speed>=secondsToClosing())return
- walker.root.position.set(-direction*startFromCenter,0,street.sidewalkZ+direction*.9)
+ if((sidewalkEnd+Math.abs(spawn.x))/speed>=secondsToClosing())return
+ walker.root.position.set(spawn.x,0,spawn.z)
  walker.root.rotation.y=direction*Math.PI/2
  walker.direction=direction
  walker.speed=speed
