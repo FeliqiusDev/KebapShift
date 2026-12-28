@@ -377,3 +377,5 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - Cola als SHIFT-Cola-Dose mit 12er-Lieferung ab Level 20, Kuehlschrank, Bestellvorschau, Abgabe, Save und Servervalidierung integriert. Bestellung kostet 8.40 Dollar pro 12er-Karton, Verkauf 2.50 Dollar pro Dose. Level- und Bestellpruefung bestanden.
 
 - Tutorial-Markierungen praezisiert: volle Modellkonturen nur beim Moebelaufbau, einzelne Zielfaecher und Ablagen beim Befuellen und Zubereiten.
+
+- Klick/E mit Muellsack am offenen Aussencontainer startet die bestehende Einwurfanimation. Sack bleibt bis zum Schliessen im Container; geschlossener Deckel wird zuerst geoeffnet.

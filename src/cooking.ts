@@ -1617,6 +1617,15 @@ export function cook(id:string,act=false):string{
  return receive('Dreckigen Teller nehmen',()=>{dirtyPlates--;return item('dirtyPlate')})
  }
  if(id==='outdoorTrash'){
+  if(binOpen&&held==='trashBag'){
+   if(act){
+    const sack=take()!
+    const start=new T.Vector3(player.x,player.y+1.35,player.z)
+    scene.add(sack.model);sack.model.position.copy(start)
+    incomingWaste.set(sack.model,{start,elapsed:0,item:sack})
+   }
+   return 'Müllsack einwerfen'
+  }
   const label=binOpen?'Schließen':'Öffnen'
   if(act){
    binOpen=!binOpen
