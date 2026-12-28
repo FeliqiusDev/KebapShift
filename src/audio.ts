@@ -250,22 +250,32 @@ export function kitchenAmbience(heating:readonly (number|undefined)[]){
  })
 }
 
-// Two seconds at 680 rpm: 68 firing pulses, with six distinct cylinder accents.
+// Preserve a repeating six-cylinder pulse pattern across the loop boundary.
 let dieselLoop:AudioBuffer|undefined
 function dieselSample(){
- const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
- const data=buffer.getChannelData(0),accent=[1,.87,.96,.91,1.04,.93]
- let rumble=0
+ const buffer=ctx.createBuffer(1,Math.round(ctx.sampleRate*72/34),ctx.sampleRate)
+ const data=buffer.getChannelData(0),accent=[1,.92,1.02,.96,.91,.98]
+ let low=0,body=0,peak=0,total=0
+ const fade=ctx.sampleRate*.018
  for(let i=0;i<data.length;i++){
-  const cycle=i/data.length*68,index=Math.floor(cycle),t=(cycle-index)/34
-  const pulse=Math.sin(2*Math.PI*cycle)
-  const exhaust=Math.sin(2*Math.PI*cycle*2+.38)*.28
-  const knock=Math.exp(-t*245)*(.44*Math.sin(t*1430)+.24*Math.sin(t*2870))
-  rumble+=.14*(Math.random()*2-1-rumble)
-  data[i]=Math.tanh((pulse*.46+exhaust+knock+rumble*(.13+.92*Math.exp(-t*180)))*accent[index%6])
+  const cycle=i/data.length*72,index=Math.floor(cycle),t=(cycle-index)/34
+  const noise=Math.random()*2-1
+  low+=.035*(noise-low);body+=.19*(noise-body)
+  const seam=Math.min(1,i/fade,(data.length-1-i)/fade)
+  const combustion=Math.exp(-t*95)*Math.sin(t*2*Math.PI*115)*.40
+  const clatter=Math.exp(-t*240)*(Math.sin(t*2*Math.PI*740)*.045+body*.12)*seam
+  const exhaust=.22*Math.sin(2*Math.PI*cycle)+.075*Math.sin(4*Math.PI*cycle+.24)
+  const crank=.09*Math.sin(2*Math.PI*cycle/3)
+  const sample=Math.tanh((combustion+clatter)*accent[index%6]+exhaust+crank+low*.30*seam)
+  data[i]=sample;total+=sample
  }
+ const mean=total/data.length
+ for(let i=0;i<data.length;i++){data[i]-=mean;peak=Math.max(peak,Math.abs(data[i]))}
+ const gain=peak>.0001?.78/peak:1
+ for(let i=0;i<data.length;i++)data[i]*=gain
  return buffer
 }
+let motorFilter:BiquadFilterNode,lastMotorTime=0
 let gear=0,shiftAt=-1,lastSpeed=0
 const ratios=[0,3.2,6.1,8.4]
 let motor:AudioBufferSourceNode|undefined,motorVolume:GainNode,motorLocation:PannerNode
@@ -302,17 +312,21 @@ export function truckAudio(x:number,z:number,running:boolean,speed:number,beep=f
   gear=0;lastSpeed=0;shiftAt=-1
   motorVolume=ctx.createGain();motorVolume.gain.value=0
   motorLocation=ctx.createPanner();motorLocation.rolloffFactor=.45
-  motor.connect(motorVolume).connect(motorLocation).connect(master)
-  const location=motorLocation,gain=motorVolume
-  motor.onended=()=>{location.disconnect();gain.disconnect()}
+  motorFilter=ctx.createBiquadFilter();motorFilter.type='lowpass';motorFilter.frequency.value=1050;motorFilter.Q.value=.55
+  motor.connect(motorFilter).connect(motorVolume).connect(motorLocation).connect(master)
+  lastMotorTime=ctx.currentTime
+  const location=motorLocation,gain=motorVolume,filter=motorFilter
+  motor.onended=()=>{location.disconnect();gain.disconnect();filter.disconnect()}
   motor.start()
  }
  motorLocation.setPosition(2*x-rearX,.78,2*z-rearZ)
  const now=ctx.currentTime
- let rate=1,volume=.39
+ const delta=T.MathUtils.clamp(now-lastMotorTime,1/240,.2);lastMotorTime=now
+ speed=Math.abs(speed)
+ let rate=1,volume=.32,load=0
  if(restart>=0){
   // First crank catches briefly, stalls, then the second crank settles to idle.
-  const keys=[[0,.29,0],[.12,.35,.32],[.36,1.12,.58],[.62,.25,0],[.94,.25,0],[1,.32,.32],[1.32,.42,.35],[1.48,1.52,.62],[1.98,1,.39]]
+  const keys=[[0,.38,0],[.12,.43,.22],[.36,1.08,.38],[.62,.35,0],[.94,.35,0],[1,.42,.22],[1.32,.52,.25],[1.48,1.25,.42],[1.98,1,.32]]
   for(let i=1;i<keys.length;i++){
    const [a,r,v]=keys[i-1],[b,end,level]=keys[i]
    if(restart>b)continue
@@ -325,14 +339,17 @@ export function truckAudio(x:number,z:number,running:boolean,speed:number,beep=f
   if(gear<ratios.length-1&&speed>=ratios[gear+1]&&now-shiftAt>.5){
    gear++;shiftAt=now
   }
-  const load=Math.max(0,Math.min(1,(speed-lastSpeed)*6))
+  load=T.MathUtils.clamp((speed-lastSpeed)/delta/2.5,0,1)
   const shift=Math.max(0,1-(now-shiftAt)/.32)
-  rate=1+(speed-ratios[gear]*.72)*.32+load*.13+Math.sin(now*21)*.012
-  volume=(.39+speed*.034+load*.11)*(1-.68*shift)
+  const bottom=ratios[gear],top=ratios[gear+1]??12
+  const revs=T.MathUtils.clamp((speed-bottom)/(top-bottom),0,1)
+  rate=(gear===0?.92:1)+revs*.72+load*.08-shift*.06
+  volume=(.32+Math.min(speed,12)*.012+load*.07)*(1-.22*shift)
   lastSpeed=speed
  }
- motor.playbackRate.setTargetAtTime(rate,now,.055)
- motorVolume.gain.setTargetAtTime(volume,now,.042)
+ motor.playbackRate.setTargetAtTime(T.MathUtils.clamp(rate,.25,1.95),now,.12)
+ motorFilter.frequency.setTargetAtTime(900+load*400+Math.min(speed,12)*35,now,.16)
+ motorVolume.gain.setTargetAtTime(volume,now,.09)
 }
 
 let listenerX=0,listenerZ=0

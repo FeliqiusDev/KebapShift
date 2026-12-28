@@ -1,3 +1,4 @@
+import {lookThrowMomentum} from './throw-motion'
 import {requestRecallTutorial} from './secondary-tutorials'
 import {humanJoints} from './usta'
 import {tr} from './i18n'
@@ -558,8 +559,13 @@ export function drop(cam:T.Camera,power=0,charged=false){
  const max=item.bulk?12:item.kind==='supplyBox'?14:item.kind==='replacementSpit'?11:maxThrowSpeed
  o.velocity.copy(dir).multiplyScalar(charged?T.MathUtils.lerp(1.45,max,power):item.bulk?.7:1.15)
  if(charged)o.velocity.y+=.75*power
+ const motion=lookThrowMomentum(cam.getWorldQuaternion(new T.Quaternion()))
+ o.velocity.add(new T.Vector3(player.vx,player.vy,player.vz).clampLength(0,9))
+ o.velocity.add(motion.velocity)
  const turn=discs.has(item.kind)?.75:item.bulk?.4:item.kind==='replacementSpit'?.8:item.kind==='knife'?.18:1.55
- o.spin=new T.Vector3(o.velocity.z,0,-o.velocity.x).multiplyScalar(turn).clampLength(0,12)
+ const flick=motion.angular.lengthSq()>.04
+ o.spin=new T.Vector3(dir.z,0,-dir.x).multiplyScalar((charged?T.MathUtils.lerp(1.45,max,power):1.15)*turn*(flick?.15:1))
+ o.spin.addScaledVector(motion.angular,item.bulk?.7:1).clampLength(0,22)
  o.fall=true;o.projectile=charged||item.kind==='furniturePackage'
 }
 export function beginThrow(source:'q'|'mouse'){

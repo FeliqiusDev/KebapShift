@@ -1,3 +1,4 @@
+import {recordThrowLook,resetThrowMotion} from './throw-motion'
 import {boostLevel} from './orders'
 import {multiplayerEnabled} from './feature-flags'
 import {streamerModeEnabled,syncStreamerMode,setStreamerMode} from './streamer-mode'
@@ -41,7 +42,7 @@ import {input,keys} from './input'
 import {audio,fadeSleepAudio,slide,listen,truckImpact} from './audio'
 import {setupIntro,introActive as tutorialIntroActive,introFrame,entranceFrame,entranceActive,truckRecoveryActive,beginTruckRecovery,truckRecoveryFrame} from './intro'
 import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeComputer,computerView,computerCamera} from './computer'
-import {recipeBookActive,setRecipeBookProductImages} from './recipe-book'
+import {recipeBookActive,closeRecipeBook,setRecipeBookProductImages} from './recipe-book'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
 const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(90,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
 build();if(developerContent)setupYardRegular();setup();setupIntro();lights();setupComputer(stockEntries);setRecipeBookProductImages(makeOrderImages(renderer));makeStockImages(renderer)
@@ -212,6 +213,7 @@ function clearLockTimeout(){
 }
 function showMenu(){
  if(recipeBookActive())return
+ resetThrowMotion()
  playing=false
  spectator=null;flightNotice.style.display='none'
  closeComputer(false)
@@ -229,6 +231,18 @@ function releaseMouse(){
  revealGame()
  pcReturn=false
  wantsLock=false;requesting=false;lockVersion++;clearLockTimeout()
+ if(document.pointerLockElement===view)document.exitPointerLock()
+ showMenu()
+}
+// OS overlays can emit blur before hasFocus() or pointerLockElement updates.
+// Always leave a visible way to resume after a screenshot or app switch.
+function pauseForFocusLoss(){
+ keys.clear();clearMobile();cancelThrow()
+ if(!playing&&!requesting&&!pcReturn&&!bookReturn){if(document.pointerLockElement===view)document.exitPointerLock();return}
+ bookReturn=pcReturn=false
+ wantsLock=requesting=false;lockVersion++;clearLockTimeout()
+ if(recipeBookActive())closeRecipeBook()
+ closeComputer(false);revealGame()
  if(document.pointerLockElement===view)document.exitPointerLock()
  showMenu()
 }
@@ -403,12 +417,18 @@ document.addEventListener('keydown',e=>{
  if(!settings.hidden){backFromOptions();e.preventDefault();return}
  if(playing||requesting)releaseMouse()
 })
-window.addEventListener('blur',releaseMouse)
-window.addEventListener('pagehide',releaseMouse)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseMouse()})
+window.addEventListener('blur',pauseForFocusLoss)
+window.addEventListener('pagehide',pauseForFocusLoss)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseForFocusLoss()})
 window.addEventListener('focus',()=>{
- if(document.pointerLockElement===view&&!playing)releaseMouse()
+ if(document.pointerLockElement===view&&!playing)pauseForFocusLoss()
+ window.setTimeout(()=>{
+  if(playing&&!touchMode&&!requesting&&!computerActive()&&!computerOpening()&&!recipeBookActive()&&!sleepActive()&&document.pointerLockElement!==view)pauseForFocusLoss()
+ },0)
 })
+document.addEventListener('keydown',event=>{
+ if(event.code==='KeyS'&&event.shiftKey&&event.metaKey)pauseForFocusLoss()
+},true)
 document.addEventListener('fullscreenchange',()=>{if(playing||requesting)releaseMouse()})
 window.addEventListener('resize',()=>{if(!touchMode&&(playing||requesting)&&!computerActive())releaseMouse()})
 document.onpointerlockchange=()=>{
@@ -472,8 +492,10 @@ input((x,y)=>{
  if(emoteWheelOpen()){moveEmoteCursor(x,y);return}
  if(spectator?.returning)return
  const lookTarget=spectator??p
+ const oldYaw=lookTarget.yaw,oldPitch=lookTarget.pitch
  lookTarget.yaw-=x*opts.Sensitivity*.0002
  lookTarget.pitch=T.MathUtils.clamp(lookTarget.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
+ if(!spectator)recordThrowLook(lookTarget.yaw-oldYaw,lookTarget.pitch-oldPitch)
 },()=>{if(!spectator&&!introActive()&&!entranceActive()&&!emoteWheelOpen()&&!emotePlaying()&&!washActive()&&!kitchenBusy()){cancelThrow();interactAtCamera()}},()=>{
  if(spectator)return
  if(washActive())cancelWash()
@@ -497,7 +519,7 @@ input((x,y)=>{
  if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()){cancelThrow();return}
  if(!isGuest())finishThrow('mouse',cam,interactAtCamera)
 },()=>touchMode&&playing&&!computerFocused()&&!document.hidden)
-setupMobile({enabled:()=>playing&&!spectator&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy(),look:(x,y)=>{if(washActive())return;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)},use:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();interactAtCamera()}},alternate:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);alternateAtCamera()}},jump:()=>{if(washActive())cancelWash();else if(!kitchenBusy())jump()},throwStart:()=>{if(!isGuest()&&!washActive()&&!kitchenBusy())beginThrow('q')},throwEnd:()=>{if(!guestAction('drop'))finishThrow('q',cam)},cancel:cancelThrow,slot:i=>{cancelPanSelection();if(!washActive()&&!kitchenBusy())selectOrDrop('Digit'+(i+1))},pause:releaseMouse,emote:()=>{if(emoteReady()&&!kitchenBusy())openEmoteWheel()}})
+setupMobile({enabled:()=>playing&&!spectator&&!introActive()&&!entranceActive()&&!computerFocused()&&!emotePlaying()&&!emoteWheelOpen()&&!kitchenBusy(),look:(x,y)=>{if(washActive())return;const oldYaw=p.yaw,oldPitch=p.pitch;p.yaw-=x*opts.Sensitivity*.0002;p.pitch=T.MathUtils.clamp(p.pitch-y*opts.Sensitivity*.0002,-1.52,1.52);recordThrowLook(p.yaw-oldYaw,p.pitch-oldPitch)},use:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();interactAtCamera()}},alternate:()=>{if(!washActive()&&!kitchenBusy()){cancelThrow();aim(cam);alternateAtCamera()}},jump:()=>{if(washActive())cancelWash();else if(!kitchenBusy())jump()},throwStart:()=>{if(!isGuest()&&!washActive()&&!kitchenBusy())beginThrow('q')},throwEnd:()=>{if(!guestAction('drop'))finishThrow('q',cam)},cancel:cancelThrow,slot:i=>{cancelPanSelection();if(!washActive()&&!kitchenBusy())selectOrDrop('Digit'+(i+1))},pause:releaseMouse,emote:()=>{if(emoteReady()&&!kitchenBusy())openEmoteWheel()}})
 const key=(s:string)=>introActive()||entranceActive()||computerFocused()||recipeBookActive()||emotePlaying()||emoteWheelOpen()||washActive()||kitchenBusy()?0:+keys.has(s)
 let worldTime=0
 let last=performance.now(),previous='',previousIcon='',washBlend=0,pcBlend=0,cutBlend=0,bookBlend=0

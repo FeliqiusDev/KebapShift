@@ -4,12 +4,12 @@ import {recipeUnlockChime} from './audio'
 type Unlock={nameEn:string;nameDe:string;art:string;placeholder?:boolean;level:number}
 const queue:Unlock[]=[]
 let timer=0,active=false
-const panel=document.createElement('aside')
+const panel=document.createElement('div')
 panel.className='unlock-celebration';panel.hidden=true;panel.setAttribute('role','status')
 const style=document.createElement('style')
 style.textContent=`
 .unlock-celebration[hidden]{display:none}
-.unlock-celebration{position:fixed;z-index:28;top:18%;left:50%;width:min(540px,90vw);transform:translateX(-50%);pointer-events:none;color:#fff0ca;text-align:center;font-family:monospace;filter:drop-shadow(0 5px 8px #000)}
+.unlock-celebration{overflow:visible;max-height:none;position:fixed;z-index:28;top:18%;left:50%;width:min(540px,90vw);transform:translateX(-50%);pointer-events:none;color:#fff0ca;text-align:center;font-family:monospace;filter:drop-shadow(0 5px 8px #000)}
 .unlock-celebration h2{color:#ffdc76;text-shadow:3px 3px #553915;font-size:clamp(23px,5vw,36px);letter-spacing:3px;margin:0 0 15px}
 .unlock-body{display:flex;align-items:center;justify-content:center;gap:22px;background:#171c18e8;border:2px solid #bb8f42;padding:22px}
 .unlock-art{position:relative;width:150px;height:135px;flex-shrink:0;animation:unlock-rise .6s cubic-bezier(.2,.8,.2,1) both}
@@ -22,7 +22,7 @@ style.textContent=`
 .unlock-lock:after{content:'';position:absolute;left:15px;top:13px;width:7px;height:16px;background:#674715}
 .unlock-sparks{position:absolute;inset:0}
 .unlock-sparks i{position:absolute;left:50%;top:50%;width:7px;height:7px;background:#ffe496;opacity:0;animation:unlock-spark .7s 1.7s ease-out both}
-.unlock-copy{text-align:left;max-width:245px;opacity:0;animation:unlock-copy .5s 2s forwards}
+.unlock-copy{min-width:0;overflow-wrap:anywhere;text-align:left;max-width:245px;opacity:0;animation:unlock-copy .5s 2s forwards}
 .unlock-copy strong{display:block;color:#ffdf83;font-size:clamp(20px,4vw,27px);margin-bottom:8px}
 .unlock-copy p{font-size:14px;line-height:1.5;margin:0}
 .unlock-celebration.leaving{opacity:0;transition:opacity .4s}

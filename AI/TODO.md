@@ -395,3 +395,11 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - Ayran bleibt aus Starterkauf ausgeschlossen. Level-3-Guide verlangt echte Bestellung, Abholung und tatsaechliches Einraeumen in Getraenkekuehlschrank statt Abschluss per Produktauswahl. Guide-Schritte 5/6 bleiben im Save; bei Liefererstattung zurueck zum Einkauf. Server erlaubt Stocked-Liste bis Produktanzahl. npm run build und gezielte Fortschritts-/Savepruefung bestanden; kompletter LKW-Durchlauf offen.
 
 - Kunden-Nachschub wartet jetzt einheitlich fuenf Sekunden statt levelabhaengiger Zufallspause. Bestehende Regeln fuer Tutorial, Ladenschluss, belegte Bestellungen und freien Eingang gelten weiterhin.
+
+- Unlock-Anzeige von aside auf div umgestellt. Damit erbt sie nicht mehr Scroll- und Mobile-Settings-Stile; Inhalt bleibt ohne Scrollbar sichtbar, Produktnamen koennen umbrechen.
+
+- Fokusverlust durch Snipping Tool/System-Overlays pausiert nun ohne PC-/Buch-Ausnahmen, schliesst offene Ansichten und verwirft veraltete Mausbindungsanfragen. Rueckkehr prueft fehlende Mausbindung; Win+Shift+S pausiert direkt, sofern Browser Event liefert. npm run build und pointer-test.mjs inklusive offenes Buch und simuliertes Snipping-Kuerzel bestanden. Echte Windows-Screenshot-Overlay-Runde nicht manuell getestet.
+
+- LKW-Motor neu abgestimmt: tiefer Auspuffton, gedaempfte Verbrennungsimpulse und dezentes Klackern, weichere Schaltuebergaenge, begrenzte Drehzahl und zeitnormalisierte Lastberechnung. Vollstaendiger Build und Web-Audio-Pegel-/Gueltigkeitspruefung bestanden. Klangwirkung waehrend einer kompletten Fahrt noch nicht abgehoert.
+
+- Wuerfe uebernehmen Spieler-vx/vy/vz und Kameraschwung der letzten 110 ms. Pitch-Flick erzeugt passenden Weltraumspin plus tangentiale Handgeschwindigkeit; yaw funktioniert ebenfalls, Maus und Touch. Werte begrenzt, bei Pause zurueckgesetzt. npm run build und Edge-Pruefung fuer Spinvorzeichen, Verfall alter Eingaben, Grenzen sowie echte Lauf-/Sprunggeschwindigkeitsuebernahme bestanden.
