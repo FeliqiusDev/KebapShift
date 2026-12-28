@@ -1,3 +1,4 @@
+import {diningFurnitureGroups,type CaptureFurniture} from './rules'
 import {attachLever} from './door-handles'
 import * as T from 'three'
 import {scene,box as b,cyl as cy,lump,shade,canvas,downlight,dimDownlight,sign,group,rand,collisionGroups} from './art'
@@ -33,18 +34,20 @@ function planter(x:number,z:number){
   if(j%3===0)lump(x,.94+h*.55,pz,.063,.071,.064,j%2?'#ee9063':'#f1cb73')
  }
 }
-export function diningRoom(tubes:T.Mesh[],ceiling:T.SpotLight[]){
- for(const x of tables){
+export function diningRoom(tubes:T.Mesh[],ceiling:T.SpotLight[],capture:CaptureFurniture){
+ for(const [index,x] of tables.entries()){
   const z=-5.8
-  solid(x,z,1.21,2.1);shade(x,z,1.2,2.1)
-  b(x,.746,z,1.21,.084,2.1,oak,'wood')
-  for(const side of [-1,1]){
-   cy(x,.36,z+side*.57,.072,.72,iron);cy(x,.039,z+side*.57,.31,.06,iron)
-   b(x+side*.593,.74,z,.032,.054,2.11,brass)
-  }
-  b(x,.798,z,.28,.018,2.08,green,'wood')
-  b(x,.89,z,.21,.17,.14,iron);b(x,.989,z,.15,.07,.02,ivory)
-  for(const s of [-1,1]){cy(x,.86,z+s*.18,.04,.13,s===1?ivory:wine);cy(x,.931,z+s*.18,.041,.019,brass)}
+  capture(diningFurnitureGroups[0].ids[index],()=>{
+   solid(x,z,1.21,2.1);shade(x,z,1.2,2.1)
+   b(x,.746,z,1.21,.084,2.1,oak,'wood')
+   for(const side of [-1,1]){
+    cy(x,.36,z+side*.57,.072,.72,iron);cy(x,.039,z+side*.57,.31,.06,iron)
+    b(x+side*.593,.74,z,.032,.054,2.11,brass)
+   }
+   b(x,.798,z,.28,.018,2.08,green,'wood')
+   b(x,.89,z,.21,.17,.14,iron);b(x,.989,z,.15,.07,.02,ivory)
+   for(const s of [-1,1]){cy(x,.86,z+s*.18,.04,.13,s===1?ivory:wine);cy(x,.931,z+s*.18,.041,.019,brass)}
+  })
   cy(x,2.69,z,.012,.7,iron)
   cy(x,2.36,z,.09,.15,brass);cy(x,2.26,z,.29,.12,green)
   const shadeLight=new T.Group();group(shadeLight)
@@ -53,7 +56,7 @@ export function diningRoom(tubes:T.Mesh[],ceiling:T.SpotLight[]){
   const pendant=downlight(x,2.173,z,2,7.2,3.8,.76)
   pendant.name='pendantDownlight';ceiling.push(pendant)
  }
- for(const {x,z,side} of seats){
+ for(const [index,{x,z,side}] of seats.entries())capture(diningFurnitureGroups[1].ids[index],()=>{
   solid(x,z,.5,.5);shade(x,z,.5,.5)
   b(x,.451,z,.51,.092,.52,green)
   b(x,.39,z,.51,.05,.52,oak,'wood')
@@ -63,8 +66,8 @@ export function diningRoom(tubes:T.Mesh[],ceiling:T.SpotLight[]){
   }
   b(x+side*.23,.863,z,.066,.235,.51,oak,'wood')
   b(x+side*.19,.865,z,.025,.167,.42,green)
- }
- for(const x of [-1.45,2.69])planter(x,-5.8)
+ })
+ for(const [index,x] of [-1.45,2.69].entries())capture(diningFurnitureGroups[2].ids[index],()=>planter(x,-5.8))
  // Front glazing, brass mullions and recessed entrance.
  solid(0,-8,12,.18)
  for(const x of [-3.6,1.36]){

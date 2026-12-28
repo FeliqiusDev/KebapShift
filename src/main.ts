@@ -1,3 +1,4 @@
+import {poseHeldArm} from './held-arm'
 import {recordThrowLook,resetThrowMotion} from './throw-motion'
 import {boostLevel} from './orders'
 import {multiplayerEnabled} from './feature-flags'
@@ -17,7 +18,7 @@ import {startServerGame,clearServerGame,serverRunId,hasCurrentSave,recordAction}
 import {balance,orderSnapshot,restoreOrders,spend} from './orders'
 import {deliveryHint,truckContact} from './supply'
 import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,washAppearance,cutCameraPosition,cutCameraTarget} from './cooking'
-import {aim,use,serviceFrame,resetKitchen,washUse,interactionIcon,hoverInfo,lights,powerOn,restoreLight,lightingSnapshot} from './service'
+import {aim,tryReadRecipeBook,use,serviceFrame,resetKitchen,washUse,interactionIcon,hoverInfo,lights,powerOn,restoreLight,lightingSnapshot} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
 import {equipped,canDropHeld,cancelThrow,updateThrow,beginThrow,finishThrow} from './inventory'
@@ -42,7 +43,7 @@ import {input,keys} from './input'
 import {audio,fadeSleepAudio,slide,listen,truckImpact} from './audio'
 import {setupIntro,introActive as tutorialIntroActive,introFrame,entranceFrame,entranceActive,truckRecoveryActive,beginTruckRecovery,truckRecoveryFrame} from './intro'
 import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeComputer,computerView,computerCamera} from './computer'
-import {recipeBookActive,closeRecipeBook,setRecipeBookProductImages} from './recipe-book'
+import {recipeBookFrame,recipeBookActive,closeRecipeBook,setRecipeBookProductImages} from './recipe-book'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
 const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(90,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
 build();if(developerContent)setupYardRegular();setup();setupIntro();lights();setupComputer(stockEntries);setRecipeBookProductImages(makeOrderImages(renderer));makeStockImages(renderer)
@@ -58,17 +59,6 @@ function schedulePreviewWarmup(){
  else globalThis.setTimeout(warmFurniturePreviews,250)
 }
 schedulePreviewWarmup()
-const grip=new T.Group(),skinMat=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true})
-function handPart(x:number,y:number,z:number,w:number,h:number,d:number){
- const part=new T.Mesh(new T.SphereGeometry(1,8,6),skinMat)
- part.position.set(x,y,z);part.scale.set(w,h,d);grip.add(part)
- return part
-}
-handPart(.066,-.047,.024,.069,.042,.084)
-handPart(.113,-.123,.12,.058,.143,.058).rotation.set(-.86,0,.4)
-for(let i=0;i<4;i++)handPart(.001,-.034,-.038+i*.031,.065,.016,.015)
-handPart(.103,-.012,.077,.022,.021,.051).rotation.y=.34
-scene.add(grip);grip.visible=false
 let usta=createUsta(look)
 let renderedLook=look,renderedOutfit=look.outfit
 let avatarZoom=0
@@ -466,8 +456,10 @@ document.addEventListener('day-recap-finished',()=>{
  if(playing&&!touchMode&&!requesting&&document.pointerLockElement!==view)releaseMouse()
 })
 function interactAtCamera(){
+ aim(cam)
+ if(tryReadRecipeBook())return
  if(guestAction('use'))return
- aim(cam);use()
+ use()
 }
 function alternateAtCamera(){
  if(guestAction('alt'))return
@@ -512,7 +504,7 @@ input((x,y)=>{
 },()=>{if(!spectator&&playing&&!introActive()&&!entranceActive()&&!emotePlaying()&&!emoteWheelOpen()&&!washActive()&&!kitchenBusy()){cancelThrow();alternateAtCamera()}},()=>!computerFocused(),()=>{
  if(spectator)return
  if(!playing||introActive()||entranceActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy())return
- if(isGuest()){guestAction('use');return}
+ if(isGuest()){interactAtCamera();return}
  if(canDropHeld())beginThrow('mouse');else interactAtCamera()
 },()=>{
  if(spectator)return
@@ -568,6 +560,7 @@ function draw(now:number){
   if(developerContent)yardRegularFrame(dt,isGuest())
  }
  if(!paused)multiplayerFrame(dt,now)
+ recipeBookFrame(Math.min(.09,elapsed),cam,touchMode)
  if(!paused&&developerContent)guestOilFrame(dt)
  if(playing||menu){
   if(spitPowered())spit.rotation.y+=dt*.68
@@ -582,7 +575,7 @@ function draw(now:number){
  }
  const busy=kitchenBusy()
  if(busy){p.vx=p.vz=0;cancelThrow();clearMobile()}
- if(!isGuest()&&!recipeBookActive())tick(dt,computerActive()||computerOpening())
+ if(!isGuest()&&!recipeBookActive())tick(dt)
  updateAnimation(dt)
  if(spectator){
   if(spectator.returning){
@@ -633,8 +626,12 @@ function draw(now:number){
  if(bookBlend<.001)bookBlend=0
  if(bookBlend>.999)bookBlend=1
  if(bookBlend){
-  bookView.aspect=cam.aspect;bookView.fov=36
-  const distance=Math.max(.70/(2*Math.tan(Math.PI/10)*cam.aspect*.82),.46/(2*Math.tan(Math.PI/10)*.78))
+  bookView.aspect=cam.aspect
+  const halfFov=Math.tan(Math.PI/10)
+  const framingDistance=Math.max(.99/(2*halfFov*cam.aspect*.88)+.06,.46/(2*halfFov*.78))
+  // On narrow screens widen the lens before the camera reaches the kitchen ceiling.
+  const distance=Math.min(framingDistance,2.2)
+  bookView.fov=T.MathUtils.radToDeg(2*Math.atan(halfFov*framingDistance/distance))
   bookView.position.set(1.54,1.04+distance*.72,2.91-distance*.70);bookView.lookAt(1.54,1.04,2.91)
   cam.position.lerp(bookView.position,bookBlend);cam.quaternion.slerp(bookView.quaternion,bookBlend)
   cam.fov=T.MathUtils.lerp(cam.fov,bookView.fov,bookBlend);cam.updateProjectionMatrix()
@@ -674,17 +671,7 @@ function draw(now:number){
  $('#introBlink').hidden=!playing||!introActive();if(!playing||computerFocused())$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()
  if(held)held.model.visible=!spectator&&!truckRecoveryActive()&&!computerFocused()&&!emotePlaying()&&!kitchenBusy()
- grip.visible=!!held&&!spectator&&!truckRecoveryActive()&&!computerFocused()&&!menu&&settings.hidden&&!entranceActive()&&!emotePlaying()&&!kitchenBusy()&&!washActive()
- if(held&&grip.visible){
- skinMat.color.setHex(skinTone(look))
- grip.position.copy(held.model.position)
- grip.quaternion.copy(cam.quaternion);grip.rotateX(.29)
- if(held.kind==='tool'||held.kind==='meat'){grip.translateX(.059);grip.translateZ(.069)}
- if(held.kind==='meal')grip.translateZ(.055)
- if(held.kind==='supplyBox')grip.translateY(.035)
- if(held.bulk)grip.translateY(.16)
- if(held.kind==='jar'||held.kind==='fresh'){grip.translateX(-.033);grip.translateY(.023)}
- }
+ const carrying=!!held&&held.model.visible&&!menu&&!entranceActive()&&!introActive()&&!washActive()
  const preview=!settings.hidden
  const outfit=(preview?avatar.previewOutfit():null)??look.outfit
  if(renderedLook!==look||renderedOutfit!==outfit){
@@ -725,6 +712,7 @@ function draw(now:number){
  root.position.set(p.x,p.y,p.z);root.scale.setScalar(1)
  }
  animateCharacter(usta)
+ if(held&&carrying&&root.visible)poseHeldArm(usta,held)
  if(spectator)head.rotation.x=p.pitch
  if(emotePlaying())animateCamera(cam)
  renderWithLightVolumes(renderer,scene,cam)

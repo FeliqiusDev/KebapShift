@@ -1,0 +1,93 @@
+﻿import {chromium} from 'playwright-core'
+import {build} from 'esbuild'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+
+const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
+ import './main'
+ import {scene} from './art'
+ import {snapshot,apply} from './save'
+ import {player} from './world'
+ import {useLoose} from './cooking'
+ import {equipped,looseItem} from './inventory'
+ import {servingActive,finishServing} from './serving-animation'
+ import {rolledDurum} from './durum'
+ import {Raycaster,Vector3} from 'three'
+ window.test={scene,snapshot,apply,player,useLoose,equipped,looseItem,servingActive,finishServing,rolledDurum,Raycaster,Vector3}
+`},bundle:true,write:false})
+const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:800},hasTouch:true})
+ const failures=[]
+ page.on('pageerror',error=>failures.push(error.message))
+ const url='http://localhost:5173/'
+ await page.route(url,r=>r.fulfill({contentType:'text/html',body:readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,'')}))
+ await page.goto(url)
+ await page.addScriptTag({content:app.outputFiles[0].text})
+ await page.locator('#skip').tap()
+ await page.waitForFunction(()=>document.querySelector('main').hidden)
+ await page.evaluate(()=>{
+  const t=window.test,state=t.snapshot()
+  state.orders.index=1
+  const p={x:-.28,y:0,z:1.04,eye:1.65,yaw:.60,pitch:-.74}
+  Object.assign(state.player,p)
+  state.kitchen.inventory.slots=[{kind:'paper',variant:0},null,null]
+  state.kitchen.inventory.active=0
+  state.kitchen.inventory.world=[{
+   id:'reviewDurum',item:{kind:'meal',variant:0,recipe:{base:'plate',onPlate:true,wrapped:false,durum:true,contents:[0,1,2,3,4,5,5,6,9]}},
+   p:[-.69,.993,.48],r:[0,0,0],v:[0,0,0],drawer:-1,fall:false,settled:true
+  }]
+  state.kitchen.boardSlots=['reviewDurum']
+  t.apply(state)
+  t.useLoose(t.snapshot().kitchen.boardSlots[0],true)
+  if(!t.servingActive()||t.equipped())throw Error('Paper did not start wrapping')
+ })
+ await page.waitForFunction(()=>{
+  const roll=test.scene.getObjectByName('durumRoll')
+  return roll&&!roll.getObjectByName('sleeve').visible&&roll.getObjectByName('flatbreadRoll').geometry.attributes.position.array.some((v,i)=>i%3===1&&v>.03)
+ })
+ if(process.env.KEBAP_DURUM_REVIEW)await page.screenshot({path:process.env.TEMP+'/kebap-durum-roll.png'})
+ await page.waitForFunction(()=>{
+  const roll=test.scene.getObjectByName('durumRoll')
+  return roll.getObjectByName('sleeve').visible&&roll.getObjectByName('durumFilling').visible
+ })
+ if(process.env.KEBAP_DURUM_REVIEW)await page.screenshot({path:process.env.TEMP+'/kebap-durum-paper.png'})
+ await page.waitForFunction(()=>!test.servingActive())
+ if(process.env.KEBAP_DURUM_REVIEW){
+  await page.evaluate(()=>{
+   const {scene,Vector3}=window.test
+   const roll=scene.getObjectByName('durumRoll')
+   const eye=roll.localToWorld(new Vector3(-.25,.25,.30))
+   const center=roll.localToWorld(new Vector3(-.04,0,0))
+   scene.onBeforeRender=(_renderer,_scene,camera)=>{
+    if(!camera.isPerspectiveCamera)return
+    camera.position.copy(eye);camera.lookAt(center);camera.updateMatrixWorld()
+   }
+  })
+  await page.screenshot({path:process.env.TEMP+'/kebap-durum-final.png'})
+ }
+ const result=await page.evaluate(()=>{
+  const t=window.test,saved=t.snapshot()
+  const recipe=saved.kitchen.inventory.world.find(it=>it.item.recipe?.durum).item.recipe
+  t.apply(saved)
+  const roll=t.scene.getObjectByName('durumRoll')
+  const ids=model=>model.getObjectByName('durumFilling').children.filter(piece=>piece.isInstancedMesh).map(piece=>Number(piece.name.slice('durumIngredient'.length)))
+  roll.updateWorldMatrix(true,true)
+  const hit=(origin,direction)=>new t.Raycaster(
+   roll.localToWorld(new t.Vector3(...origin)),
+   new t.Vector3(...direction).transformDirection(roll.matrixWorld)
+  ).intersectObject(roll,true)[0]?.object.name
+  const heel=hit([-.25,.012,.014],[1,0,0])
+  const underside=[-.12,-.072,-.025,.04].map(x=>hit([x,-.15,0],[0,1,0]))
+  return {recipe,heel,underside,visible:roll.getObjectByName('sleeve').visible,selected:ids(roll),plain:ids(t.rolledDurum([5,5]))}
+ })
+ assert.equal(result.recipe.wrapped,true)
+ assert.deepEqual(result.recipe.contents,[0,1,2,3,4,5,5,6,9])
+ assert.equal(result.visible,true)
+ assert.equal(result.heel,'durumPaperHeel')
+ assert.deepEqual(result.underside,Array(4).fill('sleeve'))
+ assert.deepEqual(result.selected,[0,1,2,3,4,5,6,9])
+ assert.deepEqual(result.plain,[5])
+ assert.deepEqual(failures,[])
+ console.log('Wrapping phases, actual filling ingredients and restored Dueruem passed')
+}finally{await browser.close()}

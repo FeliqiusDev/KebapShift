@@ -298,24 +298,12 @@ body:has(#tutorial:not([hidden])) .arrival-notice{top:128px}
 #nextMorning time{font-size:.52em;color:#e8f0cd}
 #recipeBook[hidden],#recipeUnlock[hidden]{display:none}
 body:has(#recipeBook:not([hidden])) #hud,body:has(#recipeBook:not([hidden])) #cash,body:has(#recipeBook:not([hidden])) #tutorial,body:has(#recipeBook:not([hidden])) #dayHud,body:has(#recipeBook:not([hidden])) #mobileControls{display:none!important}
-#recipeBook span{position:static;inset:auto;left:auto;top:auto;transform:none;display:inline;white-space:normal;background:transparent;padding:0;}
-#recipeBook{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#090d0bd9;backdrop-filter:blur(3px);padding:clamp(12px,4vw,48px);color:#322318}
-#recipeBookShell{position:relative;width:min(960px,92vw);height:min(650px,82dvh);display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;filter:drop-shadow(0 14px 0 #0008)}
-#recipeSpread{height:100%;display:grid;grid-template-columns:1fr 1fr;perspective:1200px}
-.recipe-page{position:relative;min-width:0;overflow:hidden;padding:clamp(18px,4vw,48px);background:repeating-linear-gradient(0deg,#d9c9a8 0 1px,#e6d9bb 1px 5px);border:4px solid #6c472c;box-shadow:inset 0 0 0 2px #b69a70,inset 8px 0 14px #806b4d44;color:#39271a}
-.recipe-page:first-child{border-right:1px solid #8e7655;border-radius:8px 0 0 8px}.recipe-page:last-child{border-left:1px solid #8e7655;border-radius:0 8px 8px 0}
-.recipe-page h2{margin:0 0 18px;font:900 clamp(19px,3vw,34px)/1.05 monospace;text-transform:uppercase;letter-spacing:-.06em;color:#58341f;text-shadow:2px 2px #f8eccf}
-.recipe-cover{text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(90deg,#d6c5a1,#eee3c5)}
-.ks-logo{width:min(44%,160px);height:auto;image-rendering:pixelated;filter:drop-shadow(3px 4px #56371f55)}
-.recipe-cover h2{margin:18px 0 8px;font-size:clamp(24px,4.2vw,45px)}.recipe-cover p,.recipe-kicker,.recipe-cover small,.recipe-library small,.recipe-notes small{font:800 10px/1.5 monospace;letter-spacing:.13em;color:#796348}
-.recipe-library ol{list-style:none;padding:0;margin:8px 0 22px}.recipe-library li{display:grid;grid-template-columns:minmax(0,auto) minmax(12px,1fr) auto;align-items:baseline;gap:9px;padding:8px 2px;border-bottom:1px dashed #9a815e;color:#39271a;font:800 clamp(12px,1.8vw,16px) monospace}.recipe-library li span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#39271a}.recipe-library li i{display:block;border-bottom:1px dotted #806c50}.recipe-library li b{color:#8a5737}
-.recipe-detail{display:flex;flex-direction:column;align-items:center;text-align:center}.recipe-kicker{align-self:flex-start}.recipe-art{width:min(82%,190px);height:clamp(88px,17vh,145px);display:grid;place-items:center;margin:auto}.recipe-icon{width:100%;height:100%;image-rendering:pixelated;filter:drop-shadow(3px 4px #4d321b44)}.recipe-icon.locked{width:68%;fill:#838078;stroke:#69675f;stroke-width:5}.recipe-game-model{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(3px 4px #4d321b44)}.recipe-detail h2{margin:2px 0 12px}.recipe-meta{width:100%;display:flex;justify-content:center;gap:clamp(12px,3vw,30px);font:800 10px monospace;letter-spacing:.08em;color:#796348}.recipe-meta b{display:block;color:#53351e;font-size:14px;margin-top:3px}.recipe-detail p{max-width:26ch;margin:13px auto 0;font:600 clamp(11px,1.35vw,13px)/1.4 Georgia,serif;color:#44372a}
-.recipe-notes{display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(90deg,#e7dabd,#d9c8a4);box-shadow:inset -8px 0 14px #806b4d44}.recipe-stamp{margin:auto;transform:rotate(-8deg);border:3px double #986d43;padding:10px 14px;color:#986d43;font:900 clamp(15px,2.4vw,25px) monospace;letter-spacing:.1em}.recipe-rule{border-top:2px solid #947752;margin:0 0 14px}
-.recipe-nav{width:43px;height:53px;justify-self:center;display:grid;place-items:center;padding:0;border:2px solid #d5ad65;background:#33271c;color:#f0d48f;box-shadow:3px 4px #090907;font:900 28px/1 monospace;cursor:pointer;image-rendering:pixelated}.recipe-nav:hover:not(:disabled),.recipe-nav:focus-visible{background:#75502d;transform:translateY(-2px)}.recipe-nav:disabled{opacity:.35;cursor:default}
-#recipePageNumber{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);color:#796348;font:800 11px monospace;letter-spacing:.2em}
+#recipeBook{position:fixed;inset:0;z-index:20;cursor:pointer}
+#recipeClose{display:none;position:absolute;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:48px;height:48px;background:#302219;color:#fff0cd;border:2px solid #d5ad65;font:bold 29px/1 Georgia;padding:0;place-items:center}
+#recipeBook[data-touch] #recipeClose{display:grid}
 #recipeUnlock{position:fixed;z-index:22;left:20px;top:20px;max-width:min(440px,calc(100vw - 40px));padding:12px 16px;background:#1a2319ed;border:1px solid #e6c46a;border-left:4px solid #f4cd54;box-shadow:4px 5px #0008;color:#f7e9bf;font:800 13px/1.35 monospace;pointer-events:none;transform:translateX(-120%);opacity:0}
 #recipeUnlock.show{animation:recipeToast .28s steps(4,end) forwards}#recipeUnlock.show::before{content:'★';color:#f4cd54;margin-right:9px}@keyframes recipeToast{to{transform:translateX(0);opacity:1}}
-@media(max-width:620px){#recipeBook{padding:10px}#recipeBookShell{width:100%;height:min(570px,78dvh);grid-template-columns:34px minmax(0,1fr) 34px}.recipe-page{padding:clamp(12px,3vw,22px);border-width:3px}.recipe-page h2{margin-bottom:12px}.recipe-library li{padding:6px 0;font-size:11px}.recipe-art{height:clamp(82px,18vh,130px)}.recipe-detail p{font-size:12px;margin-top:12px}.recipe-meta{font-size:8px}.recipe-meta b{font-size:12px}.recipe-nav{width:31px;height:44px;font-size:23px}#recipePageNumber{bottom:8px}#recipeUnlock{top:max(10px,env(safe-area-inset-top));left:10px}}
+@media(max-width:620px){#recipeUnlock{top:max(10px,env(safe-area-inset-top));left:10px}}
 @media(prefers-reduced-motion:reduce){#recipeUnlock.show{animation:none;transform:none;opacity:1}}
 @keyframes showMorning{0%,100%{opacity:0;translate:0 6px}28%,58%{opacity:1;translate:0 0}}
 @media(max-width:620px){#dayClock,#cash{right:10px}#dayClock,.shift-checklist{top:10px}#shopStatus,.shift-checklist{left:10px}#shopStatus,#cash{bottom:10px}}
@@ -369,15 +357,7 @@ body:has(main:not([hidden])) #tasks{display:none}
 .touch-mode #computerUI #mobilePCNav button:active{background:#92efa1;color:#102921}
 #returnNotice{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:5;pointer-events:none;background:#171b17ed;color:#f5e8c8;border-left:3px solid #d5ab64;font:700 12px/1.35 monospace;padding:7px 10px;max-width:min(80vw,320px)}
 body:has(main:not([hidden])) #returnNotice{display:none}
-#recipeBook span,#recipeUnlock span{all:unset;display:block}
-#recipeSpread{grid-template-columns:repeat(2,minmax(0,1fr));min-height:0}
-#recipeSpread .recipe-page{min-width:0;overflow:auto;background:linear-gradient(90deg,#c7ae8244,transparent 12%,transparent 90%,#98714633),repeating-linear-gradient(#f6e8c9 0 23px,#e6d5b5 23px 24px);padding:clamp(10px,3vmin,32px)}
-#recipeSpread .recipe-library li{grid-template-columns:1fr auto;align-items:center}
-#recipeSpread .recipe-library li i{display:none}
-#recipeSpread .recipe-icon.locked *{fill:#88847c;stroke:#88847c}
-#recipeSpread h2{font-size:clamp(14px,3vmin,30px);overflow-wrap:anywhere}
-#recipeSpread .recipe-art{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
-#recipeSpread .recipe-meta{flex-wrap:wrap}
+#recipeUnlock span{all:unset;display:block}
 
 #tutorialStamp{position:fixed;left:50%;top:50%;z-index:25;pointer-events:none;color:#b9ff91;border:4px solid #85e26a;background:#254b25e8;box-shadow:0 0 0 2px #172818,3px 4px #0008;font:bold 48px monospace;line-height:1;padding:2px 9px;transform:translate(-50%,-50%)}
 #tutorialStamp[hidden]{display:none}
@@ -414,7 +394,7 @@ body:has(main:not([hidden])) #returnNotice{display:none}
 <div id="saveIndicator" role="status" data-translation-label="Speichern …" aria-label="Saving…" hidden><i aria-hidden="true"></i></div>
 <div id="dayRecap" role="dialog" aria-modal="true" aria-labelledby="recapTitle" tabindex="-1" hidden><article><h2 id="recapTitle"><b data-translation="Tag">Day</b><b id="recapReel" aria-hidden="true"><b id="recapPrevious"></b><b id="recapCurrent"></b></b></h2><dl></dl><button id="nextDay" type="button" data-translation="Nächsten Tag starten">Start Next Day</button><p id="recapHostWait" data-translation="Der Host startet den nächsten Tag." hidden>The host starts the next day.</p></article><div id="nextMorning" role="status"><div id="morningTitle"></div><time>07:00</time></div></div>
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>
-<div id="recipeBook" role="dialog" aria-modal="true" aria-label="KebapShift recipe book" hidden><div id="recipeBookShell"><button id="recipeLeft" class="recipe-nav" type="button" aria-label="Previous page">&#9664;</button><div id="recipeSpread"></div><button id="recipeRight" class="recipe-nav" type="button" aria-label="Next page">&#9654;</button><div id="recipePageNumber" aria-live="polite"></div></div></div>
+<div id="recipeBook" role="dialog" aria-modal="true" aria-label="KebapShift recipe book" hidden><button id="recipeClose" type="button" aria-label="Close recipe book">&#215;</button></div>
 <div id="recipeUnlock" role="status" hidden><span id="recipeUnlockText"></span></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small data-translation="F loslassen">Release F</small></div><div id="emoteCursor"></div></div></div>
 <div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcClose" aria-label="Close">&times;</button></div><div id="computerHitArea"><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" type="range" min="50" max="150" step="5" hidden><input id="warmth" type="range" min="0" max="100" step="1" hidden><input id="effectsVolume" type="range" min="0" max="100" step="1" hidden><input id="musicVolume" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>

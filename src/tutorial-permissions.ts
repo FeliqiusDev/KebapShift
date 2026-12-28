@@ -1,8 +1,10 @@
+import {electrical} from './electricity'
 import {recallTutorialRequired} from './secondary-tutorials'
 import {tutorialActive,tutorialStage} from './tutorial-state'
 type Held={kind:string;variant?:number;quantity?:number}
 // Allow recovery and access actions alongside the current task.
 export function tutorialInteractionAllowed(id:string,held?:Held|null,target?:Held|null){
+ if(id==='fuseCover'&&electrical.open)return true
  if(recallTutorialRequired())return ['back','recall','fuseCover','breaker3','place','putAway'].includes(id)
  if(!tutorialActive())return true
  const stage=tutorialStage(),kind=held?.kind??''
@@ -12,7 +14,7 @@ export function tutorialInteractionAllowed(id:string,held?:Held|null,target?:Hel
  if(id.startsWith('loose')){
   if(!target)return false
   const allowed:Partial<Record<typeof stage,string[]>>={
-   enter:['shopKey'],install:['furniturePackage'],stock:['supplyBox','trashBag'],
+   enter:['shopKey'],furniture:['furniturePackage'],install:['furniturePackage'],stock:['supplyBox','trashBag'],
    bread:['raw','toast','burnt'],plate:['plate'],placePlate:['plate'],
    placeBread:['plate','raw','toast','meal'],meat:['tool','meat'],
    cut:['fresh','sliced','knife'],sauce:['sauce'],top:['tool','meat','sauce','portion','tongs','meal','plate'],
@@ -26,8 +28,9 @@ export function tutorialInteractionAllowed(id:string,held?:Held|null,target?:Hel
  switch(stage){
   case 'enter':return id==='introCase'||id==='introKey'
   case 'power':return id==='fuseCover'||id==='breaker3'
-  case 'furniture':case 'supplies':return id==='computer'
-  case 'install':return id==='installFurniture'
+  case 'furniture':return id==='computer'||id==='installFurniture'
+  case 'supplies':return id==='computer'
+  case 'install':return id==='installFurniture'||id==='computer'
   case 'stock':return /^(cold|drinks|supplyShelf|woodShelf|coldShelf|bread|fresh|sauceRefill|spit|plate$|paper$)/.test(id)
   case 'openShop':return id==='shopSign'
   case 'bread':return /^bread[01]$|^grill/.test(id)

@@ -1,3 +1,4 @@
+import {durumHeight,durumBreadPoint,durumHeelGrip,durumPaperGrip,poseDurumBread,poseDurumHeel,poseDurumPaper} from './durum'
 import * as T from 'three'
 import {scene} from './art'
 
@@ -47,14 +48,14 @@ function reach(cam:T.Camera,tool:T.Group,grip:T.Vector3,bottle=false,grab=1,roll
 
 const leftPalm=palm.clone(),leftArm=arm.clone(),leftSleeve=sleeve.clone()
 leftPalm.scale.x=-1
-function pressPaper(cam:T.Camera,dish:T.Group,side:number,point:T.Vector3,fold:number,reach:number){
+function pressPaper(cam:T.Camera,dish:T.Group,side:number,point:T.Vector3,fold:number,reach:number,bend=0){
  const right=side>0,grip=right?hand:leftPalm
  const forearm=right?arm:leftArm,shirt=right?sleeve:leftSleeve
  const shoulder=new V(side*.27,-.28,.05).applyQuaternion(cam.quaternion).add(cam.position)
  const start=new V(side*.23,-.33,-.28).applyQuaternion(cam.quaternion).add(cam.position)
  grip.position.lerpVectors(start,dish.localToWorld(point),reach)
  grip.quaternion.copy(dish.getWorldQuaternion(new T.Quaternion()))
- grip.rotateY(-side*.91);grip.rotateZ(side*.44*(1-fold))
+ grip.rotateY(-side*.91);grip.rotateZ(side*.44*(1-fold));grip.rotateX(bend)
  const wrist=new V(side*.048,.037,0).applyQuaternion(grip.quaternion).add(grip.position)
  const elbow=shoulder.clone().lerp(wrist,.50).add(new V(side*.068,-.095,0).applyQuaternion(cam.quaternion))
  connect(forearm,elbow,wrist);connect(shirt,shoulder,elbow.clone().lerp(wrist,.14))
@@ -161,80 +162,75 @@ export function animateOilScrape(model:T.Group,point:T.Vector3,initial:number,fi
 }
 
 export function animateDurum(dish:T.Group,openDish:T.Group){
- const roll=dish.children.at(-1)!
- const wrapper=roll.getObjectByName('sleeve')!
- const shell=roll.getObjectByName('flatbreadRoll') as T.Mesh<T.CylinderGeometry>
- const vertices=shell.geometry.getAttribute('position') as T.BufferAttribute
- const rest=vertices.clone()
- const parts=roll.children.filter(part=>part!==shell&&part!==wrapper)
- const layers=openDish.children.slice(2)
- const startHeights=layers.map(part=>part.position.y)
- dish.add(...layers)
- const paper=new T.Mesh(new T.PlaneGeometry(.31,.28),new T.MeshLambertMaterial({color:0xfff3da,side:T.DoubleSide}))
- paper.rotation.x=-Math.PI/2
- dish.add(paper)
+ const roll=dish.getObjectByName('durumRoll') as T.Group
+ const shell=roll.getObjectByName('flatbreadRoll') as T.Mesh<T.BufferGeometry>
+ const paper=roll.getObjectByName('sleeve') as T.Mesh<T.BufferGeometry>
+ const paperHeel=roll.getObjectByName('durumPaperHeel') as T.Mesh<T.BufferGeometry>
+ const finishedFilling=roll.children.filter(part=>part!==shell&&part!==paper&&part!==paperHeel)
+ const layers=openDish.children.slice(2).map(part=>({part,position:part.position.clone(),scale:part.scale.clone()}))
+ dish.add(...layers.map(layer=>layer.part))
+ for(const part of finishedFilling)part.visible=false
+ poseDurumBread(shell,0,0)
+ paper.visible=paperHeel.visible=false
  rig.add(leftPalm,leftArm,leftSleeve)
  scene.add(rig)
  palm.visible=arm.visible=hand.visible=sleeve.visible=true
  bottleGrip.visible=false
- const updateShell=()=>{
-  vertices.needsUpdate=true
-  shell.geometry.computeVertexNormals()
-  shell.geometry.computeBoundingSphere()
- }
- motion={time:0,duration:2.45,finish(){
+ motion={time:0,duration:3.34,finish(){
   rig.remove(leftPalm,leftArm,leftSleeve)
-  for(const layer of layers)layer.removeFromParent()
-  paper.removeFromParent()
-  paper.geometry.dispose()
-  paper.material.dispose()
-  vertices.copyArray(rest.array)
-  updateShell()
-  roll.position.set(0,.088,0)
-  roll.rotation.z=0
-  for(const part of parts)part.visible=true
-  wrapper.visible=true;wrapper.scale.y=1
-  wrapper.position.y=-.066
+  for(const {part} of layers)part.removeFromParent()
+  poseDurumBread(shell,1,1)
+  poseDurumPaper(paper,1,1)
+  poseDurumHeel(paperHeel,1)
+  paper.visible=paperHeel.visible=true
+  roll.position.y=durumHeight
+  for(const part of finishedFilling)part.visible=true
  },draw(t,cam){
-  const center=dish.localToWorld(new V(0,.07,0))
-  focus(cam,dish.localToWorld(new V(0,.67,.34)),center,t)
-  const curl=smooth(t,.1,.69),wrap=smooth(t,.69,.94)
-  const reach=smooth(t,0,.13)*(1-smooth(t,.90,1))
-  const gather=smooth(t,.08,.42)
-  const lift=smooth(t,.12,.43)
-  const x=.117*(1-curl)
-  roll.position.set(x,.026+.062*lift+.008*Math.sin(Math.PI*wrap),0)
-  roll.rotation.z=-wrap*Math.PI*2
-  // Bend a growing length of the sheet around the filling. The rest lies flat.
-  for(let i=0;i<rest.count;i++){
-   const u=(i%33)/32
-   const y=rest.getY(i)
-   const radius=.0605+.009*y/.305
-   const angle=Math.PI*2*Math.max(0,curl-u)
-   const tail=Math.max(0,u-curl)
-   const width=.185*Math.sqrt(Math.max(0,1-(y/.185)**2))
-   const flat=width*(1-2*u)-x
-   const bent=radius*Math.sin(angle)-tail*(width+x)/(1-curl||1)
-   const blend=smooth(curl,0,.55)
-   vertices.setXYZ(i,lerp(flat,bent,blend),y,-radius*Math.cos(angle)*lift)
+  const center=roll.localToWorld(new V(-.016,0,0))
+  focus(cam,roll.localToWorld(new V(.22,.51,.39)),center,t)
+
+  const tuck=smooth(t,.08,.28)
+  const curl=smooth(t,.22,.55)
+  const slide=smooth(t,.54,.69)
+  const wrap=smooth(t,.67,.87)
+  const fold=smooth(t,.87,.96)
+  const reach=smooth(t,0,.10)*(1-smooth(t,.94,1))
+  const compact=smooth(curl,.16,.89)
+  const fillingClosed=curl>=.91
+  poseDurumBread(shell,tuck,curl)
+  for(const part of finishedFilling)part.visible=fillingClosed
+  for(const {part,position,scale} of layers){
+   part.visible=!fillingClosed
+   part.position.copy(position)
+   part.position.y=lerp(position.y,.078,compact)
+   part.position.z=lerp(position.z,0,compact)
+   part.rotation.y=roll.rotation.y*compact
+   part.scale.set(scale.x*lerp(1,.90,compact),scale.y*lerp(1,.64,compact),scale.z*lerp(1,.72,compact))
   }
-  updateShell()
-  for(const [i,layer] of layers.entries()){
-   layer.position.y=lerp(startHeights[i],.083,gather)
-   layer.visible=gather<1
-   layer.scale.z=1-.85*gather
-   layer.position.x=x*gather
-  }
-  for(const part of parts)part.visible=gather>=1
-  paper.position.set(0,.021,.35*(1-smooth(t,.48,.69)))
-  paper.visible=t>.48&&wrap<1
-  paper.scale.z=Math.max(.001,1-wrap)
-  wrapper.visible=wrap>0
-  wrapper.scale.y=Math.max(.001,wrap)
-  wrapper.position.y=-.156+.09*wrap
+  const lift=smooth(t,.54,.62)*(1-smooth(t,.73,.81))
+  roll.position.y=durumHeight+.017*lift
+  paper.visible=t>=.54
+  paperHeel.visible=t>=.87
+  if(paper.visible)poseDurumPaper(paper,wrap,slide)
+  if(paperHeel.visible)poseDurumHeel(paperHeel,fold)
+
   for(const side of [-1,1]){
-   const point=new V(x+.036*(1-curl)+side*.012,.065+.105*lift,side*.082)
-   pressPaper(cam,dish,side,point,curl,reach)
+   const edge=side<0?.08:.92
+   const pinch=durumBreadPoint(.18,edge,tuck,curl)
+   const leading=durumBreadPoint(Math.max(.02,curl-.30),side<0?.18:.82,tuck,curl)
+   const point=pinch.lerp(leading,smooth(t,.21,.33))
+   const feed=durumPaperGrip(.04,.18,wrap,slide)
+   const hold=new V(.102,.054,.025)
+   if(side<0){
+    point.lerp(feed,smooth(t,.52,.62))
+    point.lerp(new V(-.085,.054,.025),smooth(wrap,.48,.78))
+    point.lerp(durumHeelGrip(fold),smooth(t,.84,.91))
+   }else{
+    point.lerp(hold,smooth(t,.50,.61))
+    point.x-=.036*Math.sin(Math.PI*fold)
+   }
+   point.y+=.014;point.z+=.013
+   pressPaper(cam,roll,side,point,lerp(curl,wrap,slide),reach,-.40+.52*Math.sin(curl*Math.PI)-.27*Math.sin(wrap*Math.PI))
   }
  }}
 }

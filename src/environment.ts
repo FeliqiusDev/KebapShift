@@ -1,3 +1,5 @@
+import {ayranShelfIds,ayranShelfSize,type CaptureFurniture} from './rules'
+import {buildRecipeBook} from './recipe-book'
 import {durumBread} from './durum'
 ﻿import {developerContent} from './developer-content'
 import {attachLever} from './door-handles'
@@ -27,12 +29,19 @@ function endFurniture(offsetX=0){
  g.updateWorldMatrix(true,true)
  const bounds=new T.Box3(),meshBounds=new T.Box3()
  g.traverse(object=>{
-  if(!(object instanceof T.Mesh)||!object.visible||object.userData.id)return
+  if(!(object instanceof T.Mesh)||!object.visible||object.userData.id||object.userData.furnitureShadow)return
   if(object instanceof T.InstancedMesh)object.computeBoundingBox()
   meshBounds.setFromObject(object);bounds.union(meshBounds)
  })
- if(!bounds.isEmpty())furnitureAreas.set(id,bounds)
+ if(!bounds.isEmpty()){
+  const area=furnitureAreas.get(id)
+  if(area)area.union(bounds)
+  else furnitureAreas.set(id,bounds)
+ }
  capture=null
+}
+const captureFurniture:CaptureFurniture=(id,build)=>{
+ beginFurniture(id);build();endFurniture()
 }
 export function updateFurniture(){for(const [id,groups] of furnishings)groups.forEach(g=>g.visible=owned(id));entranceBoards.visible=!entered()}
 export const entranceBoards=new T.Group()
@@ -61,7 +70,7 @@ export function furniturePreview(id:FurnitureId){
  for(const model of furnishings.get(id)??[]){
   model.updateWorldMatrix(true,true)
   model.traverse(object=>{
-   if(!(object instanceof T.Mesh)||!object.visible||object.userData.id)return
+   if(!(object instanceof T.Mesh)||!object.visible||object.userData.id||object.userData.furnitureShadow)return
    const materials=Array.isArray(object.material)?object.material:[object.material]
    if(materials.every(m=>!m.visible||m.transparent&&(m.opacity<.2)))return
    let edges=edgeCache.get(object.geometry)
@@ -153,9 +162,9 @@ function building(){
   b(x,1.06,-.2,.105,.065,15.46,wood)
   for(let z=-7.75;z<7.53;z+=.31)b(x,.52,z,.08,.91,.032,'#88673d','wood')
  }
- mountWallPosters()
+ mountWallPosters(captureFurniture)
  for(const x of [-5.6,-1.45,2.69,5.56])b(x,2.83,-.2,.17,.13,15.6,wood,'wood')
- diningRoom(tubes,ceiling)
+ diningRoom(tubes,ceiling,captureFurniture)
 
  for(const o of doors){
  const g=new T.Group();panels.push(g);group(g)
@@ -630,49 +639,7 @@ function kitchen(){
  closedCabinet(1,2.59,2.6,.79,.895,-1)
  b(.32,.984,2.97,.78,.038,.49,'#b67b45','wood')
  bulkSauceStation()
- // Open recipe book beside the sauce station.
- group(props.recipeBook=new T.Group())
- b(1.54,1.012,2.91,.70,.035,.50,'#58341f','wood')
- b(1.365,1.034,2.91,.34,.012,.46,'#eadfbf')
- b(1.715,1.034,2.91,.34,.012,.46,'#f4ebd0')
- b(1.54,1.042,2.91,.018,.018,.47,'#9b7955')
-
- const sheets=[1.715,1.365].map(x=>{
-  const map=canvas(256,352,()=>{})
-  const sheet=new T.Mesh(new T.PlaneGeometry(.334,.452),new T.MeshLambertMaterial({map}))
-  sheet.rotation.x=-Math.PI/2
-  sheet.rotateZ(Math.PI)
-  sheet.position.set(x,1.041,2.91)
-  props.recipeBook.add(sheet)
-  return map
- })
- function printBook(){
-  const pages=document.querySelectorAll<HTMLElement>('#recipeSpread section')
-  sheets.forEach((map,i)=>{
-   const c=map.image.getContext('2d'),page=pages[i]
-   c.fillStyle='#f4e5c4';c.fillRect(0,0,256,352)
-   c.fillStyle='#663723';c.textAlign='center';c.font='bold 22px monospace'
-   c.fillText(page?.querySelector('h2')?.textContent??(i?'Contents':'KebapShift Index'),128,48,222)
-   const icon=page?.querySelector('svg')
-   const image=icon?new Image():page?.querySelector('img')
-   if(icon&&image){
-    const vector=icon.cloneNode(true) as SVGElement
-    vector.setAttribute('xmlns','http://www.w3.org/2000/svg')
-    if(icon.classList.contains('locked'))vector.querySelectorAll('*').forEach(node=>{node.setAttribute('fill','#76736d');node.setAttribute('stroke','#76736d')})
-    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector.outerHTML)
-   }
-   if(image){
-    const paint=()=>{if(page.isConnected){c.drawImage(image,48,66,160,icon?120:160);map.needsUpdate=true}}
-    if(image.naturalWidth)paint();else image.onload=paint
-   }
-   c.font='bold 16px monospace'
-   page?.querySelectorAll('li,.recipe-meta,p').forEach((row,j)=>c.fillText((row.textContent??'').replace(/\s+/g,' '),128,(page.classList.contains('recipe-library')?95:240)+j*36,220))
-   map.needsUpdate=true
-  })
- }
- document.addEventListener('book-print',printBook)
- printBook()
- group(null)
+ props.recipeBook=buildRecipeBook()
 
  target('recipeBook',1.54,1.095,2.91,.78,.24,.60)
  endFurniture();beginFurniture('sink')
@@ -737,18 +704,24 @@ function fridge(x:number,z:number,front:1|-1){
  for(let i=0;i<5;i++){
  const y=.29+i*.32
  b(x,y,z,.81,.024,.6,steel)
- for(let j=0;j<6;j++)for(let row=0;row<2;row++){
- if(i===2||i===3){
+ const ayranShelf=ayranShelfIds[i-2]
+ const columns=ayranShelf?ayranShelfSize/2:6
+ for(let j=0;j<columns;j++)for(let row=0;row<2;row++){
+ const zSlot=z-.17+row*.19
+ const xSlot=x+(j-(columns-1)/2)*(ayranShelf ? .18 : .13)
+ if(ayranShelf){
  const cup=ayranCup()
- cup.position.set(x-.325+j*.13,y+.014,z-.17+row*.19);cup.rotation.y=Math.PI
+ cup.position.set(xSlot,y+.014,zSlot);cup.rotation.y=Math.PI
  scene.add(cup);ayranStock.push(cup)
+ }else if(i===0){
+ const can=colaCan();can.position.set(xSlot,y+.014,zSlot);scene.add(can);colaStock.push(can)
+ }else{
+ const bottle=waterBottle();bottle.position.set(xSlot,y+.014,zSlot);bottle.rotation.y=Math.PI;scene.add(bottle);waterStock.push(bottle)
  }
- if(i===0){const can=colaCan();can.position.set(x-.325+j*.13,y+.014,z-.17+row*.19);scene.add(can);colaStock.push(can)}
- if(i===1){const bottle=waterBottle();bottle.position.set(x-.325+j*.13,y+.014,z-.17+row*.19);bottle.rotation.y=Math.PI;scene.add(bottle);waterStock.push(bottle)}
  }
  if(i===0)target('cola',x,y+.10,z-.17,.78,.20,.27)
  if(i===1)target('water',x,y+.14,z-.17,.78,.28,.27)
- if(i===2||i===3)target('ayran',x,y+.10,z-.17,.78,.18,.27)
+ if(ayranShelf)target(ayranShelf,x,y+.14,z-.12,.78,.28,.40)
  b(x,y+.045,z-.28,.78,.024,.02,cream)
  }
 

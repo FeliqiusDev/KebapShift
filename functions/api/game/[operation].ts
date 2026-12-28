@@ -7,7 +7,7 @@ import {isLocalDeveloperHost,isOfficialHost} from '../../../src/developer-host'
 import {publicState} from './public-state'
 import {tutorialStages, normalizeTutorialStage} from '../../../src/tutorial-state'
 import {isLook,outfitAvailable,outfitPrice} from '../../../src/avatar-catalog'
-import {furniture,products,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,orderExperience,orderTip,recipeAt,recipeTime,aliVipOrder,emptyTotals,morning,openingDelay,sauceCapacity,sauceTankCapacity,legacySauceCapacity,type DayTotals} from '../../../src/rules'
+import {furniture,kitchenFurniture,diningFurniture,startingFunds,products,legacyAyranCartonSize,generateOrders,normalizeOrders,matchesOrder,validSupplyOrder,courierRecipe,orderPrice,orderExperience,orderTip,recipeAt,recipeTime,aliVipOrder,emptyTotals,morning,openingDelay,sauceCapacity,sauceTankCapacity,legacySauceCapacity,type DayTotals} from '../../../src/rules'
 
 // Minimal structural D1 interfaces keep the Pages build independent of Wrangler.
 interface Statement {
@@ -77,7 +77,7 @@ async function rate(db:Database,operation:string,identity:string){
   await db.batch([db.prepare('DELETE FROM game_rates WHERE expires<?').bind(now),db.prepare('DELETE FROM game_runs WHERE updated<?').bind(now-30*86400),db.prepare('DELETE FROM game_run_slots WHERE run_id NOT IN (SELECT id FROM game_runs)')])
  }
 }
-function newLedger(days=false){return {pendingCargo:{} as Record<string,number[]>,cents:0,xp:0,aliDue:false,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
+function newLedger(days=false){return {diningSetup:true,pendingCargo:{} as Record<string,number[]>,cents:0,xp:0,aliDue:false,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(days),seed:days?Math.floor(Math.random()*4294967296):undefined,
  daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,ownedOutfits:[] as number[],streamerMode:false,language:'en' as 'en'|'de',vipArrival:-1,saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
 type Ledger=ReturnType<typeof newLedger>
@@ -86,6 +86,16 @@ function migrateSauceLedger(l:Ledger){
  for(const id of ['sauce0','sauce1','sauce2'])l.stock[id]=Math.floor((l.stock[id]??0)*sauceCapacity/legacySauceCapacity)
  l.saucePortions=true
 }
+function migrateDiningRoom(ledger:Ledger,state:Json){
+ if(ledger.diningSetup)return
+ const decor=diningFurniture.map(item=>item.id)
+ for(const key of ['bought','installed'] as const){
+  ledger[key]=[...new Set([...ledger[key],...decor])]
+  state.progression[key]=ledger[key]
+ }
+ ledger.diningSetup=true
+}
+const allFurniture=(ledger:Ledger,items:string[])=>(ledger.diningSetup?furniture:kitchenFurniture).every(item=>items.includes(item.id))
 const ingredientProduct=(i:number)=>i===9?'fresh5':i===5?'spit':i<5?'fresh'+i:'sauce'+(i-6)
 const portions=(id:string)=>id==='spit'?58:id.startsWith('fresh')?2:id.startsWith('sauce')?sauceCapacity:1
 function spend(l:Ledger,cost:number){assert(cost>0&&l.cents>=cost);l.cents-=cost;l.daily!.expenses+=cost}
@@ -106,7 +116,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
  for(const a of actions as Json[]){
   assert(object(a))
   switch(a.type){
-   case 'claim': assert(!l.claimed);l.claimed=true;l.cents+=150000;break
+   case 'claim': assert(!l.claimed);l.claimed=true;l.cents+=l.diningSetup?startingFunds:150000;break
    case 'key': assert(!l.key);l.key=true;break
    case 'unlock': assert(l.key&&!l.unlocked);l.unlocked=true;break
    case 'furniture':{
@@ -150,7 +160,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     break
    }
    case 'supplies':{
-    assert(l.installed.length===furniture.length&&Array.isArray(a.ids)&&validSupplyOrder(a.ids,!l.washed,l.purchased))
+    assert(allFurniture(l,l.installed)&&Array.isArray(a.ids)&&validSupplyOrder(a.ids,!l.washed,l.purchased))
     for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);assert(experienceProgress(l.xp).level>=supplyUnlockLevel(id));spend(l,p!.price);ordered(id);l.stock[id]??=0;l.stock[id]+=p!.units*portions(id)}
     l.purchased=true;break
    }
@@ -167,7 +177,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     const limit=recipeTime(r,vip)
     assert(!pickup||courierRecipe(r))
     assert(a.timeLeft===undefined||l.index>0&&Number.isFinite(a.timeLeft)&&a.timeLeft>=0&&a.timeLeft<=limit)
-    assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
+    assert(l.purchased&&allFurniture(l,l.installed)&&a.index===l.index&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
     assert(l.stock.plates>0&&a.wrapped);assert(a.durum===undefined||typeof a.durum==='boolean');use(l,a.durum?'durum':'bread');use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
     assert(a.water===undefined||typeof a.water==='boolean');assert(a.cola===undefined||typeof a.cola==='boolean');assert(Number(!!a.water)+Number(!!a.ayran)+Number(!!a.cola)<=1)
@@ -217,8 +227,8 @@ function validateState(s:Json,l:Ledger){
  const stage=normalizeTutorialStage(t.stage)
  assert(t.purchased===l.purchased&&stage!==undefined&&(stage==='done')===l.washed)
  const step=tutorialStages.indexOf(stage!)
- assert(step===0||l.unlocked);assert(step<tutorialStages.indexOf('install')||l.bought.length===furniture.length)
- assert(step<tutorialStages.indexOf('supplies')||l.installed.length===furniture.length);assert(step<tutorialStages.indexOf('stock')||l.purchased);assert(step<tutorialStages.indexOf('wash')||l.index>=1)
+ assert(step===0||l.unlocked);assert(step<tutorialStages.indexOf('install')||allFurniture(l,l.bought))
+ assert(step<tutorialStages.indexOf('supplies')||allFurniture(l,l.installed));assert(step<tutorialStages.indexOf('stock')||l.purchased);assert(step<tutorialStages.indexOf('wash')||l.index>=1)
  for(const field of ['x','y','z','yaw','pitch','eye','vx','vy','vz','phase'])assert(typeof s.player[field]==='number'&&Number.isFinite(s.player[field])&&Math.abs(s.player[field])<100000)
  if(s.lighting!==undefined){
   assert(object(s.lighting))
@@ -281,7 +291,7 @@ function validateState(s:Json,l:Ledger){
   assert(integer(v.variant,-1,8))
   switch(v.kind){
    case 'supplyBox':{
-    const p=products.find(p=>p.id===v.productId);assert(p&&integer(v.quantity,0,p!.units));add(v.productId,v.quantity*portions(v.productId));break
+    const p=products.find(p=>p.id===v.productId);assert(p&&integer(v.quantity,0,p!.id==='ayran'?legacyAyranCartonSize:p!.units));add(v.productId,v.quantity*portions(v.productId));break
    }
    case 'furniturePackage': assert(l.bought.includes(v.furnitureId)&&!l.installed.includes(v.furnitureId)&&!seenFurniture.has(v.furnitureId));seenFurniture.add(v.furnitureId);break
    case 'raw':case 'toast':case 'burnt': add(v.variant===2||v.variant===3?'durum':'bread',1);break
@@ -463,7 +473,7 @@ export async function onRequest({request,env,params}:Context){
        const id=box.furnitureId??box.productId
        const p=products.find(p=>p.id===id)
        if(!p&&!furniture.some(f=>f.id===id))continue
-       if(p&&box.quantity!==p.units)continue
+       if(p&&box.quantity!==p.units&&!(p.id==='ayran'&&box.quantity===legacyAyranCartonSize))continue
        const [x,,z]=entry.p
        if(Math.abs(x-.2)>2||Math.abs(z-13.1)>=1.1)continue
        ;(ledger.pendingCargo[id]??=[]).push(Date.now())
@@ -472,7 +482,7 @@ export async function onRequest({request,env,params}:Context){
     }
     ledger.xp??=0;ledger.aliDue??=false
     if(experienceProgress(ledger.xp).level<10){ledger.aliDue=false;ledger.vipArrival=-1}
-    const savedState=JSON.parse(saved.state);if(experienceProgress(ledger.xp).level<10)savedState.orders.vipIndex=-1;savedState.orders.recipes=ledger.recipes;savedState.orders.xp=ledger.xp;savedState.orders.aliDue=ledger.aliDue
+    const savedState=JSON.parse(saved.state);migrateDiningRoom(ledger,savedState);if(experienceProgress(ledger.xp).level<10)savedState.orders.vipIndex=-1;savedState.orders.recipes=ledger.recipes;savedState.orders.xp=ledger.xp;savedState.orders.aliDue=ledger.aliDue
     state=developer?savedState:publicState(savedState)
     revision=saved.revision;code=data.code
    }

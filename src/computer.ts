@@ -1,4 +1,4 @@
-import {supplyUnlockLevel} from './rules'
+import {supplyUnlockLevel,kitchenFurniture,diningFurnitureOrders} from './rules'
 import {shopLevel} from './orders'
 import {multiplayerEnabled} from './feature-flags'
 import {canHost,inviteCode,toggleHosting} from './multiplayer'
@@ -22,7 +22,7 @@ type Page='home'|'stock'|'categories'|'shop'|'furniture'|'settings'|'multiplayer
 const pages=['categories','settings','multiplayer'] as const
 const labels={multiplayer:'Mehrspieler',settings:'Einstellungen',home:'Kebab OS',stock:'Bestand',categories:'Bestellen',shop:'Lebensmittel',furniture:'Ausrüstung'}
 let page:Page='home',selected=0,active=false,pending=false,version=0,busyUntil=0,escapeHeld=false
-let category=0
+let category=0,furnitureSection=0
 let access:ComputerAccess=new LocalComputerAccess(),ownerId='local-player'
 let session:{access:ComputerAccess,lease:ComputerLease}|null=null
 let texture:T.CanvasTexture
@@ -47,7 +47,46 @@ function chooseGroup(group:number){
 }
 function openCategory(i:number){
  if(i===0&&shopReady()){page='shop';shopGroup=0;shopScroll=0;render()}
- else if(i===1){page='furniture';render()}
+ else if(i===1){page='furniture';furnitureSection=kitchenFurniture.every(f=>ordered(f.id))?1:0;render()}
+}
+function furnitureEntries(c:CanvasRenderingContext2D){
+ const sectionNames=['K\u00fcche','Gastraum']
+ sectionNames.forEach((name,index)=>{
+  const x=30+index*358
+  c.fillStyle=furnitureSection===index?'#315846':'#152b20'
+  c.fillRect(x,126,350,37)
+  c.fillStyle=furnitureSection===index?'#e7ffd8':'#96ba9d'
+  c.textAlign='center';c.font='bold 20px monospace';c.fillText(tr(name),x+175,152)
+  const button=document.createElement('button');button.type='button';button.className='shop-tab'
+  Object.assign(button.style,{left:x/768*100+'%',top:126/520*100+'%',width:350/768*100+'%',height:37/520*100+'%'})
+  button.setAttribute('aria-label',tr(name));button.setAttribute('aria-pressed',String(furnitureSection===index))
+  button.onclick=()=>{furnitureSection=index;render()};shop.append(button)
+ })
+ const orders=furnitureSection===0?kitchenFurniture.map(item=>({name:item.name,items:[item]})):diningFurnitureOrders
+ return orders.map(order=>{
+  const remaining=order.items.filter(item=>!ordered(item.id))
+  const count=order.items.length,installed=order.items.filter(item=>owned(item.id)).length
+  return {
+   name:order.name,quantity:count,disabled:!remaining.length,
+   detail:remaining.length?moneyText(remaining.reduce((total,item)=>total+item.price,0)):installed===count?tr('Installiert'):tr('Bestellt')+' '+installed+'/'+count
+  }
+ })
+}
+function drawFurnitureCheckout(c:CanvasRenderingContext2D){
+ const section=furnitureSection===0?'kitchen':'dining'
+ const remaining=(section==='kitchen'?kitchenFurniture:diningFurnitureOrders.flatMap(order=>order.items)).filter(item=>!ordered(item.id))
+ const price=remaining.reduce((total,item)=>total+item.price,0)
+ const disabled=!remaining.length||price>balance()
+ const label=tr(section==='kitchen'?'K\u00fcchenausstattung bestellen':'Gastraum und Deko bestellen')
+ const status=deliveryStatus()
+ shopKey=balance()+'|'+status
+ c.fillStyle='#92bd9b';c.textAlign='left';c.font='16px monospace';c.fillText(tr(status),44,451,365)
+ c.fillStyle=disabled?'#263a30':'#326044';c.fillRect(416,455,312,51)
+ c.fillStyle='#e3f5dc';c.textAlign='center';c.font='bold 17px monospace';c.fillText(label,572,477,298)
+ c.font='15px monospace';c.fillText(remaining.length?moneyText(price):tr('Bestellt'),572,497)
+ const button=document.createElement('button');button.type='button';button.id='shopCheckout'
+ button.setAttribute('aria-label',label);button.disabled=disabled
+ button.onclick=()=>{if(orderFurniture(section))render()};shop.append(button)
 }
 function syncGuide(){
  if(page!=='shop')return
@@ -209,18 +248,21 @@ function render(){
  shop.hidden=page!=='shop'&&page!=='categories'&&page!=='furniture'
  if(page==='categories'||page==='furniture'){
  shop.replaceChildren()
- const entries=page==='categories'?[{name:'Lebensmittel',disabled:!shopReady(),detail:shopReady()?'Vorräte bestellen':'Zuerst alle Möbel kaufen',action:()=>openCategory(0)},{name:'Ausrüstung',disabled:false,detail:'Laden ausstatten',action:()=>openCategory(1)}]:furniture.map(f=>({name:f.name,disabled:ordered(f.id)||balance()<f.price,detail:owned(f.id)?'Installiert':ordered(f.id)?'Bestellt':moneyText(f.price),action:()=>{if(orderFurniture(f.id))render()}}))
+ const entries=page==='categories'?[{name:'Lebensmittel',disabled:!shopReady(),detail:shopReady()?'Vorräte bestellen':'Zuerst alle Möbel kaufen',action:()=>openCategory(0)},{name:'Ausrüstung',disabled:false,detail:'Laden ausstatten',action:()=>openCategory(1)}]:furnitureEntries(c)
+
  entries.forEach((entry,i)=>{
- const y=153+i*47
+ const y=(page==='furniture'?173:153)+i*44
  const guided=page==='categories'&&unlockGuideStep()>=3&&i===0
- c.fillStyle=guided?'#635623':page==='categories'&&category===i?'#1f4430':i%2?'#102921':'#173a2b';c.fillRect(30,y,708,45)
- c.fillStyle=guided?'#ffe177':entry.disabled?'#62816b':'#d3efd5';c.textAlign='left';c.font='bold 25px monospace';c.fillText(tr(entry.name),44,y+30,430)
+ c.fillStyle=guided?'#635623':page==='categories'&&category===i?'#1f4430':i%2?'#102921':'#173a2b';c.fillRect(30,y,708,42)
+ c.fillStyle=guided?'#ffe177':entry.disabled?'#62816b':'#d3efd5';c.textAlign='left';c.font='bold 25px monospace';c.fillText(tr(entry.name)+('quantity' in entry&&Number(entry.quantity)>1?' ×'+entry.quantity:''),44,y+29,430)
  c.textAlign='right';c.font='19px monospace';c.fillText(tr(entry.detail),719,y+30,280)
- const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%';row.style.height=(45/520*100)+'%'
- const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',tr(entry.name));button.disabled=entry.disabled;button.onclick=entry.action;row.append(button);shop.append(row)
+ const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%';row.style.height=(42/520*100)+'%'
+ if('action' in entry){
+  const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',tr(entry.name));button.disabled=entry.disabled;button.onclick=entry.action;row.append(button);shop.append(row)
+ }
  })
- if(page==='furniture'){c.textAlign='left';c.fillStyle='#92bd9b';c.font='18px monospace';c.fillText(tr('Alle Bestellungen kommen gemeinsam beim Verlassen.'),44,451,680)}
- c.textAlign='left';c.fillStyle='#92efa1';c.font='bold 23px monospace';c.fillText(moneyText(balance())+'   ·   '+furniture.filter(f=>owned(f.id)).length+'/6 '+tr('Möbel'),44,489,680)
+ if(page==='furniture')drawFurnitureCheckout(c)
+ c.textAlign='left';c.fillStyle='#92efa1';c.font='bold 23px monospace';c.fillText(moneyText(balance())+'   ·   '+furniture.filter(f=>owned(f.id)).length+'/'+furniture.length+' '+tr('Möbel'),44,489,680)
  }
  if(page==='shop'){
  c.fillStyle='#92efa1';c.font='bold 25px monospace';c.textAlign='right';c.fillText(moneyText(balance()),724,107)
@@ -399,6 +441,9 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  if(event.code==='Escape'&&(escapeHeld||pending)){event.preventDefault();event.stopImmediatePropagation();return}
  if(!active)return
  event.preventDefault();event.stopImmediatePropagation()
+ if(page==='furniture'&&(event.code==='ArrowLeft'||event.code==='ArrowRight')){
+  furnitureSection=event.code==='ArrowRight'?1:0;render();return
+ }
  if(page==='settings'&&event.code.startsWith('Arrow')){
   if(event.code==='ArrowUp'||event.code==='ArrowDown'){
    currentSlider=(currentSlider+settings.length+(event.code==='ArrowDown'?1:-1))%settings.length;render()
@@ -442,7 +487,7 @@ const topLeft=new T.Vector3(),bottomRight=new T.Vector3()
 export function computerView(camera:T.PerspectiveCamera,blend:number){
  if(!active){ui.hidden=true;return}
  if(lastGuide!==unlockGuideStep()){lastGuide=unlockGuideStep();render()}
- if(page==='shop'&&shopKey!==balance()+'|'+deliveryStatus()){if(shopMessage==='Bestellung in Auftrag gegeben')shopMessage='';render()}
+ if((page==='shop'||page==='furniture')&&shopKey!==balance()+'|'+deliveryStatus()){if(shopMessage==='Bestellung in Auftrag gegeben')shopMessage='';render()}
  if(page==='stock'&&performance.now()-stockCheck>=100){
  stockCheck=performance.now()
  if(stockSignature(stockSource())!==stockKey)render()

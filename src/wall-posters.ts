@@ -1,3 +1,4 @@
+import {diningFurnitureGroups,type CaptureFurniture} from './rules'
 import * as T from 'three'
 import {scene} from './art'
 
@@ -17,11 +18,11 @@ const frameLayers=[
  material:new T.MeshLambertMaterial({color}),z
 }))
 
-export function mountWallPosters(){
+export function mountWallPosters(capture:CaptureFurniture){
  const embedded=JSON.parse(document.getElementById('posterAssets')?.textContent??'{}') as Record<string,string>
  const loader=new T.TextureLoader()
  for(const [side,names] of [[-1,leftWall],[1,rightWall]] as const){
-  names.forEach((name,index)=>{
+  names.forEach((name,index)=>capture(diningFurnitureGroups[3].ids[(side<0?0:3)+index],()=>{
    const filename=name+'.png'
    const texture=loader.load(embedded[filename]??'./posters/'+filename)
    texture.colorSpace=T.SRGBColorSpace
@@ -40,6 +41,6 @@ export function mountWallPosters(){
    image.position.z=.072
    frame.add(image)
    scene.add(frame)
-  })
+  }))
  }
 }

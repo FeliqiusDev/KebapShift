@@ -246,6 +246,7 @@ const localShape=new T.Box3()
 const shapeMatrix=new T.Matrix4()
 const bodyShapes=new WeakMap<Item,T.Box3>()
 export function invalidateItemShape(item:Item){bodyShapes.delete(item)}
+export function itemLocalBounds(item:Item){return bodyShapes.get(item)??measure(item)}
 // Use the rendered geometry, including instanced meat rings and composite models.
 function measure(item:Item){
  item.model.updateMatrixWorld(true)

@@ -101,7 +101,7 @@ export function fixture(x:number,z:number,w:number,h:number,d:number,c:string,t=
 const ao=new T.MeshBasicMaterial({map:canvas(64,64,c=>{for(let i=0;i<21;i++){c.fillStyle='#180b0620';c.fillRect(i,i,64-i*2,64-i*2)}}),transparent:true,depthWrite:false})
 const plane=new T.PlaneGeometry()
 export function shade(x:number,z:number,w:number,d:number){
- const m=new T.Mesh(plane,ao);m.rotation.x=-Math.PI/2;m.position.set(x,.009,z);m.scale.set(w+.75,d+.75,1);scene.add(m)
+ const m=new T.Mesh(plane,ao);m.rotation.x=-Math.PI/2;m.position.set(x,.009,z);m.scale.set(w+.75,d+.75,1);m.userData.furnitureShadow=true;scene.add(m)
 }
 const localizedSigns=new Map<T.Mesh,{map:T.CanvasTexture,paint:(c:CanvasRenderingContext2D)=>void}>()
 export function forgetSign(mesh:T.Mesh){

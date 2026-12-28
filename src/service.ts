@@ -105,6 +105,10 @@ function reachableStockTarget(id:string,z:number){
  return true
 }
 function tutorialAllows(id:string){return tutorialInteractionAllowed(id,equipped(),id.startsWith('loose')?looseItem(id):null)}
+export function tryReadRecipeBook(){
+ if(focus!=='recipeBook'||!tutorialAllows(focus))return false
+ openRecipeBook();return true
+}
 export function aim(cam:T.PerspectiveCamera){
  const label=aimTarget(cam)
  if(focus&&!tutorialAllows(focus)){focus='';hint='';passiveItem='';return ''}
@@ -171,7 +175,7 @@ function aimTarget(cam:T.PerspectiveCamera){
  if(fridge)return fridge
  if(supplyBox(held)&&entered()&&insideShop(player.x,player.z)){
   // A shelf behind a refill target must not take the held carton.
-  const refillHit=hits.find(hit=>/^(bread[0-3]|fresh[0-9]+|sauceRefill[0-9]+|plate|paper|ayran|water|cola|spit)$/.test(hit.object.userData.id))
+  const refillHit=hits.find(hit=>/^(bread[0-3]|fresh[0-9]+|sauceRefill[0-9]+|plate|paper|ayran[12]?|water|cola|spit)$/.test(hit.object.userData.id))
   const shelfHit=hits.find(hit=>hit.distance<Math.min(refillHit?.distance??Infinity,object.id?object.distance:Infinity)&&/^(?:wood|supply)Shelf\d+_\d+$/.test(hit.object.userData.id))
   if(shelfHit){const id=shelfHit.object.userData.id,label=cook(id);if(label){focus=id;hint=label;return label}}
  }

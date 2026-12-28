@@ -1,3 +1,4 @@
+import {recipeBookPose,mirrorRecipeBook} from './recipe-book'
 import {multiplayerEnabled} from './feature-flags'
 import {developerContent} from './developer-content'
 import * as T from 'three'
@@ -46,7 +47,7 @@ export const isGuest=()=>!!visiting
 export const canHost=()=>multiplayerEnabled&&!!serverRunId()&&!visiting&&!tutorialActive()
 function playerPose():Pose{
  const {x,y,z,yaw,pitch,eye}=player
- return {x,y,z,yaw,pitch,eye}
+ return {x,y,z,yaw,pitch,eye,bookPage:recipeBookPose()}
 }
 function withGuest<T>(action:()=>T){
  const original=getLoadout()
@@ -64,7 +65,7 @@ function releaseItems(){
  for(const {item,position} of guestItems()){
   const entry=loose(item,new T.Vector3(...position));entry.fall=true
  }
- guestPack=emptyLoadout();guestWashing=0;member=null;guestPose=null;ack=null
+ guestPack=emptyLoadout();guestWashing=0;member=null;guestPose=null;ack=null;mirrorRecipeBook(undefined)
 }
 function remotePose(pose:Pose|null){
  if(pose&&!target)remote.root.position.set(pose.x,pose.y,pose.z)
@@ -114,6 +115,7 @@ function applyMirror(state:RoomState,first=false){
  const delivery=JSON.stringify(game.delivery)
  if(delivery!==deliveryKey||deliverySnapshot().visible!==game.delivery.visible){deliveryKey=delivery;restoreDelivery(game.delivery)}
  mirrorMovingDelivery(state.truckMotion)
+ mirrorRecipeBook(state.host.bookPage)
  const lighting=JSON.stringify(game.lighting)
  if(lighting!==lightingKey){lightingKey=lighting;restoreLight(game.light,game.lighting)}
  for(const door of doors){
@@ -153,6 +155,7 @@ function receiveGuest(guest:GuestPresence|null){
  member=guest?.id??null
  guestPose=guest?.pose??null
  remotePose(guestPose)
+ mirrorRecipeBook(guestPose?.bookPage)
  if(guestWashing&&performance.now()>=guestWashing){
   withGuest(washGuestPlate)
   guestWashing=0

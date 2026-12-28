@@ -82,7 +82,7 @@ try{
  fill('sauce0','sauceRefill0');check(t.bulkSauceLevels[0].visible,'bulk sauce');t.take()
  fill('paper','paper');check(t.paperStack.every(x=>x.visible),'paper');t.take()
  const door=t.doors.find(d=>d.id==='drinks');door.open=true;door.t=1
- fill('ayran','ayran');check(t.ayranStock.filter(x=>x.visible).length===12,'ayran');t.take()
+ fill('ayran','ayran');check(t.ayranStock.filter(x=>x.visible).length===t.products.find(p=>p.id==='ayran').units,'ayran');t.take()
  fill('spit','spitRack0');check(t.equipped()?.quantity===0,'hang spare');t.take()
  t.cook('spitRack0',true);check(t.equipped().kind==='replacementSpit','retrieve spare');t.cook('spit',true)
  check(t.meatRings.every(x=>x.visible),'install meat')

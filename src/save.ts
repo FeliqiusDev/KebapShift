@@ -84,7 +84,8 @@ export function apply(state:GameSave){
   }
   Object.assign(player,state.progression.unlocked?{x:3.85,z:5.7,y:0}:{x:-4.55,z:11.38,y:0})
  }
- restoreKitchen(state.kitchen);restoreDelivery(state.delivery);restoreLight(state.light,state.lighting)
+ const restoredIds=restoreKitchen(state.kitchen)
+ restoreDelivery(state.delivery,restoredIds);restoreLight(state.light,state.lighting)
 }
 // Local test shifts use the normal restore path, without creating a server run.
 export function startTestShift(){

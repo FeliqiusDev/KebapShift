@@ -1,4 +1,4 @@
-export const furniture=[
+export const kitchenFurniture=[
  {id:'sink',name:'Spüle',price:25000},
  {id:'prep',name:'Belegstation',price:25000},
  {id:'grill',name:'Doppelgrill + Brot',price:25000},
@@ -6,8 +6,25 @@ export const furniture=[
  {id:'drinks',name:'Getränkekühlschrank',price:20000},
  {id:'cold',name:'Lagerkühlung +4°C',price:20000}
 ] as const
+export const diningFurnitureGroups=[
+ {ids:['table1','table2'],name:'Tische',label:'Tisch',price:4500},
+ {ids:['chair1','chair2','chair3','chair4','chair5','chair6','chair7','chair8'],name:'Stühle',label:'Stuhl',price:1500},
+ {ids:['planter1','planter2'],name:'Pflanzkübel',label:'Pflanzkübel',price:2000},
+ {ids:['poster1','poster2','poster3','poster4','poster5','poster6'],name:'Wandposter',label:'Wandposter',price:500}
+] as const
+export const diningFurnitureOrders=diningFurnitureGroups.map(group=>({
+ name:group.name,
+ items:group.ids.map((id,i)=>({id,name:group.label,number:i+1,price:group.price}))
+}))
+export const diningFurniture=diningFurnitureOrders.flatMap(order=>order.items)
+export const furniture=[...kitchenFurniture,...diningFurniture]
 export type FurnitureId=typeof furniture[number]['id']
+export type CaptureFurniture=(id:FurnitureId,build:()=>void)=>void
+export const startingFunds=180000
 
+export const ayranShelfSize=8
+export const ayranShelfIds=['ayran','ayran1','ayran2'] as const
+export const legacyAyranCartonSize=12
 export const products=[
  {id:'bread',name:'Fladenbrot',units:8,price:480,color:'#dba05d'},
  {id:'durum',name:'D\u00fcr\u00fcm',units:10,price:600,color:'#efcf94'},
@@ -20,7 +37,7 @@ export const products=[
  {id:'sauce0',name:'Knoblauchsoße',units:10,price:650,color:'#e6d9ac'},
  {id:'sauce1',name:'Scharfe Soße',units:10,price:650,color:'#cc4d30'},
  {id:'sauce2',name:'Kräutersoße',units:10,price:650,color:'#86a36b'},
- {id:'ayran',name:'Ayran',units:12,price:720,color:'#b9e2e8'},
+ {id:'ayran',name:'Ayran',units:ayranShelfSize,price:720,color:'#b9e2e8'},
  {id:'cola',name:'Cola',units:12,price:840,color:'#b53428'},
  {id:'water',name:'Wasser',units:12,price:480,color:'#70bbd1'},
  {id:'spit',name:'Dönerspieß',units:1,price:3900,color:'#ac6636'},

@@ -12,10 +12,12 @@ export const hasKey=()=>key
 export const entered=()=>unlocked
 export function grantKey(){if(!key)recordAction({type:'key'});key=true}
 export function unlockShop(){if(!key)return false;if(!unlocked)recordAction({type:'unlock'});unlocked=true;return true}
-export function buyFurniture(id:FurnitureId,spend:(amount:number)=>boolean){
- const product=furniture.find(f=>f.id===id)
- if(!unlocked||!product||ordered(id)||!spend(product.price))return false
- bought.add(id);recordAction({type:'furniture',id});return true
+export function buyFurniture(ids:readonly FurnitureId[],spend:(amount:number)=>boolean){
+ if(!unlocked||!ids.length||new Set(ids).size!==ids.length)return false
+ const items=ids.map(id=>furniture.find(f=>f.id===id&&!ordered(id)))
+ if(items.some(item=>!item)||!spend(items.reduce((cost,item)=>cost+(item?.price??0),0)))return false
+ for(const id of ids){bought.add(id);recordAction({type:'furniture',id})}
+ return true
 }
 export function returnFurniture(id:FurnitureId){
  if(!installed.has(id))bought.delete(id)
@@ -33,7 +35,7 @@ export function stationFor(id:string):FurnitureId|undefined{
  if(/^(prep|food|board$|paper$|toolBoard)/.test(id))return 'prep'
  if(/^(spit$|bread|grill)/.test(id))return 'grill'
  if(/^(veg|fresh|chop|knifeRack$|sauceRefill|tool$|tool2$|recipeBook$)/.test(id))return 'veg'
- if(/^(drinks$|ayran$|water$|cola$|radio$)/.test(id))return 'drinks'
+ if(/^(drinks$|ayran[12]?$|water$|cola$|radio$)/.test(id))return 'drinks'
  if(/^(cold$|coldShelf)/.test(id)||developerContent&&id==='mysteryBottle')return 'cold'
 }
 export const stationAvailable=(id:string)=>{const station=stationFor(id);return !station||owned(station)}

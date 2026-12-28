@@ -5,7 +5,7 @@ import {mains,electrical} from './electricity'
 import {shopOpen,clockMinutes} from './day'
 import {guestsInside} from './customer'
 import {openingSignHit} from './restaurant'
-import {expectedContents} from './rules'
+import {ayranShelfIds,expectedContents} from './rules'
 import {localized,currentLanguage} from './i18n'
 import * as T from 'three'
 import {scene} from './art'
@@ -140,7 +140,7 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
     else{for(const box of looseItems())if(supplyBox(box)&&box.productId==='ayran'&&box.quantity>0)model(box.model);if(deliveryVisible())truckMarker()}
    }else{
     const door=doors.find(d=>d.id==='drinks')!
-    mark(door.t>.85?'ayran':'drinks')
+    mark(...(door.t>.85?ayranShelfIds:['drinks']))
     if(!(supplyBox(held)&&held.productId==='ayran'))for(const box of looseItems())if(supplyBox(box)&&box.productId==='ayran'&&box.quantity>0)model(box.model)
    }
   }else markComputer()
@@ -187,12 +187,13 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  else model(openingSignHit)
  break
  case 'furniture':
- hud('Kaufe alle Möbel');markComputer()
+ hud('Kaufe K\u00fcchen- und Gastraumausstattung');markComputer()
+ if(held instanceof FurniturePackage)furnitureMark(held.furnitureId)
  if(furniture.every(f=>ordered(f.id)))advance()
  break
  case 'install':{
  for(const box of flyingFurniture())if(box instanceof FurniturePackage)furnitureMark(box.furnitureId)
- hud('Baue die bestellten Möbel auf')
+ hud('Stelle M\u00f6bel und Deko an ihren Platz')
  if(held instanceof FurniturePackage)furnitureMark(held.furnitureId)
  else{
  for(const box of looseItems())if(box instanceof FurniturePackage)model(box.model)

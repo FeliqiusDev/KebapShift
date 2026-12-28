@@ -1,10 +1,11 @@
+import {startingFunds} from './rules'
 import {shiftRecipe,experienceProgress} from './rules'
 import {developerContent} from './developer-content'
 import {mains} from './electricity'
 import {tr,currentLanguage} from './i18n'
 import * as T from 'three'
 import {canvas,worldHud} from './art'
-import {tutorialActive,tutorialStage} from './tutorial-state'
+import {tutorialActive,tutorialStage,tutorialStages} from './tutorial-state'
 import {shopReady} from './progression'
 import {showExperience,updateExperience} from './experience-hud'
 import {showSaleReward,updateSaleRewards,resetSaleRewards} from './sale-effects'
@@ -29,7 +30,7 @@ function recipe(i:number){
 export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:OrderRecipe[];timeLeft?:number;seed?:number;xp?:number;aliDue?:boolean;vipIndex?:number}
 const startingBalance=0
 export function grantStartingFunds(){
- recordAction({type:'claim'});cents=150000
+ recordAction({type:'claim'});cents=startingFunds
  payment.textContent='+'+moneyText(cents)
  payment.hidden=false;paymentAge=0
  payment.classList.remove('paid');void payment.offsetWidth;payment.classList.add('paid')
@@ -88,7 +89,8 @@ const displayOff=new T.MeshLambertMaterial({color:'#111918'})
 let orderBoard:T.Mesh|undefined
 export const currentOrder=()=>recipe(index)
 export function displayedOrder(atCounter:boolean){
- if(!shopReady()||(!atCounter&&index!==0)||(index!==0&&tutorialActive()))return
+ if(!shopReady()||!atCounter)return
+ if(tutorialActive()&&(index!==0||tutorialStages.indexOf(tutorialStage())<tutorialStages.indexOf('bread')))return
  return currentOrder()
 }
 
@@ -214,10 +216,11 @@ export function orderDisplay(contents:readonly number[]|undefined=undefined,hasD
  const training=index===0,finishingTutorial=tutorialActive()&&!training
  const order=displayedOrder(atCounter)
  const learning=tutorialActive()&&training
+ const blank=learning&&!order
  const stage=tutorialStage(),emphasize=learning&&['bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell'].includes(stage)
  const flash=emphasize&&Math.floor(performance.now()/450)%2===0
  const vip=isVipOrder()
- const key=ready?[index,contents?.join(','),hasDrink,water,cola,submitted,!!order,order?.durum,acceptingGuests(),finishingTutorial,flash,vip,currentLanguage()].join('|'):'off'
+ const key=ready?[index,contents?.join(','),hasDrink,water,cola,submitted,!!order,order?.durum,acceptingGuests(),finishingTutorial,blank,flash,vip,currentLanguage()].join('|'):'off'
  if(last===key){drawOrderClock();return}
  last=key
  clockKey=''
@@ -230,6 +233,7 @@ export function orderDisplay(contents:readonly number[]|undefined=undefined,hasD
  if(!order){
   display.map=canvas(cardWidth,boardHeight,c=>{
    c.fillStyle='#182f28';c.fillRect(0,0,cardWidth,boardHeight)
+   if(blank)return
    c.fillStyle='#e3cf9d';c.font='bold 35px monospace';c.textAlign='center'
    c.fillText(tr(finishingTutorial?'Spüle den dreckigen Teller':acceptingGuests()?'Warte auf Gäste':'Keine neuen Gäste'),cardWidth/2,174,460)
   })

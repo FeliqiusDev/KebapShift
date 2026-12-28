@@ -251,3 +251,18 @@ Neues Spiel mit Schwarz- und Tonblende. Investor laeuft ueber Zufahrt und Gehweg
 - Der Streamer-Modus ist eine Website-Einstellung. Bei englischer Sprache erscheint Ali als erster Kunde an Tag 2, mit VIP-Kennzeichnung, drei Minuten Wartezeit, fuenffachem Bestellpreis, garantiertem Trinkgeld von 50 Prozent des Originalpreises und einem zusaetzlichen Tempo-Bonus. Ali ist eine eigene Figur und unabhaengig von LieferAli. Beim Annehmen des Essens bedankt er sich per Sprechblase.
 
 - [x] Ab Level 10 wird Ali als naechster neu eintreffender Gast eingeplant; bereits zugewiesene Gaeste bleiben unveraendert. Bestellmonitor-Zutaten stehen nur als Text/Abhakstatus; PNGs zeigen Gericht und Getraenk.
+- Das Rezeptbuch unter den Saucen ist ein 3D-Modell mit bedruckten Seiten und animiertem Umblättern per A/D, Pfeilen oder seitlichen Karteireitern. Mobiles X schließt die Ansicht. Equipment-Lieferungen laufen auch bei offenem Kebab OS an.
+- Rezeptbuch: mittiges Pommes-Pixelbild, seitliche Pixel-Karteireiter und Blattbewegung mit gebogener Geometrie und voreilender Ecke. Der Buchzoom nutzt auf schmalen Displays einen weiteren Bildwinkel.
+- Das Rezeptbuch nutzt die transparente Originaldatei des KS-Logos. Beim Druck auf die Buchseite werden nur die transparenten Aussenraender ausgeblendet.
+- Getraenkekuehlschrank: Die drei oberen Ebenen sind einzeln benutzbare Ayran-Faecher mit je acht Plaetzen. Neue Ayran-Kartons liefern acht Becher. Alte Kartons mit bis zu zwoelf behalten beim Einraeumen ihren Rest.
+- Neue Tutorials bestellen und platzieren neben der Kueche zwei Tische, acht Stuehle, zwei Pflanzkuebel und sechs Wandposter. Der Reiter Gastraum bestellt je Kategorie, der LKW liefert Einzelpakete mit Drei-Slot-Hotbar. Startguthaben: $1.800. Alte Saves behalten den bereits eingerichteten Gastraum.
+- Das Rezeptbuch sortiert Inhaltsverzeichnis und Produktseiten nach Freischaltlevel. Die erste LKW-Ladung erscheint eine Sekunde vor Beginn der Rampenbewegung im geschlossenen Laderaum und wird nach dem Absenken interaktiv.
+- Duereum wird mit Papier zuerst von Hand an den Enden eingeschlagen und gerollt. Danach wird der Papierbogen um die Rolle gelegt und gefaltet. Am offenen Ende sieht man die tatsaechlich hinzugefuegten Zutaten und Extras.
+- Auf dem Belegbrett zeigen beide Doenerplaetze mit der offenen Brotseite gerade zur Vorderkante. Die Blickrichtung beim Ablegen bestimmt die Ausrichtung dort nicht mehr.
+- Das Duereum-Papier wird unter die Rolle geschoben, rundum geschlossen und am hinteren Ende eingefaltet. Der KEBAP SHIFT-Aufdruck folgt der Rollenlaenge; die Zutaten bleiben vorne sichtbar.
+- Tutorial-Ausstattung wird in zwei separaten Bestellungen geliefert. Der erste LKW bringt die Kueche, der andere den Gastraum und die Deko. Gastraumkartons liegen flach mit Abstand auf der Ladeflaeche. Einen geoeffneten Sicherungskasten kann man auch nach dem Stromschritt schliessen.
+- Tutorial-Lieferungen haben beim wartenden Entladen keine Hup-Warnsignale.
+- Gastraumkartons der zweiten Einrichtungslieferung werden seitlich bis zur sicheren Hoehe unter dem LKW-Dach gestapelt. Nach Entnahme eines unteren Pakets sinken die darueberliegenden auf die naechste Auflage.
+- Mehrteilige Moebel verwenden die gemeinsame Aufbauzone aller Bauteile. Bei der Gemuese-Station umfasst sie Arbeitsplatte, Unterschrank, Sossenstation und Werkzeughalter.
+- Gehaltene Items werden mit der rechten Avatarhand verbunden. Kisten, flache Teller und Werkzeuge greifen an unterschiedlichen Kontaktpunkten. Beim Drehen folgt das Handgelenk dem Item.
+- Im Tutorial bleibt der Bestellmonitor waehrend der Vorbereitung und bis zur Ankunft des ersten Kunden am Tresen leer.

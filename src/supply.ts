@@ -12,13 +12,13 @@ import * as T from 'three'
 import {scene,group,box as b,cyl as cy,sign,canvas,forgetSign,collisionGroups} from './art'
 import {Item,looseId,removeLoose,loose,looseItems,space,give,looseItem,invalidateItemShape} from './inventory'
 import {balance,spend} from './orders'
-import {shopReady,entered,furniture,buyFurniture,type FurnitureId} from './progression'
+import {shopReady,entered,furniture,buyFurniture,ordered,type FurnitureId} from './progression'
 import {tutorialActive,tutorialPurchased,tutorialPurchase} from './tutorial-state'
 import {truckHorn} from './audio'
 import {insideShop,setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
 
 import {recordAction} from './server-game'
-import {products,product,validSupplyOrder,supplyCargoPosition,cargoLayout,supplyUnlockLevel,type ProductId} from './rules'
+import {products,product,kitchenFurniture,diningFurniture,legacyAyranCartonSize,validSupplyOrder,supplyCargoPosition,cargoLayout,supplyUnlockLevel,type ProductId} from './rules'
 export {products,product,starterProducts,deliveryLimit,type ProductId} from './rules'
 const packageIcons=new Map<string,T.Texture>()
 function packageIcon(id:ProductId|FurnitureId){
@@ -45,6 +45,10 @@ function packageIcon(id:ProductId|FurnitureId){
  else if(id==='spit'){rect(22,7,4,35,'#757773');for(let i=0;i<6;i++)rect(12+i,10+i*4,24-i*2,4,i%2?'#a96735':'#c48c4e')}
  else if(id==='sink'){rect(10,18,28,18,'#939d99');rect(14,21,20,11,'#3b4544');rect(23,9,4,14,'#697c79');rect(23,9,10,4,'#697c79')}
  else if(id==='drinks'||id==='cold'){rect(13,7,22,33,'#697d7a');rect(16,10,16,12,'#b5c8be');rect(16,25,16,12,'#a4b8af');rect(28,16,3,5,'#43524f')}
+ else if(id.startsWith('table')){rect(8,16,32,7,'#ad7547');rect(12,23,4,16,'#4e4235');rect(32,23,4,16,'#4e4235')}
+ else if(id.startsWith('chair')){rect(13,7,6,21,'#ad7547');rect(13,23,23,7,'#47735e');rect(14,30,4,11,'#4e4235');rect(31,30,4,11,'#4e4235')}
+ else if(id.startsWith('planter')){rect(13,25,22,14,'#ad7547');rect(17,11,7,15,'#527f52');rect(24,7,8,19,'#729853')}
+ else if(id.startsWith('poster')){rect(12,6,24,36,'#a67447');rect(15,9,18,30,'#482b20');rect(18,16,12,6,'#ffd27a');rect(18,27,12,6,'#d49132')}
  else if(id==='grill'){rect(9,16,30,20,'#67736c');rect(11,10,26,9,'#aeb6a7');for(let i=0;i<5;i++)rect(13+i*5,22,3,10,'#343c37')}
  else {rect(8,15,32,8,'#a4a9a0');rect(11,23,26,15,'#92663f');for(let i=0;i<3;i++)rect(13+i*8,26,5,2,'#e3d8bd');if(id==='veg')rect(15,11,18,5,'#689352')}
  })
@@ -53,23 +57,38 @@ function packageIcon(id:ProductId|FurnitureId){
 }
 export const deliveryVisible=()=>truck.visible&&phase==='parked'
 const truck=new T.Group(),ramp=new T.Group()
+const arrivingCargo=new T.Group()
+arrivingCargo.name='arrivingCargo'
+const stagedCargo:{item:Item;x:number;z:number;y:number}[]=[]
+const rampOpeningDelay=1
 let roadTruck:T.Group
 let initialized=false,secondHorn=0,departing=0
 let manifest:ProductId[]=[]
 let supplyQueue:ProductId[][]=[]
 let furnitureQueue:FurnitureId[]=[]
+const isDiningFurniture=(id:FurnitureId)=>diningFurniture.some(item=>item.id===id)
+const diningPackageScale=.76
+const diningPackagePitch=.72*diningPackageScale+.005
+const cargoRoof=2.71
+function packageLabel(id:FurnitureId){
+ const furnitureItem=furniture.find(f=>f.id===id)!
+ return 'number' in furnitureItem?furnitureItem.name+' '+furnitureItem.number:furnitureItem.name
+}
 export class FurniturePackage extends Item{
- constructor(public furnitureId:FurnitureId){super('furniturePackage',furniture.find(f=>f.id===furnitureId)!.name);this.bulk=true;this.radius=.37;group(this.model)
+ constructor(public furnitureId:FurnitureId){super('furniturePackage',packageLabel(furnitureId));this.bulk=true;this.radius=.37;group(this.model)
  b(0,.35,0,.79,.70,.70,'#ad8550','wood');
  for(const y of [.026,.678])b(0,y,.354,.782,.022,.012,'#8e6539');b(0,.704,0,.11,.015,.71,'#e1c99a')
  for(const x of [-.25,.25])b(x,.35,.358,.055,.70,.02,'#dfc99e')
  sign(0,.40,.366,.63,.24,[this.label.toUpperCase(),'MÖBEL'],0,'#e8dbc1','#342d25');group(null)
  const icon=packageIcon(furnitureId);icon.position.set(.19,.708,0);icon.rotation.x=-Math.PI/2;icon.scale.setScalar(1.65);this.model.add(icon)
+ if(isDiningFurniture(furnitureId)){this.model.scale.setScalar(diningPackageScale);this.radius*=diningPackageScale}
  }
 }
-export function orderFurniture(id:FurnitureId){
- if(!buyFurniture(id,spend))return false
- furnitureQueue.push(id)
+export function orderFurniture(section:'kitchen'|'dining'){
+ const items=section==='kitchen'?kitchenFurniture:diningFurniture
+ const ids=items.filter(item=>!ordered(item.id)).map(item=>item.id)
+ if(!buyFurniture(ids,spend))return false
+ furnitureQueue.push(...ids)
  return true
 }
 const cargo=new Map<Item,ProductId|FurnitureId>()
@@ -81,7 +100,7 @@ function cargoType(item:Item){
 function remainingCargo(loose:Set<Item>){
  for(const [item,id] of cargo){
   if(loose.has(item)&&aboard(item.model.position.x,item.model.position.z)&&
-     (!(item instanceof SupplyBox)||item.productId===id&&item.quantity===product(item.productId).units))continue
+     (!(item instanceof SupplyBox)||item.productId===id&&(item.quantity===product(item.productId).units||id==='ayran'&&item.quantity===legacyAyranCartonSize)))continue
   recordAction({type:'collectCargo',id})
   cargo.delete(item)
  }
@@ -279,7 +298,7 @@ export function setupDelivery(){
  }
  b(side*.95,.76,2.03,.22,.12,.08,'#b92825','lit')
  }
- b(0,2.77,0,2.18,.12,4.05,white)
+ b(0,cargoRoof+.06,0,2.18,.12,4.05,white)
  b(0,2.65,.55,.44,.045,.12,'#fcf2d5','lit')
  for(const side of [-1,1]){
  b(side*1.03,1.66,2.02,.16,2.09,.13,gray)
@@ -428,6 +447,7 @@ function drive(dt:number){
  travel=speed=0
  if(arrival){
   phase='lowering';truck.rotation.y=-Math.PI/2
+  stageArrivalCargo()
   truckAudio(p.x,p.z,true,0,false,true)
   truckHorn();secondHorn=.19
  }else if(++leg===routes.length)finishTruck()
@@ -456,7 +476,7 @@ function driveRoadTruck(dt:number){
 function finishTruck(){
  phase='idle';travel=speed=leg=beepTime=0;truckRoad();truckAudio(0,0,false,0)
  truckBeams.visible=false;for(const f of fumes){f.age=2;f.puff.visible=false}truck.rotation.z=0;fadeTruck(1)
- waitingSeconds=0;cargo.clear();secondHorn=departing=0
+ waitingSeconds=0;cargo.clear();clearStagedCargo();secondHorn=departing=0
  truck.visible=false;setDeliveryPresent(false)
 }
 export function resetDelivery(){
@@ -464,28 +484,31 @@ export function resetDelivery(){
  manifest=[];supplyQueue=[];furnitureQueue=[]
 }
 export function deliverySnapshot(){return {waitingSeconds,cargoIds:[...cargo.keys()].map(looseId),manifest:[...manifest],supplyQueue:supplyQueue.map(ids=>[...ids]),furnitureQueue:[...furnitureQueue],visible:phase==='parked',departing}}
-export function restoreDelivery(state:ReturnType<typeof deliverySnapshot>){
+export function restoreDelivery(state:ReturnType<typeof deliverySnapshot>,restoredIds?:ReadonlyMap<string,string>){
  resetDelivery();manifest=[...state.manifest];furnitureQueue=[...state.furnitureQueue]
  supplyQueue=(state.supplyQueue??[]).map(ids=>[...ids])
  waitingSeconds=state.visible?T.MathUtils.clamp(state.waitingSeconds??0,0,600):0
  phase=state.visible?'parked':'idle';truck.position.set(deliveryX,0,deliveryZ);truck.rotation.y=-Math.PI/2;ramp.rotation.x=Math.asin(.70/2.06);truck.visible=state.visible;setDeliveryPresent(state.visible);departing=state.departing
- if(truck.visible)for(const it of looseItems())if((state.cargoIds===undefined||Array.isArray(state.cargoIds)&&state.cargoIds.includes(looseId(it)))&&aboard(it.model.position.x,it.model.position.z)&&(it.kind==='furniturePackage'||it.kind==='supplyBox'))cargo.set(it,cargoType(it))
+ const cargoIds=state.cargoIds?.map(id=>id&&restoredIds?restoredIds.get(id):id)
+ if(truck.visible)for(const it of looseItems())if((!cargoIds||cargoIds.includes(looseId(it)))&&aboard(it.model.position.x,it.model.position.z)&&(it.kind==='furniturePackage'||it.kind==='supplyBox'))cargo.set(it,cargoType(it))
 }
 type TruckPose=[x:number,z:number,yaw:number,roll:number,ramp:number]
 function truckPose(model:T.Group,rampAngle:number):TruckPose{
  return [model.position.x,model.position.z,model.rotation.y,model.rotation.z,rampAngle]
 }
 export function movingDelivery(){
- return {active:truck.visible&&phase!=='parked'?truckPose(truck,ramp.rotation.x):null,leaving:roadTruck.visible?truckPose(roadTruck,-Math.PI/2):null}
+ const active:[...TruckPose,boolean?]|null=truck.visible&&phase!=='parked'?[...truckPose(truck,ramp.rotation.x),phase==='lowering']:null
+ return {active,leaving:roadTruck.visible?truckPose(roadTruck,-Math.PI/2):null}
 }
 export function mirrorMovingDelivery(motion:ReturnType<typeof movingDelivery>|undefined){
  if(phase!=='parked'){
   truck.visible=!!motion?.active
   if(motion?.active){
-   const [x,z,yaw,roll,angle]=motion.active
+   const [x,z,yaw,roll,angle,loading]=motion.active
    truck.position.set(x,0,z);truck.rotation.set(0,yaw,roll);ramp.rotation.x=angle
    fadeTruck(1-T.MathUtils.smoothstep(Math.abs(x),street.fogStart,street.fogEnd-2))
-  }
+   if(loading)stageArrivalCargo();else clearStagedCargo()
+  }else clearStagedCargo()
  }
  roadTruck.visible=!!motion?.leaving
  if(motion?.leaving){
@@ -507,25 +530,83 @@ function addCargo(item:Item,x:number,z:number,y=.72){
  item.model.rotation.y=-Math.PI/2
  cargo.set(item,cargoType(item))
 }
-function loadFurniture(){
- // Two columns and four rows with clearance around each large carton.
- for(const z of [-1.42,-.50,.42,1.34]){
- for(const x of [-.47,.47]){
- if(!furnitureQueue.length)return
- const occupied=looseItems().some(item=>{
- const p=deliveryLocal(item.model.position.x,item.model.position.z)
- return Math.abs(p.x-x)<.42+item.radius&&Math.abs(p.z-z)<.38+item.radius
+function clearStagedCargo(){
+ arrivingCargo.clear()
+ stagedCargo.length=0
+}
+function stageCargo(item:Item,x:number,z:number,y=.72){
+ item.model.position.set(x,y,z)
+ arrivingCargo.add(item.model)
+ stagedCargo.push({item,x,z,y})
+}
+function stageArrivalCargo(){
+ if(stagedCargo.length)return
+ // Keep the manifest intact until the ramp is down so saving mid-arrival can retry it.
+ truck.add(arrivingCargo)
+ manifest.forEach((id,i)=>{
+  const {x,z,y}=supplyCargoPosition(i)
+  stageCargo(new SupplyBox(id),x,z,y)
  })
- if(!occupied)addCargo(new FurniturePackage(furnitureQueue.shift()!),x,z)
+ if(!manifest.length)stageFurniture()
+}
+function registerArrivalCargo(){
+ let furnitureCount=0
+ for(const {item,x,z,y} of stagedCargo){
+  addCargo(item,x,z,y)
+  if(item instanceof FurniturePackage)furnitureCount++
  }
+ manifest=[]
+ furnitureQueue.splice(0,furnitureCount)
+ clearStagedCargo()
+}
+function stageFurniture(){
+ if(!furnitureQueue.length)return
+ // Keep an aisle down the middle of the dining load, filling each stack before using another slot.
+ const dining=isDiningFurniture(furnitureQueue[0])
+ const columns=dining?[-.65,.65]:[-.47,.47]
+ const rows=[-1.42,-.50,.42,1.34]
+ const layers=dining?Math.floor((cargoRoof-cargoLayout.deck)/diningPackagePitch):1
+ const scale=dining?diningPackageScale:1
+ const occupied=looseItems().filter(item=>item.model.position.y>.55)
+  .map(item=>({...deliveryLocal(item.model.position.x,item.model.position.z),radius:item.radius}))
+ let count=0
+ for(const z of rows){
+  for(const x of columns){
+   if(occupied.some(p=>Math.abs(p.x-x)<.42*scale+p.radius&&Math.abs(p.z-z)<.38*scale+p.radius))continue
+   for(let layer=0;layer<layers;layer++){
+    const id=furnitureQueue[count]
+    if(!id||isDiningFurniture(id)!==dining)return
+    stageCargo(new FurniturePackage(id),x,z,cargoLayout.deck+layer*diningPackagePitch)
+    count++
+   }
+  }
  }
 }
-export function deliveryTick(dt:number,ordering=false){
+function cargoStackPitch(item:Item){
+ if(item instanceof SupplyBox)return cargoLayout.pitchY
+ if(item instanceof FurniturePackage&&isDiningFurniture(item.furnitureId))return diningPackagePitch
+ return 0
+}
+function settleCargo(dt:number,looseSet:Set<Item>){
+ for(const item of cargo.keys()){
+  const pitch=cargoStackPitch(item),pos=item.model.position
+  if(!pitch||pos.y<=cargoLayout.deck+.001)continue
+  let floor=cargoLayout.deck
+  for(const other of looseSet){
+   const below=other.model.position,support=cargoStackPitch(other)
+   if(support&&below.y<pos.y-pitch/2&&Math.abs(below.x-pos.x)<.12&&Math.abs(below.z-pos.z)<.12){
+    floor=Math.max(floor,below.y+support)
+   }
+  }
+  pos.y=Math.max(floor,pos.y-dt*1.6)
+ }
+}
+export function deliveryTick(dt:number){
  driveRoadTruck(dt)
  if(truck.visible)truckEffects(dt)
  if(secondHorn>0){secondHorn-=dt;if(secondHorn<=0)truckHorn()}
  const hasSupplyOrder=manifest.length>0||supplyQueue.length>0
- if(phase==='idle'&&(hasSupplyOrder||furnitureQueue.length&&!ordering)&&!deliveryBlock()&&clearLane(45,-15.35,-1,0)){
+ if(phase==='idle'&&(hasSupplyOrder||furnitureQueue.length)&&!deliveryBlock()&&clearLane(45,-15.35,-1,0)){
   if(!manifest.length)manifest=supplyQueue.shift()??[]
   phase='inbound';travel=speed=leg=0;truck.visible=true;truck.position.set(45,0,-15.35);truck.rotation.y=Math.PI/2
   ramp.rotation.x=-Math.PI/2;fadeTruck(0)
@@ -534,7 +615,8 @@ export function deliveryTick(dt:number,ordering=false){
  if(phase==='lowering'||phase==='raising'){
   const down=phase==='lowering'
   travel+=dt
-  const t=T.MathUtils.smoothstep(travel,.85,2.1)
+  const start=down?rampOpeningDelay:.85
+  const t=T.MathUtils.smoothstep(travel,start,start+1.25)
   truck.rotation.z=-.035*(down?1-t:t)*Math.sin(Math.min(1,travel/.85)*Math.PI)
   if(down&&travel>=.65)truckAudio(0,0,false,0)
   if(!down)truckAudio(deliveryX,deliveryZ,true,0,false,false,deliveryX-2,deliveryZ,travel)
@@ -543,17 +625,8 @@ export function deliveryTick(dt:number,ordering=false){
   travel=0
   if(!down){phase='outbound';return}
   phase='parked';waitingSeconds=0;setDeliveryPresent(true)
-  manifest.forEach((id,i)=>{
- const {x,z,y}=supplyCargoPosition(i)
- addCargo(new SupplyBox(id),x,z,y)
- })
- manifest=[]
- loadFurniture()
- departing=0
- }else if(phase==='parked'&&furnitureQueue.length&&!ordering&&waitingSeconds<120){
- const previous=furnitureQueue.length
- loadFurniture()
- if(furnitureQueue.length<previous){truckHorn();secondHorn=.19;departing=0}
+  registerArrivalCargo()
+  departing=0
  }
  if(!truck.visible)return
  const looseSet=new Set(looseItems())
@@ -561,10 +634,12 @@ export function deliveryTick(dt:number,ordering=false){
  if(phase==='parked'&&cargo.size){
   const previous=waitingSeconds
   waitingSeconds+=dt
-  for(const time of warningTimes){
-   if(previous<time&&waitingSeconds>=time)truckHorn()
+  if(!tutorialActive()){
+   for(const time of warningTimes){
+    if(previous<time&&waitingSeconds>=time)truckHorn()
+   }
+   if(waitingSeconds>=140&&waitingSeconds<600&&Math.floor(previous/4)<Math.floor(waitingSeconds/4))truckHorn()
   }
-  if(waitingSeconds>=140&&waitingSeconds<600&&Math.floor(previous/4)<Math.floor(waitingSeconds/4))truckHorn()
   if(waitingSeconds>=600){
    expireCargo()
    departing=2
@@ -572,15 +647,7 @@ export function deliveryTick(dt:number,ordering=false){
  }
  const p=deliveryLocal(player.x,player.z),near=Math.abs(p.x)<1.5&&p.z>-3.7&&p.z<4.1
  const onTruck=[...looseSet].some(it=>!!it.model.parent&&aboard(it.model.position.x,it.model.position.z))
- for(const it of cargo.keys()){
- if(it.model.position.y<=.721||it.kind!=='supplyBox')continue
- const pos=it.model.position
- let floor=cargoLayout.deck
- for(const other of looseSet)if(other!==it&&other.kind==='supplyBox'&&Math.abs(other.model.position.x-pos.x)<.12&&Math.abs(other.model.position.z-pos.z)<.12&&other.model.position.y<pos.y-.15){
-  floor=Math.max(floor,other.model.position.y+cargoLayout.pitchY)
- }
- pos.y=Math.max(floor,pos.y-dt*1.6)
- }
+ settleCargo(dt,looseSet)
  if(!cargo.size)waitingSeconds=0
  if(!cargo.size&&!near&&!onTruck){
  departing+=dt
