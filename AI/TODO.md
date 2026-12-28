@@ -372,3 +372,8 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - Moebelvorschau zeichnet echte Modellkanten als zusammengefasste LineSegments inklusive Instanzen. Aeussere Tutorial-Box beim Moebelaufbau entfernt. npm run build und performance-test.mjs bestanden.
 
 - Vorratslieferung nutzt 4 Spalten, 9 Reihen, 6 Ebenen (216 Kartons). Gemeinsames Kapazitaetslimit fuer Bestellung und Server-Savepruefung. Stapel sinken beim Entnehmen nach. Build und alle 216 Positionen auf Grenzen, Ueberlappung und Bestelllimit geprueft. Volle Lieferung im Spiel noch nicht durchgespielt.
+
+- Alle Tutorial-Stationsziele verwenden echte Moebelkonturen statt Interaktionsboxen; Konturen bleiben auch zwischen den 100-ms-Tutorial-Updates sichtbar. Edge-Test fuer alle sechs Konturen und keine sichtbare Box am Spuelenziel bestanden.
+- Cola als SHIFT-Cola-Dose mit 12er-Lieferung ab Level 20, Kuehlschrank, Bestellvorschau, Abgabe, Save und Servervalidierung integriert. Bestellung kostet 8.40 Dollar pro 12er-Karton, Verkauf 2.50 Dollar pro Dose. Level- und Bestellpruefung bestanden.
+
+- Tutorial-Markierungen praezisiert: volle Modellkonturen nur beim Moebelaufbau, einzelne Zielfaecher und Ablagen beim Befuellen und Zubereiten.

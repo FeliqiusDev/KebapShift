@@ -7,7 +7,7 @@ import {localized,currentLanguage} from './i18n'
 import * as T from 'three'
 import {scene} from './art'
 import {controls,targets,furniturePreview,pcScreen} from './environment'
-import {entered,furniture,ordered,shopReady,stationFor} from './progression'
+import {entered,furniture,ordered,shopReady} from './progression'
 import {introSnapshot,introItemPosition} from './intro'
 import {equipped,looseItems,flyingFurniture} from './inventory'
 import {FurniturePackage,supplyBox,starterProducts,deliveryVisible} from './supply'
@@ -53,8 +53,6 @@ function highlight(bounds:T.Box3){
 function model(object:T.Object3D){if(object.visible){object.updateWorldMatrix(true,true);highlight(new T.Box3().setFromObject(object))}}
 function mark(...ids:string[]){
  for(const id of ids){
-  const station=stationFor(id)
-  if(station){furnitureMark(station);continue}
   for(const target of [...controls,...targets])if(id===target.userData.id)model(target)
  }
 }
