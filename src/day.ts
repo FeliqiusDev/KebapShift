@@ -5,6 +5,7 @@ import {tr,currentLanguage} from './i18n'
 import {recordAction} from './server-game'
 import {morning,closingTime,openingDelay,emptyTotals,type DayState} from './rules'
 import {fadeSleepAudio} from './audio'
+import {tutorialActive} from './tutorial-state'
 const startDay=(number=1):DayState=>({number,minute:morning,open:false,openingWait:openingDelay,...emptyTotals()})
 type RecapPhase='review'|'shift'|'fade'|'dawn'
 let day=startDay(),phase:RecapPhase|null=null,phaseTime=0,mirrored=false,last=''
@@ -41,7 +42,7 @@ export function restoreDay(state?:DayState,mirror=false){
 export const shopOpen=()=>day.open
 export const workHours=()=>day.minute>=morning&&day.minute<closingTime
 export const secondsToClosing=()=>Math.max(0,closingTime-day.minute)
-export const acceptingGuests=()=>shopOpen()&&mains()&&workHours()&&!day.openingWait
+export const acceptingGuests=(tutorialFirst=false)=>shopOpen()&&mains()&&(workHours()||tutorialFirst)&&!day.openingWait
 export const clockMinutes=()=>day.minute
 export function setClockMinutes(minute:number){day.minute=minute}
 export function toggleShop(){day.open=!day.open;if(!day.open&&day.minute>=closingTime)requestClosingTutorial()}
@@ -134,7 +135,7 @@ export function dayFrame(dt:number,fastClock=false){
   }
   return true
  }
- if(day.openingWait&&workHours()){
+ if(day.openingWait&&(workHours()||tutorialActive())){
   day.openingWait=mains()&&day.open?Math.max(0,day.openingWait-dt):openingDelay
  }
  day.minute=Math.min(1440,day.minute+dt*(fastClock?25:1))

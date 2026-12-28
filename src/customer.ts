@@ -567,7 +567,8 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
  announcementTime=Math.max(0,announcementTime-dt)
  const goingOut=active.some(g=>g.phase==='exit'&&g.root.position.z< -7&&g.root.position.x>3)
  const vipEligible=aliSpawnAllowed(shopLevel(),levelVip,streamerModeEnabled(),currentLanguage())
- const canAdmit=acceptingGuests()&&(index===0||!tutorialActive()&&!announcementTime)
+ const firstTutorialGuest=index===0&&tutorialActive()
+ const canAdmit=acceptingGuests(firstTutorialGuest)&&(index===0||!tutorialActive()&&!announcementTime)
  if(!hasOrder&&canAdmit&&!arrival&&active.length<8&&!awaitingDeparture&&!goingOut){
   const next=assignGuest(index,recipeSlot(recipeForGuest(index)),vipEligible)
   if(next){setVipCustomer(vipEligible?index:null);next.phase='line';next.root.visible=true}

@@ -421,3 +421,5 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - Griff am Avatararm: held-arm-test.mjs prueft den gemeinsamen Kontaktpunkt in 48 Item-/Blickwinkel-Kombinationen im laufenden Spiel. Paketansichten visuell in Edge geprueft. Beide Builds bestanden.
 - Bestellmonitor im Tutorial: tutorial-order-display-test.mjs prueft leere Anzeige bei Einkauf, Einraeumen und Oeffnen, danach den Bon beim ersten Gast am Tresen. Build bestanden.
 - dishwash-test wartet beim Spielstart vergeblich auf Pointer Lock. Die letzte Tutorial-Wäsche wurde im separaten Schichttest geprüft.
+
+- 28.12.2026 - Der erste Tutorialgast kann auch nach 20:00 eintreffen; die Öffnungswartezeit läuft im Tutorial weiter. Vollständiger Build bestanden. Browserablauf nicht separat getestet.
