@@ -237,7 +237,7 @@ section button{font-family:monospace;text-transform:uppercase;letter-spacing:.04
 #shopStatus{left:24px;bottom:24px;background:#48201df2;border-left-color:#ed8d82}
 #shopStatus[data-open=true]{background:#233e2bf2;border-left-color:#a6c58e}
 .shift-checklist{top:24px;left:24px;width:min(78vw,315px);z-index:2;pointer-events:none;animation:shiftStartEnter .35s ease-out both}
-body:has(#tutorial:not([hidden])) .shift-checklist{top:128px}
+body:has(#tutorial:not([hidden])) .shift-checklist{top:var(--tutorial-bottom,128px)}
 .shift-checklist strong{color:#f5db9c}
 .shift-checklist ul{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
 .shift-checklist li{display:flex;align-items:center;gap:8px;font-size:.86em}
@@ -409,7 +409,8 @@ body:has(main:not([hidden])) #returnNotice{display:none}
 <canvas id="saleParticles" aria-hidden="true" hidden></canvas>
 <div id="dayHud" hidden><time id="dayClock"></time><div id="shopStatus"></div><div id="guestArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div><div id="courierArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div></div>
 
-<div id="closeNotice" class="shift-checklist" hidden><strong data-translation="Es ist 20:00">It is 20:00</strong><ul><li id="closeShopTask" data-translation="Laden schließen">Close the shop</li><li id="lightsOffTask" data-translation="Licht am Sicherungskasten ausschalten">Switch off lights at the breaker box</li><li class="optional" data-translation="Küche auffüllen (optional)">Restock the kitchen (optional)</li></ul><p id="closingSleep" data-translation="Am Schlafsack übernachten" hidden>Sleep at the sleeping bag</p></div>
+<div id="openNotice" class="shift-checklist" hidden><strong data-translation="Öffnungscheckliste">Opening Checklist</strong><ul><li id="mainPowerTask" data-translation="Hauptstrom einschalten">Switch on main power</li><li id="morningLightsTask" data-translation="Licht einschalten">Switch on lights</li><li id="openShopTask" data-translation="Laden öffnen">Open shop</li></ul></div>
+<div id="closeNotice" class="shift-checklist" hidden><strong data-translation="Feierabend-Checkliste">Closing Checklist</strong><ul><li id="closeShopTask" data-translation="Laden schließen">Close the shop</li><li id="lightsOffTask" data-translation="Licht am Sicherungskasten ausschalten">Switch off lights at the breaker box</li><li id="lastGuestsTask" data-translation="Letzte Gäste abwarten">Wait for the last customers</li><li class="optional" data-translation="Küche auffüllen (optional)">Restock the kitchen (optional)</li></ul><p id="closingSleep" data-translation="Am Schlafsack übernachten" hidden>Sleep at the sleeping bag</p></div>
 <div id="saveIndicator" role="status" data-translation-label="Speichern …" aria-label="Saving…" hidden><i aria-hidden="true"></i></div>
 <div id="dayRecap" role="dialog" aria-modal="true" aria-labelledby="recapTitle" tabindex="-1" hidden><article><h2 id="recapTitle"><b data-translation="Tag">Day</b><b id="recapReel" aria-hidden="true"><b id="recapPrevious"></b><b id="recapCurrent"></b></b></h2><dl></dl><button id="nextDay" type="button" data-translation="Nächsten Tag starten">Start Next Day</button><p id="recapHostWait" data-translation="Der Host startet den nächsten Tag." hidden>The host starts the next day.</p></article><div id="nextMorning" role="status"><div id="morningTitle"></div><time>07:00</time></div></div>
 <div id="washProgress" hidden><div id="washLabel">ABSPÜLEN</div><div id="washTrack"><div id="washBar"></div></div></div>

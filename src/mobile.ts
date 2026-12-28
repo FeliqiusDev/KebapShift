@@ -41,7 +41,7 @@ export function setupMobile(actions:Actions){
  tasks.id='tasks'
  document.body.append(tasks)
  function layout(){
-  if(touchMode)tasks.append(...document.querySelectorAll('#tutorial,#closeNotice'))
+  if(touchMode)tasks.append(...document.querySelectorAll('#tutorial,#openNotice,#closeNotice'))
  }
  layout()
  document.addEventListener('input-mode-change',layout)

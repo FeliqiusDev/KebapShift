@@ -379,3 +379,19 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - Tutorial-Markierungen praezisiert: volle Modellkonturen nur beim Moebelaufbau, einzelne Zielfaecher und Ablagen beim Befuellen und Zubereiten.
 
 - Klick/E mit Muellsack am offenen Aussencontainer startet die bestehende Einwurfanimation. Sack bleibt bis zum Schliessen im Container; geschlossener Deckel wird zuerst geoeffnet.
+
+- Tutorial erlaubt nur schrittrelevante Interaktionen; Personalzugang und Ablage-/Entsorgungsaktionen bleiben fuer die Durchfuehrung erreichbar. Hover, E/LMB und alternative Aktion verwenden dieselbe Pruefung. Bread-Schritt erklaert blaue/rote Regler, Balken, Toastzeit und Verbrennungsrisiko auf DE/EN. npm run build und gezielte Permissions-Pruefung bestanden; kompletter Tutorial-Durchlauf offen.
+
+- Einmalige Ladenschluss-Einfuehrung ab 20 Uhr: Schild schliessen, Lichtkreise ausschalten, Gaeste abwarten, Schlafsack. Verpflichtende Rueckhol-Einfuehrung bei verlorenen Items ausserhalb des Spielbereichs, inkl. Zaungrenzen und Dach. Roter Rueckholknopf beendet den Hinweis; benoetigte Hauptstrom-/Tueraktionen bleiben moeglich. Beide Zustaende werden optional im Tutorial-Snapshot gespeichert. Volles npm run build und Edge-Test (Erkennung, Pflichtschritt, Rueckholung, Save/Restore, einmaliges Auftreten) bestanden.
+
+- Neue Tutorial-Titel erscheinen zentriert, wackeln und skalieren kurz, dann fliegen sie zum Tutorialfeld. Gilt auch fuer Freischalt-, Ladenschluss- und Rueckholschritte. Gleicher Text loest keine Wiederholung aus, Pause/Resize beendet die Anzeige sauber. Reduced Motion beachtet. npm run build und Edge-Pruefung auf schmalem Bildschirm bestanden.
+
+- Taegliche Opening Checklist (Hauptstrom, Lichtkreise, Ladenschild) und Closing Checklist ab 20 Uhr wieder aktiv. Abendcheckliste bleibt bei anwesenden Gaesten sichtbar. Mobile beide unter Tutorial; Desktop Abstand folgt Tutorialhoehe. npm run build und Edge-Pruefung (Erledigung, Tag 2, Gaeste, Mobile) bestanden.
+
+- Kundenfrequenz steigt mit dem Shop-Level. Zufallsabstand nach Bestellungen sinkt gleitend von 20-45 Sekunden auf Level 1 bis 5-11.25 Sekunden ab Level 25. Bestehende Belegungsgrenze und Tutorial-Sperre bleiben erhalten.
+
+- Alten Tag-2-Ausloeser fuer Easter Egg auf Client und Server entfernt. Gemeinsame Bedingung: Level mindestens 10, ausstehender Auftritt, Streamermodus aktiv und Englisch. Alte VIP-Markierung unter Level 10 beim Laden bereinigt. npm run build und 240 Bedingungskombinationen bestanden.
+
+- Ayran bleibt aus Starterkauf ausgeschlossen. Level-3-Guide verlangt echte Bestellung, Abholung und tatsaechliches Einraeumen in Getraenkekuehlschrank statt Abschluss per Produktauswahl. Guide-Schritte 5/6 bleiben im Save; bei Liefererstattung zurueck zum Einkauf. Server erlaubt Stocked-Liste bis Produktanzahl. npm run build und gezielte Fortschritts-/Savepruefung bestanden; kompletter LKW-Durchlauf offen.
+
+- Kunden-Nachschub wartet jetzt einheitlich fuenf Sekunden statt levelabhaengiger Zufallspause. Bestehende Regeln fuer Tutorial, Ladenschluss, belegte Bestellungen und freien Eingang gelten weiterhin.

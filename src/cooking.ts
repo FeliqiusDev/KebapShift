@@ -1,3 +1,4 @@
+import {finishRecallTutorial} from './secondary-tutorials'
 import {durumBread,rolledDurum} from './durum'
 import {wraps} from './environment'
 import {animateDurum} from './serving-animation'
@@ -21,7 +22,7 @@ import {dayFrame,sleepActive} from './day'
 import {displayedOrder,currentOrder,customerIndex,courierOrder,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,ingredients,setProductImages} from './orders'
 import {owned,stationAvailable,shopReady,installFurniture,entered,type FurnitureId} from './progression'
 import {SupplyBox,FurniturePackage,supplyBox,product,type ProductId,setupDelivery,resetDelivery,deliveryTick} from './supply'
-import {tutorialActive,tutorialStage,tutorialMarkStocked,completeTutorial,tutorialServed} from './tutorial-state'
+import {tutorialActive,tutorialStage,tutorialMarkStocked,unlockGuideAction,completeTutorial,tutorialServed} from './tutorial-state'
 import {introActive,makeShopKey} from './intro'
 import {cartonFrame} from './supply'
 import {grillClick,toastReady,kitchenAmbience,registerSound,bellSound,recallSound,angrySound,transformSound} from './audio'
@@ -1173,6 +1174,7 @@ function restoreLooseItem(it:Item){
  it.model.userData.recallId=o.id;recovered.push(it)
 }
 function recallItems(){
+ finishRecallTutorial()
  const count=recallLoose(new Set(boardItems()),restoreLooseItem)
  showStock()
  blink=2;message=count?count+' Gegenstände zurückgeholt':'Keine losen Gegenstände'
@@ -1408,6 +1410,7 @@ function stockDelivery(id:string,act:boolean){
  if(act){
   const remaining=box.quantity-amount
   transfer()
+  if(kind==='ayran')unlockGuideAction('ayranStocked')
   box.quantity=remaining
   box.opened=true
   box.refresh()

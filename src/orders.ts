@@ -313,6 +313,7 @@ export function restoreOrders(state:OrderSnapshot){
  seed=state.seed??1;cachedIndex=-1
  index=state.index;vipIndex=state.vipIndex===state.index?state.index:-1;aliDue=state.aliDue===true;cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
  xp=typeof state.xp==='number'&&Number.isSafeInteger(state.xp)&&state.xp>=0?state.xp:0
+ if(shopLevel()<10){vipIndex=-1;aliDue=false}
  syncOrderClock(state.timeLeft)
  syncRecipeBookExperience(xp)
  pendingCash=pendingXp=0;resetSaleRewards()

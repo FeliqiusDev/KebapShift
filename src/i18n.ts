@@ -14,6 +14,9 @@ export function setLanguageRemembered(remember:boolean){
  rememberPreference(languageKey,remember?language:undefined)
 }
 const translations:Record<string,string>={
+ 'Kaufe Ayran':'Order some ayran','Hole die Ayranlieferung ab':'Collect your ayran delivery','Räume Ayran in den Kühlschrank':'Stock ayran in the drinks fridge',
+ 'Öffnungscheckliste':'Opening Checklist','Feierabend-Checkliste':'Closing Checklist',
+ 'Hauptstrom einschalten':'Switch on main power','Licht einschalten':'Switch on lights','Letzte Gäste abwarten':'Wait for the last customers',
  'Maximale Portionszahl erreicht':'Portion limit reached',
  'Sieh nach, was neu ist':'Check out what’s new','Öffne Bestellen':'Open Order supplies',
  'Öffne Lebensmittel':'Open Food Supplies','Finde Dürüm':'Find Dürüm','Finde Ayran':'Find Ayran','Finde Cola':'Find Cola','Cola nehmen':'Take cola','Cola zurückstellen':'Put cola back','Cola abstellen':'Place cola','Cola ausverkauft':'Cola out of stock','Cola fehlt':'Cola missing',

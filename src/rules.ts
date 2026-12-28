@@ -72,6 +72,7 @@ export type OrderRecipe={
  water?:boolean
  cola?:boolean
 }
+export const aliSpawnAllowed=(level:number,pending:boolean,streamer:boolean,language:string)=>level>=10&&pending&&streamer&&language==='en'
 export const aliVipOrder:OrderRecipe={durum:true,name:'Ali',contents:[2,4,5],sauces:[6],extras:[{ingredient:5,quantity:1}],ayran:false,water:true}
 type StoredOrder=Pick<OrderRecipe,'contents'|'ayran'>&Partial<Omit<OrderRecipe,'contents'|'ayran'>>
 export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{

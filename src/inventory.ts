@@ -1,3 +1,4 @@
+import {requestRecallTutorial} from './secondary-tutorials'
 import {humanJoints} from './usta'
 import {tr} from './i18n'
 import * as T from 'three'
@@ -203,10 +204,16 @@ export function clearItems(){
 }
 // Station items never enter this map. Keep board slots and intentionally stored
 // drawer contents in place, and never touch any of the player's hotbar slots.
+// Yard fences, rear boundary, street side and inaccessible roof surfaces.
+export function itemOutOfBounds(p:{x:number;y:number;z:number},settled=false){
+ const driveway=p.x>=-14&&p.x<=-6&&p.z>=9.5&&p.z<=14.5
+ return p.y< -2||p.z>16.5||p.z< -8.65||Math.abs(p.x)>18||
+  Math.abs(p.x)>6.3&&p.z> -7.9&&p.z<16.5&&!driveway||settled&&p.y>3.1
+}
 export function recallLoose(protectedIds:ReadonlySet<string>,restore:(item:Item)=>void){
  let count=0
  for(const o of [...world.values()]){
- if(o.drawer>=0||o.recalled||(o.item.kind==='supplyBox'||o.item.bulk)||protectedIds.has(o.id))continue
+ if(o.drawer>=0||o.recalled||((o.item.kind==='supplyBox'||o.item.bulk)&&!itemOutOfBounds(o.item.model.position,!!o.settled))||protectedIds.has(o.id))continue
  world.delete(o.id);o.item.model.removeFromParent()
  restore(o.item);count++
  }
@@ -855,6 +862,7 @@ export function physics(dt:number,impact?:ProjectileImpact,stationModels:readonl
  movingElapsed+=Math.min(dt,.1)
  if(movingElapsed>=1/30){refreshMoving(stationModels);movingElapsed=0}
  for(const o of world.values()){
+ if(o.drawer<0&&!o.recalled&&itemOutOfBounds(o.item.model.position,!!o.settled))requestRecallTutorial()
  if(!o.fall&&o.drawer<0)pushFromMoving(o)
  if(!o.fall&&o.settled&&o.drawer<0){
   const shape=shapeAt(o.item).clone(),p=o.item.model.position

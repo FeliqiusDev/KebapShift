@@ -1,3 +1,4 @@
+import {aliSpawnAllowed} from '../../../src/rules'
 import {supplyUnlockLevel,deliveryLimit} from '../../../src/rules'
 import {shiftRecipe,experienceProgress} from '../../../src/rules'
 import {multiplayerEnabled} from '../../../src/feature-flags'
@@ -114,7 +115,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
    case 'install': assert(l.bought.includes(a.id)&&!l.installed.includes(a.id));l.installed.push(a.id);break
    case 'language': assert(a.language==='en'||a.language==='de');l.language=a.language;break
    case 'vipArrival':
-    assert(a.index===l.index&&l.vipArrival!==l.index&&l.streamerMode&&(l.language??'en')==='en'&&(l.aliDue||l.daily?.number===2&&l.daily.served===0&&l.daily.missed===0));l.vipArrival=l.index;break
+    assert(a.index===l.index&&l.vipArrival!==l.index&&aliSpawnAllowed(experienceProgress(l.xp).level,!!l.aliDue,!!l.streamerMode,l.language??'en'));l.vipArrival=l.index;break
    case 'streamer': assert(typeof a.enabled==='boolean');l.streamerMode=a.enabled;break
    case 'levelBoost':{
     assert(developer)
@@ -161,7 +162,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     const pickup=a.type==='pickup'
     assert(a.vip===undefined||typeof a.vip==='boolean')
     const vip=a.vip===true
-    assert(!vip||!pickup&&l.vipArrival===l.index)
+    assert(!vip||!pickup&&l.vipArrival===l.index&&experienceProgress(l.xp).level>=10)
     const r=vip?aliVipOrder:shiftRecipe(l.recipes,l.index,l.seed,l.xp)
     const limit=recipeTime(r,vip)
     assert(!pickup||courierRecipe(r))
@@ -201,7 +202,7 @@ function validateState(s:Json,l:Ledger){
  assert(o.xp===undefined||o.xp===l.xp)
  assert(o.aliDue===undefined||o.aliDue===l.aliDue)
  assert(o.vipIndex===undefined||o.vipIndex===-1||o.vipIndex===l.index)
- if(o.vipIndex===l.index)assert(l.vipArrival===l.index||l.vipArrival===undefined&&(l.aliDue||l.streamerMode&&l.daily?.number===2&&l.daily.served===0&&l.daily.missed===0))
+ if(o.vipIndex===l.index)assert(aliSpawnAllowed(experienceProgress(l.xp).level,l.vipArrival===l.index||!!l.aliDue,!!l.streamerMode,l.language??'en'))
  if(o.timeLeft!==undefined)assert(Number.isFinite(o.timeLeft)&&o.timeLeft>=0&&o.timeLeft<=recipeTime(shiftRecipe(l.recipes,l.index,l.seed,l.xp)))
  if(s.day!==undefined){
   assert(object(s.day)&&typeof s.day.open==='boolean'&&Number.isFinite(s.day.minute)&&s.day.minute>=morning&&s.day.minute<=1440)
@@ -228,7 +229,7 @@ function validateState(s:Json,l:Ledger){
  }
  assert(s.doors.length<=100&&s.doors.every((d:Json)=>object(d)&&typeof d.id==='string'&&typeof d.open==='boolean'&&typeof d.t==='number'&&d.t>=0&&d.t<=1&&[-1,1].includes(d.swingSide)))
  assert(typeof s.intro.active==='boolean'&&typeof s.intro.openingDoor==='boolean'&&Number.isFinite(s.intro.elapsed)&&Number.isFinite(s.intro.doorTime))
- assert(Array.isArray(t.stocked)&&t.stocked.length<=14&&t.stocked.every((id:unknown)=>products.some(p=>p.id===id))&&Number.isFinite(t.roastSeconds)&&t.roastSeconds>=0&&t.roastSeconds<=5)
+ assert(Array.isArray(t.stocked)&&t.stocked.length<=products.length&&t.stocked.every((id:unknown)=>products.some(p=>p.id===id))&&Number.isFinite(t.roastSeconds)&&t.roastSeconds>=0&&t.roastSeconds<=5)
  const count:Record<string,number>=Object.fromEntries(products.map(p=>[p.id,0]))
  const add=(id:string,n:number)=>{assert(Object.hasOwn(count,id)&&integer(n,0,100000));count[id]+=n}
  if(k.diners!==undefined){
@@ -470,7 +471,8 @@ export async function onRequest({request,env,params}:Context){
      }
     }
     ledger.xp??=0;ledger.aliDue??=false
-    const savedState=JSON.parse(saved.state);savedState.orders.recipes=ledger.recipes;savedState.orders.xp=ledger.xp;savedState.orders.aliDue=ledger.aliDue
+    if(experienceProgress(ledger.xp).level<10){ledger.aliDue=false;ledger.vipArrival=-1}
+    const savedState=JSON.parse(saved.state);if(experienceProgress(ledger.xp).level<10)savedState.orders.vipIndex=-1;savedState.orders.recipes=ledger.recipes;savedState.orders.xp=ledger.xp;savedState.orders.aliDue=ledger.aliDue
     state=developer?savedState:publicState(savedState)
     revision=saved.revision;code=data.code
    }

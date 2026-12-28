@@ -1,3 +1,5 @@
+import {entered} from './progression'
+import {requestClosingTutorial,finishClosingTutorial} from './secondary-tutorials'
 import {electrical,mains,supplied} from './electricity'
 import {tr,currentLanguage} from './i18n'
 import {recordAction} from './server-game'
@@ -10,6 +12,16 @@ const hud=document.getElementById('dayHud')!
 const clock=document.getElementById('dayClock')!
 const sign=document.getElementById('shopStatus')!
 const closing=document.getElementById('closeNotice')!
+const opening=document.getElementById('openNotice')!
+const mainPowerTask=document.getElementById('mainPowerTask')!
+const morningLightsTask=document.getElementById('morningLightsTask')!
+const openShopTask=document.getElementById('openShopTask')!
+const lastGuestsTask=document.getElementById('lastGuestsTask')!
+let openingCompleted=false
+const tutorialPanel=document.getElementById('tutorial')!
+const placeChecklist=()=>document.documentElement.style.setProperty('--tutorial-bottom',Math.ceil(tutorialPanel.getBoundingClientRect().bottom+8)+'px')
+new ResizeObserver(placeChecklist).observe(tutorialPanel)
+new MutationObserver(placeChecklist).observe(tutorialPanel,{attributes:true,attributeFilter:['hidden']})
 
 
 
@@ -22,6 +34,7 @@ const sleepTask=document.getElementById('closingSleep')!
 export const daySnapshot=()=>({...day})
 export function restoreDay(state?:DayState,mirror=false){
  day=state?{...state}:startDay()
+ openingCompleted=!!state&&(state.served+state.missed>0||state.open&&state.openingWait===0)
  day.openingWait??=day.open?0:openingDelay
  if(!mirror){setPhase(null);mirrored=false;last='';recap.hidden=true}
 }
@@ -31,7 +44,7 @@ export const secondsToClosing=()=>Math.max(0,closingTime-day.minute)
 export const acceptingGuests=()=>shopOpen()&&mains()&&workHours()&&!day.openingWait
 export const clockMinutes=()=>day.minute
 export function setClockMinutes(minute:number){day.minute=minute}
-export function toggleShop(){day.open=!day.open}
+export function toggleShop(){day.open=!day.open;if(!day.open&&day.minute>=closingTime)requestClosingTutorial()}
 export const sleepActive=()=>phase!==null
 export const recapPhase=()=>phase
 const lightsDisconnected=()=>![0,1,2].some(supplied)
@@ -108,7 +121,8 @@ export function dayFrame(dt:number,fastClock=false){
    setPhase('fade')
   }else if(phase==='fade'&&phaseTime>=1.2){
    recordAction({type:'sleep'})
-   day=startDay(day.number+1)
+   finishClosingTutorial()
+   day=startDay(day.number+1);openingCompleted=false
    if(electrical.breakers.slice(0,3).every(on=>!on))electrical.breakers.fill(true,0,3)
    electrical.breakers[3]=false
    document.dispatchEvent(new Event('lighting-change'))
@@ -124,12 +138,20 @@ export function dayFrame(dt:number,fastClock=false){
   day.openingWait=mains()&&day.open?Math.max(0,day.openingWait-dt):openingDelay
  }
  day.minute=Math.min(1440,day.minute+dt*(fastClock?25:1))
+ if(day.minute>=closingTime)requestClosingTutorial()
  return false
 }
 export function presentDay(visible:boolean,guestsInside:boolean){
  hud.hidden=!visible
  recap.hidden=!visible||!sleepActive()
- closing.hidden=!visible||sleepActive()||day.minute<closingTime||guestsInside
+ const morningLights=[0,1,2].every(supplied)
+ if(day.open&&mains()&&morningLights)openingCompleted=true
+ opening.hidden=!visible||sleepActive()||!entered()||day.minute>=closingTime||openingCompleted
+ mainPowerTask.dataset.done=String(mains())
+ morningLightsTask.dataset.done=String(morningLights)
+ openShopTask.dataset.done=String(day.open)
+ closing.hidden=!visible||sleepActive()||day.minute<closingTime
+ lastGuestsTask.dataset.done=String(!guestsInside)
 
 
 
@@ -137,7 +159,7 @@ export function presentDay(visible:boolean,guestsInside:boolean){
  const lightsOff=lightsDisconnected()
  shopTask.dataset.done=String(!day.open)
  lightsTask.dataset.done=String(lightsOff)
- sleepTask.hidden=day.open||!lightsOff
+ sleepTask.hidden=day.open||!lightsOff||guestsInside
  const minute=Math.floor(day.minute)
  const key=[minute,day.open,day.number,currentLanguage()].join('|')
  if(key===last)return

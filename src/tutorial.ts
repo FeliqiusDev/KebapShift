@@ -1,6 +1,9 @@
+import './tutorial-step-animation'
+import {recallTutorialRequired,closingTutorialPending} from './secondary-tutorials'
 import {updateTutorialArrow} from './tutorial-arrow'
 import {mains,electrical} from './electricity'
-import {shopOpen} from './day'
+import {shopOpen,clockMinutes} from './day'
+import {guestsInside} from './customer'
 import {openingSignHit} from './restaurant'
 import {expectedContents} from './rules'
 import {localized,currentLanguage} from './i18n'
@@ -14,11 +17,12 @@ import {FurniturePackage,supplyBox,starterProducts,deliveryVisible} from './supp
 import {currentOrder,customerIndex,matches} from './orders'
 import {player,deliveryX,deliveryZ,doors,insideShop} from './world'
 import {tutorialKitchen} from './cooking'
-import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked,beginUnlockGuide,unlockGuideStep,unlockGuideProduct} from './tutorial-state'
+import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked,beginUnlockGuide,unlockGuideStep,unlockGuideProduct,unlockGuideAction} from './tutorial-state'
 import {shopLevel} from './orders'
 
 const panel=document.getElementById('tutorial')!
 const title=document.getElementById('tutorialTitle')!
+const tip=document.createElement('p');tip.style.cssText='font:inherit;font-size:.8em;line-height:1.45;margin:8px 0 0;color:#dccda9';tip.hidden=true;title.after(tip)
 const stamp=document.getElementById('tutorialStamp')!
 let stampTimer=0
 document.addEventListener('tutorial-stamp',()=>{
@@ -70,6 +74,10 @@ function spot(x:number,y:number,z:number,w:number,h:number,d:number){
 }
 function hud(name:string){
  const stage=tutorialStage(),value=stage+'|'+name+'|'+currentLanguage()
+ tip.hidden=stage!=='bread'
+ if(!tip.hidden)tip.textContent=currentLanguage()==='en'?
+ 'Blue lowers the heat, red raises it. More lit bars mean a hotter grill: the bread toasts faster, but also burns sooner. Close the lid and watch the timer.':
+ 'Blau senkt die Hitze, Rot erhöht sie. Mehr leuchtende Balken bedeuten mehr Hitze: Das Brot wird schneller fertig, verbrennt aber auch früher. Schließe den Grill und behalte den Timer im Blick.'
  if(previous!==value){previous=value;localized(title,name);panel.dataset.stage=stage}
 }
 const supplies=()=>starterProducts.filter(p=>!tutorialStocked(p.id))
@@ -79,19 +87,63 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  beginUnlockGuide(shopLevel())
  const guide=unlockGuideStep()
  markers.visible=showMarkers
- panel.hidden=!visible||!tutorialActive()&&!guide
+ const recallGuide=recallTutorialRequired()
+ const closingGuide=closingTutorialPending()&&!tutorialActive()&&clockMinutes()>=1200
+ panel.hidden=!visible||!tutorialActive()&&!guide&&!recallGuide&&!closingGuide
  if(panel.hidden){for(const id of highlightedFurniture)furniturePreview(id).root.visible=false;highlightedFurniture.clear();updateTutorialArrow(null,now);outlines.slice(0,used).forEach(o=>o.visible=false);last=0;used=0;return}
+ if(recallGuide||closingGuide){
+  for(const id of highlightedFurniture)furniturePreview(id).root.visible=false
+  highlightedFurniture.clear();used=0;last=0;previous='';arrowGoal.makeEmpty();arrowDistance=Infinity
+  tip.hidden=false;yellow.color.setHex(0xffdf3e);yellow.opacity=.65+.35*Math.sin(now*.006)**2
+  const de=currentLanguage()==='de'
+  panel.dataset.stage=recallGuide?'recall':'closing'
+  if(recallGuide){
+   title.textContent=de?'Hole verlorene Gegenstände zurück':'Recover your lost items'
+   tip.textContent=de?'Ein Gegenstand liegt außerhalb des erreichbaren Bereichs. Drücke den roten Rückholknopf neben dem PC. Erst nach Benutzung des Knopfs geht diese Einführung weiter.':'An item landed outside the reachable area. Press the red recall button beside the PC. This guide ends once you use the button.'
+   if(!mains()){
+    tip.textContent=de?'Schalte zuerst den Hauptstrom ein. Drücke danach den roten Rückholknopf neben dem PC.':'Switch on the main power first, then press the red recall button beside the PC.'
+    mark(electrical.open?'breaker3':'fuseCover')
+   }else mark('recall')
+  }else if(shopOpen()){
+   title.textContent=de?'Feierabend: Schließe den Laden':'Closing time: close the shop'
+   tip.textContent=de?'Es ist 20 Uhr. Drehe das Schild an der Eingangstür auf Geschlossen.':'It is 8 PM. Turn the entrance sign to Closed.'
+   model(openingSignHit)
+  }else if(electrical.breakers.slice(0,3).some(Boolean)&&mains()){
+   title.textContent=de?'Schalte das Licht aus':'Switch off the lights'
+   tip.textContent=de?'Öffne den Sicherungskasten und schalte die drei Lichtkreise aus.':'Open the fuse box and turn off the three lighting circuits.'
+   if(!electrical.open)mark('fuseCover');else for(let i=0;i<3;i++)if(electrical.breakers[i])mark('breaker'+i)
+  }else if(guestsInside()){
+   title.textContent=de?'Warte auf die letzten Gäste':'Wait for the last customers'
+   tip.textContent=de?'Sobald alle Gäste gegangen sind, kannst du im Schlafsack den nächsten Tag beginnen.':'Once all customers have left, use your sleeping bag to start the next day.'
+  }else{
+   title.textContent=de?'Schlafe bis zum nächsten Tag':'Sleep until the next day'
+   tip.textContent=de?'Gehe zum Schlafsack im Hof. Dort siehst du die Tagesbilanz und startest die nächste Schicht.':'Use the sleeping bag in the yard to review your results and start the next shift.'
+   mark('sleepBag')
+  }
+  outlines.slice(used).forEach(o=>o.visible=false)
+  updateTutorialArrow(showMarkers?arrowGoal:null,now)
+  return
+ }
  for(const id of highlightedFurniture)furniturePreview(id).root.visible=showMarkers
  if(guide){highlightedFurniture.clear()
   arrowGoal.makeEmpty();arrowDistance=Infinity
   const product=unlockGuideProduct()
-  hud(['','Sieh nach, was neu ist','Öffne Bestellen',product==='durum'?'Öffne Lebensmittel':'Öffne Getränke',product==='durum'?'Finde Dürüm':product==='water'?'Finde Wasser':product==='cola'?'Finde Cola':'Finde Ayran'][guide])
+  hud(product==='ayran'&&guide>=4?['','','','','Kaufe Ayran','Hole die Ayranlieferung ab','Räume Ayran in den Kühlschrank'][guide]:['','Sieh nach, was neu ist','Öffne Bestellen',product==='durum'?'Öffne Lebensmittel':'Öffne Getränke',product==='durum'?'Finde Dürüm':product==='water'?'Finde Wasser':product==='cola'?'Finde Cola':'Finde Ayran'][guide])
   const color=guide===1?0x75ee83:0xffdf3e
   yellow.color.setHex(color)
   yellow.opacity=.65+.35*Math.sin(now*.006)**2
   used=0
-  if(guide<=2&&document.getElementById('computerUI')?.hidden)markComputer()
-  else markComputer()
+  if(product==='ayran'&&guide>=5){
+   const held=equipped()
+   if(guide===5){
+    if(supplyBox(held)&&held.productId==='ayran'&&held.quantity>0)unlockGuideAction('ayranCollected')
+    else{for(const box of looseItems())if(supplyBox(box)&&box.productId==='ayran'&&box.quantity>0)model(box.model);if(deliveryVisible())truckMarker()}
+   }else{
+    const door=doors.find(d=>d.id==='drinks')!
+    mark(door.t>.85?'ayran':'drinks')
+    if(!(supplyBox(held)&&held.productId==='ayran'))for(const box of looseItems())if(supplyBox(box)&&box.productId==='ayran'&&box.quantity>0)model(box.model)
+   }
+  }else markComputer()
   outlines.slice(used).forEach(o=>o.visible=false)
   updateTutorialArrow(showMarkers?arrowGoal:null,now)
   return
@@ -173,7 +225,7 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  if(deliveryVisible())truckMarker()
  break}
  case 'bread':{
- hud('Röste ein Dönerbrot')
+ hud('Röste ein Dönerbrot');mark('grillHeat0Up','grillHeat0Down','grillHeat1Up','grillHeat1Down')
  if(k.dish||has('toast')){advance();break}
  const grill=k.grills.findIndex(g=>g.occupied)
  if(grill>=0)mark('grill'+grill)

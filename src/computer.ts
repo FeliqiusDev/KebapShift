@@ -64,7 +64,7 @@ const cartSize=()=>[...cart.values()].reduce((a,b)=>a+b,0)
 const cartTotal=()=>products.reduce((sum,p)=>sum+p.price*(cart.get(p.id)??0),0)
 function addProduct(id:ProductId,delta:number){
  const count=cart.get(id)??0
- if(delta>0&&(id===unlockGuideProduct()&&unlockGuideStep()===4)){
+ if(delta>0&&(id===unlockGuideProduct()&&id!=='ayran'&&unlockGuideStep()===4)){
   unlockGuideAction(id);render();return
  }
  if(delta>0&&!canAddProduct(id,count)){shopMessage=tutorialPurchased()?'Erst die Einführung abschließen':'Je Produkt ein Paket bestellen';render();return}
@@ -78,7 +78,7 @@ const canCheckout=()=>validSupplyOrder(cartIds(),tutorialActive(),tutorialPurcha
 function checkout(){
  const ids=cartIds()
  if(!canCheckout()){shopMessage=tutorialActive()&&!tutorialPurchased()?'Alle benötigten Produkte je einmal auswählen':'Warenkorb leer oder Guthaben zu gering';render();return}
- if(orderSupplies(ids)){cart.clear();shopMessage='Bestellung in Auftrag gegeben'}else shopMessage='Warenkorb leer oder Guthaben zu gering'
+ if(orderSupplies(ids)){if(ids.includes('ayran'))unlockGuideAction('ayranPurchased');cart.clear();shopMessage='Bestellung in Auftrag gegeben'}else shopMessage='Warenkorb leer oder Guthaben zu gering'
  render()
 }
 export function resetShop(){cart.clear();shopScroll=0;shopGroup=0;shopMessage=''}
@@ -257,7 +257,7 @@ function render(){
  }
  c.textAlign='left';c.fillStyle='#92bd9b';c.font='16px monospace';c.fillText(tr(shopMessage||deliveryStatus()),44,447,680)
  c.fillStyle='#badabc';c.font='bold 22px monospace';c.fillText(cartSize()+'/'+deliveryLimit+' · '+moneyText(cartTotal()),44,487,350)
- c.fillStyle=canCheckout()?'#326044':'#263a30';c.fillRect(416,455,312,51);c.textAlign='center';c.fillStyle='#d8f6cd';c.font='bold 25px monospace';c.fillText(tr('BESTELLEN'),572,489)
+ c.fillStyle=canCheckout()?(guide===4&&unlockGuideProduct()==='ayran'&&(cart.get('ayran')??0)>0?'#635623':'#326044'):'#263a30';c.fillRect(416,455,312,51);c.textAlign='center';c.fillStyle='#d8f6cd';c.font='bold 25px monospace';c.fillText(tr('BESTELLEN'),572,489)
  const checkoutButton=document.createElement('button');checkoutButton.id='shopCheckout';checkoutButton.type='button';checkoutButton.setAttribute('aria-label',tr('BESTELLEN'));checkoutButton.disabled=!canCheckout();checkoutButton.onclick=checkout;shop.append(checkoutButton)
  shopKey=balance()+'|'+deliveryStatus()
  }
@@ -423,7 +423,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  if(event.code==='ArrowUp'||event.code==='ArrowDown'){
  if(page==='home'){select((selected+(event.code==='ArrowUp'?pages.length-1:1))%pages.length);buttons[selected].focus({preventScroll:true})}
  else if(page==='categories'&&shopReady()){category=1-category;render()}
- }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='multiplayer')void changeRoom();else if(page==='shop'){const g=unlockGuideStep();if(g===4){unlockGuideAction(unlockGuideProduct());render()}else checkout()}else if(page==='categories'){openCategory(category)}else enter()}
+ }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='multiplayer')void changeRoom();else if(page==='shop'){const g=unlockGuideStep();if(g===4&&unlockGuideProduct()!=='ayran'){unlockGuideAction(unlockGuideProduct());render()}else checkout()}else if(page==='categories'){openCategory(category)}else enter()}
  else if(event.code==='Escape'&&!event.repeat){
  escapeHeld=true
  backPage()

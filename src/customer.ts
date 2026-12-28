@@ -4,8 +4,8 @@ import * as T from 'three'
 import {scene,canvas} from './art'
 import {createUsta,type Look} from './usta'
 import {shopReady} from './progression'
-import {customerIndex,recipeForGuest,courierOrder,speechAt,advanceOrderClock,cancelOrder,setVipCustomer,aliCustomerDue} from './orders'
-import {courierGuestSlot,recipeSlot} from './rules'
+import {customerIndex,recipeForGuest,courierOrder,speechAt,advanceOrderClock,cancelOrder,setVipCustomer,aliCustomerDue,shopLevel} from './orders'
+import {courierGuestSlot,recipeSlot,aliSpawnAllowed} from './rules'
 import {acceptingGuests,daySnapshot} from './day'
 import {currentLanguage} from './i18n'
 import {streamerModeEnabled} from './streamer-mode'
@@ -130,7 +130,7 @@ vipKiss=farewellBubble(['Muuuuuaaaaaahhhh!'])
 vipGuest.root.add(vipFarewell,vipKiss)
 guests.push(vipGuest)
 const ease=T.MathUtils.smoothstep
-const guestInterval=()=>10+Math.random()*50
+const guestInterval=()=>5
 const announcementDuration=3.2
 const announcement=document.getElementById('shiftStart')!
 let shakeTime=0
@@ -566,9 +566,7 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
  if(!awaitingDeparture)arrival=Math.max(0,arrival-dt)
  announcementTime=Math.max(0,announcementTime-dt)
  const goingOut=active.some(g=>g.phase==='exit'&&g.root.position.z< -7&&g.root.position.x>3)
- const today=daySnapshot()
- const streamerVip=today.number===2&&today.served===0&&today.missed===0&&streamerModeEnabled()&&currentLanguage()==='en'
- const vipEligible=streamerModeEnabled()&&currentLanguage()==='en'&&(levelVip||streamerVip)
+ const vipEligible=aliSpawnAllowed(shopLevel(),levelVip,streamerModeEnabled(),currentLanguage())
  const canAdmit=acceptingGuests()&&(index===0||!tutorialActive()&&!announcementTime)
  if(!hasOrder&&canAdmit&&!arrival&&active.length<8&&!awaitingDeparture&&!goingOut){
   const next=assignGuest(index,recipeSlot(recipeForGuest(index)),vipEligible)

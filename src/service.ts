@@ -1,3 +1,4 @@
+import {tutorialInteractionAllowed} from './tutorial-permissions'
 import {flyingFurniture} from './inventory'
 import {powerDisplays} from './art'
 import {ingredientMarkers,freshMarkers,props as kitchenProps} from './environment'
@@ -103,7 +104,13 @@ function reachableStockTarget(id:string,z:number){
  if(/^bread[0-3]$/.test(id))return z<3.5
  return true
 }
+function tutorialAllows(id:string){return tutorialInteractionAllowed(id,equipped(),id.startsWith('loose')?looseItem(id):null)}
 export function aim(cam:T.PerspectiveCamera){
+ const label=aimTarget(cam)
+ if(focus&&!tutorialAllows(focus)){focus='';hint='';passiveItem='';return ''}
+ return label
+}
+function aimTarget(cam:T.PerspectiveCamera){
  passiveItem='';hint=''
  ray.setFromCamera(center,cam)
  hideFurniturePreviews()
@@ -285,11 +292,11 @@ export function lights(){
  ;(pcScreen.material as T.MeshBasicMaterial).color.set(mains()?0xffffff:0x000000)
  breakerKeys.forEach((key,i)=>{key.position.y=breakerY(i)+(electrical.breakers[i]?.043:-.043)})
 }
-export function washUse(guestWash?:()=>void){cancelPanSelection();if(focus.startsWith('loose')){const box=looseItem(focus);if(supplyBox(box)){if(box.quantity)extractUnit(box);else openPackage(focus);return}}if(focus==='tap'&&canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
+export function washUse(guestWash?:()=>void){if(!tutorialAllows(focus))return;cancelPanSelection();if(focus.startsWith('loose')){const box=looseItem(focus);if(supplyBox(box)){if(box.quantity)extractUnit(box);else openPackage(focus);return}}if(focus==='tap'&&canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
 export function use(guestWash?:()=>void){
  if(washActive()||kitchenBusy()||entranceActive())return
  const id=focus
- if(!id)return
+ if(!id||!tutorialAllows(id))return
  focus=''
  if(id==='fuseCover'){electrical.open=!electrical.open;slide(-5.6,panelZ,false);return}
  if(id.startsWith('breaker')){const i=Number(id.slice(7));electrical.breakers[i]=!electrical.breakers[i];lights();return}
