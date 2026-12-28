@@ -1,3 +1,4 @@
+import {actionArm} from './held-arm'
 import {finishRecallTutorial} from './secondary-tutorials'
 import {durumBread,rolledDurum} from './durum'
 import {wraps} from './environment'
@@ -21,7 +22,7 @@ import {dayFrame,sleepActive} from './day'
 import {displayedOrder,currentOrder,customerIndex,courierOrder,cancelOrder,orderDisplay,resetOrders,matches,finishOrder,updateMoney,ingredients,setProductImages} from './orders'
 import {owned,stationAvailable,shopReady,installFurniture,entered,type FurnitureId} from './progression'
 import {SupplyBox,FurniturePackage,supplyBox,product,type ProductId,setupDelivery,resetDelivery,deliveryTick} from './supply'
-import {tutorialActive,tutorialStage,tutorialMarkStocked,unlockGuideAction,completeTutorial,tutorialServed} from './tutorial-state'
+import {tutorialActive,tutorialStage,tutorialMarkStocked,completeTutorial,tutorialServed} from './tutorial-state'
 import {introActive,makeShopKey} from './intro'
 import {cartonFrame} from './supply'
 import {grillClick,toastReady,kitchenAmbience,registerSound,bellSound,recallSound,angrySound,transformSound} from './audio'
@@ -346,10 +347,7 @@ const dirtyStack:T.Group[]=[]
 let dirtyPass:Item|null=null
 const stack:T.Group[]=[]
 const paper=new T.Group(),plate=new T.Group(),knife=new T.Group(),stains=new T.Group()
-const washRig=new T.Group(),washHands=[new T.Group(),new T.Group()]
-const washArms:T.Mesh<T.CylinderGeometry,T.MeshLambertMaterial>[][]=[]
-const washSkin=new T.MeshLambertMaterial({color:0xc58a68,flatShading:true})
-const washSleeve=new T.MeshLambertMaterial({color:0x952429,flatShading:true})
+const washRig=new T.Group(),washArms=[actionArm(1),actionArm(0)]
 const washDuration=4
 export const washCameraPosition=new T.Vector3(.51+sinkOffsetX,1.67,4.83)
 export const washCameraTarget=new T.Vector3(.59+sinkOffsetX,1.09,3.95)
@@ -364,6 +362,7 @@ const washProgress=document.getElementById('washProgress')!
 const washBar=document.getElementById('washBar')!
 const washLabel=document.getElementById('washLabel')!
 export const washActive=()=>washing>0
+export const toolInMotion=()=>cut>0||stabTime>0||spatulaTime>0
 export const cuttingKnife=()=>chopTime>0
 export const kitchenBusy=()=>cuttingKnife()||servingActive()||sleepActive()
 export function canWash(){return equipped()?.kind==='dirtyPlate'}
@@ -398,18 +397,7 @@ function setupStains(){
 }
 function setupWashRig(){
  scene.add(washRig);washRig.visible=false
- for(const hand of washHands){
- group(hand);lump(0,0,0,.065,.038,.071,'#c58a68')
- for(let i=0;i<4;i++)lump(-.022+i*.015,-.004,-.046,.016,.022,.045,'#c58a68')
- lump(.036,-.006,.002,.025,.02,.042,'#c58a68')
- group(null);washRig.add(hand)
- hand.traverse(obj=>{if(obj instanceof T.Mesh)obj.material=washSkin})
- const segments=[washSleeve,washSkin,washSkin].map((material,i)=>{
- const segment=new T.Mesh(new T.CylinderGeometry(i===0?.077:i===1?.061:.042,i===0?.087:i===1?.072:.061,1,8),material)
- washRig.add(segment);return segment
- })
- washArms.push(segments)
- }
+ for(const {upper,lower,hand} of washArms)washRig.add(upper,lower,hand)
  const geo=new T.IcosahedronGeometry(1,0)
  for(let i=0;i<32;i++){
  const dot=new T.Mesh(geo,new T.MeshBasicMaterial({color:i%3===0?0xc0e5eb:0xf2f7e9,transparent:true,depthWrite:false,opacity:0}))
@@ -475,20 +463,15 @@ function washFrame(){
  left.copy(worldSpot(towel.position)).add(new T.Vector3(-.043,.044,.035))
  }
  const endpoints=[left,right]
- washHands.forEach((hand,i)=>{
+ washArms.forEach(({hand,upper,lower},i)=>{
  const side=i===0?-1:1,tip=endpoints[i]
- hand.position.copy(tip);hand.rotation.y=i===0?.15:-.9
+ hand.position.copy(tip);hand.rotation.set(1.20,i===0?.15:-.9,0,'YXZ')
  const shoulder=new T.Vector3(.51+sinkOffsetX+side*.37,1.47,4.96)
  const elbow=new T.Vector3(.51+sinkOffsetX+side*.29,1.20,4.49)
  elbow.x+=.22*(tip.x-elbow.x)
  const wrist=tip.clone().add(new T.Vector3(0,.012,.05))
- const cuff=shoulder.clone().lerp(elbow,.65)
- const points=[shoulder,cuff,elbow,wrist]
- washArms[i].forEach((segment,j)=>{
- const a=points[j],b=points[j+1],dir=b.clone().sub(a)
- segment.position.copy(a).lerp(b,.5);segment.scale.y=dir.length()+.018
- segment.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
- })
+ connectLimb(upper,shoulder,elbow)
+ connectLimb(lower,elbow,wrist)
  })
  const foam=t>=.95&&t<3.12?Math.min(1,(t-.95)*3,(3.12-t)*3):0
  washDots.forEach((dot,i)=>{
@@ -498,8 +481,11 @@ function washFrame(){
  dot.material.opacity=foam*(.85-.40*phase)
  })
 }
-export function washAppearance(skin:number,sleeve:number){
- washSkin.color.setHex(skin);washSleeve.color.setHex(sleeve)
+function connectLimb(segment:T.Group,a:T.Vector3,b:T.Vector3){
+ const delta=b.clone().sub(a)
+ segment.position.lerpVectors(a,b,.5)
+ segment.scale.y=delta.length()
+ segment.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize())
 }
 const markers:T.Group[]=[]
 function setupMarkers(){
@@ -674,9 +660,7 @@ function station(it:Item,p:T.Vector3){
 const chopSpots=[.58,.32,.06].map(x=>new T.Vector3(x,1.005,2.97))
 const chopDuration=1.6
 const knifePosition=new T.Vector3(-.17,.975,2.91)
-const cutGrip=new T.Group()
-const cutArm=new T.Mesh(new T.CylinderGeometry(.047,.064,1,8),washSkin)
-const cutSleeve=new T.Mesh(new T.CylinderGeometry(.069,.085,1,8),washSleeve)
+const {hand:cutGrip,lower:cutArm,upper:cutSleeve}=actionArm(0)
 export const cutCameraPosition=new T.Vector3(.32,1.68,2.19)
 export const cutCameraTarget=new T.Vector3(.32,1.03,2.97)
 function setChopping(it:Item,index:number){
@@ -1106,12 +1090,7 @@ function initItems(){
  lump(0,.144,0,.021,.009,.021,'#537333')
  }
  group(knife);b(0,-.015,0,.26,.061,.007,'#c8d0ce');b(.19,.012,0,.137,.04,.031,'#412f29')
- group(cutGrip)
- // The handle runs along local X; fingers curl around it from above.
- lump(.19,.049,0,.072,.036,.047,'#c58a68')
- for(let i=0;i<4;i++)lump(.144+i*.031,.014,.025,.014,.026,.018,'#c58a68')
- lump(.23,.022,-.025,.028,.021,.015,'#c58a68')
- group(null);cutGrip.traverse(obj=>{if(obj instanceof T.Mesh)obj.material=washSkin})
+ group(null);scene.add(cutGrip)
  scene.add(cutArm,cutSleeve);knife.visible=cutGrip.visible=cutArm.visible=cutSleeve.visible=false
 
  for(const g of [plate,paper,props.tool,...produce])g.removeFromParent()
@@ -1223,15 +1202,11 @@ function updateCut(dt:number){
  knife.visible=true
  knife.position.set(T.MathUtils.lerp(chopFromX,chopSpots[chopQueue[0]].x,travel),elapsed<.24?1.19:1.09+.085*(1+Math.cos(stroke*Math.PI*2)),2.99)
  knife.rotation.set(0,-Math.PI*3/4,.10*Math.sin(stroke*Math.PI*2),'YXZ')
- cutGrip.position.copy(knife.position);cutGrip.quaternion.copy(knife.quaternion)
+ cutGrip.position.copy(knife.localToWorld(new T.Vector3(.19,.027,0)));cutGrip.quaternion.copy(knife.quaternion);cutGrip.rotateX(.74)
  cutGrip.visible=cutArm.visible=cutSleeve.visible=true
  const wrist=new T.Vector3(.265,.055,0).applyQuaternion(knife.quaternion).add(knife.position)
  const elbow=new T.Vector3(-.03,1.12,2.55),shoulder=new T.Vector3(-.09,1.48,2.20)
- const connect=(mesh:T.Mesh,a:T.Vector3,b:T.Vector3)=>{
-  const delta=b.clone().sub(a);mesh.position.copy(a).lerp(b,.5)
-  mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize());mesh.scale.y=delta.length()
- }
- connect(cutArm,elbow,wrist);connect(cutSleeve,shoulder,elbow)
+ connectLimb(cutArm,elbow,wrist);connectLimb(cutSleeve,shoulder,elbow)
 }
 function transformCustomer(index:number){
  if(tutorialActive())return false
@@ -1412,7 +1387,6 @@ function stockDelivery(id:string,act:boolean){
  if(act){
   const remaining=box.quantity-amount
   transfer()
-  if(kind==='ayran')unlockGuideAction('ayranStocked')
   box.quantity=remaining
   box.opened=true
   box.refresh()

@@ -1,5 +1,7 @@
 # Aktueller Funktionsstand
 
+- Nach dem Abwasch endet die Anleitung. Der zweisprachige Rezepthinweis verschwindet nach drei Spielsekunden. Der Investor geht bei freier Spielersteuerung weiter bis hinter die Straßenecke. Küchenaktionen nutzen Armgeometrie des Avatars. Beim Schneiden führt der Spatel die Hand. Dürüm mit durchgehendem Radius, gefaltetem Papierboden und Krümeln.
+
 Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bisherigen Änderungen. Prüfe bei einem späteren Konflikt den tatsächlichen Code.
 
 ## Spielstart

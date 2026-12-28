@@ -58,7 +58,7 @@ const translations:Record<string,string>={
  'Keine neuen Gäste':'No new guests','Keine aktive Bestellung':'No active order',
  'Sprache auf diesem Gerät 30 Tage merken':'Remember language on this device for 30 days',
  'Figur auf diesem Gerät 30 Tage merken':'Remember character on this device for 30 days',
- 'TESTBESTELLUNG':'PRACTICE ORDER','Die Schicht beginnt':'The shift begins','Einführung abgeschlossen':'Tutorial complete',
+ 'TESTBESTELLUNG':'PRACTICE ORDER','Schau dir neue Rezepte an!':'Check out new recipes!','Einführung abgeschlossen':'Tutorial complete',
  'ZEIT ABGELAUFEN':'TIME EXPIRED','Zeit abgelaufen · Gast geht':'Time expired · Guest is leaving',
  'Datenschutz':'Privacy Policy','Datenschutzerklärung':'Privacy Policy','Impressum':'Legal Notice',
  'Dokumentinhalt':'Document content','Rechtliche Informationen':'Legal information',

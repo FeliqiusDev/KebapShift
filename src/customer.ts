@@ -131,7 +131,7 @@ vipGuest.root.add(vipFarewell,vipKiss)
 guests.push(vipGuest)
 const ease=T.MathUtils.smoothstep
 const guestInterval=()=>5
-const announcementDuration=3.2
+const announcementDuration=3
 const announcement=document.getElementById('shiftStart')!
 let shakeTime=0
 export function rejectOrder(){shakeTime=.95}

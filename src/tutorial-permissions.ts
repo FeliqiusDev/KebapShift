@@ -5,8 +5,8 @@ type Held={kind:string;variant?:number;quantity?:number}
 // Allow recovery and access actions alongside the current task.
 export function tutorialInteractionAllowed(id:string,held?:Held|null,target?:Held|null){
  if(id==='fuseCover'&&electrical.open)return true
- if(recallTutorialRequired())return ['back','recall','fuseCover','breaker3','place','putAway'].includes(id)
  if(!tutorialActive())return true
+ if(recallTutorialRequired())return ['back','recall','fuseCover','breaker3','place','putAway'].includes(id)
  const stage=tutorialStage(),kind=held?.kind??''
  if(id==='back')return true
  if(['trash','trash1','trash2','outdoorTrash'].includes(id))return !!held||stage==='stock'

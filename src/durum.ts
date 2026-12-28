@@ -56,8 +56,7 @@ function updateSheet(mesh:T.Mesh<T.BufferGeometry>,point:(u:number,v:number,out:
  mesh.geometry.computeVertexNormals()
 }
 function rollRadius(x:number,angle:number){
- const taper=T.MathUtils.smoothstep(x,-halfLength,-.071)
- return radius*(.77+.23*taper)+.0023*Math.sin(3*angle+x*36)+.0012*Math.cos(angle*7-x*19)
+ return radius+.0011*Math.sin(3*angle+x*36)+.0007*Math.cos(angle*7-x*19)
 }
 export function durumBreadPoint(u:number,v:number,tuck:number,curl:number,out=new T.Vector3()){
  const originalX=(v-.5)*.367
@@ -83,7 +82,7 @@ export function poseDurumBread(mesh:T.Mesh<T.BufferGeometry>,tuck:number,curl:nu
 }
 const paperSweep=fullTurn+.62
 const paperBack=-.171,paperFront=.058
-const heelSegments=32
+const heelSegments=64,heelRows=8
 function paperPoint(u:number,v:number,wrap:number,slide:number,out:T.Vector3){
  const angle=(wrap-u)*paperSweep
  const ends=Math.pow(Math.abs(v-.5)*2,3)
@@ -102,12 +101,12 @@ export function poseDurumPaper(mesh:T.Mesh<T.BufferGeometry>,wrap:number,slide:n
 }
 export const durumPaperGrip=(u:number,v:number,wrap:number,slide:number)=>paperPoint(u,v,wrap,slide,new T.Vector3())
 function paperHeelGeometry(){
- const geometry=new T.PlaneGeometry(1,1,heelSegments,3)
+ const geometry=new T.PlaneGeometry(1,1,heelSegments,heelRows)
  const uv=geometry.attributes.uv
  const color=new Float32Array(uv.count*3)
- for(let row=0;row<=3;row++)for(let col=0;col<=heelSegments;col++){
+ for(let row=0;row<=heelRows;row++)for(let col=0;col<=heelSegments;col++){
   const angle=col/heelSegments*fullTurn
-  const shade=row===0?1:.91+.08*Math.cos(angle*3)
+  const shade=row===0?1:.93+.06*Math.cos(angle*4)-.12*Math.pow(Math.sin(angle*2),8)
   color.fill(shade,(row*(heelSegments+1)+col)*3,(row*(heelSegments+1)+col)*3+3)
  }
  geometry.setAttribute('color',new T.BufferAttribute(color,3))
@@ -115,22 +114,28 @@ function paperHeelGeometry(){
  for(let i=0;i<uv.count;i++)uv.setXY(i,.025+.075*uv.getX(i),.025+.075*uv.getY(i))
  return geometry
 }
-export function poseDurumHeel(mesh:T.Mesh<T.BufferGeometry>,fold:number){
+export function poseDurumHeel(mesh:T.Mesh<T.BufferGeometry>,fold:number,wrap=1,slide=1){
  const data=mesh.geometry.attributes.position
  const rim=new T.Vector3()
- for(let row=0;row<=3;row++)for(let col=0;col<=heelSegments;col++){
-  const depth=row/3,angle=col/heelSegments*fullTurn
-  paperPoint(1-angle/paperSweep,0,1,1,rim)
-  const shrink=1-depth*fold
-  const crease=Math.sin(depth*Math.PI)*Math.cos(angle*3)*.007
-  const x=rim.x*(1-depth*fold)+paperBack*depth*fold-.019*depth*(1-fold)+crease*fold
-  data.setXYZ(row*(heelSegments+1)+col,x,rim.y*shrink,rim.z*shrink)
+ for(let row=0;row<=heelRows;row++)for(let col=0;col<=heelSegments;col++){
+  const depth=row/heelRows,angle=col/heelSegments*fullTurn
+  paperPoint(1-angle/paperSweep,0,wrap,slide,rim)
+  // Pinch the sides first, then crease the lower and upper flaps across the end.
+  const delay=.37*Math.pow(Math.cos(angle),2)+(1-Math.cos(angle))*.095
+  const turn=T.MathUtils.smoothstep(fold,delay,delay+.44)*Math.PI/2
+  const length=depth*(radius+.009)
+  const inset=length*Math.sin(turn)
+  const pleat=Math.pow(Math.sin(2*angle),8)*Math.sin(depth*Math.PI)
+  const x=mix(rim.x,paperBack,depth*Math.sin(turn))-length*Math.cos(turn)
+           -(.002+delay*.012)*depth*Math.sin(turn)-.005*pleat*Math.sin(turn)
+  const scale=Math.max(0,1-inset/Math.hypot(rim.y,rim.z))
+  data.setXYZ(row*(heelSegments+1)+col,x,rim.y*scale,rim.z*scale)
  }
  data.needsUpdate=true
  mesh.geometry.computeVertexNormals()
 }
 export function durumHeelGrip(fold:number){
- return new T.Vector3(paperBack-.020*(1-fold),.024*(1-fold)+.012,.025*(1-fold)+.005)
+ return new T.Vector3(paperBack-.068*Math.cos(fold*1.57),.048*(1-fold)+.006,.032*Math.sin(fullTurn*fold))
 }
 
 let paperMaterial:T.MeshLambertMaterial|undefined
@@ -231,7 +236,7 @@ export function rolledDurum(contents:readonly number[]){
  poseDurumBread(shell,1,1)
  const rim=new T.Mesh(new T.RingGeometry(.047,.0605,28),bread.material)
  rim.name='durumRim';rim.rotation.y=Math.PI/2;rim.position.x=halfLength-.0006
- const heel=new T.Mesh(new T.CircleGeometry(.046,16),bread.material)
+ const heel=new T.Mesh(new T.CircleGeometry(radius,24),bread.material)
  heel.name='durumHeel';heel.rotation.y=-Math.PI/2;heel.position.x=-halfLength
  const paper=new T.Mesh(sheetGeometry(),sleeveMaterial())
  paper.name='sleeve';paper.frustumCulled=false

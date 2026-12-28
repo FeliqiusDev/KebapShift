@@ -1,5 +1,7 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- Tutorial und Küche: Build, Edge-Tests tutorial-shift (Abgang, DE/EN, letzte Wäsche, 3 s, Spieß), tutorial-order-display, held-arm (48 Fälle) und durum-wrap bestanden. Ältere Tests customer-orders (Gast noch unterwegs), chopping (fresh setup) und serving (erwartet 0.9.2) offen.
+
 - Entwickler-Levelaufstieg mit L ohne Zeitlimit. Tastaturwiederholungen bleiben durch die Keydown-Prüfung gesperrt.
 
 - Spatel-Treffer platzieren den Comic-Effekt am Kontaktpunkt. Getroffene Gäste verlassen den Laden über eine kollisionsgeprüfte Route zur Eingangstür.
@@ -418,3 +420,4 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - Gemuese-Station: veg-placement-test.mjs prueft Klick und Schnellaufbau an unterschiedlichen Stellen der Arbeitsflaeche sowie den Werkzeughalter innerhalb der Aufbauzone.
 - Griff am Avatararm: held-arm-test.mjs prueft den gemeinsamen Kontaktpunkt in 48 Item-/Blickwinkel-Kombinationen im laufenden Spiel. Paketansichten visuell in Edge geprueft. Beide Builds bestanden.
 - Bestellmonitor im Tutorial: tutorial-order-display-test.mjs prueft leere Anzeige bei Einkauf, Einraeumen und Oeffnen, danach den Bon beim ersten Gast am Tresen. Build bestanden.
+- dishwash-test wartet beim Spielstart vergeblich auf Pointer Lock. Die letzte Tutorial-Wäsche wurde im separaten Schichttest geprüft.

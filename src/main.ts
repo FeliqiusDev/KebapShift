@@ -1,4 +1,4 @@
-import {poseHeldArm} from './held-arm'
+import {bindActionArms,poseHeldArm,resetHeldShoulder} from './held-arm'
 import {recordThrowLook,resetThrowMotion} from './throw-motion'
 import {boostLevel} from './orders'
 import {multiplayerEnabled} from './feature-flags'
@@ -11,13 +11,13 @@ import {guestAction,hasRoom,isGuest,joinRoom,multiplayerFrame,stopMultiplayer} f
 import {electrical,mains,spitPowered} from './electricity'
 import {tr,localized,currentLanguage,setLanguage,refreshLanguage,isLanguageRemembered,setLanguageRemembered,type Language} from './i18n'
 import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
-import {servingFrame,servingAppearance,servingActive} from './serving-animation'
+import {servingFrame,servingActive} from './serving-animation'
 import {tutorialFrame} from './tutorial'
 import {startTestShift,saveGame,loadGame,startAutosave,stopAutosave,autosaveError,saveAfterDay} from './save'
 import {startServerGame,clearServerGame,serverRunId,hasCurrentSave,recordAction} from './server-game'
 import {balance,orderSnapshot,restoreOrders,spend} from './orders'
 import {deliveryHint,truckContact} from './supply'
-import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,washAppearance,cutCameraPosition,cutCameraTarget} from './cooking'
+import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,toolInMotion,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,cutCameraPosition,cutCameraTarget} from './cooking'
 import {aim,tryReadRecipeBook,use,serviceFrame,resetKitchen,washUse,interactionIcon,hoverInfo,lights,powerOn,restoreLight,lightingSnapshot} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
@@ -70,6 +70,7 @@ keyLight.position.set(-2,3,3);portrait.add(keyLight)
 const rim=new T.DirectionalLight(0xffab5b,2.1)
 rim.position.set(1,1,-2);portrait.add(rim)
 scene.add(usta.root)
+bindActionArms(usta)
 const opts:Record<string,number>={}
 const settings=$('aside')
 const game=$('#game'),editor=$('#editor')
@@ -588,7 +589,7 @@ function draw(now:number){
    if(r.elapsed>=r.duration){spectator=null;flightNotice.style.display='none'}
   }else flyCamera(spectator,dt)
   stepDoors(dt)
- }else if(!introActive()&&!entranceActive()&&!computerFocused()&&!busy&&!kitchenBusy())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
+ }else if(!introActive()&&!entranceActive()&&!computerFocused()&&!busy&&!kitchenBusy())for(let remaining=dt;remaining>0;){const t=Math.min(remaining,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));remaining-=t}
  if(!spectator&&!introActive()&&!entranceActive()&&!sleepActive()&&truckContact()){
   truckImpact(p.x,p.z);beginTruckRecovery();cancelThrow();cancelWash();cancelAnimation();cancelEmoteWheel()
   cancelPanSelection();clearMobile();keys.clear()
@@ -644,12 +645,10 @@ function draw(now:number){
   if(tutorialActive())restoreLight(true,{...lightingSnapshot(),breakers:[true,true,true,false]})
  }
  if(servingActive()){
-  servingAppearance(skin,shirt)
   servingFrame(cam)
  }
  if(truckRecoveryActive())truckRecoveryFrame(playing?dt:0,cam)
  cam.updateMatrixWorld()
- if(washActive()||cuttingKnife())washAppearance(skin,shirt)
  if(!paused)serviceFrame(cam,worldTime)
  if(playing){updateThrow(now);drawBelt(renderer)}
  const blocked=!!spectator||introActive()||entranceActive()||computerFocused()||recipeBookActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()
@@ -670,15 +669,17 @@ function draw(now:number){
  presentDay(playing&&!introActive()&&!entranceActive()&&!computerFocused(),guestsInside())
  $('#introBlink').hidden=!playing||!introActive();if(!playing||computerFocused())$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()
- if(held)held.model.visible=!spectator&&!truckRecoveryActive()&&!computerFocused()&&!emotePlaying()&&!kitchenBusy()
- const carrying=!!held&&held.model.visible&&!menu&&!entranceActive()&&!introActive()&&!washActive()
+ if(held)held.model.visible=!spectator&&!truckRecoveryActive()&&!computerFocused()&&!emotePlaying()&&!kitchenBusy()&&!washActive()&&!entranceActive()&&!introActive()&&!menu
+ const carrying=!!held&&held.model.visible
  const preview=!settings.hidden
  const outfit=(preview?avatar.previewOutfit():null)??look.outfit
  if(renderedLook!==look||renderedOutfit!==outfit){
   usta.dispose();usta=createUsta({...look,outfit})
+  bindActionArms(usta)
   ;(preview?portrait:scene).add(usta.root)
   renderedLook=look;renderedOutfit=outfit
  }
+ resetHeldShoulder(usta)
  const {root,head,arms,legs}=usta
  root.visible=preview||(!menu&&(spectator?.showSkin??true)&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused()&&!kitchenBusy())
  head.visible=preview||!!spectator
@@ -712,7 +713,7 @@ function draw(now:number){
  root.position.set(p.x,p.y,p.z);root.scale.setScalar(1)
  }
  animateCharacter(usta)
- if(held&&carrying&&root.visible)poseHeldArm(usta,held)
+ if(held&&carrying&&root.visible)poseHeldArm(usta,held,toolInMotion())
  if(spectator)head.rotation.x=p.pitch
  if(emotePlaying())animateCamera(cam)
  renderWithLightVolumes(renderer,scene,cam)
