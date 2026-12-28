@@ -362,3 +362,5 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - Version 1.0.2 und zweisprachige Patch Notes aktualisiert. Build erforderlich.
 
 - Patch Notes 1.0.2 zweisprachig erweitert; Easter Egg bleibt unerwaehnt.
+
+- Cloudflare-Installationsfehler korrigiert: Versionsupdate hatte estree-Abhaengigkeit veraendert. App bleibt 1.0.2. Kuenftig Versionsfelder gezielt bearbeiten.
