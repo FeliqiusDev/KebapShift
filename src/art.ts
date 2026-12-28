@@ -132,6 +132,12 @@ function displayPower(mesh:T.Mesh,on:boolean){
  mesh.material=next
 }
 let displaysOn=true
+export function tintDisplay(mesh:T.Mesh,color:number){
+ const pair=shopDisplays.get(mesh)
+ if(pair){pair.on.color.setHex(color);return}
+ const material=mesh.material as T.MeshBasicMaterial
+ material.color.setHex(color)
+}
 export function powerDisplays(on:boolean,icons:T.Mesh[]){
  for(const icon of icons)displayPower(icon,on)
  displaysOn=on

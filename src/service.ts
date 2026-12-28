@@ -164,7 +164,7 @@ export function aim(cam:T.PerspectiveCamera){
  if(fridge)return fridge
  if(supplyBox(held)&&entered()&&insideShop(player.x,player.z)){
   // A shelf behind a refill target must not take the held carton.
-  const refillHit=hits.find(hit=>/^(bread[0-3]|fresh[0-9]+|sauceRefill[0-9]+|plate|paper|ayran|spit)$/.test(hit.object.userData.id))
+  const refillHit=hits.find(hit=>/^(bread[0-3]|fresh[0-9]+|sauceRefill[0-9]+|plate|paper|ayran|water|spit)$/.test(hit.object.userData.id))
   const shelfHit=hits.find(hit=>hit.distance<Math.min(refillHit?.distance??Infinity,object.id?object.distance:Infinity)&&/^(?:wood|supply)Shelf\d+_\d+$/.test(hit.object.userData.id))
   if(shelfHit){const id=shelfHit.object.userData.id,label=cook(id);if(label){focus=id;hint=label;return label}}
  }
@@ -207,7 +207,7 @@ export function aim(cam:T.PerspectiveCamera){
   if(!insideShop(player.x,player.z))continue
   focus=id;return 'Licht'}
  if(/^(tap|plate|sink|dirtyStack|cold|supplyShelf|spitRack|fresh|computer|recall|trash$)/.test(id)&&player.z<3.5)continue
- if(/^(veg|chop|knifeRack|sauceRefill|tool|grill|spit$|trash[12]|bread|paper|drinks|ayran)/.test(id)&&player.z>3.5)continue
+ if(/^(veg|chop|knifeRack|sauceRefill|tool|grill|spit$|trash[12]|bread|paper|drinks|ayran|water)/.test(id)&&player.z>3.5)continue
  if(id!=='back'&&!id.startsWith('outdoorTrash')&&!insideShop(player.x,player.z))continue
  if(!mains()&&['computer','recall','bell'].includes(id)){focus='noPower';return 'Kein Strom'}
  if(id==='computer'){focus=id;hint='Öffnen';return computerHint()}

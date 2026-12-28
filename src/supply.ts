@@ -35,6 +35,7 @@ function packageIcon(id:ProductId|FurnitureId){
  else if(id==='fresh2'){oval(24,26,13,14,'#916779');oval(24,26,10,11,'#ebd7ca');oval(24,26,5,7,'#cda5b3')}
  else if(id==='fresh5'){for(const x of [16,32,24])oval(x,26,8,13,x===24?'#ffd643':'#eca022');rect(22,9,5,9,'#457640')}
  else if(id==='fresh4'){c.save();c.translate(24,24);c.rotate(-.64);oval(0,0,9,18,'#4b8449');oval(0,9,8,6,'#b6d79a');c.restore()}
+ else if(id==='water'){rect(19,7,10,6,'#28578a');rect(17,13,14,6,'#70bbd1');rect(14,19,20,20,'#70bbd1');rect(14,24,20,9,'#d5eff0');rect(17,20,3,18,'#b7e7e9')}
  else if(id.startsWith('sauce')||id==='ayran'){rect(15,14,18,23,p!.color);rect(19,8,10,6,'#6a7067');rect(15,22,18,5,'#fff5df')}
  else if(id==='durum'){oval(24,25,19,10,'#aa6633');oval(24,22,19,10,'#efcf94');for(let i=0;i<9;i++)rect(12+i*3,19+i*7%8,2,2,'#ac6937')}
  else if(id==='bread'){oval(24,25,17,12,'#bc7a3a');oval(24,21,15,9,'#dba05d');for(let i=0;i<5;i++)rect(13+i*5,18+(i%2)*5,3,2,'#f3d9a2')}
@@ -226,7 +227,8 @@ export class SupplyBox extends Item{
  for(let i=0;i<Math.min(6,product(this.productId).units);i++){
  const x=(i%3-1)*.119,z=(Math.floor(i/3)-.5)*.135
  const unit=new T.Group();group(unit)
- if(this.productId==='ayran'){cy(x,.12,z,.045,.17,'#e6f4f0');cy(x,.211,z,.047,.015,'#9cc9d7')}
+ if(this.productId==='water'){cy(x,.115,z,.042,.20,'#70bbd1');cy(x,.224,z,.019,.038,'#245d88')}
+ else if(this.productId==='ayran'){cy(x,.12,z,.045,.17,'#e6f4f0');cy(x,.211,z,.047,.015,'#9cc9d7')}
  else if(this.productId==='durum')cy(x,.10,z,.07,.009,'#efcf94')
  else if(this.productId==='bread')cy(x,.10,z,.062,.105,'#dca566')
  else if(this.productId==='spit'){cy(0,.13,0,.118,.21,'#ad693c');cy(0,.25,0,.012,.05,'#b3b6ad')}
@@ -249,7 +251,7 @@ export function openPackage(id:string){
  box.toggle();return true
 }
 export function orderSupplies(ids:readonly ProductId[]){
- if(ids.includes('durum')&&shopLevel()<10)return false
+ if(ids.some(id=>id==='durum'||id==='water')&&shopLevel()<10)return false
  if(!shopReady()||!validSupplyOrder(ids,tutorialActive(),tutorialPurchased()))return false
  const cost=ids.reduce((sum,id)=>sum+product(id).price,0)
  if(cost>balance()||!spend(cost))return false

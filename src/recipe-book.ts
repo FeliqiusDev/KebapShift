@@ -6,13 +6,13 @@ type Recipe={key:string;level:number;price:string;en:string;de:string;descriptio
 const recipes:Recipe[]=[
  {key:'doner',level:1,price:'$7.50',en:'Doner kebab',de:'Döner',descriptionEn:'Warm flatbread, carved spit meat and fresh toppings. Built fast and served hot.',descriptionDe:'Warmes Fladenbrot, frisch geschnittenes Spießfleisch und knackige Zutaten. Schnell gebaut und heiß serviert.',icon:'doner'},
  {key:'ayran',level:1,price:'$2.00',en:'Ayran',de:'Ayran',descriptionEn:'A cold, salty yogurt drink. The classic cooler alongside a kebab.',descriptionDe:'Ein kaltes, leicht salziges Joghurtgetränk. Der Klassiker zum Döner.',icon:'ayran'},
- {key:'durum',level:10,price:'$8.00',en:'Dürüm',de:'Dürüm',descriptionEn:'Thin, round flatbread. Warm it briefly before rolling it around the filling.',descriptionDe:'D?nnes, rundes Fladenbrot. Kurz erw?rmen und um die F?llung rollen.',icon:'durum'},
+ {key:'durum',level:10,price:'$8.00',en:'Dürüm',de:'Dürüm',descriptionEn:'Thin, round flatbread. Warm it briefly before rolling it around the filling.',descriptionDe:'Dünnes, rundes Fladenbrot. Kurz erwärmen und um die Füllung rollen.',icon:'durum'},
  {key:'water',level:10,price:'$1.50',en:'Water',de:'Wasser',descriptionEn:'A chilled bottle of water for a clean, simple refresh.',descriptionDe:'Eine gekühlte Flasche Wasser für eine schlichte Erfrischung.',icon:'water'},
  {key:'fries',level:25,price:'$3.50',en:'Fries',de:'Pommes',descriptionEn:'Golden fries, crisp outside and soft in the middle. Best fresh from the fryer.',descriptionDe:'Goldene Pommes, außen knusprig und innen weich. Frisch aus der Fritteuse am besten.',icon:'fries'},
  {key:'cola',level:25,price:'$2.00',en:'Cola',de:'Cola',descriptionEn:'A cold, fizzy cola to round out the meal.',descriptionDe:'Eine kalte, spritzige Cola zum Dönermenü.',icon:'cola'}
 ]
 let xp=0,page=0
-let gameImages:{doner:string;ayran:string;durum:string}={doner:'',ayran:'',durum:''}
+let gameImages:{doner:string;ayran:string;durum:string;water:string}={doner:'',ayran:'',durum:'',water:''}
 const level=()=>experienceProgress(xp).level
 const unlocked=(recipe:Recipe)=>level()>=recipe.level
 const modal=document.getElementById('recipeBook')!
@@ -24,7 +24,7 @@ const right=document.getElementById('recipeRight') as HTMLButtonElement
 let toastTimer=0
 
 export const recipeBookActive=()=>!modal.hidden
-export function setRecipeBookProductImages(images:{doner:string;ayran:string;durum:string}){gameImages=images;if(recipeBookActive())render()}
+export function setRecipeBookProductImages(images:typeof gameImages){gameImages=images;if(recipeBookActive())render()}
 export function syncRecipeBookExperience(value:number){xp=Number.isFinite(value)?Math.max(0,value):0;if(recipeBookActive())render()}
 export function recipeBookLevelUp(before:number,after:number){
  const oldLevel=experienceProgress(before).level,newLevel=experienceProgress(after).level
@@ -67,7 +67,7 @@ function render(){
  const firstRecipe=(page-1)*2
  const side=(recipe:Recipe,index:number)=>{
   const isUnlocked=unlocked(recipe)
-  const gameImage=recipe.key==='doner'?gameImages?.doner:recipe.key==='ayran'?gameImages.ayran:recipe.key==='durum'?gameImages.durum:undefined
+  const gameImage=recipe.key==='doner'?gameImages.doner:recipe.key==='ayran'?gameImages.ayran:recipe.key==='durum'?gameImages.durum:recipe.key==='water'?gameImages.water:undefined
   const image=isUnlocked&&gameImage?`<img class="recipe-game-model" src="${gameImage}" alt="">`:svgIcon(recipe.icon,!isUnlocked)
   return `<section class="recipe-page recipe-detail"><div class="recipe-kicker">${de?'KEBAPSHIFT  /  REZEPT':'KEBAPSHIFT  /  RECIPE'}  ·  ${String(index+1).padStart(2,'0')}</div><div class="recipe-art">${image}</div><h2>${isUnlocked?(de?recipe.de:recipe.en):'???'}</h2><div class="recipe-meta"><span>${de?'FREIGABE':'UNLOCK'} <b>LVL ${recipe.level}</b></span>${isUnlocked?`<span>${de?'PREIS':'PRICE'} <b>${recipe.price}</b></span>`:''}</div><p>${isUnlocked?(de?recipe.descriptionDe:recipe.descriptionEn):(de?`Dieses Rezept wird auf Level ${recipe.level} freigeschaltet.`:`Unlocks at level ${recipe.level}.`)}</p></section>`
  }

@@ -91,7 +91,7 @@ export function startTestShift(){
  const state=snapshot(),ids=furniture.map(f=>f.id)
  state.progression={bought:ids,installed:ids,key:true,unlocked:true}
  state.intro={active:false,collected:true,openingDoor:false,elapsed:0,doorTime:0}
- state.tutorial={stage:'done',purchased:true,roastSeconds:5,stocked:starterProducts.map(p=>p.id)}
+ state.tutorial={stage:'done',purchased:true,roastSeconds:5,stocked:starterProducts.map(p=>p.id),seenUnlocks:[],guideStep:0}
  state.orders.index=1
  delete state.orders.timeLeft
  state.orders.cents=10000

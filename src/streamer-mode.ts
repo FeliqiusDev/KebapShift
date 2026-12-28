@@ -1,5 +1,6 @@
 import {readPreference,rememberPreference} from './preferences'
 import {recordAction} from './server-game'
+import {currentLanguage} from './i18n'
 
 const key='kebap.streamer-mode'
 let enabled=readPreference<boolean>(key)===true
@@ -12,4 +13,5 @@ export function setStreamerMode(next:boolean){
  recordAction({type:'streamer',enabled:next})
  document.dispatchEvent(new Event('streamer-mode-change'))
 }
-export function syncStreamerMode(){recordAction({type:'streamer',enabled})}
+export function syncStreamerMode(){recordAction({type:'streamer',enabled});recordAction({type:'language',language:currentLanguage()})}
+document.addEventListener('language-change',()=>recordAction({type:'language',language:currentLanguage()}))

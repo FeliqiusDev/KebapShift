@@ -77,7 +77,7 @@ async function rate(db:Database,operation:string,identity:string){
 }
 function newLedger(days=false){return {pendingCargo:{} as Record<string,number[]>,cents:0,xp:0,aliDue:false,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(days),seed:days?Math.floor(Math.random()*4294967296):undefined,
- daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,ownedOutfits:[] as number[],streamerMode:false,saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
+ daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,ownedOutfits:[] as number[],streamerMode:false,language:'en' as 'en'|'de',vipArrival:-1,saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
 type Ledger=ReturnType<typeof newLedger>
 function migrateSauceLedger(l:Ledger){
  if(l.saucePortions)return
@@ -111,6 +111,9 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     const f=furniture.find(f=>f.id===a.id);assert(f&&l.unlocked&&!l.bought.includes(a.id));spend(l,f!.price);l.bought.push(a.id);ordered(a.id);break
    }
    case 'install': assert(l.bought.includes(a.id)&&!l.installed.includes(a.id));l.installed.push(a.id);break
+   case 'language': assert(a.language==='en'||a.language==='de');l.language=a.language;break
+   case 'vipArrival':
+    assert(a.index===l.index&&l.vipArrival!==l.index&&l.streamerMode&&(l.language??'en')==='en'&&(l.aliDue||l.daily?.number===2&&l.daily.served===0&&l.daily.missed===0));l.vipArrival=l.index;break
    case 'streamer': assert(typeof a.enabled==='boolean');l.streamerMode=a.enabled;break
    case 'levelBoost':{
     assert(developer)
@@ -146,7 +149,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
    }
    case 'supplies':{
     assert(l.installed.length===furniture.length&&Array.isArray(a.ids)&&validSupplyOrder(a.ids,!l.washed,l.purchased))
-    for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);if(id==='durum')assert(experienceProgress(l.xp).level>=10);spend(l,p!.price);ordered(id);l.stock[id]??=0;l.stock[id]+=p!.units*portions(id)}
+    for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);if(id==='durum'||id==='water')assert(experienceProgress(l.xp).level>=10);spend(l,p!.price);ordered(id);l.stock[id]??=0;l.stock[id]+=p!.units*portions(id)}
     l.purchased=true;break
    }
    case 'cancel': assert(l.washed&&a.index===l.index&&!l.cancelled.includes(a.index));if(l.aliDue)l.aliDue=false;l.cancelled.push(a.index);l.daily.missed++;l.stock.spit+=58;advance(l);break
@@ -157,7 +160,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     const pickup=a.type==='pickup'
     assert(a.vip===undefined||typeof a.vip==='boolean')
     const vip=a.vip===true
-    assert(!vip||!pickup&&(l.aliDue||l.streamerMode&&l.daily.number===2&&l.daily.served===0&&l.daily.missed===0))
+    assert(!vip||!pickup&&l.vipArrival===l.index)
     const r=vip?aliVipOrder:shiftRecipe(l.recipes,l.index,l.seed,l.xp)
     const limit=recipeTime(r,vip)
     assert(!pickup||courierRecipe(r))
@@ -165,12 +168,14 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
     assert(l.stock.plates>0&&a.wrapped);assert(a.durum===undefined||typeof a.durum==='boolean');use(l,a.durum?'durum':'bread');use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
+    assert(a.water===undefined||typeof a.water==='boolean');assert(!(a.water&&a.ayran))
     if(a.ayran)use(l,'ayran')
-    const correct=!!r.durum===!!a.durum&&matchesOrder(r,a.contents,a.ayran)
+    if(a.water)use(l,'water')
+    const correct=!!r.durum===!!a.durum&&matchesOrder(r,a.contents,a.ayran,!!a.water)
     assert(l.washed||correct)
     if(vip&&l.aliDue)l.aliDue=false
     if(correct){
-     const original=orderPrice(r.ayran,false),base=orderPrice(r.ayran,pickup,vip),amount=base+(vip?orderTip(base,limit,a.timeLeft,original):orderTip(base,limit,a.timeLeft)),previousLevel=experienceProgress(l.xp).level
+     const original=orderPrice(r.ayran,false,false,!!r.water),base=orderPrice(r.ayran,pickup,vip,!!r.water),amount=base+(vip?orderTip(base,limit,a.timeLeft,original):orderTip(base,limit,a.timeLeft)),previousLevel=experienceProgress(l.xp).level
      l.cents+=amount;l.xp+=orderExperience(r);if(!vip&&previousLevel<10&&experienceProgress(l.xp).level>=10)l.aliDue=true;l.daily.sales+=amount;l.daily.served++
     }
     else l.daily.missed++
@@ -195,7 +200,7 @@ function validateState(s:Json,l:Ledger){
  assert(o.xp===undefined||o.xp===l.xp)
  assert(o.aliDue===undefined||o.aliDue===l.aliDue)
  assert(o.vipIndex===undefined||o.vipIndex===-1||o.vipIndex===l.index)
- if(o.vipIndex===l.index)assert(l.aliDue||l.streamerMode&&l.daily?.number===2&&l.daily.served===0&&l.daily.missed===0)
+ if(o.vipIndex===l.index)assert(l.vipArrival===l.index||l.vipArrival===undefined&&(l.aliDue||l.streamerMode&&l.daily?.number===2&&l.daily.served===0&&l.daily.missed===0))
  if(o.timeLeft!==undefined)assert(Number.isFinite(o.timeLeft)&&o.timeLeft>=0&&o.timeLeft<=recipeTime(shiftRecipe(l.recipes,l.index,l.seed,l.xp)))
  if(s.day!==undefined){
   assert(object(s.day)&&typeof s.day.open==='boolean'&&Number.isFinite(s.day.minute)&&s.day.minute>=morning&&s.day.minute<=1440)
@@ -260,6 +265,7 @@ function validateState(s:Json,l:Ledger){
  assert(Array.isArray(k.ayran)&&k.ayran.length===24&&k.ayran.every((v:unknown)=>typeof v==='boolean'))
  assert(Array.isArray(k.utensils)&&k.utensils.length===9&&k.utensils.every((v:unknown)=>typeof v==='boolean'))
  add('ayran',k.ayran.filter(Boolean).length)
+ if(k.water!==undefined){assert(Array.isArray(k.water)&&k.water.length===12&&k.water.every((v:unknown)=>typeof v==='boolean'));add('water',k.water.filter(Boolean).length)}
  assert(Array.isArray(k.grills)&&k.grills.length===2)
  k.grills.forEach((g:Json)=>{assert(object(g)&&typeof g.occupied==='boolean'&&typeof g.closed==='boolean'&&Number.isFinite(g.time)&&g.time>=-10&&g.time<=15);if(g.heat!==undefined)assert(Number.isInteger(g.heat)&&g.heat>=1&&g.heat<=10);if(g.occupied)add(g.durum===true?'durum':'bread',1)})
  const seenFurniture=new Set<string>()
@@ -284,7 +290,7 @@ function validateState(s:Json,l:Ledger){
    case 'replacementSpit': add('spit',58);break
    case 'plate':case 'dirtyPlate': add('plates',1);break
    case 'paper': add('paper',1);break
-   case 'ayran': add('ayran',1);break
+   case 'ayran':case 'water': add(v.kind,1);break
    case 'sauce': assert(integer(v.variant,6,8));break
    case 'mysteryBottle':
     assert(!seenMysteryBottle&&k.mysteryBottleTaken===true&&l.installed.includes('cold')&&v.variant===0&&integer(v.servings,0,sauceCapacity)&&!v.recipe&&!v.rawBread)
@@ -328,7 +334,7 @@ function validateState(s:Json,l:Ledger){
  if(k.submitted){
   const r=shiftRecipe(l.recipes,l.index,l.seed,l.xp),contents=k.pass?.recipe?.contents
   assert(r&&Array.isArray(contents)&&k.pass.recipe.wrapped)
-  k.submittedCorrect=!!r.durum===!!k.pass.recipe.durum&&matchesOrder(r,contents,!!k.drinkPass)
+  k.submittedCorrect=!!r.durum===!!k.pass.recipe.durum&&matchesOrder(r,contents,k.drinkPass?.kind==='ayran',k.drinkPass?.kind==='water')
  }else k.submittedCorrect=false
  // Discarded and otherwise consumed items cannot reappear in a later revision.
  for(const p of products){

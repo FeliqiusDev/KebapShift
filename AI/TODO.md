@@ -1,5 +1,31 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- Entwickler-Levelaufstieg mit L ohne Zeitlimit. Tastaturwiederholungen bleiben durch die Keydown-Prüfung gesperrt.
+
+- Spatel-Treffer platzieren den Comic-Effekt am Kontaktpunkt. Getroffene Gäste verlassen den Laden über eine kollisionsgeprüfte Route zur Eingangstür.
+
+- Ali bestellt zusätzlich Wasser. Auftritte benötigen Englisch und aktivierten Streamermodus. Server prüft den Zeitpunkt des Auftritts und die Einstellungen.
+
+- Alis Abschied dauert länger. Ein animierter roter Pixel-Kussmund fliegt beim Handkuss vom Mund weg.
+
+- Tutorial-Pfeil folgt geglätteten, kollisionsgeprüften Routen mit kontinuierlicher Position und Drehung.
+
+- Zusätzliche Fleisch-, Gemüse- und Soßenportionen lassen sich unabhängig vom Kundenwunsch auflegen. Je Zutat sind maximal zwei Portionen möglich. Die Bestellprüfung meldet überschüssige Zutaten weiterhin.
+
+- 3D-Indexbuch ordnet GUI-Seiten aus Richtung des Tresens korrekt zu. Kamera zoomt vor dem Einblenden der Buchoberfläche heran.
+
+- 3D-Indexbuch auf dem Tresen um 180 Grad ausgerichtet und Seiten in Leserichtung zugeordnet. GUI unverändert.
+
+- Tutorial zeigt einen Bodenpfeil zum aktuellen Interaktionsziel. Die Route berücksichtigt begehbare Flächen und wird bei Bewegung aktualisiert.
+
+- Tutorial mit animiertem Hakenstempel und Freischaltungsführung für Dürüm und Wasser ergänzt. Einkaufsansicht in Food, Drinks und Supplies gruppiert, mit Spielmodellen und scrollender Anzeige.
+
+- 28.12.2026 – Wasser ab Level 10 als bestellbare Lieferung und Flasche im Getränkekühlschrank ergänzt. Kunden können Wasser statt Ayran bestellen. Preis, Bestellprüfung und Speicher berücksichtigen die Getränkesorte.
+
+- 28.12.2026 – Ungestörter VIP Ali bringt seinen benutzten Teller zur Rückgabefläche am Tresen und verabschiedet sich mit zwei Sprechblasen und einer Kussgeste.
+
+- 28.12.2026 – Zutaten und Soßen leuchten nur für noch fehlende Portionen. Die mittlere Fleischmarkierung und der rechte Knopf für Extrafleisch folgen ebenfalls den fehlenden Portionen. Die Bestellanzeige nutzt denselben bearbeiteten Teller.
+
 - Dauerhafte Arbeitsregel für alle KI-Modelle: Nach jeder Codeänderung `npm run build` vollständig ausführen und Erfolg abwarten. Der vollständige Build erzeugt auch `Spielen.html`; `npm run build:pages` allein ist dafür nicht genug. Siehe `AI/START.md`.
 
 - 26.12.2026 – YouTube-Link zwischen Datenschutz und Impressum verschoben. Das quadratische Icon folgt der Höhe der Footer-Buttons.
@@ -316,3 +342,23 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 
 
 - 28.12.2026 - Bestellmonitor-Zutatenbilder entfernt; Level-10-Uebergang plant Ali fuer den naechsten neu eintreffenden Gast; bereits zugewiesene Gaeste werden nicht veraendert. Ali-Ausloeser, VIP-Slot und Developer-Level-Up werden serverseitig validiert und mit dem Save gespeichert. Version 1.0.1. `npm run build`, `node tests/legal-test.mjs` und `node tests/seo-test.mjs` bestanden. Bestehende `test:saves` scheitert in Zeile 190 (erwartet 422, erhaelt 200); `test:startup` scheitert in Zeile 61 an der alten Koffer-Zielposition (Guthaben bleibt 0). Diese beiden Testfehler sind offen.
+
+- 28.12.2026 - Spectator-Flug beschleunigt und bremst weich; beim Verlassen mit O gleitet die Kamera zur Spielerperspektive zurueck. Build geprueft, Fluggefuehl im Browser noch pruefen.
+
+- 28.12.2026 - Alis Innenwege zum Tresen, Sitzplatz, zur Tellerrueckgabe und zum Ausgang verwenden kollisionsgepruefte Routen. Tuerdurchgang separat gefuehrt. Vollstaendiger Build bestanden. Laufwege im Browser noch pruefen.
+
+- 28.12.2026 - Spectator-Flugtempo per Mausrad von 0,1x bis 8x einstellbar. Kurze Anzeige des Faktors; Inventarrad bleibt ausserhalb des Spectator-Modus unveraendert. Vollstaendiger Build erforderlich.
+
+- 28.12.2026 - Tutorial markiert die PC-Bildschirmflaeche. Nach dem Aufschliessen fuehrt der Bodenpfeil durch die Personaltuer. Vollstaendiger Build erforderlich; Sichtpruefung offen.
+
+- 28.12.2026 - Beim Moebel-Tutorial leuchten Order Supplies, danach Equipment und die noch nicht bestellten Einzelprodukte gelb. Vollstaendiger Build erforderlich.
+
+- Tutorial-3D-Markierungen zeigen wieder ausschliesslich Umrisse. Letzte zusaetzliche Equipment-Hervorhebung im PC zurueckgenommen.
+
+- 28.12.2026 - Bodenpfeil behaelt bei kurzer Routen-Neuberechnung seine Darstellung und begrenzt Drehgeschwindigkeit. Mehr Abstand zum Boden gegen Z-Fighting. Build erforderlich.
+
+- 28.12.2026 - Automatische Spieler-Befreiung bei anhaltender Wand- oder Moebelueberlappung. Freien Platz in der Naehe inklusive NPC-Kollisionen suchen. Build erforderlich.
+
+- Version 1.0.2 und zweisprachige Patch Notes aktualisiert. Build erforderlich.
+
+- Patch Notes 1.0.2 zweisprachig erweitert; Easter Egg bleibt unerwaehnt.

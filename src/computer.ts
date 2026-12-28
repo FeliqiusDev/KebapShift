@@ -14,12 +14,12 @@ import {products,starterProducts,orderFurniture,deliveryLimit,deliveryStatus,ord
 import {validSupplyOrder} from './rules'
 import {balance,moneyText} from './orders'
 import {furniture,owned,ordered,shopReady,entered} from './progression'
-import {tutorialActive,tutorialPurchased} from './tutorial-state'
+import {tutorialActive,tutorialPurchased,unlockGuideStep,unlockGuideAction} from './tutorial-state'
 import type {StockEntry} from './cooking'
 
 type Page='home'|'stock'|'categories'|'shop'|'furniture'|'settings'|'multiplayer'
 const pages=['categories','settings','multiplayer'] as const
-const labels={multiplayer:'Mehrspieler',settings:'Einstellungen',home:'Kebab OS',stock:'Bestand',categories:'Einkauf',shop:'Lebensmittel',furniture:'Möbel'}
+const labels={multiplayer:'Mehrspieler',settings:'Einstellungen',home:'Kebab OS',stock:'Bestand',categories:'Bestellen',shop:'Lebensmittel',furniture:'Ausrüstung'}
 let page:Page='home',selected=0,active=false,pending=false,version=0,busyUntil=0,escapeHeld=false
 let category=0
 let access:ComputerAccess=new LocalComputerAccess(),ownerId='local-player'
@@ -34,13 +34,38 @@ const toggleRoom=document.getElementById('toggleRoom') as HTMLButtonElement
 let roomMessage='',roomPending=false
 const shop=document.getElementById('computerShop')!
 const cart=new Map<ProductId,number>()
-let shopScroll=0,shopMessage='',shopKey=''
-const shopProducts=()=>tutorialActive()&&!tutorialPurchased()?starterProducts:products.filter(p=>p.id!=='durum'||shopLevel()>=10)
+let shopScroll=0,shopMessage='',shopKey='',shopGroup=0,lastGuide=-1
+const groupNames=['Essen','Getränke','Zubehör']
+const groupIcons=['fresh0','ayran','plates']
+const groupOf=(id:ProductId)=>id==='ayran'||id==='water'?1:['plates','emptyBox','paper'].includes(id)?2:0
+const groupProducts=()=>shopProducts().filter(p=>groupOf(p.id)===shopGroup)
+function chooseGroup(group:number){
+ shopGroup=group;shopScroll=0
+ if(page==='shop')unlockGuideAction(group===0?'food':group===1?'drinks':'supplies')
+ render()
+}
+function openCategory(i:number){
+ if(i===0&&shopReady()){page='shop';shopGroup=0;shopScroll=0;render()}
+ else if(i===1){page='furniture';render()}
+}
+function syncGuide(){
+ if(page!=='shop')return
+ const step=unlockGuideStep()
+ if(step===4||step===6){
+  shopGroup=step===4?0:1
+  const index=groupProducts().findIndex(p=>p.id===(step===4?'durum':'water'))
+  if(index>=0&&(index<shopScroll||index>=shopScroll+4))shopScroll=Math.max(0,Math.min(index,groupProducts().length-4))
+ }
+}
+const shopProducts=()=>tutorialActive()&&!tutorialPurchased()?starterProducts:products.filter(p=>!['durum','water'].includes(p.id)||shopLevel()>=10)
 const canAddProduct=(id:ProductId,count:number)=>!tutorialActive()||(tutorialPurchased()?id==='emptyBox':id!=='emptyBox'&&count===0)
 const cartSize=()=>[...cart.values()].reduce((a,b)=>a+b,0)
 const cartTotal=()=>products.reduce((sum,p)=>sum+p.price*(cart.get(p.id)??0),0)
 function addProduct(id:ProductId,delta:number){
  const count=cart.get(id)??0
+ if(delta>0&&((id==='durum'&&unlockGuideStep()===4)||(id==='water'&&unlockGuideStep()===6))){
+  unlockGuideAction(id);render();return
+ }
  if(delta>0&&!canAddProduct(id,count)){shopMessage=tutorialPurchased()?'Erst die Einführung abschließen':'Je Produkt ein Paket bestellen';render();return}
  if(delta>0&&cartSize()>=deliveryLimit){shopMessage='LKW voll · maximal '+deliveryLimit+' Pakete';render();return}
  if(delta>0&&cartTotal()+products.find(p=>p.id===id)!.price>balance()){shopMessage='Guthaben reicht nicht';render();return}
@@ -55,8 +80,8 @@ function checkout(){
  if(orderSupplies(ids)){cart.clear();shopMessage='Bestellung in Auftrag gegeben'}else shopMessage='Warenkorb leer oder Guthaben zu gering'
  render()
 }
-export function resetShop(){cart.clear();shopScroll=0;shopMessage=''}
-function scrollShop(delta:number){shopScroll=Math.max(0,Math.min(shopProducts().length-pageSize,shopScroll+delta));render()}
+export function resetShop(){cart.clear();shopScroll=0;shopGroup=0;shopMessage=''}
+function scrollShop(delta:number){shopScroll=Math.max(0,Math.min(groupProducts().length-pageSize,shopScroll+delta));render()}
 const stockTable=document.getElementById('computerStock')!
 const pageSize=4
 let stockSource:()=>StockEntry[]=()=>[],stockRows:StockEntry[]=[],stockScroll=0,stockKey='',stockCheck=0,lastWheel=0
@@ -82,7 +107,7 @@ export async function openComputer(){
  const lease=await authority.acquire(user)
  if(attempt!==version){if(lease)release({access:authority,lease});return false}
  if(!lease){busyUntil=performance.now()+2200;return false}
- session={access:authority,lease};active=true;page='home';selected=0;busyUntil=0
+ session={access:authority,lease};active=true;page='home';selected=0;busyUntil=0;unlockGuideAction('home')
  keys.clear();render()
  document.dispatchEvent(new CustomEvent('computer-open'))
  return active
@@ -125,7 +150,20 @@ function adjust(index:number,value:number){
  else setAudioSetting(id,next)
  render()
 }
+function drawShopIcon(c:CanvasRenderingContext2D,id:string,x:number,y:number,size:number){
+ const src=stockSource().find(r=>r.id===id)?.icon
+ if(src){
+  let image=stockIcons.get(id)
+  if(!image||image.src!==src){
+   image=new Image();stockIcons.set(id,image)
+   image.onload=()=>{if(active&&page==='shop')render()};image.src=src
+  }
+  if(image.complete&&image.naturalWidth){c.imageSmoothingEnabled=false;c.drawImage(image,x,y,size,size);return}
+ }
+ c.fillStyle=products.find(p=>p.id===id)?.color??'#a9bc9a';c.fillRect(x+size*.25,y+size*.25,size*.5,size*.5)
+}
 function render(){
+ syncGuide()
  const c=(texture.image as HTMLCanvasElement).getContext('2d')!
  c.fillStyle='#102921';c.fillRect(0,0,768,520)
  c.fillStyle='#92efa1';c.textAlign='left';c.textBaseline='alphabetic'
@@ -134,8 +172,9 @@ function render(){
  if(page==='home'){
  for(let i=0;i<pages.length;i++){
  const y=151+i*78
- if(selected===i){c.fillStyle='#1f4430';c.fillRect(34,y,700,70)}
- c.fillStyle=selected===i?'#ceffd0':'#82b78c';c.font='bold 44px monospace'
+ const guideHome=i===0&&unlockGuideStep()===2
+ if(selected===i||guideHome){c.fillStyle=guideHome?'#635623':'#1f4430';c.fillRect(34,y,700,70)}
+ c.fillStyle=guideHome?'#ffe177':selected===i?'#ceffd0':'#82b78c';c.font='bold 44px monospace'
  if(selected===i)c.fillText('>',52,y+51)
  if(pages[i]==='multiplayer'&&!multiplayerEnabled){
   c.fillStyle='#82b78c';c.font='bold 32px monospace'
@@ -169,11 +208,12 @@ function render(){
  shop.hidden=page!=='shop'&&page!=='categories'&&page!=='furniture'
  if(page==='categories'||page==='furniture'){
  shop.replaceChildren()
- const entries=page==='categories'?[{name:'Lebensmittel',disabled:!shopReady(),detail:shopReady()?'Vorräte bestellen':'Zuerst alle Möbel kaufen',action:()=>{if(shopReady()){page='shop';render()}}},{name:'Möbel',disabled:false,detail:'Laden ausstatten',action:()=>{page='furniture';render()}}]:furniture.map(f=>({name:f.name,disabled:ordered(f.id)||balance()<f.price,detail:owned(f.id)?'Installiert':ordered(f.id)?'Bestellt':moneyText(f.price),action:()=>{if(orderFurniture(f.id))render()}}))
+ const entries=page==='categories'?[{name:'Lebensmittel',disabled:!shopReady(),detail:shopReady()?'Vorräte bestellen':'Zuerst alle Möbel kaufen',action:()=>openCategory(0)},{name:'Ausrüstung',disabled:false,detail:'Laden ausstatten',action:()=>openCategory(1)}]:furniture.map(f=>({name:f.name,disabled:ordered(f.id)||balance()<f.price,detail:owned(f.id)?'Installiert':ordered(f.id)?'Bestellt':moneyText(f.price),action:()=>{if(orderFurniture(f.id))render()}}))
  entries.forEach((entry,i)=>{
  const y=153+i*47
- c.fillStyle=page==='categories'&&category===i?'#1f4430':i%2?'#102921':'#173a2b';c.fillRect(30,y,708,45)
- c.fillStyle=entry.disabled?'#62816b':'#d3efd5';c.textAlign='left';c.font='bold 25px monospace';c.fillText(tr(entry.name),44,y+30,430)
+ const guided=page==='categories'&&unlockGuideStep()===3&&i===0
+ c.fillStyle=guided?'#635623':page==='categories'&&category===i?'#1f4430':i%2?'#102921':'#173a2b';c.fillRect(30,y,708,45)
+ c.fillStyle=guided?'#ffe177':entry.disabled?'#62816b':'#d3efd5';c.textAlign='left';c.font='bold 25px monospace';c.fillText(tr(entry.name),44,y+30,430)
  c.textAlign='right';c.font='19px monospace';c.fillText(tr(entry.detail),719,y+30,280)
  const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%';row.style.height=(45/520*100)+'%'
  const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',tr(entry.name));button.disabled=entry.disabled;button.onclick=entry.action;row.append(button);shop.append(row)
@@ -184,22 +224,40 @@ function render(){
  if(page==='shop'){
  c.fillStyle='#92efa1';c.font='bold 25px monospace';c.textAlign='right';c.fillText(moneyText(balance()),724,107)
  shop.replaceChildren()
- shopProducts().slice(shopScroll,shopScroll+pageSize).forEach((p,i)=>{
- const y=155+i*65,count=cart.get(p.id)??0
- c.fillStyle=i%2?'#102921':'#173a2b';c.fillRect(30,y-2,708,63)
- c.fillStyle=p.color;c.fillRect(44,y+8,12,43)
- c.textAlign='left';c.fillStyle='#d3efd5';c.font='bold 26px monospace';c.fillText(tr(p.name),68,y+27,385)
- c.font='20px monospace';c.fillStyle='#82ae8d';c.fillText(tr(p.units?p.units+' Stk.':'1 Karton')+' · '+moneyText(p.price),68,y+52,370)
- c.textAlign='center';c.font='bold 26px monospace';c.fillStyle='#92efa1';c.fillText(String(count),560,y+34);c.fillText('−',641,y+34);c.fillText('+',707,y+34)
- const row=document.createElement('div');row.className='shop-row';row.style.top=(y/520*100)+'%'
- const add=document.createElement('button');add.type='button';add.setAttribute('aria-label',currentLanguage()==='en'?'Add '+tr(p.name):p.name+' hinzufügen');add.disabled=!canAddProduct(p.id,count);add.onclick=()=>addProduct(p.id,1)
- const remove=document.createElement('button');remove.type='button';remove.className='shop-remove';remove.setAttribute('aria-label',currentLanguage()==='en'?'Remove '+tr(p.name):p.name+' entfernen');remove.onclick=()=>addProduct(p.id,-1)
+ const guide=unlockGuideStep()
+ groupNames.forEach((name,i)=>{
+  const x=91+i*243,highlight=(guide===3&&i===0)||(guide===5&&i===1)
+  c.fillStyle=highlight?'#635623':i===shopGroup?'#28533a':'#173629'
+  c.fillRect(x,147,100,100)
+  c.strokeStyle=highlight?'#ffda56':i===shopGroup?'#83d497':'#385d44';c.lineWidth=2;c.strokeRect(x+1,148,98,98)
+  drawShopIcon(c,groupIcons[i],x+24,152,52)
+  c.fillStyle=highlight?'#ffe177':'#d3efd5';c.textAlign='center';c.font='bold 18px monospace';c.fillText(tr(name),x+50,232,96)
+  const button=document.createElement('button');button.type='button';button.className='shop-tab'
+  Object.assign(button.style,{left:x/768*100+'%',top:147/520*100+'%',width:100/768*100+'%',height:100/520*100+'%'})
+  button.setAttribute('aria-label',tr(name));button.onclick=()=>chooseGroup(i);shop.append(button)
+ })
+ const list=groupProducts()
+ list.slice(shopScroll,shopScroll+4).forEach((p,i)=>{
+ const y=254+i*44,count=cart.get(p.id)??0,highlight=(guide===4&&p.id==='durum')||(guide===6&&p.id==='water')
+ c.fillStyle=highlight?'#635623':i%2?'#102921':'#173a2b';c.fillRect(30,y-2,694,42)
+ drawShopIcon(c,p.id,39,y+1,36)
+ c.textAlign='left';c.fillStyle=highlight?'#ffe177':'#d3efd5';c.font='bold 21px monospace';c.fillText(tr(p.name),88,y+17,410)
+ c.font='16px monospace';c.fillStyle='#91b79a';c.fillText(tr(p.units?p.units+' Stk.':'1 Karton')+' · '+moneyText(p.price),88,y+36,400)
+ c.textAlign='center';c.font='bold 24px monospace';c.fillStyle='#92efa1';c.fillText(String(count),555,y+27);c.fillText('−',630,y+27);c.fillText('+',690,y+27)
+ const row=document.createElement('div');row.className='shop-row';Object.assign(row.style,{top:(y-2)/520*100+'%',height:42/520*100+'%',width:90/100*100+'%'})
+ const add=document.createElement('button');add.type='button';add.setAttribute('aria-label',tr(p.name)+' +');add.disabled=!canAddProduct(p.id,count);add.onclick=()=>addProduct(p.id,1)
+ const remove=document.createElement('button');remove.type='button';remove.className='shop-remove';remove.setAttribute('aria-label',tr(p.name)+' −');remove.onclick=()=>addProduct(p.id,-1)
  row.append(add,remove);shop.append(row)
  })
- c.textAlign='left';c.fillStyle='#92bd9b';c.font='18px monospace';c.fillText(tr(shopMessage||deliveryStatus())+(touchMode?'':'   ·   ↑/↓'),44,439,680)
- c.fillStyle='#badabc';c.font='bold 23px monospace';c.fillText(cartSize()+'/'+deliveryLimit+' · '+moneyText(cartTotal()),44,484,350)
+ if(list.length>4){
+  c.fillStyle='#284d36';c.fillRect(733,254,9,172)
+  const h=172*4/list.length
+  c.fillStyle='#92efa1';c.fillRect(733,254+shopScroll/(list.length-4)*(172-h),9,h)
+ }
+ c.textAlign='left';c.fillStyle='#92bd9b';c.font='16px monospace';c.fillText(tr(shopMessage||deliveryStatus()),44,447,680)
+ c.fillStyle='#badabc';c.font='bold 22px monospace';c.fillText(cartSize()+'/'+deliveryLimit+' · '+moneyText(cartTotal()),44,487,350)
  c.fillStyle=canCheckout()?'#326044':'#263a30';c.fillRect(416,455,312,51);c.textAlign='center';c.fillStyle='#d8f6cd';c.font='bold 25px monospace';c.fillText(tr('BESTELLEN'),572,489)
- const checkoutButton=document.createElement('button');checkoutButton.id='shopCheckout';checkoutButton.type='button';checkoutButton.setAttribute('aria-label',tr('Bestellen'));checkoutButton.disabled=!canCheckout();checkoutButton.onclick=checkout;shop.append(checkoutButton)
+ const checkoutButton=document.createElement('button');checkoutButton.id='shopCheckout';checkoutButton.type='button';checkoutButton.setAttribute('aria-label',tr('BESTELLEN'));checkoutButton.disabled=!canCheckout();checkoutButton.onclick=checkout;shop.append(checkoutButton)
  shopKey=balance()+'|'+deliveryStatus()
  }
  if(page==='stock'){
@@ -271,7 +329,7 @@ function scrollStock(delta:number){
  const next=Math.max(0,Math.min(stockRows.length-pageSize,stockScroll+delta))
  if(stockScroll!==next){stockScroll=next;render()}
 }
-function enter(){if(page!=='home'||!multiplayerEnabled&&pages[selected]==='multiplayer')return;page=pages[selected];category=shopReady()?0:1;stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
+function enter(){if(page!=='home'||!multiplayerEnabled&&pages[selected]==='multiplayer')return;page=pages[selected];if(page==='categories')unlockGuideAction('categories');category=shopReady()?0:1;stockScroll=shopScroll=0;shopMessage='';render();ui.focus({preventScroll:true})}
 export function setupComputer(source:()=>StockEntry[]=()=>[]){
  sliders.forEach((input,i)=>input.oninput=()=>adjust(i,input.valueAsNumber))
  toggleRoom.onclick=()=>void changeRoom()
@@ -282,6 +340,21 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  document.getElementById('pcClose')!.onclick=()=>{if(active)closeComputer()}
  hitArea.append(document.getElementById('mobilePCNav')!)
  let finger:number|null=null,origin=0,swiped=false
+ let scrollPointer:number|null=null
+ const dragScroll=(y:number)=>{
+  const rect=shop.getBoundingClientRect(),list=groupProducts()
+  if(list.length<=4||!rect.height)return
+  const next=Math.max(0,Math.min(list.length-4,Math.round(((y-rect.top)/rect.height*520-254)/172*(list.length-4))))
+  if(next!==shopScroll){shopScroll=next;render()}
+ }
+ shop.addEventListener('pointerdown',e=>{
+  if(page!=='shop'||groupProducts().length<=4)return
+  const r=shop.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*768,y=(e.clientY-r.top)/r.height*520
+  if(x<729||y<254||y>426)return
+  e.preventDefault();e.stopPropagation();scrollPointer=e.pointerId;shop.setPointerCapture(e.pointerId);dragScroll(e.clientY)
+ })
+ shop.addEventListener('pointermove',e=>{if(e.pointerId===scrollPointer){e.preventDefault();e.stopPropagation();dragScroll(e.clientY)}})
+ for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)shop.addEventListener(event,e=>{if(e.pointerId===scrollPointer)scrollPointer=null})
  hitArea.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||finger!==null)return
   swiped=false
@@ -332,6 +405,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
   return
  }
  if(page==='shop'){
+ if(event.code==='ArrowLeft'||event.code==='ArrowRight'){chooseGroup((shopGroup+(event.code==='ArrowRight'?1:2))%3);return}
  if(event.code==='ArrowUp'){scrollShop(-1);return}
  if(event.code==='ArrowDown'){scrollShop(1);return}
  if(event.code==='PageUp'){scrollShop(-pageSize);return}
@@ -348,7 +422,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  if(event.code==='ArrowUp'||event.code==='ArrowDown'){
  if(page==='home'){select((selected+(event.code==='ArrowUp'?pages.length-1:1))%pages.length);buttons[selected].focus({preventScroll:true})}
  else if(page==='categories'&&shopReady()){category=1-category;render()}
- }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='multiplayer')void changeRoom();else if(page==='shop')checkout();else if(page==='categories'){page=category===0?'shop':'furniture';render()}else enter()}
+ }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='multiplayer')void changeRoom();else if(page==='shop'){const g=unlockGuideStep();if(g===4||g===6){unlockGuideAction(g===4?'durum':'water');render()}else checkout()}else if(page==='categories'){openCategory(category)}else enter()}
  else if(event.code==='Escape'&&!event.repeat){
  escapeHeld=true
  backPage()
@@ -366,6 +440,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
 const topLeft=new T.Vector3(),bottomRight=new T.Vector3()
 export function computerView(camera:T.PerspectiveCamera,blend:number){
  if(!active){ui.hidden=true;return}
+ if(lastGuide!==unlockGuideStep()){lastGuide=unlockGuideStep();render()}
  if(page==='shop'&&shopKey!==balance()+'|'+deliveryStatus()){if(shopMessage==='Bestellung in Auftrag gegeben')shopMessage='';render()}
  if(page==='stock'&&performance.now()-stockCheck>=100){
  stockCheck=performance.now()

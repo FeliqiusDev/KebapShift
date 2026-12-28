@@ -123,7 +123,7 @@ function applyMirror(state:RoomState,first=false){
  frontDoor.rotation.y=state.door
  frontDoorMotion.open=state.frontDoorOpen??state.door>.001
  stream.visible=state.washing
- orderDisplay(game.kitchen.pass?.recipe?.contents,!!game.kitchen.drinkPass,game.kitchen.submitted,state.crowd.some(guest=>guest.ordering))
+ orderDisplay(game.kitchen.pass?.recipe?.contents,!!game.kitchen.drinkPass,game.kitchen.submitted,state.crowd.some(guest=>guest.ordering),game.kitchen.drinkPass?.kind==='water')
  showCrowd(state.crowd,recipe=>guestMealModels(recipe,true),state.occupied)
  mirrorArrival(state.arrival)
  if(developerContent)mirrorYardOil(state.yardOil)

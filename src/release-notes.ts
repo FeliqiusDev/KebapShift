@@ -15,7 +15,7 @@ const releases:readonly Release[]=[
    de:[
     ['Vom Schlüssel zur ersten Bestellung','Das Intro und das Tutorial führen vom ersten Betreten des Ladens über den Möbelaufbau bis zur ersten servierten Bestellung.'],
     ['Dönerküche','Fleisch vom rotierenden Spieß schneiden, Brot toasten, Gemüse vorbereiten, Soßen auffüllen und Döner in Papier einwickeln. Danach Teller spülen und Müll entsorgen.'],
-    ['Gäste und LieferAli','Wechselnde Rezepte mit Soßen, Extras und Ayran, eine animierte Kasse und Countdown-Ringe. Gäste essen am Tisch oder holen ihre Bestellung ab. Schnelle Abgaben bringen Trinkgeld.'],
+    ['Gäste und Lieferdienst','Wechselnde Rezepte mit Soßen, Extras und Ayran, eine animierte Kasse und Countdown-Ringe. Gäste essen am Tisch oder holen ihre Bestellung ab. Schnelle Abgaben bringen Trinkgeld.'],
     ['XP und Level','Korrekt bediente Gäste bringen XP. Geldscheine, goldene Trinkgeldscheine und XP-Orbs fliegen bei der Auszahlung zu den Anzeigen.'],
     ['Schichten und Spielstände','Laden öffnen, Sicherungen schalten und nach Feierabend die Tagesbilanz ansehen. Manuelles Speichern und Autosave halten den Fortschritt über einen Wiederherstellungscode fest.'],
     ['Kebab OS und Lieferungen','Möbel und Vorräte am Laden-PC bestellen, LKW-Lieferungen im Hof abholen und die Kartons an den Stationen einräumen.'],
@@ -26,7 +26,7 @@ const releases:readonly Release[]=[
    en:[
     ['From the keys to your first order','The intro and tutorial take you from opening the shop and installing equipment to serving your first customer.'],
     ['Kebab kitchen','Slice meat off the rotating spit, toast bread, prep vegetables, refill sauces and wrap kebabs in paper. Wash up and take out the trash after serving.'],
-    ['Customers and LieferAli','Varied orders with sauces, extras and ayran, an animated register and countdown rings. Customers dine in or collect their order. Fast service earns tips.'],
+    ['Customers and delivery','Varied orders with sauces, extras and ayran, an animated register and countdown rings. Customers dine in or collect their order. Fast service earns tips.'],
     ['XP and levels','Earn XP for correct orders. Pixel bills, golden tip bills and XP orbs fly to their counters at payout.'],
     ['Shifts and saves','Open the shop, flip the breakers and review your results at closing time. Manual saves and autosave keep your progress under a recovery code.'],
     ['Kebab OS and deliveries','Order equipment and supplies on the shop computer, collect truck deliveries in the yard and stock the kitchen from the cartons.'],
@@ -42,13 +42,33 @@ const releases:readonly Release[]=[
   notes:{
    de:[
     ['D\u00fcr\u00fcm','D\u00fcr\u00fcm-Fladen werden auf der abgesenkten Grillplatte gebraten, belegt und mit einer eigenen Rollanimation eingewickelt.'],
-    ['Level 10 und Ali','Ab Level 10 sind D\u00fcr\u00fcm-Bestellungen verf\u00fcgbar. Danach kommt Ali als n\u00e4chster neu eintreffender Gast; bereits zugewiesene G\u00e4ste bleiben unver\u00e4ndert.'],
     ['Bestellmonitor','Die Zutaten stehen als klare Checkliste auf dem Monitor. Die kleinen Zutatenbilder sind entfernt; das bestellte Gericht und Ayran bleiben als Vorschau sichtbar.']
    ],
    en:[
     ['Durum','Durum flatbreads can be grilled on the lowered plate, filled and wrapped with their own rolling animation.'],
-    ['Level 10 and Ali','Durum orders unlock at level 10. After reaching the level, Ali is the next newly arriving customer; customers already assigned keep their orders.'],
     ['Order display','Ingredients remain a clear checklist on the monitor. Small ingredient pictures are removed while the ordered meal and ayran previews remain.']
+   ]
+  }
+ },
+ {
+  version:'1.0.2',
+  title:{de:'Feinschliff im Laden',en:'Shop Improvements'},
+  notes:{
+   de:[
+    ['Dürüm und Wasser','Ab Level 10 lassen sich Dürüm-Fladen und Wasser bestellen. Dürüm wird auf der Grillplatte gebraten, belegt und eingerollt. Wasser kann im Kühlschrank gelagert und serviert werden.'],
+    ['Rezeptbuch','Das Buch auf dem Tresen zeigt Produkte, Preise und Freischaltstufen mit Spielgrafiken. Neue Rezepte erscheinen beim Levelaufstieg.'],
+    ['Küche und Bestellungen','Extras lassen sich portionsweise ergänzen. Zutatenlabels und Fleischknöpfe markieren noch fehlende Portionen. Der Bestellmonitor zeigt die Zutaten als Checkliste.'],
+    ['Tutorial','Der Bodenpfeil dreht sanfter und bleibt bei kurzen Routenberechnungen sichtbar. Der PC-Bildschirm und der offene Personaleingang dienen als genauere Ziele.'],
+    ['Markierungen und Unstuck','3D-Tutorialziele zeigen wieder gelbe Umrisse. Bei anhaltender Überschneidung mit Möbeln oder Wänden sucht das Spiel einen freien Platz in der Nähe.'],
+    ['Spectator Mode','Das Flugtempo lässt sich mit dem Mausrad zwischen 0,1× und 8× einstellen.']
+   ],
+   en:[
+    ['Durum and water','Durum flatbreads and water can be ordered at level 10. Grill, fill and roll a durum, and store and serve water from the fridge.'],
+    ['Recipe book','The book on the counter shows products, prices and unlock levels using in-game artwork. New recipes appear as you level up.'],
+    ['Kitchen and orders','Add extra portions as needed. Ingredient labels and meat knobs mark missing portions. The order monitor shows an ingredient checklist.'],
+    ['Tutorial','The floor arrow turns more smoothly and stays visible during short route recalculations. The computer screen and open staff entrance are more precise targets.'],
+    ['Markers and unstuck','3D tutorial targets use yellow outlines again. The game searches for a nearby free position when the player remains inside furniture or a wall.'],
+    ['Spectator Mode','Adjust flight speed with the mouse wheel from 0.1× to 8×.']
    ]
   }
  }

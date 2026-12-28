@@ -112,9 +112,49 @@ function npcBlockedMove(x:number,z:number,fromX:number,fromZ:number){
  }
  return false
 }
+// Recover only from actual overlaps, such as a newly installed station.
+let overlapTime=0,overlapCheck=0
+function occupied(x:number,z:number){
+ if(blocked(x,z))return true
+ return npcBodies().some(b=>Math.hypot(x-b.x,z-b.z)<.247+b.radius)
+}
+function recoverPlayer(dt:number){
+ const p=player
+ // Check at a fixed, low frequency even during physics substeps.
+ overlapCheck+=dt
+ if(overlapCheck<.05)return
+ dt=overlapCheck;overlapCheck=0
+ if(!blocked(p.x,p.z)){overlapTime=0;return}
+ overlapTime+=dt
+ if(overlapTime<.18)return
+ // Search nearby rings, preferring the smallest displacement. Keep the
+ // destination clear of walls, furniture and NPCs.
+ let bx=0,bz=0,best=Infinity
+ for(let ring=1;ring<=12;ring++){
+  const radius=ring*.14
+  for(let i=0;i<24;i++){
+   const angle=i*Math.PI/12,x=p.x+Math.cos(angle)*radius,z=p.z+Math.sin(angle)*radius
+   if(occupied(x,z))continue
+   // Avoid crossing a second obstacle on the way out of the overlap.
+   let free=false,valid=true
+   for(let j=1;j<=ring;j++){
+    const t=j/ring,hit=occupied(p.x+(x-p.x)*t,p.z+(z-p.z)*t)
+    if(hit&&free){valid=false;break}
+    if(!hit)free=true
+   }
+   if(valid){best=radius;bx=x;bz=z;break}
+  }
+  if(Number.isFinite(best))break
+ }
+ if(Number.isFinite(best)){
+  p.x=bx;p.z=bz;p.y=deliveryGround(bx,bz);p.vx=p.vz=p.vy=0
+  overlapTime=0
+ }
+}
 export function step(dt:number,x:number,z:number,sprint:boolean,crouch:boolean){
  const p=player
  stepDoors(dt)
+ recoverPlayer(dt)
  const speed=(crouch?1.7:sprint?5.5:3.5)/Math.max(1,Math.hypot(x,z)),c=Math.cos(p.yaw),s=Math.sin(p.yaw),k=1-Math.exp(-dt*15)
  p.vx+=((x*c+z*s)*speed-p.vx)*k
  p.vz+=((z*c-x*s)*speed-p.vz)*k

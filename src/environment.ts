@@ -346,6 +346,27 @@ function counter(x:number,z:number,w:number,d:number){
  f(x,z,w,.9,d,wood,'wood');b(x,.915,z,w+.035,.075,d+.035,steel)
 }
 export const ayranStock:T.Group[]=[]
+export const waterStock:T.Group[]=[]
+let waterMap:T.CanvasTexture|undefined
+export function waterBottle(){
+ const bottle=new T.Group()
+ waterMap??=canvas(256,128,c=>{
+  c.fillStyle='#d5eff0';c.fillRect(0,0,256,128)
+  c.fillStyle='#286b8b';c.fillRect(0,0,256,13);c.fillRect(0,113,256,15)
+  c.fillStyle='#4b9db2';c.beginPath();c.moveTo(0,92);c.lineTo(45,76);c.lineTo(100,91);c.lineTo(160,70);c.lineTo(216,84);c.lineTo(256,75);c.lineTo(256,111);c.lineTo(0,111);c.fill()
+  c.fillStyle='#20566f';c.textAlign='center';c.font='900 30px Arial'
+  for(const x of [0,128,256])c.fillText('WATER',x,53)
+  c.font='bold 14px monospace';c.fillText('500 ml',128,70)
+ })
+ const plastic=new T.MeshPhongMaterial({color:0x79bccc,transparent:true,opacity:.76,shininess:65})
+ const profile=[[0,0],[.037,0],[.043,.012],[.043,.038],[.039,.044],[.043,.052],[.043,.076],[.041,.17],[.038,.183],[.024,.207],[.018,.217],[.018,.24],[0,.24]].map(([x,y])=>new T.Vector2(x,y))
+ bottle.add(new T.Mesh(new T.LatheGeometry(profile,16),plastic))
+ const label=new T.Mesh(new T.CylinderGeometry(.0435,.0435,.078,16,1,true),new T.MeshLambertMaterial({map:waterMap}))
+ label.position.y=.124;bottle.add(label)
+ const cap=new T.Mesh(new T.CylinderGeometry(.021,.021,.024,12),new T.MeshLambertMaterial({color:0x245d88}))
+ cap.position.y=.244;bottle.add(cap)
+ return bottle
+}
 let cupTexture:T.CanvasTexture|undefined
 const ayranLabel=()=>cupTexture??=canvas(256,128,c=>{
  c.fillStyle='#f4f2dc';c.fillRect(0,0,256,128)
@@ -372,6 +393,8 @@ export const loaves:T.Group[][]=[[],[]]
 export const vegetables:T.Group[]=[]
 export const ingredientMarkers:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
 export const freshMarkers:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
+export const sauceMarkers:T.Mesh[]=[]
+export const meatOrderKnobs:T.Mesh[]=[]
 function kitchen(){
  beginFurniture('grill')
  const grillSurface=surfaces.length,grillWall=walls.length
@@ -421,11 +444,14 @@ function kitchen(){
  function knob(a:number,color:string){
   cy(-3.475,.778,a,.044,.08,dark).rotation.z=half
   const button=new T.Group()
-  if(a===z)group(button)
+  if(a===z||a===z-.24)group(button)
   const face=cy(-3.427,.778,a,.037,.018,color)
   face.rotation.z=half
+  if(a===z)meatOrderKnobs.unshift(face)
+  else if(a===z-.24)meatOrderKnobs.push(face)
   if(a===z){props.meatOrderKnob=button;group(null)}
   b(-3.416,.798,a,.008,.025,.008,cream)
+  if(a===z-.24)group(null)
  }
  for(const offset of [-.24,0,.24])knob(z+offset,dark)
  grillCenters.forEach((center,i)=>{
@@ -579,6 +605,7 @@ function kitchen(){
   const map=canvas(256,352,()=>{})
   const sheet=new T.Mesh(new T.PlaneGeometry(.334,.452),new T.MeshLambertMaterial({map}))
   sheet.rotation.x=-Math.PI/2
+  sheet.rotateZ(Math.PI)
   sheet.position.set(x,1.041,2.91)
   props.recipeBook.add(sheet)
   return map
@@ -680,7 +707,9 @@ function fridge(x:number,z:number,front:1|-1){
  cup.position.set(x-.325+j*.13,y+.014,z-.17+row*.19);cup.rotation.y=Math.PI
  scene.add(cup);ayranStock.push(cup)
  }
+ if(i===1){const bottle=waterBottle();bottle.position.set(x-.325+j*.13,y+.014,z-.17+row*.19);bottle.rotation.y=Math.PI;scene.add(bottle);waterStock.push(bottle)}
  }
+ if(i===1)target('water',x,y+.14,z-.17,.78,.28,.27)
  if(i===2||i===3)target('ayran',x,y+.10,z-.17,.78,.18,.27)
  b(x,y+.045,z-.28,.78,.024,.02,cream)
  }
@@ -836,7 +865,8 @@ function island(){
  const fill=cy(x,1.016,.065,.042,.16,[cream,'#d0441c','#93a75a'][i])
  fill.name='fill'
  sauceLevels.push(fill)
- sign(x,1.119,.114,.08,.039,[['KNOBI','SCHARF','KRÄUTER'][i]]).name='sauceLabel'
+ const label=sign(x,1.119,.114,.08,.039,[['KNOBI','SCHARF','KRÄUTER'][i]])
+ label.name='sauceLabel';sauceMarkers.push(label)
  group(null)
 
  }
@@ -1009,5 +1039,5 @@ function wash(){
 
 export function build(){building();kitchen();outdoorBins();surroundings();finish()
  group(entranceBoards);for(let i=0;i<3;i++)b(-4.3,.6+i*.48,7.69,1.42,.16,.07,'#986c42','wood').rotation.z=(i%2?.13:-.13)
- group(null);collisionGroups.push(...panels,entranceBoards,spit,props.lid0,props.lid1,props.bell,props.recallButton,props.washSoap,props.washBrush,props.washTowel,...[0,1,2].map(i=>props['bulkSauce'+i]),...loaves.flat(),...wraps.flat(),...vegetables,...paperStack,...ayranStock,...freshStock.flat());updateFurniture()
+ group(null);collisionGroups.push(...panels,entranceBoards,spit,props.lid0,props.lid1,props.bell,props.recallButton,props.washSoap,props.washBrush,props.washTowel,...[0,1,2].map(i=>props['bulkSauce'+i]),...loaves.flat(),...wraps.flat(),...vegetables,...paperStack,...ayranStock,...waterStock,...freshStock.flat());updateFurniture()
 }

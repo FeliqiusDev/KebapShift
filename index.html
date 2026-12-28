@@ -378,10 +378,32 @@ body:has(main:not([hidden])) #returnNotice{display:none}
 #recipeSpread h2{font-size:clamp(14px,3vmin,30px);overflow-wrap:anywhere}
 #recipeSpread .recipe-art{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
 #recipeSpread .recipe-meta{flex-wrap:wrap}
+
+#tutorialStamp{position:fixed;left:50%;top:50%;z-index:25;pointer-events:none;color:#b9ff91;border:4px solid #85e26a;background:#254b25e8;box-shadow:0 0 0 2px #172818,3px 4px #0008;font:bold 48px monospace;line-height:1;padding:2px 9px;transform:translate(-50%,-50%)}
+#tutorialStamp[hidden]{display:none}
+#tutorialStamp.stamp-run{animation:tutorial-stamp .82s both}
+@keyframes tutorial-stamp{
+0%{transform:translate(-50%,-50%) rotate(-12deg) scale(.65);opacity:0}
+12%{transform:translate(-50%,-50%) rotate(9deg) scale(1.05);opacity:1}
+24%{transform:translate(-50%,-50%) rotate(-7deg) scale(1)}
+35%{transform:translate(-50%,-50%) rotate(3deg) scale(1)}
+78%{transform:translate(calc(-50% + var(--stamp-x)),calc(-50% + var(--stamp-y))) rotate(-12deg) scale(.58);opacity:1}
+86%{transform:translate(calc(-50% + var(--stamp-x)),calc(-50% + var(--stamp-y))) rotate(-12deg) scale(.48);opacity:1}
+100%{transform:translate(calc(-50% + var(--stamp-x)),calc(-50% + var(--stamp-y))) rotate(-12deg) scale(.58);opacity:0}}
+#tutorial.step-arrive{animation:task-arrive .95s both}
+@keyframes task-arrive{0%,65%{opacity:.55;transform:scale(.97)}82%{opacity:1;transform:scale(1.035)}100%{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#tutorialStamp.stamp-run,#tutorial.step-arrive{animation-duration:.12s}}
+
+#computerShop .shop-tab,#computerShop .shop-row button{touch-action:pan-y}
+.touch-mode #computerShop{touch-action:none}
+
+#recipeBook:not([data-ready]){opacity:0;pointer-events:none}
+#recipeBook[data-ready]{opacity:1;transition:opacity .15s ease-out}
+@media(prefers-reduced-motion:reduce){#recipeBook[data-ready]{transition:none}}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><img id="interactionIcon" alt="" hidden><span></span><div id="belt"></div></div>
 <div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
 <div id="mobileControls" hidden><div id="moveStick" role="group" aria-label="Movement"><div id="moveThumb"></div></div><button id="mobilePause" data-control="pause" aria-label="Pause">&#10074;&#10074;</button></div><div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
-<div id="tutorial" hidden><header><b data-translation="EINFÜHRUNG">TUTORIAL</b></header><h2 id="tutorialTitle"></h2></div>
+<div id="tutorialStamp" aria-hidden="true" hidden>✓</div><div id="tutorial" hidden><header><b data-translation="EINFÜHRUNG">TUTORIAL</b></header><h2 id="tutorialTitle"></h2></div>
 <div id="cash" hidden><div id="grantAward" role="status" hidden></div><div id="xpBadge" role="progressbar" aria-label="XP" aria-valuemin="0" aria-valuemax="50" aria-valuenow="0" aria-valuetext="Level 1 · 0 / 50 XP"><div id="xpLevel" aria-hidden="true">1</div></div><i class="cash-icon" aria-hidden="true"></i><div id="moneyTotal">$0.00</div></div>
 <div id="saleReward" role="status" hidden><strong id="saleTitle" data-translation="Bestellung stimmt!">Order correct!</strong><div id="moneyPlus"><div id="cashAward"></div><div id="xpAward"></div><div id="tipAward" hidden><b id="tipAmount"></b> <b data-translation="Trinkgeld">Tip</b></div></div></div>
 <canvas id="saleParticles" aria-hidden="true" hidden></canvas>

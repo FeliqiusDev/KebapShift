@@ -21,6 +21,7 @@ export const products=[
  {id:'sauce1',name:'Scharfe Soße',units:10,price:650,color:'#cc4d30'},
  {id:'sauce2',name:'Kräutersoße',units:10,price:650,color:'#86a36b'},
  {id:'ayran',name:'Ayran',units:12,price:720,color:'#b9e2e8'},
+ {id:'water',name:'Wasser',units:12,price:480,color:'#70bbd1'},
  {id:'spit',name:'Dönerspieß',units:1,price:3900,color:'#ac6636'},
  {id:'paper',name:'Dönerpapier',units:12,price:120,color:'#f2e7cb'},
  {id:'plates',name:'Teller',units:6,price:600,color:'#e6e1d3'},
@@ -35,7 +36,7 @@ export const sauceCapacity=10,sauceTankCapacity=100,legacySauceCapacity=8
 export type DayTotals={sales:number,expenses:number,served:number,missed:number}
 export type DayState=DayTotals&{number:number,minute:number,open:boolean,openingWait?:number}
 export const emptyTotals=():DayTotals=>({sales:0,expenses:0,served:0,missed:0})
-export const starterProducts=products.filter(p=>p.id!=='emptyBox'&&p.id!=='durum')
+export const starterProducts=products.filter(p=>p.id!=='emptyBox'&&p.id!=='durum'&&p.id!=='water')
 export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchased:boolean){
  if(!ids.length||ids.length>deliveryLimit||ids.some(id=>!products.some(p=>p.id===id)))return false
  if(!learning)return true
@@ -49,7 +50,7 @@ export const courierGuestSlot=6
 // One courier slot and nine regular slots. Keep the bucket order stable for saved recipes.
 const arrivalSlots=[1,2,3,4,5,courierGuestSlot,7,8,9,10]
 export const guestSlot=(index:number,orderCount:number)=>orderCount===guestNames.length?(shiftGuestSlots[index]??index):index
-export const orderPrice=(ayran:boolean,courier=false,vip=false)=>(750+(ayran?200:0))*(courier?2:vip?5:1)
+export const orderPrice=(ayran:boolean,courier=false,vip=false,water=false)=>(750+(ayran?200:0)+(water?150:0))*(courier?2:vip?5:1)
 export const isSauce=(id:number)=>id===6||id===7||id===8
 const toppingIds=[0,1,2,3,4,5,9]
 export type OrderRecipe={
@@ -59,8 +60,9 @@ export type OrderRecipe={
  sauces:number[]
  extras:{ingredient:number,quantity:number}[]
  ayran:boolean
+ water?:boolean
 }
-export const aliVipOrder:OrderRecipe={durum:true,name:'Ali',contents:[2,4,5],sauces:[6],extras:[{ingredient:5,quantity:1}],ayran:false}
+export const aliVipOrder:OrderRecipe={durum:true,name:'Ali',contents:[2,4,5],sauces:[6],extras:[{ingredient:5,quantity:1}],ayran:false,water:true}
 type StoredOrder=Pick<OrderRecipe,'contents'|'ayran'>&Partial<Omit<OrderRecipe,'contents'|'ayran'>>
 export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
  if(!Array.isArray(recipes)||![1,guestNames.length-1,guestNames.length].includes(recipes.length))throw Error('Ungültige Bestellungen')
@@ -76,7 +78,9 @@ export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
     !Number.isInteger(extra.quantity)||extra.quantity<1||extra.quantity>2))throw Error('Ungültige Bestellungen')
   // Extras add more of a topping already present in the base recipe.
   const extra=extras.find(item=>contents.includes(item.ingredient))
+  if(recipe.water!==undefined&&typeof recipe.water!=='boolean'||recipe.water&&recipe.ayran)throw Error('Ungültige Bestellungen')
   return {name:guestNames[guestSlot(index,recipes.length)],contents,sauces:[...new Set(sauces)].sort((a,b)=>a-b),
+   ...(recipe.water?{water:true}:{}),
    extras:extra?[{ingredient:extra.ingredient,quantity:extra.quantity}]:[],ayran:recipe.ayran}
  })
 }
@@ -85,7 +89,7 @@ export const expectedContents=(order:OrderRecipe)=>[
 ]
 export function orderExperience(order:OrderRecipe){
  const portions=order.contents.length+order.sauces.length+order.extras.reduce((sum,extra)=>sum+extra.quantity,0)
- return 30+5*(portions+Number(order.ayran))
+ return 30+5*(portions+Number(order.ayran)+Number(!!order.water))
 }
 export function experienceProgress(total:number){
  let level=1,remaining=total
@@ -96,9 +100,9 @@ export function experienceProgress(total:number){
   remaining-=required
  }
 }
-export function matchesOrder(order:OrderRecipe,contents:readonly number[],ayran:boolean){
+export function matchesOrder(order:OrderRecipe,contents:readonly number[],ayran:boolean,water=false){
  const expected=expectedContents(order)
- if(order.ayran!==ayran||contents.length!==expected.length)return false
+ if(order.ayran!==ayran||!!order.water!==water||contents.length!==expected.length)return false
  const remaining=new Map<number,number>()
  for(const id of contents)remaining.set(id,(remaining.get(id)??0)+1)
  for(const id of expected){
@@ -146,6 +150,13 @@ function randomRecipe(name:string,random:()=>number,extraAllowed=true):OrderReci
 // Use a stable slot so the ticket survives reloads and server replay.
 export function shiftRecipe(recipes:readonly OrderRecipe[],index:number,seed:number|undefined,xp:number){
  const order=recipeAt(recipes,index,seed)
+ if(experienceProgress(xp).level>=10&&!order.water){
+  const roll=((Math.imul(index+1,2654435761)^(seed??1))>>>0)/4294967296
+  if(roll<.3)return shiftBread({...order,ayran:false,water:true},index,xp)
+ }
+ return shiftBread(order,index,xp)
+}
+function shiftBread(order:OrderRecipe,index:number,xp:number){
  if(experienceProgress(xp).level<10||index%3!==0)return order
  return {...order,durum:true}
 }

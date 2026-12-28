@@ -252,7 +252,7 @@ function measure(item:Item){
  bodyShapes.set(item,box);return box
 }
 const discs=new Set(['plate','dirtyPlate','raw','toast','burnt'])
-const cylinders=new Set([...discs,'ayran','replacementSpit'])
+const cylinders=new Set([...discs,'ayran','water','replacementSpit'])
 const profileCenter=new T.Vector3(),halfSize=new T.Vector3(),extent=new T.Vector3()
 const profileMatrix=new T.Matrix4(),origin=new T.Vector3()
 
@@ -583,7 +583,7 @@ function land(o:Loose,floor:number,step:number){
  m.position.y=floor
  const speed=-v.y
  if(speed>1.3){
- v.y=speed*(o.item.kind==='ayran'?.30:o.item.kind==='paper'?.04:.15)
+ v.y=speed*(o.item.kind==='ayran'||o.item.kind==='water'?.30:o.item.kind==='paper'?.04:.15)
  v.x*=.72;v.z*=.72
  return
  }

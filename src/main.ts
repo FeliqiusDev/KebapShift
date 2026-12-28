@@ -146,16 +146,33 @@ const localTesting=location.protocol==='file:'||['localhost','127.0.0.1','[::1]'
 const introActive=()=>tutorialIntroActive()||truckRecoveryActive()
 let captureView=false
 // Only the camera flies. Physics, saves and guest AI keep the player's real position.
-let spectator:{position:T.Vector3,velocity:T.Vector3,yaw:number,pitch:number,showSkin:boolean}|null=null
+let spectator:{position:T.Vector3,velocity:T.Vector3,yaw:number,pitch:number,showSkin:boolean,returning?:{position:T.Vector3,yaw:number,pitch:number,elapsed:number,duration:number}}|null=null
 const flightTarget=new T.Vector3()
+let flightMultiplier=1,flightNoticeUntil=0
+const flightNotice=document.createElement('div')
+flightNotice.style.cssText='position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:20;pointer-events:none;background:#17130ed9;border:1px solid #c69b58;color:#ffe4a1;padding:5px 10px;font:bold 14px monospace;display:none'
+document.body.appendChild(flightNotice)
+// Capture before the inventory wheel handler while free flight owns the mouse.
+document.addEventListener('wheel',event=>{
+ if(!spectator||spectator.returning||!playing||document.pointerLockElement!==view||document.hidden||!event.deltaY)return
+ event.preventDefault();event.stopImmediatePropagation()
+ const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?window.innerHeight:1)
+ const change=T.MathUtils.clamp(-pixels/100,-2,2)
+ flightMultiplier=T.MathUtils.clamp(flightMultiplier*Math.pow(1.25,change),.1,8)
+ flightNotice.textContent='×'+flightMultiplier.toFixed(2)
+ flightNoticeUntil=performance.now()+1200
+ flightNotice.style.display='block'
+},{capture:true,passive:false})
 function flyCamera({position,velocity,yaw}:NonNullable<typeof spectator>,dt:number){
+ flightNotice.style.display=performance.now()<flightNoticeUntil?'block':'none'
  const x=key('KeyD')-key('KeyA'),z=key('KeyS')-key('KeyW')
- const speed=6/Math.max(1,Math.hypot(x,z))
+ const speed=6*flightMultiplier/Math.max(1,Math.hypot(x,z))
  const cos=Math.cos(yaw),sin=Math.sin(yaw)
  const vertical=key('Space')-Math.max(key('ShiftLeft'),key('ShiftRight'))
  // Integrate the smoothed velocity over the frame, including a short braking tail.
- flightTarget.set((x*cos+z*sin)*speed,vertical*3,(z*cos-x*sin)*speed)
- const response=1-Math.exp(-dt*15),blendTime=response/15
+ flightTarget.set((x*cos+z*sin)*speed,vertical*3*flightMultiplier,(z*cos-x*sin)*speed)
+ const rate=flightTarget.lengthSq()>velocity.lengthSq()?2.8:2.2
+ const response=1-Math.exp(-dt*rate),blendTime=response/rate
  position.addScaledVector(velocity,blendTime).addScaledVector(flightTarget,dt-blendTime)
  velocity.lerp(flightTarget,response)
 }
@@ -165,7 +182,14 @@ document.addEventListener('keydown',event=>{
  else if(event.code==='KeyI'&&spectator)spectator.showSkin=!spectator.showSkin
  else if(event.code==='KeyO'){
   if(introActive()||entranceActive()||computerFocused()||sleepActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy())return
-  spectator=spectator?null:{position:cam.position.clone(),velocity:new T.Vector3(),yaw:p.yaw,pitch:p.pitch,showSkin:true}
+  if(spectator){
+   if(spectator.returning)spectator.returning=undefined
+   else{
+    const distance=spectator.position.distanceTo(new T.Vector3(p.x,p.y+p.eye,p.z))
+    spectator.returning={position:spectator.position.clone(),yaw:spectator.yaw,pitch:spectator.pitch,elapsed:0,duration:T.MathUtils.clamp(.8+distance*.035,.8,2.4)}
+    spectator.velocity.set(0,0,0)
+   }
+  }else {flightMultiplier=1;spectator={position:cam.position.clone(),velocity:new T.Vector3(),yaw:p.yaw,pitch:p.pitch,showSkin:true}}
   cancelThrow();cancelPanSelection();clearMobile()
   p.vx=p.vz=0
  }else return
@@ -189,7 +213,7 @@ function clearLockTimeout(){
 function showMenu(){
  if(recipeBookActive())return
  playing=false
- spectator=null
+ spectator=null;flightNotice.style.display='none'
  closeComputer(false)
  keys.clear();clearMobile()
  cancelEmoteWheel();cancelAnimation();cancelWash();cancelThrow();cancelPanSelection();hideFurniturePreviews()
@@ -446,6 +470,7 @@ document.addEventListener('time-select',event=>{
 input((x,y)=>{
  if(introActive()||entranceActive()||emotePlaying()||washActive()||kitchenBusy())return
  if(emoteWheelOpen()){moveEmoteCursor(x,y);return}
+ if(spectator?.returning)return
  const lookTarget=spectator??p
  lookTarget.yaw-=x*opts.Sensitivity*.0002
  lookTarget.pitch=T.MathUtils.clamp(lookTarget.pitch-y*opts.Sensitivity*.0002,-1.52,1.52)
@@ -530,15 +555,23 @@ function draw(now:number){
  if(washActive()&&moving())cancelWash()
  if(touchMode&&!introActive()&&!entranceActive()&&!computerFocused()&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()){
   const lookTarget=spectator??p
-  lookTarget.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6
-  lookTarget.pitch=T.MathUtils.clamp(lookTarget.pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.6,-1.52,1.52)
+  if(!spectator?.returning)lookTarget.yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.6
+  if(!spectator?.returning)lookTarget.pitch=T.MathUtils.clamp(lookTarget.pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.6,-1.52,1.52)
  }
  const busy=kitchenBusy()
  if(busy){p.vx=p.vz=0;cancelThrow();clearMobile()}
  if(!isGuest()&&!recipeBookActive())tick(dt,computerActive()||computerOpening())
  updateAnimation(dt)
  if(spectator){
-  flyCamera(spectator,dt)
+  if(spectator.returning){
+   const r=spectator.returning
+   r.elapsed=Math.min(r.duration,r.elapsed+dt)
+   const u=T.MathUtils.smootherstep(r.elapsed/r.duration,0,1)
+   spectator.position.copy(r.position).lerp(new T.Vector3(p.x,p.y+p.eye,p.z),u)
+   const turn=Math.atan2(Math.sin(p.yaw-r.yaw),Math.cos(p.yaw-r.yaw))
+   spectator.yaw=r.yaw+turn*u;spectator.pitch=T.MathUtils.lerp(r.pitch,p.pitch,u)
+   if(r.elapsed>=r.duration){spectator=null;flightNotice.style.display='none'}
+  }else flyCamera(spectator,dt)
   stepDoors(dt)
  }else if(!introActive()&&!entranceActive()&&!computerFocused()&&!busy&&!kitchenBusy())while(dt>0){const t=Math.min(dt,.008);step(t,key('KeyD')-key('KeyA')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.x:0),key('KeyS')-key('KeyW')+(touchMode&&!washActive()&&!emotePlaying()&&!emoteWheelOpen()?mobileMovement.z:0),!!key('ShiftLeft'),!!key('ControlLeft'));dt-=t}
  if(!spectator&&!introActive()&&!entranceActive()&&!sleepActive()&&truckContact()){
@@ -578,10 +611,13 @@ function draw(now:number){
  if(bookBlend<.001)bookBlend=0
  if(bookBlend>.999)bookBlend=1
  if(bookBlend){
-  bookView.aspect=cam.aspect;bookView.fov=39;bookView.position.set(1.54,2.52,1.40);bookView.lookAt(1.54,1.03,2.91)
+  bookView.aspect=cam.aspect;bookView.fov=36
+  const distance=Math.max(.70/(2*Math.tan(Math.PI/10)*cam.aspect*.82),.46/(2*Math.tan(Math.PI/10)*.78))
+  bookView.position.set(1.54,1.04+distance*.72,2.91-distance*.70);bookView.lookAt(1.54,1.04,2.91)
   cam.position.lerp(bookView.position,bookBlend);cam.quaternion.slerp(bookView.quaternion,bookBlend)
   cam.fov=T.MathUtils.lerp(cam.fov,bookView.fov,bookBlend);cam.updateProjectionMatrix()
  }
+ document.getElementById('recipeBook')!.toggleAttribute('data-ready',bookBlend>.90)
  if(!menu)introFrame(playing?dt:0,cam)
  const skin=skinTone(look),shirt=outfits[look.outfit].shirt
  if(entranceActive()&&playing&&entranceFrame(dt,cam,skin,shirt)){

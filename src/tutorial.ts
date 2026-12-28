@@ -1,3 +1,4 @@
+import {updateTutorialArrow} from './tutorial-arrow'
 import {mains,electrical} from './electricity'
 import {shopOpen} from './day'
 import {openingSignHit} from './restaurant'
@@ -5,7 +6,7 @@ import {expectedContents} from './rules'
 import {localized,currentLanguage} from './i18n'
 import * as T from 'three'
 import {scene} from './art'
-import {controls,targets,furniturePreview} from './environment'
+import {controls,targets,furniturePreview,pcScreen} from './environment'
 import {entered,furniture,ordered,shopReady} from './progression'
 import {introSnapshot,introItemPosition} from './intro'
 import {equipped,looseItems,flyingFurniture} from './inventory'
@@ -13,23 +14,37 @@ import {FurniturePackage,supplyBox,starterProducts,deliveryVisible} from './supp
 import {currentOrder,customerIndex,matches} from './orders'
 import {player,deliveryX,deliveryZ,doors,insideShop} from './world'
 import {tutorialKitchen} from './cooking'
-import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked} from './tutorial-state'
+import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked,beginUnlockGuide,unlockGuideStep} from './tutorial-state'
+import {shopLevel} from './orders'
 
 const panel=document.getElementById('tutorial')!
 const title=document.getElementById('tutorialTitle')!
+const stamp=document.getElementById('tutorialStamp')!
+let stampTimer=0
+document.addEventListener('tutorial-stamp',()=>{
+ if(panel.hidden)return
+ const rect=panel.getBoundingClientRect()
+ stamp.style.setProperty('--stamp-x',`${rect.left+rect.width-28-innerWidth/2}px`)
+ stamp.style.setProperty('--stamp-y',`${rect.top+rect.height-18-innerHeight/2}px`)
+ stamp.hidden=false;stamp.classList.remove('stamp-run');void stamp.offsetWidth;stamp.classList.add('stamp-run')
+ panel.classList.remove('step-arrive');void panel.offsetWidth;panel.classList.add('step-arrive')
+ clearTimeout(stampTimer);stampTimer=window.setTimeout(()=>{stamp.hidden=true},820)
+})
 const outlines:T.Box3Helper[]=[]
 const markers=new T.Group()
 scene.add(markers)
 const yellow=new T.LineBasicMaterial({color:0xffdf3e,transparent:true,opacity:.8,depthTest:true})
-const fillMaterial=new T.MeshBasicMaterial({color:0xffd52a,transparent:true,opacity:.07,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
-const fillGeometry=new T.BoxGeometry()
 let used=0,last=0,previous=''
+const arrowGoal=new T.Box3(),arrowCenter=new T.Vector3()
+let arrowDistance=Infinity
 function highlight(bounds:T.Box3){
  if(bounds.isEmpty())return
+ const center=bounds.getCenter(arrowCenter)
+ const distance=(center.x-player.x)**2+(center.z-player.z)**2
+ if(distance<arrowDistance){arrowDistance=distance;arrowGoal.copy(bounds)}
  let helper=outlines[used]
  if(!helper){
  helper=new T.Box3Helper(new T.Box3(),0xffdf3e);helper.material=yellow
- const fill=new T.Mesh(fillGeometry,fillMaterial);fill.scale.setScalar(2);helper.add(fill)
  markers.add(helper);outlines.push(helper)
  }
  helper.box.copy(bounds).expandByScalar(.012);helper.visible=true;used++
@@ -38,6 +53,7 @@ function model(object:T.Object3D){if(object.visible){object.updateWorldMatrix(tr
 function mark(...ids:string[]){
  for(const target of [...controls,...targets])if(ids.includes(target.userData.id))model(target)
 }
+function markComputer(){if(pcScreen)model(pcScreen)}
 function spot(x:number,y:number,z:number,w:number,h:number,d:number){
  highlight(new T.Box3(new T.Vector3(x-w/2,y-h/2,z-d/2),new T.Vector3(x+w/2,y+h/2,z+d/2)))
 }
@@ -49,13 +65,29 @@ const supplies=()=>starterProducts.filter(p=>!tutorialStocked(p.id))
 function truckMarker(){spot(deliveryX,.75,deliveryZ,4,.12,2.1)}
 function advance(){advanceTutorial()}
 export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
+ beginUnlockGuide(shopLevel())
+ const guide=unlockGuideStep()
  markers.visible=showMarkers
- panel.hidden=!visible||!tutorialActive()
- if(panel.hidden){outlines.slice(0,used).forEach(o=>o.visible=false);last=0;used=0;return}
+ panel.hidden=!visible||!tutorialActive()&&!guide
+ if(panel.hidden){updateTutorialArrow(null,now);outlines.slice(0,used).forEach(o=>o.visible=false);last=0;used=0;return}
+ if(guide){
+  arrowGoal.makeEmpty();arrowDistance=Infinity
+  hud(['','Sieh nach, was neu ist','Öffne Bestellen','Öffne Lebensmittel','Finde Dürüm','Öffne Getränke','Finde Wasser'][guide])
+  const color=guide===1?0x75ee83:0xffdf3e
+  yellow.color.setHex(color)
+  yellow.opacity=.65+.35*Math.sin(now*.006)**2
+  used=0
+  if(guide<=2&&document.getElementById('computerUI')?.hidden)markComputer()
+  else markComputer()
+  outlines.slice(used).forEach(o=>o.visible=false)
+  updateTutorialArrow(showMarkers?arrowGoal:null,now)
+  return
+ }
+ yellow.color.setHex(0xffdf3e)
  const pulse=.5+.5*Math.sin(now*.006)
- yellow.opacity=.45+.55*pulse;fillMaterial.opacity=.035+.10*pulse
- if(last&&now-last<100){outlines.slice(0,used).forEach(o=>o.visible=true);return}
- const dt=last?Math.min(.5,(now-last)/1000):0;last=now;used=0
+ yellow.opacity=.45+.55*pulse
+ if(last&&now-last<100){outlines.slice(0,used).forEach(o=>o.visible=true);updateTutorialArrow(showMarkers?arrowGoal:null,now);return}
+ const dt=last?Math.min(.5,(now-last)/1000):0;last=now;used=0;arrowGoal.makeEmpty();arrowDistance=Infinity
  const k=tutorialKitchen(),held=equipped(),kind=held?.kind,stage=tutorialStage()
  const contents=k.dish?.recipe?.contents??[]
  const order=currentOrder(),wanted=order?expectedContents(order):[]
@@ -90,7 +122,7 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  else model(openingSignHit)
  break
  case 'furniture':
- hud('Kaufe alle Möbel');mark('computer')
+ hud('Kaufe alle Möbel');markComputer()
  if(furniture.every(f=>ordered(f.id)))advance()
  break
  case 'install':{
@@ -104,7 +136,7 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  if(shopReady())advance()
  break}
  case 'supplies':
- hud('Kaufe die benötigten Lebensmittel');mark('computer')
+ hud('Kaufe die benötigten Lebensmittel');markComputer()
  if(tutorialPurchased())advance()
  break
  case 'stock':{
@@ -216,5 +248,6 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  break
  }
  outlines.slice(used).forEach(o=>o.visible=false)
+ updateTutorialArrow(showMarkers?arrowGoal:null,now,tutorialStage()==='enter'&&entered()&&!insideShop(player.x,player.z))
 }
 
