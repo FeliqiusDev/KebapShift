@@ -1,3 +1,4 @@
+import {supplyUnlockLevel,deliveryLimit} from '../../../src/rules'
 import {shiftRecipe,experienceProgress} from '../../../src/rules'
 import {multiplayerEnabled} from '../../../src/feature-flags'
 import type {Pose,GuestCommand} from '../../../src/room-protocol'
@@ -149,7 +150,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
    }
    case 'supplies':{
     assert(l.installed.length===furniture.length&&Array.isArray(a.ids)&&validSupplyOrder(a.ids,!l.washed,l.purchased))
-    for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);if(id==='durum'||id==='water')assert(experienceProgress(l.xp).level>=10);spend(l,p!.price);ordered(id);l.stock[id]??=0;l.stock[id]+=p!.units*portions(id)}
+    for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);assert(experienceProgress(l.xp).level>=supplyUnlockLevel(id));spend(l,p!.price);ordered(id);l.stock[id]??=0;l.stock[id]+=p!.units*portions(id)}
     l.purchased=true;break
    }
    case 'cancel': assert(l.washed&&a.index===l.index&&!l.cancelled.includes(a.index));if(l.aliDue)l.aliDue=false;l.cancelled.push(a.index);l.daily.missed++;l.stock.spit+=58;advance(l);break
@@ -168,14 +169,14 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     assert(l.purchased&&l.installed.length===furniture.length&&a.index===l.index&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
     assert(l.stock.plates>0&&a.wrapped);assert(a.durum===undefined||typeof a.durum==='boolean');use(l,a.durum?'durum':'bread');use(l,'paper')
     for(const i of a.contents)use(l,ingredientProduct(i))
-    assert(a.water===undefined||typeof a.water==='boolean');assert(!(a.water&&a.ayran))
+    assert(a.water===undefined||typeof a.water==='boolean');assert(a.cola===undefined||typeof a.cola==='boolean');assert(Number(!!a.water)+Number(!!a.ayran)+Number(!!a.cola)<=1)
     if(a.ayran)use(l,'ayran')
-    if(a.water)use(l,'water')
-    const correct=!!r.durum===!!a.durum&&matchesOrder(r,a.contents,a.ayran,!!a.water)
+    if(a.water)use(l,'water');if(a.cola)use(l,'cola')
+    const correct=!!r.durum===!!a.durum&&matchesOrder(r,a.contents,a.ayran,!!a.water,!!a.cola)
     assert(l.washed||correct)
     if(vip&&l.aliDue)l.aliDue=false
     if(correct){
-     const original=orderPrice(r.ayran,false,false,!!r.water),base=orderPrice(r.ayran,pickup,vip,!!r.water),amount=base+(vip?orderTip(base,limit,a.timeLeft,original):orderTip(base,limit,a.timeLeft)),previousLevel=experienceProgress(l.xp).level
+     const original=orderPrice(r.ayran,false,false,!!r.water,!!r.cola),base=orderPrice(r.ayran,pickup,vip,!!r.water,!!r.cola),amount=base+(vip?orderTip(base,limit,a.timeLeft,original):orderTip(base,limit,a.timeLeft)),previousLevel=experienceProgress(l.xp).level
      l.cents+=amount;l.xp+=orderExperience(r);if(!vip&&previousLevel<10&&experienceProgress(l.xp).level>=10)l.aliDue=true;l.daily.sales+=amount;l.daily.served++
     }
     else l.daily.missed++
@@ -248,7 +249,7 @@ function validateState(s:Json,l:Ledger){
   assert(Array.isArray(value)&&value.length===length&&value.every(n=>integer(n,min,max)));return value as number[]
  }
  if(s.delivery.waitingSeconds!==undefined)assert(Number.isFinite(s.delivery.waitingSeconds)&&s.delivery.waitingSeconds>=0&&s.delivery.waitingSeconds<=600)
- if(s.delivery.cargoIds!==undefined)assert(Array.isArray(s.delivery.cargoIds)&&s.delivery.cargoIds.length<=24&&s.delivery.cargoIds.every((id:unknown)=>typeof id==='string'&&id.length<=80))
+ if(s.delivery.cargoIds!==undefined)assert(Array.isArray(s.delivery.cargoIds)&&s.delivery.cargoIds.length<=deliveryLimit+furniture.length&&s.delivery.cargoIds.every((id:unknown)=>typeof id==='string'&&id.length<=80))
  if(k.wrapStock!==undefined)array(k.wrapStock,2,0,10).forEach(n=>add('durum',n))
  array(k.stock,2,0,4).forEach(n=>add('bread',n))
  array(k.wasteCounts,k.wasteCounts?.length===2?2:3,0,k.wasteVolumeVersion===1?32:8)
@@ -265,6 +266,7 @@ function validateState(s:Json,l:Ledger){
  assert(Array.isArray(k.ayran)&&k.ayran.length===24&&k.ayran.every((v:unknown)=>typeof v==='boolean'))
  assert(Array.isArray(k.utensils)&&k.utensils.length===9&&k.utensils.every((v:unknown)=>typeof v==='boolean'))
  add('ayran',k.ayran.filter(Boolean).length)
+ if(k.cola!==undefined){assert(Array.isArray(k.cola)&&k.cola.length===12&&k.cola.every((v:unknown)=>typeof v==='boolean'));add('cola',k.cola.filter(Boolean).length)}
  if(k.water!==undefined){assert(Array.isArray(k.water)&&k.water.length===12&&k.water.every((v:unknown)=>typeof v==='boolean'));add('water',k.water.filter(Boolean).length)}
  assert(Array.isArray(k.grills)&&k.grills.length===2)
  k.grills.forEach((g:Json)=>{assert(object(g)&&typeof g.occupied==='boolean'&&typeof g.closed==='boolean'&&Number.isFinite(g.time)&&g.time>=-10&&g.time<=15);if(g.heat!==undefined)assert(Number.isInteger(g.heat)&&g.heat>=1&&g.heat<=10);if(g.occupied)add(g.durum===true?'durum':'bread',1)})
@@ -290,7 +292,7 @@ function validateState(s:Json,l:Ledger){
    case 'replacementSpit': add('spit',58);break
    case 'plate':case 'dirtyPlate': add('plates',1);break
    case 'paper': add('paper',1);break
-   case 'ayran':case 'water': add(v.kind,1);break
+   case 'ayran':case 'water':case 'cola': add(v.kind,1);break
    case 'sauce': assert(integer(v.variant,6,8));break
    case 'mysteryBottle':
     assert(!seenMysteryBottle&&k.mysteryBottleTaken===true&&l.installed.includes('cold')&&v.variant===0&&integer(v.servings,0,sauceCapacity)&&!v.recipe&&!v.rawBread)
@@ -318,12 +320,12 @@ function validateState(s:Json,l:Ledger){
  assert(Array.isArray(k.boardSlots)&&k.boardSlots.length<=2&&k.boardSlots.every((id:string)=>ids.has(id)))
  assert(Array.isArray(k.chopQueue)&&k.chopQueue.length<=3&&k.chopQueue.every((i:unknown)=>integer(i,0,2))&&Number.isFinite(k.chopTime)&&Number.isFinite(k.chopFromX))
  for(const v of [k.knifeHome,k.pass,k.drinkPass,k.dirtyPass])item(v)
- assert(Array.isArray(s.delivery.manifest)&&s.delivery.manifest.length<=14&&Array.isArray(s.delivery.furnitureQueue)&&typeof s.delivery.visible==='boolean'&&Number.isFinite(s.delivery.departing))
+ assert(Array.isArray(s.delivery.manifest)&&s.delivery.manifest.length<=deliveryLimit&&Array.isArray(s.delivery.furnitureQueue)&&typeof s.delivery.visible==='boolean'&&Number.isFinite(s.delivery.departing))
  for(const id of s.delivery.manifest){const p=products.find(p=>p.id===id);assert(p);add(id,p!.units*portions(id))}
  if(s.delivery.supplyQueue!==undefined){
   assert(Array.isArray(s.delivery.supplyQueue))
   for(const order of s.delivery.supplyQueue){
-   assert(Array.isArray(order)&&order.length>0&&order.length<=14)
+   assert(Array.isArray(order)&&order.length>0&&order.length<=deliveryLimit)
    for(const id of order){const p=products.find(p=>p.id===id);assert(p);add(id,p!.units*portions(id))}
   }
  }
@@ -334,7 +336,7 @@ function validateState(s:Json,l:Ledger){
  if(k.submitted){
   const r=shiftRecipe(l.recipes,l.index,l.seed,l.xp),contents=k.pass?.recipe?.contents
   assert(r&&Array.isArray(contents)&&k.pass.recipe.wrapped)
-  k.submittedCorrect=!!r.durum===!!k.pass.recipe.durum&&matchesOrder(r,contents,k.drinkPass?.kind==='ayran',k.drinkPass?.kind==='water')
+  k.submittedCorrect=!!r.durum===!!k.pass.recipe.durum&&matchesOrder(r,contents,k.drinkPass?.kind==='ayran',k.drinkPass?.kind==='water',k.drinkPass?.kind==='cola')
  }else k.submittedCorrect=false
  // Discarded and otherwise consumed items cannot reappear in a later revision.
  for(const p of products){

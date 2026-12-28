@@ -364,3 +364,11 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - Patch Notes 1.0.2 zweisprachig erweitert; Easter Egg bleibt unerwaehnt.
 
 - Cloudflare-Installationsfehler korrigiert: Versionsupdate hatte estree-Abhaengigkeit veraendert. App bleibt 1.0.2. Kuenftig Versionsfelder gezielt bearbeiten.
+
+- Bestellungen skalieren von Level 1 bis 10. Level 1: ein bis zwei Gemuese, eine Sosse, keine Extras. Mehrere verschiedene Extras werden erhalten; seltene volle Bestellungen ab Level 10, maximal 12 Portionen. Build und 20.000 generierte Bestellungen (Limits, Replay, Extra-Normalisierung) bestanden.
+
+- Freischaltungen: Doener Level 1, Ayran 3, Wasser 5, Dueruem 10; Vorschauen fuer Upgrades 15, weitere Getraenke 20, Pommes 25. Goldene EN/DE-Ankuendigung mit Silhouette, zitterndem Schloss, Partikeln und seitlicher Enthuellung. Einkauf und Server verwenden gemeinsame Levelgrenzen; Starterkauf ohne Ayran. Einfuehrung fuer jede neue echte Supply angepasst. Edge-Test auf Mobile-Groesse und 2.990 generierte Bestellungen bestanden.
+
+- Moebelvorschau zeichnet echte Modellkanten als zusammengefasste LineSegments inklusive Instanzen. Aeussere Tutorial-Box beim Moebelaufbau entfernt. npm run build und performance-test.mjs bestanden.
+
+- Vorratslieferung nutzt 4 Spalten, 9 Reihen, 6 Ebenen (216 Kartons). Gemeinsames Kapazitaetslimit fuer Bestellung und Server-Savepruefung. Stapel sinken beim Entnehmen nach. Build und alle 216 Positionen auf Grenzen, Ueberlappung und Bestelllimit geprueft. Volle Lieferung im Spiel noch nicht durchgespielt.

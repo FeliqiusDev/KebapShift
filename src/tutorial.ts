@@ -7,14 +7,14 @@ import {localized,currentLanguage} from './i18n'
 import * as T from 'three'
 import {scene} from './art'
 import {controls,targets,furniturePreview,pcScreen} from './environment'
-import {entered,furniture,ordered,shopReady} from './progression'
+import {entered,furniture,ordered,shopReady,stationFor} from './progression'
 import {introSnapshot,introItemPosition} from './intro'
 import {equipped,looseItems,flyingFurniture} from './inventory'
 import {FurniturePackage,supplyBox,starterProducts,deliveryVisible} from './supply'
 import {currentOrder,customerIndex,matches} from './orders'
 import {player,deliveryX,deliveryZ,doors,insideShop} from './world'
 import {tutorialKitchen} from './cooking'
-import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked,beginUnlockGuide,unlockGuideStep} from './tutorial-state'
+import {advanceTutorial,tutorialServed,tutorialActive,tutorialStage,tutorialPurchased,tutorialStocked,tutorialMarkStocked,beginUnlockGuide,unlockGuideStep,unlockGuideProduct} from './tutorial-state'
 import {shopLevel} from './orders'
 
 const panel=document.getElementById('tutorial')!
@@ -30,6 +30,7 @@ document.addEventListener('tutorial-stamp',()=>{
  panel.classList.remove('step-arrive');void panel.offsetWidth;panel.classList.add('step-arrive')
  clearTimeout(stampTimer);stampTimer=window.setTimeout(()=>{stamp.hidden=true},820)
 })
+const highlightedFurniture=new Set<Parameters<typeof furniturePreview>[0]>()
 const outlines:T.Box3Helper[]=[]
 const markers=new T.Group()
 scene.add(markers)
@@ -51,7 +52,19 @@ function highlight(bounds:T.Box3){
 }
 function model(object:T.Object3D){if(object.visible){object.updateWorldMatrix(true,true);highlight(new T.Box3().setFromObject(object))}}
 function mark(...ids:string[]){
- for(const target of [...controls,...targets])if(ids.includes(target.userData.id))model(target)
+ for(const id of ids){
+  const station=stationFor(id)
+  if(station){furnitureMark(station);continue}
+  for(const target of [...controls,...targets])if(id===target.userData.id)model(target)
+ }
+}
+function furnitureMark(id:Parameters<typeof furniturePreview>[0]){
+ highlightedFurniture.add(id)
+ const preview=furniturePreview(id)
+ preview.root.visible=markers.visible
+ const center=preview.bounds.getCenter(arrowCenter)
+ const distance=(center.x-player.x)**2+(center.z-player.z)**2
+ if(distance<arrowDistance){arrowDistance=distance;arrowGoal.copy(preview.bounds)}
 }
 function markComputer(){if(pcScreen)model(pcScreen)}
 function spot(x:number,y:number,z:number,w:number,h:number,d:number){
@@ -69,10 +82,12 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  const guide=unlockGuideStep()
  markers.visible=showMarkers
  panel.hidden=!visible||!tutorialActive()&&!guide
- if(panel.hidden){updateTutorialArrow(null,now);outlines.slice(0,used).forEach(o=>o.visible=false);last=0;used=0;return}
- if(guide){
+ if(panel.hidden){for(const id of highlightedFurniture)furniturePreview(id).root.visible=false;highlightedFurniture.clear();updateTutorialArrow(null,now);outlines.slice(0,used).forEach(o=>o.visible=false);last=0;used=0;return}
+ for(const id of highlightedFurniture)furniturePreview(id).root.visible=showMarkers
+ if(guide){highlightedFurniture.clear()
   arrowGoal.makeEmpty();arrowDistance=Infinity
-  hud(['','Sieh nach, was neu ist','Öffne Bestellen','Öffne Lebensmittel','Finde Dürüm','Öffne Getränke','Finde Wasser'][guide])
+  const product=unlockGuideProduct()
+  hud(['','Sieh nach, was neu ist','Öffne Bestellen',product==='durum'?'Öffne Lebensmittel':'Öffne Getränke',product==='durum'?'Finde Dürüm':product==='water'?'Finde Wasser':product==='cola'?'Finde Cola':'Finde Ayran'][guide])
   const color=guide===1?0x75ee83:0xffdf3e
   yellow.color.setHex(color)
   yellow.opacity=.65+.35*Math.sin(now*.006)**2
@@ -87,7 +102,7 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  const pulse=.5+.5*Math.sin(now*.006)
  yellow.opacity=.45+.55*pulse
  if(last&&now-last<100){outlines.slice(0,used).forEach(o=>o.visible=true);updateTutorialArrow(showMarkers?arrowGoal:null,now);return}
- const dt=last?Math.min(.5,(now-last)/1000):0;last=now;used=0;arrowGoal.makeEmpty();arrowDistance=Infinity
+ const dt=last?Math.min(.5,(now-last)/1000):0;last=now;used=0;highlightedFurniture.clear();arrowGoal.makeEmpty();arrowDistance=Infinity
  const k=tutorialKitchen(),held=equipped(),kind=held?.kind,stage=tutorialStage()
  const contents=k.dish?.recipe?.contents??[]
  const order=currentOrder(),wanted=order?expectedContents(order):[]
@@ -126,9 +141,9 @@ export function tutorialFrame(now:number,visible:boolean,showMarkers=true){
  if(furniture.every(f=>ordered(f.id)))advance()
  break
  case 'install':{
- for(const box of flyingFurniture())if(box instanceof FurniturePackage)highlight(furniturePreview(box.furnitureId).bounds)
+ for(const box of flyingFurniture())if(box instanceof FurniturePackage)furnitureMark(box.furnitureId)
  hud('Baue die bestellten Möbel auf')
- if(held instanceof FurniturePackage)highlight(furniturePreview(held.furnitureId).bounds)
+ if(held instanceof FurniturePackage)furnitureMark(held.furnitureId)
  else{
  for(const box of looseItems())if(box instanceof FurniturePackage)model(box.model)
  if(deliveryVisible())truckMarker()

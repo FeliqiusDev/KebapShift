@@ -18,7 +18,7 @@ import {truckHorn} from './audio'
 import {insideShop,setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
 
 import {recordAction} from './server-game'
-import {products,product,validSupplyOrder,type ProductId} from './rules'
+import {products,product,validSupplyOrder,supplyCargoPosition,cargoLayout,supplyUnlockLevel,type ProductId} from './rules'
 export {products,product,starterProducts,deliveryLimit,type ProductId} from './rules'
 const packageIcons=new Map<string,T.Texture>()
 function packageIcon(id:ProductId|FurnitureId){
@@ -35,6 +35,7 @@ function packageIcon(id:ProductId|FurnitureId){
  else if(id==='fresh2'){oval(24,26,13,14,'#916779');oval(24,26,10,11,'#ebd7ca');oval(24,26,5,7,'#cda5b3')}
  else if(id==='fresh5'){for(const x of [16,32,24])oval(x,26,8,13,x===24?'#ffd643':'#eca022');rect(22,9,5,9,'#457640')}
  else if(id==='fresh4'){c.save();c.translate(24,24);c.rotate(-.64);oval(0,0,9,18,'#4b8449');oval(0,9,8,6,'#b6d79a');c.restore()}
+ else if(id==='cola'){rect(14,9,20,32,'#b53428');rect(14,8,20,4,'#c9ccc5');rect(14,39,20,4,'#c9ccc5');rect(16,21,16,6,'#f5e4bd')}
  else if(id==='water'){rect(19,7,10,6,'#28578a');rect(17,13,14,6,'#70bbd1');rect(14,19,20,20,'#70bbd1');rect(14,24,20,9,'#d5eff0');rect(17,20,3,18,'#b7e7e9')}
  else if(id.startsWith('sauce')||id==='ayran'){rect(15,14,18,23,p!.color);rect(19,8,10,6,'#6a7067');rect(15,22,18,5,'#fff5df')}
  else if(id==='durum'){oval(24,25,19,10,'#aa6633');oval(24,22,19,10,'#efcf94');for(let i=0;i<9;i++)rect(12+i*3,19+i*7%8,2,2,'#ac6937')}
@@ -251,7 +252,7 @@ export function openPackage(id:string){
  box.toggle();return true
 }
 export function orderSupplies(ids:readonly ProductId[]){
- if(ids.some(id=>id==='durum'||id==='water')&&shopLevel()<10)return false
+ if(ids.some(id=>shopLevel()<supplyUnlockLevel(id)))return false
  if(!shopReady()||!validSupplyOrder(ids,tutorialActive(),tutorialPurchased()))return false
  const cost=ids.reduce((sum,id)=>sum+product(id).price,0)
  if(cost>balance()||!spend(cost))return false
@@ -543,9 +544,8 @@ export function deliveryTick(dt:number,ordering=false){
   if(!down){phase='outbound';return}
   phase='parked';waitingSeconds=0;setDeliveryPresent(true)
   manifest.forEach((id,i)=>{
- const slot=i%12,x=(slot%3-1)*.57,z=-1.42+Math.floor(slot/3)*.65
- const box=new SupplyBox(id)
- addCargo(box,x,z,i>=12?1.02:.72)
+ const {x,z,y}=supplyCargoPosition(i)
+ addCargo(new SupplyBox(id),x,z,y)
  })
  manifest=[]
  loadFurniture()
@@ -575,7 +575,11 @@ export function deliveryTick(dt:number,ordering=false){
  for(const it of cargo.keys()){
  if(it.model.position.y<=.721||it.kind!=='supplyBox')continue
  const pos=it.model.position
- if(![...looseSet].some(other=>other!==it&&other.kind==='supplyBox'&&Math.abs(other.model.position.x-pos.x)<.12&&Math.abs(other.model.position.z-pos.z)<.12&&other.model.position.y<pos.y-.2))pos.y=Math.max(.72,pos.y-dt*1.6)
+ let floor=cargoLayout.deck
+ for(const other of looseSet)if(other!==it&&other.kind==='supplyBox'&&Math.abs(other.model.position.x-pos.x)<.12&&Math.abs(other.model.position.z-pos.z)<.12&&other.model.position.y<pos.y-.15){
+  floor=Math.max(floor,other.model.position.y+cargoLayout.pitchY)
+ }
+ pos.y=Math.max(floor,pos.y-dt*1.6)
  }
  if(!cargo.size)waitingSeconds=0
  if(!cargo.size&&!near&&!onTruck){

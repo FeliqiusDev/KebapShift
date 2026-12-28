@@ -105,13 +105,13 @@ function collectReward(kind:'cash'|'xp'|'tip',amount:number){
   }
  }
 }
-export const price=(order:OrderRecipe)=>isVipOrder()?orderPrice(order.ayran,false,true,!!order.water):orderPrice(order.ayran,courierRecipe(order),false,!!order.water)
+export const price=(order:OrderRecipe)=>isVipOrder()?orderPrice(order.ayran,false,true,!!order.water,!!order.cola):orderPrice(order.ayran,courierRecipe(order),false,!!order.water,!!order.cola)
 let last=''
 type ProductImage={img:HTMLImageElement;bounds?:[number,number,number,number]}
 const productImages=new Map<string,ProductImage>()
 let renderMeal:((contents:number[],durum:boolean)=>string)|undefined
 let drinkImage:ProductImage|undefined
-let waterImage:ProductImage|undefined
+let waterImage:ProductImage|undefined,colaImage:ProductImage|undefined
 function productImage(url:string):ProductImage{
  const img=new Image(),image:ProductImage={img}
  img.onload=()=>{
@@ -131,10 +131,10 @@ function productImage(url:string):ProductImage{
  img.src=url
  return image
 }
-export function setProductImages(meal:(contents:number[],durum:boolean)=>string,drink:string,water:string){
+export function setProductImages(meal:(contents:number[],durum:boolean)=>string,drink:string,water:string,cola:string){
  renderMeal=meal;productImages.clear()
  drinkImage=productImage(drink)
- waterImage=productImage(water)
+ waterImage=productImage(water);colaImage=productImage(cola)
 }
 function mealImage(contents:number[],durum:boolean){
  const key=Number(durum)+'|'+contents.join(',')
@@ -156,7 +156,7 @@ function drawProduct(c:CanvasRenderingContext2D,image:ProductImage|undefined,x:n
  c.imageSmoothingEnabled=false
  c.drawImage(image.img,sx,sy,sw,sh,Math.round(x+(width-w)/2),Math.round(y+(height-h)/2),Math.round(w),Math.round(h))
 }
-function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readonly number[],hasDrink:boolean,courier:boolean,flash:boolean,vip:boolean,water=false){
+function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readonly number[],hasDrink:boolean,courier:boolean,flash:boolean,vip:boolean,water=false,cola=false){
  const footer=boardHeight-footerHeight
  c.fillStyle='#182f28';c.fillRect(0,0,cardWidth,boardHeight)
  c.fillStyle=vip?'#62502a':headerColor(courier);c.fillRect(0,0,cardWidth,headerHeight)
@@ -170,7 +170,8 @@ function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readon
  const extras:TicketRow[]=order.extras.map(({ingredient,quantity})=>({
   label:'+'+quantity+' '+tr(ingredients[ingredient]),done:(counts.get(ingredient)??0)>=1+quantity
  }))
- if(order.ayran)extras.push({label:'Ayran',done:hasDrink&&!water})
+ if(order.ayran)extras.push({label:'Ayran',done:hasDrink&&!water&&!cola})
+ if(order.cola)extras.push({label:'Cola',done:hasDrink&&cola})
  if(order.water)extras.push({label:tr('Wasser'),done:hasDrink&&water})
  const groups=[
   {label:'Zutaten',x:16,width:202,rows:items(ingredientsFirst)},
@@ -197,9 +198,9 @@ function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readon
  const productTop=141+Math.max(1,order.sauces.length,extras.length)*27
  const productHeight=footer-productTop-3
  const meal=mealImage(expectedContents(order),!!order.durum)
- if(order.ayran||order.water){
+ if(order.ayran||order.water||order.cola){
   drawProduct(c,meal,290,productTop,228,productHeight)
-  drawProduct(c,order.water?waterImage:drinkImage,524,productTop-4,86,productHeight+4)
+  drawProduct(c,order.cola?colaImage:order.water?waterImage:drinkImage,524,productTop-4,86,productHeight+4)
  }else drawProduct(c,meal,340,productTop-5,238,productHeight+5)
 
  c.fillStyle='#243b31';c.fillRect(0,footer,cardWidth,footerHeight)
@@ -207,7 +208,7 @@ function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readon
  c.fillStyle='#ffde9a';c.font='bold 35px monospace'
  c.fillText(moneyText(price(order)),29,footer+27)
 }
-export function orderDisplay(contents:readonly number[]|undefined=undefined,hasDrink=false,submitted=false,atCounter=false,water=false){
+export function orderDisplay(contents:readonly number[]|undefined=undefined,hasDrink=false,submitted=false,atCounter=false,water=false,cola=false){
  const ready=shopReady(),powered=ready&&mains()
  if(orderBoard)orderBoard.material=powered?display:displayOff
  const training=index===0,finishingTutorial=tutorialActive()&&!training
@@ -216,7 +217,7 @@ export function orderDisplay(contents:readonly number[]|undefined=undefined,hasD
  const stage=tutorialStage(),emphasize=learning&&['bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell'].includes(stage)
  const flash=emphasize&&Math.floor(performance.now()/450)%2===0
  const vip=isVipOrder()
- const key=ready?[index,contents?.join(','),hasDrink,water,submitted,!!order,order?.durum,acceptingGuests(),finishingTutorial,flash,vip,currentLanguage()].join('|'):'off'
+ const key=ready?[index,contents?.join(','),hasDrink,water,cola,submitted,!!order,order?.durum,acceptingGuests(),finishingTutorial,flash,vip,currentLanguage()].join('|'):'off'
  if(last===key){drawOrderClock();return}
  last=key
  clockKey=''
@@ -235,7 +236,7 @@ export function orderDisplay(contents:readonly number[]|undefined=undefined,hasD
   speech.visible=false;display.needsUpdate=true;return
  }
  const courier=courierOrder(index)
- display.map=canvas(cardWidth,boardHeight,c=>drawTicket(c,order,contents??[],hasDrink,courier,flash,vip,water))
+ display.map=canvas(cardWidth,boardHeight,c=>drawTicket(c,order,contents??[],hasDrink,courier,flash,vip,water,cola))
  display.needsUpdate=true
  drawOrderClock()
 }
@@ -319,18 +320,18 @@ export function restoreOrders(state:OrderSnapshot){
  money.textContent=moneyText(cents);payment.hidden=true
  orderDisplay()
 }
-export function matches(contents:number[]|undefined,drink:boolean,durum=false,water=false){
+export function matches(contents:number[]|undefined,drink:boolean,durum=false,water=false,cola=false){
  const order=currentOrder()
  if(!order||!contents)return false
- return !!order.durum===durum&&matchesOrder(order,contents,drink,water)
+ return !!order.durum===durum&&matchesOrder(order,contents,drink,water,cola)
 }
-export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrapped=false,durum=false,water=false){
+export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrapped=false,durum=false,water=false,cola=false){
  const order=currentOrder()
  if(!order)return 0
  // The guest clock stops as soon as the correct order is submitted at the bell.
  const remaining=timeLeft
- const vip=isVipOrder(),original=correct?orderPrice(order.ayran,false,false,!!order.water):0,limit=recipeTime(order,vip)
- recordAction({type:courierOrder(index)?'pickup':'serve',index,contents:[...contents],ayran,...(water?{water:true}:{}),wrapped,durum,timeLeft:remaining,...(vip?{vip:true}:{})})
+ const vip=isVipOrder(),original=correct?orderPrice(order.ayran,false,false,!!order.water,!!order.cola):0,limit=recipeTime(order,vip)
+ recordAction({type:courierOrder(index)?'pickup':'serve',index,contents:[...contents],ayran,...(water?{water:true}:{}),...(cola?{cola:true}:{}),wrapped,durum,timeLeft:remaining,...(vip?{vip:true}:{})})
  const base=correct?price(order):0,tip=correct&&vip?orderTip(base,limit,remaining,original):orderTip(base,limit,remaining),total=base+tip
  cents+=total;recordSale(total);if(vip&&aliDue)aliDue=false;vipIndex=-1;index++;advance()
  if(correct){

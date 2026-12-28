@@ -1,3 +1,4 @@
+import {supplyUnlockLevel} from './rules'
 import {shopLevel} from './orders'
 import {multiplayerEnabled} from './feature-flags'
 import {canHost,inviteCode,toggleHosting} from './multiplayer'
@@ -14,7 +15,7 @@ import {products,starterProducts,orderFurniture,deliveryLimit,deliveryStatus,ord
 import {validSupplyOrder} from './rules'
 import {balance,moneyText} from './orders'
 import {furniture,owned,ordered,shopReady,entered} from './progression'
-import {tutorialActive,tutorialPurchased,unlockGuideStep,unlockGuideAction} from './tutorial-state'
+import {tutorialActive,tutorialPurchased,unlockGuideStep,unlockGuideAction,unlockGuideProduct} from './tutorial-state'
 import type {StockEntry} from './cooking'
 
 type Page='home'|'stock'|'categories'|'shop'|'furniture'|'settings'|'multiplayer'
@@ -37,7 +38,7 @@ const cart=new Map<ProductId,number>()
 let shopScroll=0,shopMessage='',shopKey='',shopGroup=0,lastGuide=-1
 const groupNames=['Essen','Getränke','Zubehör']
 const groupIcons=['fresh0','ayran','plates']
-const groupOf=(id:ProductId)=>id==='ayran'||id==='water'?1:['plates','emptyBox','paper'].includes(id)?2:0
+const groupOf=(id:ProductId)=>id==='ayran'||id==='water'||id==='cola'?1:['plates','emptyBox','paper'].includes(id)?2:0
 const groupProducts=()=>shopProducts().filter(p=>groupOf(p.id)===shopGroup)
 function chooseGroup(group:number){
  shopGroup=group;shopScroll=0
@@ -51,19 +52,19 @@ function openCategory(i:number){
 function syncGuide(){
  if(page!=='shop')return
  const step=unlockGuideStep()
- if(step===4||step===6){
-  shopGroup=step===4?0:1
-  const index=groupProducts().findIndex(p=>p.id===(step===4?'durum':'water'))
+ if(step===4){
+  shopGroup=unlockGuideProduct()==='durum'?0:1
+  const index=groupProducts().findIndex(p=>p.id===(unlockGuideProduct()))
   if(index>=0&&(index<shopScroll||index>=shopScroll+4))shopScroll=Math.max(0,Math.min(index,groupProducts().length-4))
  }
 }
-const shopProducts=()=>tutorialActive()&&!tutorialPurchased()?starterProducts:products.filter(p=>!['durum','water'].includes(p.id)||shopLevel()>=10)
+const shopProducts=()=>tutorialActive()&&!tutorialPurchased()?starterProducts:products.filter(p=>shopLevel()>=supplyUnlockLevel(p.id))
 const canAddProduct=(id:ProductId,count:number)=>!tutorialActive()||(tutorialPurchased()?id==='emptyBox':id!=='emptyBox'&&count===0)
 const cartSize=()=>[...cart.values()].reduce((a,b)=>a+b,0)
 const cartTotal=()=>products.reduce((sum,p)=>sum+p.price*(cart.get(p.id)??0),0)
 function addProduct(id:ProductId,delta:number){
  const count=cart.get(id)??0
- if(delta>0&&((id==='durum'&&unlockGuideStep()===4)||(id==='water'&&unlockGuideStep()===6))){
+ if(delta>0&&(id===unlockGuideProduct()&&unlockGuideStep()===4)){
   unlockGuideAction(id);render();return
  }
  if(delta>0&&!canAddProduct(id,count)){shopMessage=tutorialPurchased()?'Erst die Einführung abschließen':'Je Produkt ein Paket bestellen';render();return}
@@ -76,7 +77,7 @@ const cartIds=()=>products.flatMap(p=>Array<ProductId>(cart.get(p.id)??0).fill(p
 const canCheckout=()=>validSupplyOrder(cartIds(),tutorialActive(),tutorialPurchased())
 function checkout(){
  const ids=cartIds()
- if(!canCheckout()){shopMessage=tutorialActive()&&!tutorialPurchased()?'Alle 14 Produkte je einmal auswählen':'Warenkorb leer oder Guthaben zu gering';render();return}
+ if(!canCheckout()){shopMessage=tutorialActive()&&!tutorialPurchased()?'Alle benötigten Produkte je einmal auswählen':'Warenkorb leer oder Guthaben zu gering';render();return}
  if(orderSupplies(ids)){cart.clear();shopMessage='Bestellung in Auftrag gegeben'}else shopMessage='Warenkorb leer oder Guthaben zu gering'
  render()
 }
@@ -211,7 +212,7 @@ function render(){
  const entries=page==='categories'?[{name:'Lebensmittel',disabled:!shopReady(),detail:shopReady()?'Vorräte bestellen':'Zuerst alle Möbel kaufen',action:()=>openCategory(0)},{name:'Ausrüstung',disabled:false,detail:'Laden ausstatten',action:()=>openCategory(1)}]:furniture.map(f=>({name:f.name,disabled:ordered(f.id)||balance()<f.price,detail:owned(f.id)?'Installiert':ordered(f.id)?'Bestellt':moneyText(f.price),action:()=>{if(orderFurniture(f.id))render()}}))
  entries.forEach((entry,i)=>{
  const y=153+i*47
- const guided=page==='categories'&&unlockGuideStep()===3&&i===0
+ const guided=page==='categories'&&unlockGuideStep()>=3&&i===0
  c.fillStyle=guided?'#635623':page==='categories'&&category===i?'#1f4430':i%2?'#102921':'#173a2b';c.fillRect(30,y,708,45)
  c.fillStyle=guided?'#ffe177':entry.disabled?'#62816b':'#d3efd5';c.textAlign='left';c.font='bold 25px monospace';c.fillText(tr(entry.name),44,y+30,430)
  c.textAlign='right';c.font='19px monospace';c.fillText(tr(entry.detail),719,y+30,280)
@@ -226,7 +227,7 @@ function render(){
  shop.replaceChildren()
  const guide=unlockGuideStep()
  groupNames.forEach((name,i)=>{
-  const x=91+i*243,highlight=(guide===3&&i===0)||(guide===5&&i===1)
+  const x=91+i*243,highlight=guide===3&&i===(unlockGuideProduct()==='durum'?0:1)
   c.fillStyle=highlight?'#635623':i===shopGroup?'#28533a':'#173629'
   c.fillRect(x,147,100,100)
   c.strokeStyle=highlight?'#ffda56':i===shopGroup?'#83d497':'#385d44';c.lineWidth=2;c.strokeRect(x+1,148,98,98)
@@ -238,7 +239,7 @@ function render(){
  })
  const list=groupProducts()
  list.slice(shopScroll,shopScroll+4).forEach((p,i)=>{
- const y=254+i*44,count=cart.get(p.id)??0,highlight=(guide===4&&p.id==='durum')||(guide===6&&p.id==='water')
+ const y=254+i*44,count=cart.get(p.id)??0,highlight=guide===4&&p.id===unlockGuideProduct()
  c.fillStyle=highlight?'#635623':i%2?'#102921':'#173a2b';c.fillRect(30,y-2,694,42)
  drawShopIcon(c,p.id,39,y+1,36)
  c.textAlign='left';c.fillStyle=highlight?'#ffe177':'#d3efd5';c.font='bold 21px monospace';c.fillText(tr(p.name),88,y+17,410)
@@ -422,7 +423,7 @@ export function setupComputer(source:()=>StockEntry[]=()=>[]){
  if(event.code==='ArrowUp'||event.code==='ArrowDown'){
  if(page==='home'){select((selected+(event.code==='ArrowUp'?pages.length-1:1))%pages.length);buttons[selected].focus({preventScroll:true})}
  else if(page==='categories'&&shopReady()){category=1-category;render()}
- }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='multiplayer')void changeRoom();else if(page==='shop'){const g=unlockGuideStep();if(g===4||g===6){unlockGuideAction(g===4?'durum':'water');render()}else checkout()}else if(page==='categories'){openCategory(category)}else enter()}
+ }else if((event.code==='Enter'||event.code==='NumpadEnter')&&!event.repeat){if(page==='multiplayer')void changeRoom();else if(page==='shop'){const g=unlockGuideStep();if(g===4){unlockGuideAction(unlockGuideProduct());render()}else checkout()}else if(page==='categories'){openCategory(category)}else enter()}
  else if(event.code==='Escape'&&!event.repeat){
  escapeHeld=true
  backPage()

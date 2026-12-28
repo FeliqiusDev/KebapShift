@@ -12,7 +12,7 @@ import {tr,localized,currentLanguage} from './i18n'
 import {developerContent} from './developer-content'
 import * as T from 'three'
 import {scene,worldHud,canvas,box as b,cyl as cy,lump,group,collisionGroups,tintDisplay} from './art'
-import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,waterBottle,waterStock,spitPortions,setSpitPortions,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,sauceMarkers,meatOrderKnobs,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
+import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,waterBottle,waterStock,colaCan,colaStock,spitPortions,setSpitPortions,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,sauceMarkers,meatOrderKnobs,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
 import {giveInFreeSlot,Item,equipped,space,give,take,loose,emptyContainer,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
@@ -297,15 +297,15 @@ export function tick(dt:number,ordering=false,fastClock=false){
  const serving=(pass as Dish|null)?.recipe
  const courier=courierOrder(customerIndex())
  const result=customer(dt,submitted&&pass?foodForCustomer(courier):null,submitted?drinkPass?.model??null:null,submittedCorrect,
- serving?{durum:serving.durum,contents:serving.contents,wrapped:serving.wrapped,ayran:drinkPass?.kind==='ayran',water:drinkPass?.kind==='water',...(developerContent&&serving.yellowSauce?{yellowSauce:true}:{})}:null,
+ serving?{durum:serving.durum,contents:serving.contents,wrapped:serving.wrapped,ayran:drinkPass?.kind==='ayran',water:drinkPass?.kind==='water',cola:drinkPass?.kind==='cola',...(developerContent&&serving.yellowSauce?{yellowSauce:true}:{})}:null,
  (x,z,y=.79)=>loose(item('dirtyPlate'),new T.Vector3(x,y,z)))
  if(result==='served'){
  const servedDurum=!!(pass as Dish|null)?.recipe?.durum
- const servedContents=(pass as Dish|null)?.recipe?.contents??[],servedDrink=drinkPass?.kind==='ayran',servedWater=drinkPass?.kind==='water',servedWrapped=!!(pass as Dish|null)?.recipe?.wrapped
+ const servedContents=(pass as Dish|null)?.recipe?.contents??[],servedDrink=drinkPass?.kind==='ayran',servedWater=drinkPass?.kind==='water',servedCola=drinkPass?.kind==='cola',servedWrapped=!!(pass as Dish|null)?.recipe?.wrapped
  pass?.model.removeFromParent();pass=null;carriedFood=null;drinkPass=null;submitted=false;review=''
  if(courier)loose(item('plate'),new T.Vector3(passX,1.066,.40))
  if(tutorialActive()&&submittedCorrect&&customerIndex()===0)tutorialServed()
- finishOrder(submittedCorrect,servedContents,servedDrink,servedWrapped,servedDurum,servedWater);blink=submittedCorrect?0:2;message=submittedCorrect?'':'Kunde sauer · $0.00'
+ finishOrder(submittedCorrect,servedContents,servedDrink,servedWrapped,servedDurum,servedWater,servedCola);blink=submittedCorrect?0:2;message=submittedCorrect?'':'Kunde sauer · $0.00'
  }else if(result==='expired'){
   submitted=false;submittedCorrect=false;review=''
   carriedFood?.removeFromParent();carriedFood=null
@@ -315,7 +315,7 @@ export function tick(dt:number,ordering=false,fastClock=false){
  const atCounter=guestOrdering()
  const order=displayedOrder(atCounter)
  const working=bestDish(order)
- orderDisplay(working?.contents,!!drinkPass,submitted,atCounter,drinkPass?.kind==='water')
+ orderDisplay(working?.contents,!!drinkPass,submitted,atCounter,drinkPass?.kind==='water',drinkPass?.kind==='cola')
  highlightOrder(order,working?.contents??[])
  const stationModels=[...tools,...chopping,...spareSpits,knifeHome,pass,drinkPass,dirtyPass].flatMap(it=>it?[it.model]:[])
  disposalFrame(dt)
@@ -333,7 +333,7 @@ function diningMeal(source:T.Group,takeaway=false){
 }
 function foodForCustomer(takeaway:boolean){return carriedFood??=diningMeal(pass!.model,takeaway)}
 export function guestMealModels(recipe:GuestMeal,takeaway=false):[T.Group,T.Group|null]{
- return [diningMeal(buildDish('plate',true,recipe.wrapped,recipe.contents,developerContent&&recipe.yellowSauce,!!recipe.durum).model,takeaway),recipe.water?item('water').model:recipe.ayran?item('ayran').model:null]
+ return [diningMeal(buildDish('plate',true,recipe.wrapped,recipe.contents,developerContent&&recipe.yellowSauce,!!recipe.durum).model,takeaway),recipe.cola?item('cola').model:recipe.water?item('water').model:recipe.ayran?item('ayran').model:null]
 }
 let pass:Item|null=null,drinkPass:Item|null=null
 const tools:(Item|null)[]=[null,null,null,null]
@@ -514,24 +514,24 @@ function setupMarkers(){
 }
 function updateMarkers(t:number){
  markers.forEach((g,i)=>{
- g.visible=mains()&&shopReady()&&!!currentOrder()&&(i===0?!pass&&!dirtyPass:i===1?!!(currentOrder()?.ayran||currentOrder()?.water)&&!drinkPass:!!pass&&currentOrder()!.sauces.some(s=>!(pass as Dish|null)?.recipe?.contents.includes(s)))
+ g.visible=mains()&&shopReady()&&!!currentOrder()&&(i===0?!pass&&!dirtyPass:i===1?!!(currentOrder()?.ayran||currentOrder()?.water||currentOrder()?.cola)&&!drinkPass:!!pass&&currentOrder()!.sauces.some(s=>!(pass as Dish|null)?.recipe?.contents.includes(s)))
  g.rotation.z=t*.7;g.scale.setScalar(1+.045*Math.sin(t*5))
  g.children.forEach(m=>((m as T.Mesh).material as T.MeshBasicMaterial).opacity=.54+.25*Math.sin(t*5))
  })
 }
 export function makeOrderImages(renderer:T.WebGLRenderer){
- const doner=thumbnail(renderer,buildDish('plate',true,true,[5,1,0]),true),ayran=thumbnail(renderer,item('ayran'),true),water=thumbnail(renderer,item('water'),true)
- setProductImages((contents,durum)=>thumbnail(renderer,buildDish('plate',true,true,contents,false,durum),true),ayran,water)
+ const doner=thumbnail(renderer,buildDish('plate',true,true,[5,1,0]),true),ayran=thumbnail(renderer,item('ayran'),true),water=thumbnail(renderer,item('water'),true),cola=thumbnail(renderer,item('cola'),true)
+ setProductImages((contents,durum)=>thumbnail(renderer,buildDish('plate',true,true,contents,false,durum),true),ayran,water,cola)
  const bread=new Item('durum','Durum')
  bread.model.add(durumBread())
- return {doner,ayran,water,durum:thumbnail(renderer,bread)}
+ return {doner,ayran,water,cola,durum:thumbnail(renderer,bread)}
 }
 export function makeStockImages(renderer:T.WebGLRenderer){
  const add=(id:string,it:Item)=>stockImages[id]=thumbnail(renderer,it)
  for(let i=0;i<3;i++){
  const it=item('sauceSupply',i);add('sauce'+i,it);it.model.removeFromParent()
  }
- for(const [id,kind] of [['bread','raw'],['spit','replacementSpit'],['plates','plate'],['paper','paper'],['ayran','ayran'],['water','water']])add(id,item(kind))
+ for(const [id,kind] of [['bread','raw'],['spit','replacementSpit'],['plates','plate'],['paper','paper'],['ayran','ayran'],['water','water'],['cola','cola']])add(id,item(kind))
  add('durum',item('raw',2))
  for(let i=0;i<6;i++){add('fresh'+i,item('fresh',i));add('sliced'+i,item('sliced',i))}
  const fridge=new Item('fridge','Kühlschrank')
@@ -546,7 +546,7 @@ export function stockEntries():StockEntry[]{
  const items=[...new Set([...inventoryItems(),...chopping.filter((it):it is Item=>!!it),...tools.filter((it):it is Item=>!!it),...spareSpits.filter((it):it is Item=>!!it),...[knifeHome,pass,drinkPass,dirtyPass].filter((it):it is Item=>!!it)])] as Portable[]
  let clean=plates,dirty=dirtyPlates,used=diners().length,paperCount=papers,bread=stock.reduce((a,b)=>a+b,0)+grills.filter(g=>!g.durum&&g.occupied&&g.time> -grace).length
  let sheets=wrapStock[0]+wrapStock[1]+grills.filter(g=>g.durum&&g.occupied&&g.time> -grace).length
- let ayran=ayranStock.filter(c=>c.visible).length,water=waterStock.filter(c=>c.visible).length,replacements=0
+ let cola=colaStock.filter(c=>c.visible).length,ayran=ayranStock.filter(c=>c.visible).length,water=waterStock.filter(c=>c.visible).length,replacements=0
  const raw=Array<number>(6).fill(0),prepared=Array<number>(6).fill(0),bulk=[0,0,0]
  freshTypes.forEach((type,i)=>{if(type>=0)raw[type]+=freshCounts[i]})
  panTypes.forEach((type,i)=>{if(type>=0)prepared[type]+=veg[i]})
@@ -564,6 +564,7 @@ export function stockEntries():StockEntry[]{
   else bread++
  }
  if(it.kind==='ayran')ayran++
+ if(it.kind==='cola')cola++
  if(it.kind==='water')water++
  if(it.kind==='replacementSpit')replacements++
  if(it.kind==='fresh')raw[it.variant]++
@@ -574,6 +575,7 @@ export function stockEntries():StockEntry[]{
  else if(id==='bread')bread+=n
  else if(id==='ayran')ayran+=n
  else if(id==='water')water+=n
+ else if(id==='cola')cola+=n
  else if(id==='paper')paperCount+=n
  else if(id==='plates')clean+=n
  else if(id==='spit')replacements+=n
@@ -596,6 +598,7 @@ export function stockEntries():StockEntry[]{
  add('paper','Papier',paperCount,'Unbenutzte Blätter')
  add('ayran','Ayran',ayran,'Becher verfügbar')
  add('water','Wasser',water,'Flaschen verfügbar')
+ add('cola','Cola',cola,'Dosen verfügbar')
  for(let i=0;i<6;i++){
  add('fresh'+i,vegName(i)+', roh',raw[i],'Stück verfügbar')
  add('sliced'+i,vegName(i)+', geschnitten',prepared[i],'Portionen verfügbar')
@@ -620,6 +623,7 @@ function item(kind:string,i=0){
  if(kind==='plate'||kind==='dirtyPlate'||kind==='paper')m.add(copy(kind==='paper'?paper:plate))
  if(kind==='dirtyPlate')m.add(copy(stains))
  if(kind==='ayran'){m.add(ayranCup());it.radius=.055}
+ if(kind==='cola'){it.label='Cola';m.add(colaCan());it.radius=.047}
  if(kind==='water'){it.label='Wasser';m.add(waterBottle());it.radius=.043}
  if(kind==='fresh'){it.label=vegName(i);m.add(copy(produce[i]));it.radius=.08}
  if(kind==='sliced'||kind==='portion'){m.add(copy(food[vegetableId(i)]));m.children[0].position.y=.016;it.label=vegName(i)+' · geschnitten'}
@@ -1139,8 +1143,8 @@ function restoreLooseItem(it:Item){
  if(it.kind==='raw'&&stock[it.variant]<4){stock[it.variant]++;return}
  if(it.kind==='fresh'){const slot=availableSlot(freshTypes,freshCounts,it.variant,1,6);if(slot>=0){fillFresh(slot,it.variant,1);return}}
  if(it.kind==='sliced'){const slot=availablePan(it.variant,2);if(slot>=0){fillPan(slot,it.variant,2);return}}
- if(it.kind==='ayran'||it.kind==='water'){
- const cup=(it.kind==='water'?waterStock:ayranStock).find(c=>!c.visible)
+ if(it.kind==='ayran'||it.kind==='water'||it.kind==='cola'){
+ const cup=(it.kind==='cola'?colaStock:it.kind==='water'?waterStock:ayranStock).find(c=>!c.visible)
  if(cup){cup.visible=true;return}
  }
  }
@@ -1178,7 +1182,7 @@ export function resetMeal(){
  resetGuestOil()
  finishServing();selectedPan=-1
  submitted=false;bellTime=recallTime=0;props.recallButton.position.y=.874;review='';carriedFood=null;recovered.length=0
- resetOrders();resetGuest();resetDelivery();[...ayranStock,...waterStock].forEach(cup=>cup.visible=false)
+ resetOrders();resetGuest();resetDelivery();[...ayranStock,...waterStock,...colaStock].forEach(cup=>cup.visible=false)
  spareSpits.forEach(it=>it?.model.removeFromParent());spareSpits.fill(null)
  drinkPass?.model.removeFromParent();drinkPass=null
  sauceSlots.splice(0,3,0,1,2);positionSauceTubes()
@@ -1318,6 +1322,7 @@ function unitItem(id:ProductId){
  if(id==='durum')return item('raw',2)
  if(id==='bread')return item('raw')
  if(id==='ayran')return item('ayran')
+ if(id==='cola')return item('cola')
  if(id==='water')return item('water')
  if(id==='paper')return item('paper')
  if(id==='plates')return item('plate')
@@ -1387,10 +1392,10 @@ function stockDelivery(id:string,act:boolean){
  const i=Number(kind.slice(5))
  amount=Math.min(box.quantity,Math.floor((sauceTankCapacity-bulkSauces[i])/sauceCapacity))
  transfer=()=>{bulkSauces[i]+=amount*sauceCapacity}
- }else if((kind==='ayran'||kind==='water')&&id===kind){
+ }else if((kind==='ayran'||kind==='water'||kind==='cola')&&id===kind){
  const door=doors.find(d=>d.id==='drinks')!
  if(!door.open||door.t<.85)return 'Kühlschrank öffnen'
- const empty=(kind==='water'?waterStock:ayranStock).filter(c=>!c.visible);amount=Math.min(box.quantity,empty.length);transfer=()=>empty.slice(0,amount).forEach(c=>c.visible=true)
+ const empty=(kind==='cola'?colaStock:kind==='water'?waterStock:ayranStock).filter(c=>!c.visible);amount=Math.min(box.quantity,empty.length);transfer=()=>empty.slice(0,amount).forEach(c=>c.visible=true)
  }else if(kind==='plates'&&id==='plate'){
  amount=Math.min(box.quantity,cleanLimit-plates);transfer=()=>{plates+=amount}
  }else if(kind==='paper'&&id==='paper'){
@@ -1501,7 +1506,7 @@ export function cook(id:string,act=false):string{
  if(missing.length)problems.push('Fehlt: '+missing.map(i=>ingredients[i]).join(', '))
  if(extra.length)problems.push('Zu viel: '+extra.map(i=>ingredients[i]).join(', '))
  }
- if(!matches(contents,drinkPass?.kind==='ayran',durum,drinkPass?.kind==='water')){
+ if(!matches(contents,drinkPass?.kind==='ayran',durum,drinkPass?.kind==='water',drinkPass?.kind==='cola')){
   if(order.sauces.some(i=>!contents.includes(i)))problems.push('Soße fehlt')
   for(const item of order.extras??[]){
    const base=order.contents.filter(i=>i===item.ingredient).length
@@ -1511,8 +1516,9 @@ export function cook(id:string,act=false):string{
  }
  if(order.ayran&&drinkPass?.kind!=='ayran')problems.push('Ayran fehlt')
  if(order.water&&drinkPass?.kind!=='water')problems.push('Wasser fehlt')
- if(!order.ayran&&!order.water&&drinkPass)problems.push('Getränk zurücknehmen')
- const correct=!!pass&&matches(contents,drinkPass?.kind==='ayran',durum,drinkPass?.kind==='water')
+ if(order.cola&&drinkPass?.kind!=='cola')problems.push('Cola fehlt')
+ if(!order.ayran&&!order.water&&!order.cola&&drinkPass)problems.push('Getränk zurücknehmen')
+ const correct=!!pass&&matches(contents,drinkPass?.kind==='ayran',durum,drinkPass?.kind==='water',drinkPass?.kind==='cola')
  if(correct){submitted=true;submittedCorrect=true;review='';message=''}
  else if(pass){
   submitted=submittedCorrect=false
@@ -1526,26 +1532,26 @@ export function cook(id:string,act=false):string{
  }
  return 'Klingeln · Bestellung abgeben'
  }
- if(id==='ayran'||id==='water'){
+ if(id==='ayran'||id==='water'||id==='cola'){
  const door=doors.find(d=>d.id==='drinks')!
  if(!door.open||door.t<.85)return ''
- const bottles=id==='water'?waterStock:ayranStock
+ const bottles=id==='cola'?colaStock:id==='water'?waterStock:ayranStock
  const empty=bottles.find(c=>!c.visible)
  if(held===id&&empty){
  if(act){take();empty.visible=true}
- return id==='water'?'Wasser zurückstellen':'Ayran zurückstellen'
+ return id==='cola'?'Cola zurückstellen':id==='water'?'Wasser zurückstellen':'Ayran zurückstellen'
  }
  const cup=bottles.find(c=>c.visible)
- if(!cup)return id==='water'?'Wasser ausverkauft':'Ayran ausverkauft'
- return receive(id==='water'?'Wasser nehmen':'Ayran nehmen',()=>{cup.visible=false;return item(id)})
+ if(!cup)return id==='cola'?'Cola ausverkauft':id==='water'?'Wasser ausverkauft':'Ayran ausverkauft'
+ return receive(id==='cola'?'Cola nehmen':id==='water'?'Wasser nehmen':'Ayran nehmen',()=>{cup.visible=false;return item(id)})
  }
  if(id==='drinkPass'){
  if(submitted)return 'Bestellung wird abgeholt'
  if(drinkPass)return receive('Ayran wieder nehmen',()=>{const it=drinkPass!;drinkPass=null;review='';return it})
- if(held!=='ayran'&&held!=='water')return ''
+ if(held!=='ayran'&&held!=='water'&&held!=='cola')return ''
  if(!currentOrder())return 'Schicht fertig'
  if(act){drinkPass=station(take()!,new T.Vector3(drinkX,1.066,.04));review=''}
- return held==='water'?'Wasser abstellen':'Ayran abstellen'
+ return held==='cola'?'Cola abstellen':held==='water'?'Wasser abstellen':'Ayran abstellen'
  }
  if(id==='pass'){
  if(dirtyPass)return receive('Dreckigen Teller nehmen',()=>{const it=dirtyPass!;dirtyPass=null;return it})
@@ -1621,7 +1627,7 @@ export function cook(id:string,act=false):string{
  if(/^trash[12]?$/.test(id)){
  const index=Number(id.slice(5))
  const count=wasteCounts[index]
- const tooLarge=(supplyBox(current)?!current.quantity:['raw','toast','burnt','meat','meal','fresh','sliced','ayran','water'].includes(held))&&!fitsWaste(index,held)
+ const tooLarge=(supplyBox(current)?!current.quantity:['raw','toast','burnt','meat','meal','fresh','sliced','ayran','water','cola'].includes(held))&&!fitsWaste(index,held)
  if(!current&&!count)return ''
  if(count&&(!current||tooLarge||count>=wasteCapacity)){
   if(!space())return 'Hotbar voll'
@@ -1629,7 +1635,7 @@ export function cook(id:string,act=false):string{
   return 'Sack entnehmen'
  }
  if(supplyBox(current)){if(current.quantity)return 'Kiste zuerst leeren';;if(act){take();addWaste(index,held)}return 'Leere Kiste entsorgen'}
- if(!['raw','toast','burnt','meat','meal','fresh','sliced','ayran','water'].includes(held))return ''
+ if(!['raw','toast','burnt','meat','meal','fresh','sliced','ayran','water','cola'].includes(held))return ''
  if(tutorialActive()&&tutorialStage()!=='wash'&&held!=='burnt')return 'Vorräte für die Einführung behalten'
  
  const label=held==='meat'?'Fleisch':current!.label
@@ -1828,7 +1834,7 @@ export function tutorialKitchen(){
  bread:stock.reduce((a,b)=>a+b,0)>0||items.some(it=>it.kind==='raw'||it.kind==='toast')||grills.some(g=>g.occupied)||!!dish,
  spit:meatRemaining>0,plates:plates>0||dishes.some(it=>it.kind==='plate'||it.recipe?.base==='plate'),
  paper:papers>0||items.some(it=>it.kind==='paper')||!!dish?.recipe?.wrapped,
- ayran:ayranStock.some(c=>c.visible),water:waterStock.some(c=>c.visible),
+ ayran:ayranStock.some(c=>c.visible),water:waterStock.some(c=>c.visible),cola:colaStock.some(c=>c.visible),
  ...Object.fromEntries(availableRaw.map((n,i)=>['fresh'+i,n>0||prepared[i]>0||cutTypes.has(i)||!!dish?.recipe?.contents.includes(vegetableId(i))])),
  ...Object.fromEntries(bulkSauces.map((n,i)=>['sauce'+i,n>0||sauces[i]>0||!!dish?.recipe?.contents.includes(i+6)]))
  } as Record<string,boolean>
@@ -1842,7 +1848,7 @@ export function kitchenSnapshot(){
  grills:grills.map(({occupied,closed,time,heat,durum})=>({occupied,closed,time,heat,durum})),
  tools:tools.map(encodeOptional),knifeHome:encodeOptional(knifeHome),chopping:chopping.map(encodeOptional),
  chopQueue:[...chopQueue],chopTime,chopFromX,spareSpits:spareSpits.map(encodeOptional),
- water:waterStock.map(c=>c.visible),diners:diners(),pass:encodeOptional(pass),drinkPass:encodeOptional(drinkPass),dirtyPass:encodeOptional(dirtyPass),
+ water:waterStock.map(c=>c.visible),cola:colaStock.map(c=>c.visible),diners:diners(),pass:encodeOptional(pass),drinkPass:encodeOptional(drinkPass),dirtyPass:encodeOptional(dirtyPass),
  submitted,submittedCorrect,review,boardSlots:[...boardItems()],inventory:inventorySnapshot(saveItem)
  }
 }
@@ -1873,6 +1879,7 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  ;({papers,meatRemaining,plates,dirtyPlates,submitted,submittedCorrect,review,chopTime,chopFromX}=state)
  ayranStock.forEach((cup,i)=>cup.visible=state.ayran[i])
  waterStock.forEach((cup,i)=>cup.visible=state.water?.[i]===true)
+ colaStock.forEach((cup,i)=>cup.visible=state.cola?.[i]===true)
  const restoredSauceSlots=state.sauceSlots??[0,1,2].map(flavor=>state.utensils[flavor+6]?flavor:null)
  sauceSlots.splice(0,3,...restoredSauceSlots);positionSauceTubes()
  utensils.forEach((g,i)=>g.visible=i<6||state.utensils[i])
@@ -1969,6 +1976,7 @@ export function itemInfo(id:string):string{
   case 'paper':return count('Dönerpapier',papers,paperStack.length)
   case 'plate':return count(labels.plate,plates,cleanLimit)
   case 'dirtyStack':return dirtyPlates?count(labels.dirtyPlate,dirtyPlates,dirtyStack.length):''
+  case 'cola':return count('Cola',colaStock.filter(c=>c.visible).length,colaStock.length)
   case 'water':return count('Wasser',waterStock.filter(c=>c.visible).length,waterStock.length)
   case 'ayran':return count(labels.ayran,ayranStock.filter(c=>c.visible).length,ayranStock.length)
   case 'pass':return describe(dirtyPass??pass)

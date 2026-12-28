@@ -1,41 +1,37 @@
 import {currentLanguage} from './i18n'
 import {experienceProgress} from './rules'
-import {recipeUnlockChime} from './audio'
+import {celebrateUnlock,clearUnlockCelebrations} from './unlock-celebration'
 
 type Recipe={key:string;level:number;price:string;en:string;de:string;descriptionEn:string;descriptionDe:string;icon:string}
 const recipes:Recipe[]=[
  {key:'doner',level:1,price:'$7.50',en:'Doner kebab',de:'Döner',descriptionEn:'Warm flatbread, carved spit meat and fresh toppings. Built fast and served hot.',descriptionDe:'Warmes Fladenbrot, frisch geschnittenes Spießfleisch und knackige Zutaten. Schnell gebaut und heiß serviert.',icon:'doner'},
- {key:'ayran',level:1,price:'$2.00',en:'Ayran',de:'Ayran',descriptionEn:'A cold, salty yogurt drink. The classic cooler alongside a kebab.',descriptionDe:'Ein kaltes, leicht salziges Joghurtgetränk. Der Klassiker zum Döner.',icon:'ayran'},
+ {key:'ayran',level:3,price:'$2.00',en:'Ayran',de:'Ayran',descriptionEn:'A cold, salty yogurt drink. The classic cooler alongside a kebab.',descriptionDe:'Ein kaltes, leicht salziges Joghurtgetränk. Der Klassiker zum Döner.',icon:'ayran'},
  {key:'durum',level:10,price:'$8.00',en:'Dürüm',de:'Dürüm',descriptionEn:'Thin, round flatbread. Warm it briefly before rolling it around the filling.',descriptionDe:'Dünnes, rundes Fladenbrot. Kurz erwärmen und um die Füllung rollen.',icon:'durum'},
- {key:'water',level:10,price:'$1.50',en:'Water',de:'Wasser',descriptionEn:'A chilled bottle of water for a clean, simple refresh.',descriptionDe:'Eine gekühlte Flasche Wasser für eine schlichte Erfrischung.',icon:'water'},
- {key:'fries',level:25,price:'$3.50',en:'Fries',de:'Pommes',descriptionEn:'Golden fries, crisp outside and soft in the middle. Best fresh from the fryer.',descriptionDe:'Goldene Pommes, außen knusprig und innen weich. Frisch aus der Fritteuse am besten.',icon:'fries'},
- {key:'cola',level:25,price:'$2.00',en:'Cola',de:'Cola',descriptionEn:'A cold, fizzy cola to round out the meal.',descriptionDe:'Eine kalte, spritzige Cola zum Dönermenü.',icon:'cola'}
+ {key:'water',level:5,price:'$1.50',en:'Water',de:'Wasser',descriptionEn:'A chilled bottle of water for a clean, simple refresh.',descriptionDe:'Eine gekühlte Flasche Wasser für eine schlichte Erfrischung.',icon:'water'},
+ {key:'fries',level:25,price:'',en:'Fries',de:'Pommes',descriptionEn:'Golden, crispy fries are planned. Preview only, coming soon.',descriptionDe:'Goldene, knusprige Pommes sind geplant. Vorschau, demnächst verfügbar.',icon:'fries'},
+ {key:'cola',level:20,price:'$2.50',en:'Cola',de:'Cola',descriptionEn:'An ice-cold can of SHIFT Cola. A fizzy companion for a loaded kebab.',descriptionDe:'Eine eiskalte Dose SHIFT Cola. Spritzige Erfrischung zum vollgepackten Döner.',icon:'cola'}
 ]
 let xp=0,page=0
-let gameImages:{doner:string;ayran:string;durum:string;water:string}={doner:'',ayran:'',durum:'',water:''}
+let gameImages:{doner:string;ayran:string;durum:string;water:string;cola:string}={doner:'',ayran:'',durum:'',water:'',cola:''}
 const level=()=>experienceProgress(xp).level
 const unlocked=(recipe:Recipe)=>level()>=recipe.level
 const modal=document.getElementById('recipeBook')!
 const spread=document.getElementById('recipeSpread')!
-const toast=document.getElementById('recipeUnlock')!
-const toastText=document.getElementById('recipeUnlockText')!
 const left=document.getElementById('recipeLeft') as HTMLButtonElement
 const right=document.getElementById('recipeRight') as HTMLButtonElement
-let toastTimer=0
-
 export const recipeBookActive=()=>!modal.hidden
 export function setRecipeBookProductImages(images:typeof gameImages){gameImages=images;if(recipeBookActive())render()}
-export function syncRecipeBookExperience(value:number){xp=Number.isFinite(value)?Math.max(0,value):0;if(recipeBookActive())render()}
+export function syncRecipeBookExperience(value:number){if(value<xp)clearUnlockCelebrations();xp=Number.isFinite(value)?Math.max(0,value):0;if(recipeBookActive())render()}
 export function recipeBookLevelUp(before:number,after:number){
  const oldLevel=experienceProgress(before).level,newLevel=experienceProgress(after).level
  syncRecipeBookExperience(after)
- const opened=recipes.filter(recipe=>recipe.level>oldLevel&&recipe.level<=newLevel)
- if(!opened.length)return
- const names=opened.map(recipe=>currentLanguage()==='de'?recipe.de:recipe.en).join(', ')
- toastText.textContent=currentLanguage()==='de'?`Freigeschaltet: ${names}`:`Unlocked: ${names}`
- toast.hidden=false;toast.classList.remove('show');void toast.offsetWidth;toast.classList.add('show')
- window.clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>{toast.hidden=true},4200)
- recipeUnlockChime()
+ const opened=recipes.filter(recipe=>recipe.level>oldLevel&&recipe.level<=newLevel).sort((a,b)=>a.level-b.level)
+ if(!opened.length&&!(oldLevel<15&&newLevel>=15))return
+ for(const recipe of opened){
+  const image=gameImages[recipe.key as keyof typeof gameImages]
+  celebrateUnlock({nameEn:recipe.en,nameDe:recipe.de,level:recipe.level,placeholder:recipe.key==='fries',art:image?'<img src="'+image+'" alt="">':svgIcon(recipe.icon,false)})
+ }
+ if(oldLevel<15&&newLevel>=15)celebrateUnlock({nameEn:'Shop upgrades',nameDe:'Laden-Upgrades',level:15,placeholder:true,art:'<svg viewBox="0 0 96 96"><path fill="#d7a64e" d="M37 8h22v22h22v22H59v25H37V52H15V30h22z"/></svg>'})
 }
 function svgIcon(name:string,locked:boolean){
 
@@ -67,9 +63,9 @@ function render(){
  const firstRecipe=(page-1)*2
  const side=(recipe:Recipe,index:number)=>{
   const isUnlocked=unlocked(recipe)
-  const gameImage=recipe.key==='doner'?gameImages.doner:recipe.key==='ayran'?gameImages.ayran:recipe.key==='durum'?gameImages.durum:recipe.key==='water'?gameImages.water:undefined
+  const gameImage=recipe.key==='doner'?gameImages.doner:recipe.key==='ayran'?gameImages.ayran:recipe.key==='durum'?gameImages.durum:recipe.key==='water'?gameImages.water:recipe.key==='cola'?gameImages.cola:undefined
   const image=isUnlocked&&gameImage?`<img class="recipe-game-model" src="${gameImage}" alt="">`:svgIcon(recipe.icon,!isUnlocked)
-  return `<section class="recipe-page recipe-detail"><div class="recipe-kicker">${de?'KEBAPSHIFT  /  REZEPT':'KEBAPSHIFT  /  RECIPE'}  ·  ${String(index+1).padStart(2,'0')}</div><div class="recipe-art">${image}</div><h2>${isUnlocked?(de?recipe.de:recipe.en):'???'}</h2><div class="recipe-meta"><span>${de?'FREIGABE':'UNLOCK'} <b>LVL ${recipe.level}</b></span>${isUnlocked?`<span>${de?'PREIS':'PRICE'} <b>${recipe.price}</b></span>`:''}</div><p>${isUnlocked?(de?recipe.descriptionDe:recipe.descriptionEn):(de?`Dieses Rezept wird auf Level ${recipe.level} freigeschaltet.`:`Unlocks at level ${recipe.level}.`)}</p></section>`
+  return `<section class="recipe-page recipe-detail"><div class="recipe-kicker">${de?'KEBAPSHIFT  /  REZEPT':'KEBAPSHIFT  /  RECIPE'}  ·  ${String(index+1).padStart(2,'0')}</div><div class="recipe-art">${image}</div><h2>${isUnlocked?(de?recipe.de:recipe.en):'???'}</h2><div class="recipe-meta"><span>${de?'FREIGABE':'UNLOCK'} <b>LVL ${recipe.level}</b></span>${isUnlocked&&recipe.price?`<span>${de?'PREIS':'PRICE'} <b>${recipe.price}</b></span>`:''}</div><p>${isUnlocked?(de?recipe.descriptionDe:recipe.descriptionEn):(de?`Dieses Rezept wird auf Level ${recipe.level} freigeschaltet.`:`Unlocks at level ${recipe.level}.`)}</p></section>`
  }
  spread.innerHTML=side(recipes[firstRecipe],firstRecipe)+side(recipes[firstRecipe+1],firstRecipe+1)
 }

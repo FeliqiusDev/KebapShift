@@ -21,6 +21,7 @@ export const products=[
  {id:'sauce1',name:'Scharfe Soße',units:10,price:650,color:'#cc4d30'},
  {id:'sauce2',name:'Kräutersoße',units:10,price:650,color:'#86a36b'},
  {id:'ayran',name:'Ayran',units:12,price:720,color:'#b9e2e8'},
+ {id:'cola',name:'Cola',units:12,price:840,color:'#b53428'},
  {id:'water',name:'Wasser',units:12,price:480,color:'#70bbd1'},
  {id:'spit',name:'Dönerspieß',units:1,price:3900,color:'#ac6636'},
  {id:'paper',name:'Dönerpapier',units:12,price:120,color:'#f2e7cb'},
@@ -29,14 +30,22 @@ export const products=[
 ] as const
 export type ProductId=typeof products[number]['id']
 export const product=(id:ProductId)=>products.find(p=>p.id===id)!
-export const deliveryLimit=14
+// Closed cartons measure .43 x .36 x .29 m. Keep below the 2.71 m ceiling.
+export const cargoLayout={columns:4,rows:9,layers:6,pitchX:.47,pitchZ:.42,pitchY:.30,deck:.72}
+export const deliveryLimit=cargoLayout.columns*cargoLayout.rows*cargoLayout.layers
+export function supplyCargoPosition(index:number){
+ const {columns,rows,pitchX,pitchZ,pitchY,deck}=cargoLayout
+ const slot=index%(columns*rows)
+ return {x:(slot%columns-(columns-1)/2)*pitchX,z:(Math.floor(slot/columns)-(rows-1)/2)*pitchZ,y:deck+Math.floor(index/(columns*rows))*pitchY}
+}
 export const morning=7*60,closingTime=20*60
 export const openingDelay=10
 export const sauceCapacity=10,sauceTankCapacity=100,legacySauceCapacity=8
 export type DayTotals={sales:number,expenses:number,served:number,missed:number}
 export type DayState=DayTotals&{number:number,minute:number,open:boolean,openingWait?:number}
 export const emptyTotals=():DayTotals=>({sales:0,expenses:0,served:0,missed:0})
-export const starterProducts=products.filter(p=>p.id!=='emptyBox'&&p.id!=='durum'&&p.id!=='water')
+export const supplyUnlockLevel=(id:string)=>id==='cola'?20:id==='ayran'?3:id==='water'?5:id==='durum'?10:1
+export const starterProducts=products.filter(p=>p.id!=='emptyBox'&&supplyUnlockLevel(p.id)===1)
 export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchased:boolean){
  if(!ids.length||ids.length>deliveryLimit||ids.some(id=>!products.some(p=>p.id===id)))return false
  if(!learning)return true
@@ -50,7 +59,7 @@ export const courierGuestSlot=6
 // One courier slot and nine regular slots. Keep the bucket order stable for saved recipes.
 const arrivalSlots=[1,2,3,4,5,courierGuestSlot,7,8,9,10]
 export const guestSlot=(index:number,orderCount:number)=>orderCount===guestNames.length?(shiftGuestSlots[index]??index):index
-export const orderPrice=(ayran:boolean,courier=false,vip=false,water=false)=>(750+(ayran?200:0)+(water?150:0))*(courier?2:vip?5:1)
+export const orderPrice=(ayran:boolean,courier=false,vip=false,water=false,cola=false)=>(750+(ayran?200:0)+(water?150:0)+(cola?250:0))*(courier?2:vip?5:1)
 export const isSauce=(id:number)=>id===6||id===7||id===8
 const toppingIds=[0,1,2,3,4,5,9]
 export type OrderRecipe={
@@ -61,6 +70,7 @@ export type OrderRecipe={
  extras:{ingredient:number,quantity:number}[]
  ayran:boolean
  water?:boolean
+ cola?:boolean
 }
 export const aliVipOrder:OrderRecipe={durum:true,name:'Ali',contents:[2,4,5],sauces:[6],extras:[{ingredient:5,quantity:1}],ayran:false,water:true}
 type StoredOrder=Pick<OrderRecipe,'contents'|'ayran'>&Partial<Omit<OrderRecipe,'contents'|'ayran'>>
@@ -77,11 +87,14 @@ export function normalizeOrders(recipes:readonly StoredOrder[]):OrderRecipe[]{
    !Array.isArray(extras)||extras.some(extra=>!extra||!toppingIds.includes(extra.ingredient)||
     !Number.isInteger(extra.quantity)||extra.quantity<1||extra.quantity>2))throw Error('Ungültige Bestellungen')
   // Extras add more of a topping already present in the base recipe.
-  const extra=extras.find(item=>contents.includes(item.ingredient))
+  const extra=extras.filter(item=>contents.includes(item.ingredient))
+  if(new Set(extra.map(e=>e.ingredient)).size!==extra.length||
+   contents.length+new Set(sauces).size+extra.reduce((n,e)=>n+e.quantity,0)>12)throw Error('Ungültige Bestellungen')
   if(recipe.water!==undefined&&typeof recipe.water!=='boolean'||recipe.water&&recipe.ayran)throw Error('Ungültige Bestellungen')
+  if(recipe.cola!==undefined&&typeof recipe.cola!=='boolean'||recipe.cola&&(recipe.ayran||recipe.water))throw Error('Ungültige Bestellungen')
   return {name:guestNames[guestSlot(index,recipes.length)],contents,sauces:[...new Set(sauces)].sort((a,b)=>a-b),
-   ...(recipe.water?{water:true}:{}),
-   extras:extra?[{ingredient:extra.ingredient,quantity:extra.quantity}]:[],ayran:recipe.ayran}
+   ...(recipe.water?{water:true}:{}),...(recipe.cola?{cola:true}:{}),
+   extras:extra.map(e=>({...e})),ayran:recipe.ayran}
  })
 }
 export const expectedContents=(order:OrderRecipe)=>[
@@ -89,7 +102,7 @@ export const expectedContents=(order:OrderRecipe)=>[
 ]
 export function orderExperience(order:OrderRecipe){
  const portions=order.contents.length+order.sauces.length+order.extras.reduce((sum,extra)=>sum+extra.quantity,0)
- return 30+5*(portions+Number(order.ayran)+Number(!!order.water))
+ return 30+5*(portions+Number(order.ayran)+Number(!!order.water)+Number(!!order.cola))
 }
 export function experienceProgress(total:number){
  let level=1,remaining=total
@@ -100,9 +113,9 @@ export function experienceProgress(total:number){
   remaining-=required
  }
 }
-export function matchesOrder(order:OrderRecipe,contents:readonly number[],ayran:boolean,water=false){
+export function matchesOrder(order:OrderRecipe,contents:readonly number[],ayran:boolean,water=false,cola=false){
  const expected=expectedContents(order)
- if(order.ayran!==ayran||!!order.water!==water||contents.length!==expected.length)return false
+ if(!!order.cola!==cola||order.ayran!==ayran||!!order.water!==water||contents.length!==expected.length)return false
  const remaining=new Map<number,number>()
  for(const id of contents)remaining.set(id,(remaining.get(id)??0)+1)
  for(const id of expected){
@@ -147,10 +160,44 @@ function randomRecipe(name:string,random:()=>number,extraAllowed=true):OrderReci
    }
    return {name,contents:contents.sort((a,b)=>a-b),sauces:sauces.sort((a,b)=>a-b),extras,ayran:random()<.5}
 }
+// Keep each ingredient at one base and one extra portion, within the shared
+// twelve-portion cooking and server validation limit.
+function levelRecipe(name:string,random:()=>number,level:number):OrderRecipe{
+ const difficulty=Math.min(9,Math.max(0,level-1))/9
+ const shuffle=(ids:number[])=>{
+  for(let i=ids.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
+  return ids
+ }
+ const packed=level>=10&&random()<.14
+ const vegetables=shuffle([0,1,2,3,4,9])
+ const maxVegetables=2+Math.floor(difficulty*4)
+ const count=packed?6:1+Math.floor(random()*maxVegetables)
+ const contents=vegetables.slice(0,count)
+ if(random()<.85||packed)contents.push(5)
+ const sauces=shuffle([6,7,8]).slice(0,packed?3:1+Math.floor(random()*(1+Math.floor(difficulty*2))))
+ const extras:OrderRecipe['extras']=[]
+ const candidates=shuffle([...contents])
+ const maxExtras=level<3?0:1+Math.floor(difficulty*3)
+ const extraCount=packed?2:level>=3&&random()<difficulty*.7?1+Math.floor(random()*maxExtras):0
+ for(const ingredient of candidates.slice(0,Math.min(extraCount,12-contents.length-sauces.length))){
+  extras.push({ingredient,quantity:1})
+ }
+ return {name,contents:contents.sort((a,b)=>a-b),sauces:sauces.sort((a,b)=>a-b),extras,ayran:random()<.35}
+}
 // Use a stable slot so the ticket survives reloads and server replay.
 export function shiftRecipe(recipes:readonly OrderRecipe[],index:number,seed:number|undefined,xp:number){
- const order=recipeAt(recipes,index,seed)
- if(experienceProgress(xp).level>=10&&!order.water){
+ let order=recipeAt(recipes,index,seed)
+ if(index>0){
+  let state=((seed??1)^Math.imul(index+1,2246822519))>>>0
+  const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
+  order=levelRecipe(order.name,random,experienceProgress(xp).level)
+ }
+ if(experienceProgress(xp).level<3)order={...order,ayran:false}
+ if(experienceProgress(xp).level>=20){
+  const colaRoll=((Math.imul(index+1,1597334677)^(seed??1))>>>0)/4294967296
+  if(colaRoll<.25)return shiftBread({...order,ayran:false,water:false,cola:true},index,xp)
+ }
+ if(experienceProgress(xp).level>=5&&!order.water){
   const roll=((Math.imul(index+1,2654435761)^(seed??1))>>>0)/4294967296
   if(roll<.3)return shiftBread({...order,ayran:false,water:true},index,xp)
  }

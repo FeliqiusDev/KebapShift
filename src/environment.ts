@@ -36,7 +36,7 @@ function endFurniture(offsetX=0){
 }
 export function updateFurniture(){for(const [id,groups] of furnishings)groups.forEach(g=>g.visible=owned(id));entranceBoards.visible=!entered()}
 export const entranceBoards=new T.Group()
-type FurniturePreview={root:T.Group,bounds:T.Box3,placeholder:T.Mesh}
+type FurniturePreview={root:T.Group,bounds:T.Box3,placeholder:T.LineSegments}
 const previews=new Map<FurnitureId,FurniturePreview>()
 const furnitureAreas=new Map<FurnitureId,T.Box3>()
 export function furnitureBounds(id:FurnitureId){
@@ -55,9 +55,34 @@ export function furniturePreview(id:FurnitureId){
  let preview=previews.get(id)
  if(preview)return preview
  const root=new T.Group();root.name='preview:'+id
- const bounds=furnitureBounds(id),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3())
- const placeholder=new T.Mesh(new T.BoxGeometry(size.x,size.y,size.z),new T.MeshBasicMaterial({color:0xffdc4f,transparent:true,opacity:.11,depthWrite:false,wireframe:true}))
- placeholder.position.copy(center);root.add(placeholder)
+ const bounds=furnitureBounds(id),vertices:number[]=[]
+ const edgeCache=new Map<T.BufferGeometry,T.EdgesGeometry>()
+ const instance=new T.Matrix4(),matrix=new T.Matrix4(),point=new T.Vector3()
+ for(const model of furnishings.get(id)??[]){
+  model.updateWorldMatrix(true,true)
+  model.traverse(object=>{
+   if(!(object instanceof T.Mesh)||!object.visible||object.userData.id)return
+   const materials=Array.isArray(object.material)?object.material:[object.material]
+   if(materials.every(m=>!m.visible||m.transparent&&(m.opacity<.2)))return
+   let edges=edgeCache.get(object.geometry)
+   if(!edges){edges=new T.EdgesGeometry(object.geometry,30);edgeCache.set(object.geometry,edges)}
+   const positions=edges.getAttribute('position')
+   const count=object instanceof T.InstancedMesh?object.count:1
+   for(let i=0;i<count;i++){
+    matrix.copy(object.matrixWorld)
+    if(object instanceof T.InstancedMesh){object.getMatrixAt(i,instance);matrix.multiply(instance)}
+    for(let j=0;j<positions.count;j++){
+     point.fromBufferAttribute(positions,j).applyMatrix4(matrix)
+     vertices.push(point.x,point.y,point.z)
+    }
+   }
+  })
+ }
+ for(const edges of edgeCache.values())edges.dispose()
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ const placeholder=new T.LineSegments(geometry,new T.LineBasicMaterial({color:0xffdc4f,transparent:true,opacity:.7,depthWrite:false}))
+ root.add(placeholder)
  root.visible=false;scene.add(root)
  preview={root,bounds,placeholder};previews.set(id,preview)
  return preview
@@ -347,6 +372,17 @@ function counter(x:number,z:number,w:number,d:number){
 }
 export const ayranStock:T.Group[]=[]
 export const waterStock:T.Group[]=[]
+export const colaStock:T.Group[]=[]
+let colaMap:T.CanvasTexture|undefined
+export function colaCan(){
+ const can=new T.Group()
+ colaMap??=canvas(256,128,c=>{c.fillStyle="#a82620";c.fillRect(0,0,256,128);c.fillStyle="#f1dfb8";c.fillRect(0,18,256,5);c.fillRect(0,106,256,5);c.textAlign="center";c.font="900 italic 40px Arial";c.fillText("SHIFT",128,58);c.font="900 27px monospace";c.fillText("COLA",128,88)})
+ const body=new T.Mesh(new T.CylinderGeometry(.047,.047,.145,12),new T.MeshLambertMaterial({map:colaMap}));body.position.y=.085;can.add(body)
+ const metal=new T.MeshPhongMaterial({color:0xb9bfba,shininess:65})
+ for(const y of [.014,.161]){const rim=new T.Mesh(new T.CylinderGeometry(.046,.046,.008,12),metal);rim.position.y=y;can.add(rim)}
+ const tab=new T.Mesh(new T.TorusGeometry(.012,.003,4,8),metal);tab.rotation.x=-Math.PI/2;tab.position.set(0,.168,.006);can.add(tab)
+ return can
+}
 let waterMap:T.CanvasTexture|undefined
 export function waterBottle(){
  const bottle=new T.Group()
@@ -707,8 +743,10 @@ function fridge(x:number,z:number,front:1|-1){
  cup.position.set(x-.325+j*.13,y+.014,z-.17+row*.19);cup.rotation.y=Math.PI
  scene.add(cup);ayranStock.push(cup)
  }
+ if(i===0){const can=colaCan();can.position.set(x-.325+j*.13,y+.014,z-.17+row*.19);scene.add(can);colaStock.push(can)}
  if(i===1){const bottle=waterBottle();bottle.position.set(x-.325+j*.13,y+.014,z-.17+row*.19);bottle.rotation.y=Math.PI;scene.add(bottle);waterStock.push(bottle)}
  }
+ if(i===0)target('cola',x,y+.10,z-.17,.78,.20,.27)
  if(i===1)target('water',x,y+.14,z-.17,.78,.28,.27)
  if(i===2||i===3)target('ayran',x,y+.10,z-.17,.78,.18,.27)
  b(x,y+.045,z-.28,.78,.024,.02,cream)
@@ -1039,5 +1077,5 @@ function wash(){
 
 export function build(){building();kitchen();outdoorBins();surroundings();finish()
  group(entranceBoards);for(let i=0;i<3;i++)b(-4.3,.6+i*.48,7.69,1.42,.16,.07,'#986c42','wood').rotation.z=(i%2?.13:-.13)
- group(null);collisionGroups.push(...panels,entranceBoards,spit,props.lid0,props.lid1,props.bell,props.recallButton,props.washSoap,props.washBrush,props.washTowel,...[0,1,2].map(i=>props['bulkSauce'+i]),...loaves.flat(),...wraps.flat(),...vegetables,...paperStack,...ayranStock,...waterStock,...freshStock.flat());updateFurniture()
+ group(null);collisionGroups.push(...panels,entranceBoards,spit,props.lid0,props.lid1,props.bell,props.recallButton,props.washSoap,props.washBrush,props.washTowel,...[0,1,2].map(i=>props['bulkSauce'+i]),...loaves.flat(),...wraps.flat(),...vegetables,...paperStack,...ayranStock,...waterStock,...colaStock,...freshStock.flat());updateFurniture()
 }

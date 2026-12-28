@@ -36,7 +36,7 @@ import {looseItems} from './inventory'
 
 type Phase='outside'|'line'|'carry'|'sit'|'eat'|'rise'|'returnPlate'|'farewell'|'exit'|'sidewalk'|'gone'
 type Point=[number,number]
-export type GuestMeal={durum?:boolean,contents:number[],wrapped:boolean,ayran:boolean,water?:boolean,yellowSauce?:boolean}
+export type GuestMeal={durum?:boolean,contents:number[],wrapped:boolean,ayran:boolean,water?:boolean,cola?:boolean,yellowSauce?:boolean}
 type Guest=ReturnType<typeof createUsta>&{phase:Phase;elapsed:number;seat:number;time:number;duration:number;yellowHair?:boolean;route:Point[];meal:T.Group|null;drink:T.Group|null;recipe:GuestMeal|null;upset:boolean;leaveWithMeal?:boolean;index:number;isVip:boolean;thanks:T.Sprite|null;thanksTime:number;hitRun:boolean;hitKick:T.Vector3;hitKickTime:number}
 type SlapEffect={burst:T.Group;burstMaterial:T.MeshBasicMaterial;cheeks:T.Mesh[];smoke:{mesh:T.Mesh;side:number;delay:number}[];burstTime:number;reaction:boolean;smokeClock:number}
 const slapEffects=new WeakMap<Guest,SlapEffect>()
