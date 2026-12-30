@@ -1,16 +1,14 @@
 import {durumHeight,durumBreadPoint,durumHeelGrip,durumPaperGrip,poseDurumBread,poseDurumHeel,poseDurumPaper} from './durum'
 import * as T from 'three'
-import {actionArm} from './held-arm'
+import {actionArm,poseActionArm} from './held-arm'
 import {scene} from './art'
 
 const V=T.Vector3,smooth=T.MathUtils.smoothstep,lerp=T.MathUtils.lerp
-const rig=new T.Group(),hand=new T.Group()
-const {upper:sleeve,lower:arm,hand:palm}=actionArm(0)
-const {upper:leftSleeve,lower:leftArm,hand:leftPalm}=actionArm(1)
+const rig=new T.Group()
+const primary=actionArm(0),secondary=actionArm(1)
+const {upper:sleeve,lower:arm,hand}=primary
+const {upper:leftSleeve,lower:leftArm,hand:leftPalm}=secondary
 const stream=new T.Mesh(new T.CylinderGeometry(1,1,1,9),new T.MeshLambertMaterial())
-palm.rotation.x=1.18
-leftPalm.rotation.x=1.18
-hand.add(palm)
 rig.name='servingHand'
 rig.add(arm,sleeve,hand,stream)
 function connect(mesh:T.Object3D,from:T.Vector3,to:T.Vector3){
@@ -18,31 +16,30 @@ function connect(mesh:T.Object3D,from:T.Vector3,to:T.Vector3){
  mesh.position.lerpVectors(from,to,.5);mesh.scale.y=delta.length()
  mesh.quaternion.setFromUnitVectors(new V(0,1,0),delta.normalize())
 }
-function reach(cam:T.Camera,tool:T.Group,grip:T.Vector3,bottle=false,grab=1,roll=0){
+const screenRight=new V(),grasp=new V()
+function reach(cam:T.Camera,tool:T.Group,grip:T.Vector3,bottle=false,grab=1){
  hand.visible=arm.visible=sleeve.visible=grab>.03
- hand.position.copy(grip).applyQuaternion(tool.quaternion).add(tool.position)
- if(grab<1)hand.position.lerp(new V(.22,-.25,-.35).applyQuaternion(cam.quaternion).add(cam.position),1-grab)
- hand.quaternion.copy(tool.quaternion)
- if(roll)hand.rotateY(roll)
- palm.rotation.x=bottle ? .34 : 1.18
- palm.position.set(bottle ? .048 : 0,bottle ? .054 : 0,0)
- const wrist=(bottle?new V(.077,.047,-.018):new V(.047,.036,.01)).applyQuaternion(hand.quaternion).add(hand.position)
- const shoulder=new V(.28,-.29,.04).applyQuaternion(cam.quaternion).add(cam.position)
- const elbow=shoulder.clone().lerp(wrist,.46).add(new V(.105,-.145,0).applyQuaternion(cam.quaternion))
- connect(arm,elbow,wrist);connect(sleeve,shoulder,elbow)
+ if(!hand.visible)return
+ screenRight.set(1,0,0).applyQuaternion(cam.quaternion)
+ grasp.copy(grip).applyQuaternion(tool.quaternion).add(tool.position)
+ if(grab<1)grasp.lerp(new V(.25,-.32,-.28).applyQuaternion(cam.quaternion).add(cam.position),1-grab)
+ if(bottle){
+  grasp.addScaledVector(screenRight,.048)
+  grasp.addScaledVector(new V(0,1,0).applyQuaternion(tool.quaternion),.081)
+ }else grasp.y+=.023
+ const inclination=new V(0,1,0).applyQuaternion(tool.quaternion)
+ const turn=bottle ? .98+.47*inclination.y : .48+.34*inclination.dot(screenRight)
+ poseActionArm(primary,cam.position,screenRight,grasp,grab*(bottle ? .94 : .81),turn)
 }
 
 function pressPaper(cam:T.Camera,dish:T.Group,side:number,point:T.Vector3,fold:number,reach:number,bend=0){
- const right=side>0,grip=right?hand:leftPalm
- const forearm=right?arm:leftArm,shirt=right?sleeve:leftSleeve
- const shoulder=new V(side*.27,-.28,.05).applyQuaternion(cam.quaternion).add(cam.position)
- const start=new V(side*.23,-.33,-.28).applyQuaternion(cam.quaternion).add(cam.position)
- grip.position.lerpVectors(start,dish.localToWorld(point),reach)
- grip.quaternion.copy(dish.getWorldQuaternion(new T.Quaternion()))
- grip.rotateY(-side*.91);grip.rotateZ(side*.44*(1-fold));grip.rotateX(bend)
- const wrist=new V(side*.048,.037,0).applyQuaternion(grip.quaternion).add(grip.position)
- const elbow=shoulder.clone().lerp(wrist,.50).add(new V(side*.068,-.095,0).applyQuaternion(cam.quaternion))
- connect(forearm,elbow,wrist);connect(shirt,shoulder,elbow)
+ screenRight.set(1,0,0).applyQuaternion(cam.quaternion)
+ const goal=dish.localToWorld(point)
+ const start=new V(side*.34,-.48,-.17).applyQuaternion(cam.quaternion).add(cam.position)
+ const arc=Math.sin(reach*Math.PI)
+ grasp.lerpVectors(start,goal,reach).addScaledVector(screenRight,side*(.014+.043*arc))
+ grasp.y+=.031+.072*arc
+ poseActionArm(side>0?primary:secondary,cam.position,screenRight,grasp,.06+.24*(1-fold)*reach,.12+.24*(1-fold),bend*.43)
 }
 
 // Contents and stock already belong to their final owners. Only the presentation
@@ -62,7 +59,7 @@ export function servingFrame(cam:T.Camera){
 }
 const view=new T.PerspectiveCamera()
 function focus(cam:T.Camera,eye:T.Vector3,target:T.Vector3,t:number){
- const weight=smooth(t,0,.26)*(1-smooth(t,.76,1))
+ const weight=smooth(t,0,.23)*(1-smooth(t,.80,1))
  view.position.copy(eye);view.lookAt(target)
  cam.position.lerp(eye,weight);cam.quaternion.slerp(view.quaternion,weight)
 }
@@ -158,8 +155,7 @@ export function animateDurum(dish:T.Group,openDish:T.Group){
  paper.visible=paperHeel.visible=false
  rig.add(leftPalm,leftArm,leftSleeve)
  scene.add(rig)
- palm.visible=arm.visible=hand.visible=sleeve.visible=true
- palm.rotation.x=1.18;palm.position.set(0,0,0)
+ arm.visible=hand.visible=sleeve.visible=true
  const crumbs=new T.InstancedMesh(new T.BoxGeometry(.004,.003,.004),new T.MeshLambertMaterial({color:0xc18a46}),9)
  const crumb=new T.Object3D()
  dish.add(crumbs)
@@ -196,7 +192,8 @@ export function animateDurum(dish:T.Group,openDish:T.Group){
   const slide=smooth(t,.54,.69)
   const wrap=smooth(t,.67,.87)
   const fold=smooth(t,.85,.97)
-  const reach=smooth(t,0,.10)*(1-smooth(t,.94,1))
+  const brace=smooth(t,.018,.155)*(1-smooth(t,.88,.995))
+  const lead=smooth(t,0,.12)*(1-smooth(t,.945,1))
   const compact=smooth(curl,.16,.89)
   const fillingClosed=curl>=.91
   poseDurumBread(shell,tuck,curl)
@@ -221,8 +218,11 @@ export function animateDurum(dish:T.Group,openDish:T.Group){
    const pinch=durumBreadPoint(.18,edge,tuck,curl)
    const leading=durumBreadPoint(Math.max(.02,curl-.30),side<0?.18:.82,tuck,curl)
    const point=pinch.lerp(leading,smooth(t,.21,.33))
+   // Set the heel before advancing the other palm along the seam.
+   point.z+=.018*Math.sin(curl*Math.PI)
+   point.y+=.012*Math.sin(wrap*Math.PI)
    const feed=durumPaperGrip(Math.max(.02,wrap-.46),.18,wrap,slide)
-   const hold=new V(.102,.054,.025)
+   const hold=new V(.086,.048,.03-.018*wrap)
    if(side<0){
     point.lerp(feed,smooth(t,.52,.62))
     point.lerp(new V(-.085,.054,.025),smooth(wrap,.48,.78))
@@ -231,8 +231,8 @@ export function animateDurum(dish:T.Group,openDish:T.Group){
     point.lerp(hold,smooth(t,.50,.61))
     point.x-=.036*Math.sin(Math.PI*fold)
    }
-   point.y+=.014;point.z+=.013
-   pressPaper(cam,roll,side,point,lerp(curl,wrap,slide),reach,-.40+.52*Math.sin(curl*Math.PI)-.27*Math.sin(wrap*Math.PI))
+   point.y+=.008;point.z+=.013
+   pressPaper(cam,roll,side,point,lerp(curl,wrap,slide),side<0?lead:brace,-.40+.52*Math.sin(curl*Math.PI)-.27*Math.sin(wrap*Math.PI))
   }
  }}
 }
@@ -258,7 +258,7 @@ export function animateWrap(dish:T.Group,wrapper:T.Group){
   const side=rest.getX(i)+rest.getX(i+1)+rest.getX(i+2)>0?1:0
   for(let j=i;j<i+3;j++)if(rest.getY(j)>.025)folds[side].push(j)
  }
- palm.visible=arm.visible=hand.visible=sleeve.visible=true;palm.rotation.x=1.18;palm.position.set(0,0,0)
+ arm.visible=hand.visible=sleeve.visible=true
  rig.add(leftPalm,leftArm,leftSleeve);scene.add(rig)
  motion={time:0,duration:1.42,finish(){
   rig.remove(leftPalm,leftArm,leftSleeve)
@@ -347,7 +347,7 @@ export function animateSauce(dish:T.Group,layer:T.Object3D,model:T.Group,capacit
   fill.position.y=fill.scale.y/2+(.16-fill.scale.y)*smooth(tilt,.45,.90)
   fill.visible=fill.scale.y>.0001
   bottle.scale.x=1-.065*flow
-  reach(cam,bottle,new V(),true,1,Math.PI*tilt)
+  reach(cam,bottle,new V(),true)
  }}
 }
 

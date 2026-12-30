@@ -190,7 +190,7 @@ function render(){
    for(const [i,recipe] of recipes.entries()){
     const y=188+i*74
     c.fillStyle='#4f2c1c';c.font='bold 34px Georgia';c.textAlign='left'
-    c.fillText(unlocked(recipe)?de?recipe.de:recipe.en:'???',56,y,325)
+    c.fillText(unlocked(recipe)?de?recipe.de:recipe.en:(de?'Gesperrt':'Locked'),56,y,325)
     c.textAlign='right';c.fillText(String(i+1).padStart(2,'0'),456,y)
     c.strokeStyle='#b49262';c.beginPath();c.moveTo(56,y+20);c.lineTo(456,y+20);c.stroke()
    }
@@ -198,15 +198,19 @@ function render(){
    const recipe=recipes[index-2],available=unlocked(recipe)
    const product=recipeArt.get(recipe.key)
    const image=product?.bounds?product.image:fallbackArt.get(recipe.icon)
-   if(image){
-    if(!available){
-     c.save();c.filter='grayscale(1) brightness(.53)'
-     c.shadowColor='#58534d';c.shadowBlur=6
-    }
-    fittedImage(c,image,78,56,356,244,product?.bounds)
-    if(!available)c.restore()
+   if(available&&image)fittedImage(c,image,78,56,356,244,product?.bounds)
+   else if(image?.naturalWidth){
+    // Isolate the alpha mask so labels and ingredients stay hidden.
+    const mask=document.createElement('canvas')
+    mask.width=356;mask.height=244
+    const ink=mask.getContext('2d')!
+    fittedImage(ink,image,0,0,356,244,product?.bounds)
+    ink.globalCompositeOperation='source-in'
+    ink.fillStyle='#504238'
+    ink.fillRect(0,0,356,244)
+    c.drawImage(mask,78,56)
    }
-   c.font='bold 57px Georgia';c.fillText(available?(de?recipe.de:recipe.en):'???',256,360,425)
+   c.font='bold 57px Georgia';c.fillText(available?(de?recipe.de:recipe.en):(de?'Gesperrt':'Locked'),256,360,425)
    c.fillStyle='#d9bf92';c.fillRect(45,394,422,105)
    c.fillStyle='#4f2c1c';c.font='bold 28px Georgia'
    const priced=available&&recipe.price

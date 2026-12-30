@@ -50,7 +50,12 @@ try{
     const {x,z,y,yaw:angle}=t.player
     const avatar=t.scene.children.find(root=>t.humanJoints.has(root)&&Math.abs(root.position.x-x-.269*Math.sin(angle))<.001&&Math.abs(root.position.z-z-.269*Math.cos(angle))<.001&&root.position.y===y)
     if(!avatar)throw Error('Missing local avatar')
-    const hand=t.humanJoints.get(avatar).wrists[0]
+    const joints=t.humanJoints.get(avatar),hand=joints.wrists[0]
+    const elbow=joints.elbows[0],shoulder=elbow.parent
+    if(shoulder.position.distanceTo(new t.Vector3(-.248,1.35,0))>.00001)throw Error('Detached shoulder '+item.kind)
+    for(const bone of [shoulder,elbow,hand]){
+     if(bone.scale.distanceTo(new t.Vector3(1,1,1))>.00001)throw Error('Stretched arm '+item.kind)
+    }
     const held=t.equipped()
     if(!held)throw Error('Missing equipped item '+item.kind)
     const palm=hand.localToWorld(new t.Vector3(0,-.048,.019))

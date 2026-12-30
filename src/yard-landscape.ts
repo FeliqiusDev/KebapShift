@@ -1,10 +1,9 @@
 import * as T from 'three'
 import {box,canvas,cyl,lump,scene,shape} from './art'
 import {accessX,deliveryInbound,deliveryExitRoad,deliveryReverse} from './delivery-route'
-import {street} from './layout'
-import {solid,deliveryZ} from './world'
+import {street,driveway,crosswalk,yardGate} from './layout'
+import {solid} from './world'
 
-const asphaltWidth=4.45
 // Pole position and arm offset towards the asphalt, shared with the tree clearance check.
 export const accessLamps=[
  {x:-16.2,z:-6.4,dx:.68,dz:0},
@@ -25,9 +24,9 @@ function paving(plan:T.Shape){
 }
 
 function accessRoad(asphalt:T.Material){
- const left=accessX-asphaltWidth/2,right=accessX+asphaltWidth/2
- const curb=11.25,back=7.95,corner=9.25,flare=curb-corner
- const gate=-6,outer=deliveryZ+3.15,inner=deliveryZ-1.7
+ const left=crosswalk.left,right=crosswalk.right
+ const curb=-driveway.sidewalkFar,back=-driveway.sidewalkNear,corner=9.25,flare=curb-corner
+ const inner=yardGate.near+yardGate.postRadius,outer=yardGate.far-yardGate.postRadius
  // Use the very same rounded edges for the pavement cut-outs and asphalt.
  const west=new T.Shape()
  west.moveTo(left,corner)
@@ -43,10 +42,10 @@ function accessRoad(asphalt:T.Material){
  for(const p of east.getPoints(24))road.lineTo(p.x,p.y)
  road.lineTo(right,-8)
  road.bezierCurveTo(right,-10.9,-9.6,-inner,-8,-inner)
- road.lineTo(gate,-inner)
- road.lineTo(gate,-outer)
- road.lineTo(-9.45,-outer)
- road.bezierCurveTo(left,-outer,left,-14,left,-8)
+ road.lineTo(yardGate.x,-inner)
+ road.lineTo(yardGate.x,-outer)
+ road.lineTo(-8,-outer)
+ road.bezierCurveTo(-12.4,-outer,left,-15.4,left,-8)
  const surface=paving(road),uv=surface.getAttribute('uv')
  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*.29,-uv.getY(i)*.29)
  const mesh=new T.Mesh(surface,asphalt)
@@ -54,11 +53,23 @@ function accessRoad(asphalt:T.Material){
 
  west.lineTo(-street.halfLength,curb);west.lineTo(-street.halfLength,back);west.lineTo(left,back)
  east.lineTo(right,back);east.lineTo(street.halfLength,back);east.lineTo(street.halfLength,curb)
+ // Keep the pavement a continuous surface on both sides of the crossing.
  for(const side of [west,east]){
-  const tiles=paving(side),uv=tiles.getAttribute('uv')
-  for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)+street.halfLength)/(2*street.halfLength),(uv.getY(i)-back)/(curb-back))
-  shape(tiles,0,-.002,0,1,1,1,'#514f50','tile')
+  const pavement=paving(side),uv=pavement.getAttribute('uv')
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*.45,-uv.getY(i)*.45)
+  shape(pavement,0,-.002,0,1,1,1,'#59595a')
  }
+ const stripes=new T.Group()
+ stripes.name='deliveryCrosswalk'
+ const paint=new T.MeshLambertMaterial({color:'#d8d6ca'})
+ const stripe=new T.PlaneGeometry(.31,crosswalk.near-crosswalk.far)
+ stripe.rotateX(-Math.PI/2)
+ for(let i=0;i<7;i++){
+  const mark=new T.Mesh(stripe,paint)
+  mark.position.set(accessX+(i-3)*.59,-.017,(crosswalk.near+crosswalk.far)/2)
+  stripes.add(mark)
+ }
+ scene.add(stripes)
 }
 
 const firGeometry=new T.ConeGeometry(1,1,7)

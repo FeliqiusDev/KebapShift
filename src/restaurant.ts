@@ -4,10 +4,11 @@ import * as T from 'three'
 import {scene,box as b,cyl as cy,lump,shade,canvas,downlight,dimDownlight,sign,group,rand,collisionGroups} from './art'
 import {buildTraffic} from './traffic'
 import {solid} from './world'
-import {seats,tables,entranceX,street} from './layout'
+import {seats,tables,entranceX,street,yardGate} from './layout'
 import {shopOpen} from './day'
 import {accessLamps,buildYardLandscape} from './yard-landscape'
 import {buildSkyWeather} from './sky-weather'
+import {mountFacadeSign} from './facade-sign'
 
 const oak='#b57240',green='#204a40',iron='#252c2e',brass='#cb9550',ivory='#fff1cd',wine='#942e23'
 export const frontDoor=new T.Group()
@@ -102,16 +103,13 @@ export function diningRoom(tubes:T.Mesh[],ceiling:T.SpotLight[],capture:CaptureF
  b(entranceX,.026,-6.83,1.81,.008,1.98,brass)
  b(entranceX,.033,-6.83,1.76,.008,1.93,'#74231d','wood')
  sign(entranceX,.039,-6.83,1.49,.28,['KEBAP SHIFT'],0,'#74231d').rotation.x=-Math.PI/2
- // Enamel fascia and striped valance.
- b(0,3.22,-8.12,12.25,.84,.29,wine)
- for(const y of [2.83,3.61])b(0,y,-8.28,12.26,.045,.05,'#ffc064','lit')
+ mountFacadeSign()
+ // Keep the striped valance under the sign.
  for(let j=0;j<34;j++){
   const x=-5.95+j*.35,c=j%2?ivory:wine
   b(x,2.75,-8.52,.351,.08,.91,c).rotation.x=-.19
   b(x,2.58,-8.96,.351,.22,.07,c)
  }
- sign(3.21,3.235,-8.28,5.13,.702,['KEBAP SHIFT'],Math.PI,'#93261d','#fff3b1')
- sign(-2.87,3.22,-8.28,4.25,.37,['DÖNER   ✦   AYRAN'],Math.PI,'#93261d')
  for(const x of [-4,0,4.78])exteriorLamp(x,2.58,-8.56,-1.16,'facadeDownlight')
 }
 const shopLamps:{lamp:T.SpotLight,face:T.MeshBasicMaterial}[]=[]
@@ -189,11 +187,12 @@ export function surroundings(){
   for(const y of [.12,2.07])b(x,y,z,w,.049,.05,'#646961').rotation.y=angle
   for(let i=0;i<=Math.ceil(w/2);i++){
    const a=w*(i/Math.ceil(w/2)-.5)
-   cy(x+Math.cos(angle)*a,1.11,z-Math.sin(angle)*a,.041,2.22,iron)
+   cy(x+Math.cos(angle)*a,1.11,z-Math.sin(angle)*a,yardGate.postRadius,2.22,iron)
   }
  }
  fence(0,16,12);fence(6,11.8,8.4,Math.PI/2)
- fence(-6,9.5,3.8,Math.PI/2);fence(-6,15.4,1.2,Math.PI/2)
+ fence(yardGate.x,(7.6+yardGate.near)/2,yardGate.near-7.6,Math.PI/2)
+ fence(yardGate.x,(yardGate.far+16)/2,16-yardGate.far,Math.PI/2)
  for(const x of [-6,6])solid(x,11.8,.12,8.4)
  solid(0,16,12,.12)
  // Stops thrown items from disappearing behind the wire or through the truck gate.

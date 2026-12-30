@@ -30,7 +30,7 @@ const looks:(Look&{female?:number})[]=[
 
 import {frontDoor,frontDoorMotion} from './restaurant'
 import {seats,counterX,entranceX,street,passX} from './layout'
-import {entryChime} from './audio'
+import {entryChime,spatulaContactSound} from './audio'
 import {showArrival} from './arrival-notice'
 import {looseItems} from './inventory'
 
@@ -63,16 +63,17 @@ function spatulaEffectFrame(g:Guest,dt:number){
  fx.smokeClock+=dt
  for(const puff of fx.smoke){const t=(fx.smokeClock+puff.delay)%1.02,rise=t/.72,active=t<.72;puff.mesh.visible=active;if(!active)continue;puff.mesh.position.set(puff.side*(.155+.04*rise)+Math.sin(t*12)*.008,-.01+rise*.15,.028);puff.mesh.scale.setScalar(.62+rise*.95);(puff.mesh.material as T.MeshBasicMaterial).opacity=.34*(1-rise)}
 }
-function spatulaEffect(g:Guest,point?:T.Vector3){
+function spatulaEffect(g:Guest,point:T.Vector3,source:T.Vector3){
  const fx=slapEffects.get(g);if(!fx)return
  g.root.updateWorldMatrix(true,false)
- const local=point?g.root.worldToLocal(point.clone()):new T.Vector3(0,1.18,.31)
- const normal=new T.Vector3(local.x,0,local.z)
+ const local=g.root.worldToLocal(point.clone())
+ const normal=g.root.worldToLocal(source.clone()).sub(local)
  if(normal.lengthSq()<.001)normal.set(0,0,1)
  normal.normalize()
- fx.burst.position.copy(local).addScaledVector(normal,.025)
+ fx.burst.position.copy(local).addScaledVector(normal,.009)
  fx.burst.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),normal)
- fx.burstTime=.82;fx.reaction=true;fx.smokeClock=0
+ fx.burst.visible=true;fx.burstTime=.82;fx.reaction=true;fx.smokeClock=0
+ spatulaContactSound(point.x,point.z)
 }
 function thanksBubble(){
  const map=canvas(352,92,c=>{
@@ -271,14 +272,36 @@ export function guestTargetSegment(from:T.Vector3,to:T.Vector3,includeWalking=tr
   box.min.set(p.x-.34-radius,.04-radius,p.z-.34-radius);box.max.set(p.x+.34+radius,1.9+radius,p.z+.34+radius)
   if(ray.intersectBox(box,hit)){const distance=hit.distanceTo(from);if(distance<=length+.025&&distance<bestDistance){best=g.index;bestDistance=distance}}
  }
- if(best<0)return null
- const guest=guests.find(g=>g.index===best&&g.root.visible)!
+ return best<0?null:{index:best,point:ray.at(bestDistance,hit)}
+}
+function spatulaContact(guest:Guest,source:T.Vector3,probe:T.Vector3){
  guest.root.updateWorldMatrix(true,true)
  const body:T.Mesh[]=[]
- guest.root.traverseVisible(o=>{if(o instanceof T.Mesh&&(Array.isArray(o.material)?o.material.every(m=>!m.transparent):!o.material.transparent))body.push(o)})
- const caster=new T.Raycaster(ray.origin,ray.direction,0,length+.025)
+ guest.root.traverseVisible(o=>{
+  if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh||guest.meal?.getObjectById(o.id)||guest.drink?.getObjectById(o.id))return
+  const materials=Array.isArray(o.material)?o.material:[o.material]
+  if(materials.every(material=>!material.transparent))body.push(o)
+ })
+ const direction=probe.clone().sub(source)
+ const limit=direction.length()+.9
+ const caster=new T.Raycaster(source,direction.normalize(),0,limit)
  const contact=caster.intersectObjects(body,false)[0]
- return {index:best,distance:contact?.distance??bestDistance,point:contact?.point??ray.at(bestDistance,new T.Vector3())}
+ if(contact)return contact.point
+ // Generous gameplay hitboxes still resolve the burst on the nearest body surface.
+ const hit=probe.clone(),candidate=new T.Vector3(),triangle=new T.Triangle()
+ let nearest=Infinity
+ for(const mesh of body){
+  const meshPoints=mesh.geometry.attributes.position,indices=mesh.geometry.index
+  for(let i=0;i<(indices?.count??meshPoints.count);i+=3){
+   triangle.a.fromBufferAttribute(meshPoints,indices?indices.getX(i):i).applyMatrix4(mesh.matrixWorld)
+   triangle.b.fromBufferAttribute(meshPoints,indices?indices.getX(i+1):i+1).applyMatrix4(mesh.matrixWorld)
+   triangle.c.fromBufferAttribute(meshPoints,indices?indices.getX(i+2):i+2).applyMatrix4(mesh.matrixWorld)
+   triangle.closestPointToPoint(probe,candidate)
+   const distance=candidate.distanceToSquared(probe)
+   if(distance<nearest){nearest=distance;hit.copy(candidate)}
+  }
+ }
+ return hit
 }
 export function guestTarget(ray:T.Ray,range=1.65,includeQueued=false,includeEating=false,includeWalking=false){
  let best=-1,distance=range
@@ -297,21 +320,17 @@ export function guestTarget(ray:T.Ray,range=1.65,includeQueued=false,includeEati
 export function spatulaHitGuest(i:number,source?:T.Vector3,point?:T.Vector3):'waiting-active'|'waiting'|'eating'|'leaving'|null{
  const g=guests.find(g=>g.index===i&&g.root.visible)
  if(!g)return null
- if(!point&&source){
-  const p=g.root.position,origin=source.clone();origin.y+=1.55
-  const target=new T.Vector3(p.x,1.22,p.z),direction=target.clone().sub(origin).normalize()
-  const box=new T.Box3(new T.Vector3(p.x-.28,.12,p.z-.28),new T.Vector3(p.x+.28,1.79,p.z+.28))
-  point=new T.Ray(origin,direction).intersectBox(box,new T.Vector3())??undefined
- }
- spatulaEffect(g,point)
- if(g.thanks)g.thanks.visible=false
- if(g.isVip){hideKiss();if(vipFarewell)vipFarewell.visible=false;if(vipKiss)vipKiss.visible=false}
- g.hitRun=true
- if(source){const away=new T.Vector3(g.root.position.x-source.x,0,g.root.position.z-source.z);if(away.lengthSq()<.0001)away.set(0,0,1);away.normalize();g.hitKick.copy(away).multiplyScalar(1.05);g.hitKickTime=.22}
  const phase=g.phase
  if(!['line','eat','carry','rise','exit','returnPlate','farewell'].includes(phase))return null
  const active=phase==='line'&&i===customerIndex()
  if(active&&!cancelOrder(i,'cancel'))return null
+ const probe=point??g.root.localToWorld(new T.Vector3(0,1.22,.13))
+ const origin=source??g.root.localToWorld(new T.Vector3(0,1.32,.68))
+ spatulaEffect(g,spatulaContact(g,origin,probe),origin)
+ if(g.thanks)g.thanks.visible=false
+ if(g.isVip){hideKiss();if(vipFarewell)vipFarewell.visible=false;if(vipKiss)vipKiss.visible=false}
+ g.hitRun=true
+ if(source){const away=new T.Vector3(g.root.position.x-source.x,0,g.root.position.z-source.z);if(away.lengthSq()<.0001)away.set(0,0,1);away.normalize();g.hitKick.copy(away).multiplyScalar(1.05);g.hitKickTime=.22}
  if(active){waiting=0;arrival=guestInterval();speechAt()}
  // A seated guest gets up and keeps the meal while leaving.
  if(phase==='eat'){g.leaveWithMeal=true;g.phase='rise';g.time=0;g.upset=true;return 'eating'}
@@ -464,7 +483,7 @@ const biteTarget=new T.Vector3(),biteEdge=new T.Vector3()
 const mouthLocal=new T.Vector3(0,-.098,.159)
 const openEdgeLocal=new T.Vector3(0,.073,.152)
 const up=new T.Vector3(0,1,0)
-const faceMouth=new T.Quaternion(),turnAround=new T.Quaternion().setFromAxisAngle(up,Math.PI)
+const faceMouth=new T.Quaternion(),turnAround=new T.Quaternion()
 function seated(g:Guest,t:number,setDown:number){
  const s=seats[g.seat]
  const turn=-s.side*Math.PI/2-g.root.rotation.y
@@ -488,12 +507,25 @@ function seated(g:Guest,t:number,setDown:number){
   biteTarget.copy(mouthLocal)
   g.head.localToWorld(biteTarget)
   g.root.worldToLocal(biteTarget)
+  const roll=food.getObjectByName('durumRoll')
+  const rim=roll?.getObjectByName('durumRim')
+  // The wrap opens along its +X axis. The kebab opens along +Z.
+  const yaw=roll?Math.PI/2-roll.rotation.y:Math.PI
+  turnAround.setFromAxisAngle(up,yaw)
   faceMouth.copy(g.head.quaternion).multiply(turnAround)
-  food.quaternion.setFromAxisAngle(up,Math.PI*setDown).slerp(faceMouth,bite)
-  biteEdge.copy(openEdgeLocal).applyQuaternion(food.quaternion)
+  food.quaternion.setFromAxisAngle(up,yaw*setDown).slerp(faceMouth,bite)
+  if(roll&&rim){
+   roll.updateMatrix()
+   biteEdge.copy(rim.position).applyMatrix4(roll.matrix)
+   eatingGrip.set(-.079,-.020,.018).applyMatrix4(roll.matrix)
+  }else{
+   biteEdge.copy(openEdgeLocal)
+   eatingGrip.set(.112,.042,-.042)
+  }
+  biteEdge.applyQuaternion(food.quaternion)
   food.position.copy(biteTarget).sub(g.meal.position).sub(biteEdge).multiplyScalar(bite)
   // Grip the wrapped side and keep the hand aligned as the food tilts.
-  eatingGrip.set(.112,.042,-.042).applyQuaternion(food.quaternion)
+  eatingGrip.applyQuaternion(food.quaternion)
   eatingGrip.add(food.position).add(g.meal.position)
   reachFor(g,0,eatingGrip.x,eatingGrip.y,eatingGrip.z,1)
  }

@@ -1,12 +1,14 @@
 import {passBy} from './audio'
 import * as T from 'three'
 import {box,cyl,group,shape} from './art'
-import {street} from './layout'
+import {street,crosswalk} from './layout'
+import {npcBodies} from './npc-collision'
+import {player} from './world'
 import {lightVolume,lightVolumeGroup} from './light-volume'
 
 const colors=['#8c4d44','#487565','#8d7643','#596f90','#8d8a82','#664c67']
 const carLimit=street.halfLength-3
-const cars:{root:T.Group;body:T.MeshLambertMaterial;beams:T.Group;spots:T.SpotLight[];velocity:number}[]=[]
+const cars:{root:T.Group;body:T.MeshLambertMaterial;beams:T.Group;spots:T.SpotLight[];velocity:number;speed:number;halfLength:number}[]=[]
 const nextInterval=()=>10+Math.random()*5
 const headLens={offset:.012,y:.46,thickness:.043,height:.144,width:.28,color:'#fff0c8'}
 const tailLens={offset:.015,y:.45,thickness:.045,height:.111,width:.24,color:'#ed5a44'}
@@ -69,7 +71,7 @@ export function buildTraffic(){
   beams.visible=false
   const spots=[carLights(root,beams,end,width,true),carLights(root,beams,end,width,false)]
   root.userData.beams=beams
-  cars.push({root,body,beams,spots,velocity:0})
+  cars.push({root,body,beams,spots,velocity:0,speed:0,halfLength:end})
  }
 }
 
@@ -78,6 +80,7 @@ function enter(car:typeof cars[number],direction:number){
  car.root.rotation.y=direction>0?0:Math.PI
  car.body.color.set(colors[Math.floor(Math.random()*colors.length)])
  car.velocity=direction*(8+Math.random()*3)
+ car.speed=Math.abs(car.velocity)
  car.root.visible=true
 }
 
@@ -92,15 +95,33 @@ export function clearLane(x:number,z:number,direction:number,seconds:number){
   return gap>=-6&&gap<6+seconds*Math.abs(car.velocity)
  })
 }
+export function streetPedestrians(){
+ const people=npcBodies()
+ if(player.y<1)people.push({x:player.x,z:player.z,radius:.27})
+ return people
+}
 export function trafficFrame(dt:number){
+ const people=streetPedestrians()
  for(const [index,car] of cars.entries()){
   const before=car.root.position.x
   if(car.root.visible){
-  const truckAhead=trucksOnRoad.some(({x,z})=>{
-   const gap=(x-car.root.position.x)*Math.sign(car.velocity)
-   return Math.abs(z-car.root.position.z)<=2.35&&gap>=0&&gap<=6.5
-  })
-  if(!truckAhead)car.root.position.x+=car.velocity*dt
+  const {x,z}=car.root.position,direction=Math.sign(car.velocity)
+  let gap=Infinity
+  for(const truck of trucksOnRoad){
+   const ahead=(truck.x-x)*direction
+   if(Number.isFinite(ahead)&&Math.abs(truck.z-z)<=2.35&&ahead>=0)gap=Math.min(gap,ahead-6.5)
+  }
+  for(const person of people){
+   if(person.x<crosswalk.left-2||person.x>crosswalk.right+2||Math.abs(person.z-z)>1.12+person.radius)continue
+   const ahead=(person.x-x)*direction
+   if(ahead>=0)gap=Math.min(gap,ahead-car.halfLength-person.radius-.75)
+  }
+  const available=Math.max(0,gap)
+  const target=Math.min(Math.abs(car.velocity),Math.sqrt(16*available))
+  car.speed+=T.MathUtils.clamp(target-car.speed,-8*dt,3.8*dt)
+  const distance=Math.min(available,car.speed*dt)
+  car.root.position.x+=direction*distance
+  if(distance===available)car.speed=0
   if(car.root.position.x*car.velocity>=carLimit*Math.abs(car.velocity))car.root.visible=false
  }
   passBy(index,car.root.position.x,car.root.position.z,car.root.visible&&dt>0?(car.root.position.x-before)/dt:0)

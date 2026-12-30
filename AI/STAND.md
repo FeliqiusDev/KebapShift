@@ -1,5 +1,22 @@
 # Aktueller Funktionsstand
 
+- Beim Essen zeigt das offene Dürüm-Ende zum Gast und folgt beim Abbeißen den Lippen. Der Teller bleibt stehen. Spatula-Treffer zeigen Sterne auf der Körperoberfläche und spielen dort einen kurzen Effekt ab. Die vier Wandlichtschalter haben quadratische, weiße Wippen.
+
+- Sicherungskasten mit bündiger Tür und gedrucktem Warnsymbol. Innen je Stromkreis ein Hebel, eine beschriftete Zeile und eine grüne Statusleuchte bei aktiver Versorgung. Die Hand legt den Hebel um, dann wechselt die Versorgung.
+
+- Das transparente KS-PNG sitzt direkt auf dem Kassengehäuse und auf einer quadratischen, verschraubten Metallplatte mittig an der Thekenfront.
+
+- Durchgehende Frontblende mit KS-Panorama als einzelne PNG-Datei. Das Hintergrundraster läuft über die Übergänge und endet mit angeschnittenen Logos. Ein dünner Metallrahmen umschließt die Blende. Vier rückseitige Streben sitzen auf dem Dach. Markise und Dach behalten ihre Höhe.
+
+- Hotbar und Brotregal zeigen die Dürüm-Beschriftung mit Unicode-Trennzeichen und passenden englischen beziehungsweise deutschen Texten. Küchen-, Lager- und Bestellhinweise nutzen die erweiterte Übersetzung in `src/i18n.ts`.
+
+- Spieß: alter kurzer Abwärtszug ohne Kamerazoom. Die Schnittseite folgt der Spielerposition, auch bei der letzten Portion. Gelenke mit festen Längen, überarbeitete Kopf- und Rumpfform, Schürze und Schuhe.
+- Speichern: öffentliche API nimmt Kontostand, XP und Bestand nur nach Regelprüfung an. Speicher-Codes werden bei Klick separat abgerufen. Ein Import mit anderem Cookie erzeugt eine eigene Kopie. CSP für statische Seiten und API-Header.
+
+- Küchenarme mit geführtem Ellbogen, beweglichen Fingerknöcheln und drehbarem Unterarm. Beim Abwasch hält die linke Hand den Rand und die rechte führt die Werkzeuge. Beim Schneiden stabilisiert die freie Hand das Gemüse. Ruhige Körperhaltung und gegenläufige Gehbewegung im Avatar.
+
+- Küchenanimationen nutzen den gedrehten Handballen als Griffpunkt. Die Uhr sitzt starr am Unterarm. Beim Abwasch bleibt der Teller im Becken sichtbar. Gesperrte Rezepte zeigen Silhouette, lokalisierten Sperrstatus und Freischaltlevel.
+
 - Nach dem Abwasch endet die Anleitung. Der zweisprachige Rezepthinweis verschwindet nach drei Spielsekunden. Der Investor geht bei freier Spielersteuerung weiter bis hinter die Straßenecke. Küchenaktionen nutzen Armgeometrie des Avatars. Beim Schneiden führt der Spatel die Hand. Dürüm mit durchgehendem Radius, gefaltetem Papierboden und Krümeln.
 
 Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bisherigen Änderungen. Prüfe bei einem späteren Konflikt den tatsächlichen Code.
@@ -34,7 +51,7 @@ Stand 26.12.2026. Dies ist eine Orientierung anhand der aktuellen Quellen und bi
 
 - [x] An der Hofzufahrt liegen die Lichtziele der vier Laternen auf dem Asphalt. Die Baumplatzierung hält Mast und Ausleger frei.
 
-- [x] An der Hauptstraße folgt der Gehweg beidseitig der gerundeten Einmündung. Die Zufahrt führt als durchgehende Asphaltfläche in einer kurzen Kurve direkt zum Hoftor.
+- [x] An der Hauptstraße folgt der Gehweg beidseitig der gerundeten Einmündung. Die Zufahrt verjüngt sich in der Kurve auf die lichte Breite zwischen den Torpfosten. Der Gehweg hat eine durchgehende Betontextur. Die Einfahrt hat einen Zebrastreifen, an dem der LKW in beiden Richtungen wartet. Straßenautos bremsen für Personen in ihrer Spur im Einmündungsbereich.
 
 - [x] Spießmotor, Heizglühen und Fleischabschneiden brauchen Küchenstrom. Die Küchensicherung und der Hauptschalter können den Spieß abschalten. Der Wandschalter schaltet das Deckenlicht.
 - [x] Auf dem vorderen Getränkekühlschrank steht ein anklickbares Retro-Radio mit der Bedienseite zum Gang. Ein eigens erzeugter Jazz-Loop spielt räumlich aus dem Lautsprecher, der auf die Musik reagiert. Noten steigen auf und verblassen. In Kebab OS regeln „Soundeffekte“ und „Radiomusik“ getrennt von 0 bis 100 Prozent. Beide Werte bleiben im Browser gespeichert. Der Track ist auch offline in Spielen.html verfügbar.

@@ -1,4 +1,5 @@
-import {actionArm} from './held-arm'
+import {actionArm,poseActionArm} from './held-arm'
+import {breakerFlipActive} from './breaker-animation'
 import {finishRecallTutorial} from './secondary-tutorials'
 import {durumBread,rolledDurum} from './durum'
 import {wraps} from './environment'
@@ -13,7 +14,7 @@ import {tr,localized,currentLanguage} from './i18n'
 import {developerContent} from './developer-content'
 import * as T from 'three'
 import {scene,worldHud,canvas,box as b,cyl as cy,lump,group,collisionGroups,tintDisplay} from './art'
-import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,waterBottle,waterStock,colaCan,colaStock,spitPortions,setSpitPortions,spit,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,sauceMarkers,meatOrderKnobs,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
+import {stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,waterBottle,waterStock,colaCan,colaStock,spitPortions,setSpitPortions,spit,spitBody,spitRadius,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,sauceMarkers,meatOrderKnobs,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot} from './environment'
 import {giveInFreeSlot,Item,equipped,space,give,take,loose,emptyContainer,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player} from './world'
@@ -35,7 +36,7 @@ const vegetableId=(i:number)=>i===5?9:i
 const vegName=(i:number)=>list[vegetableId(i)]
 const colors=['#d33821','#8abd46','#f1e7de','#82235a','#518538','#97421b','#fff7ce','#d5401c','#89a64c','#ffc32a']
 const dish=new T.Vector3(-.69,.993,.48)
-const blade=new T.Vector3(),upper=new T.Group()
+const upper=new T.Group()
 const lower=new T.Group()
 const pita=new T.Group(),food:T.Group[]=[],marks=new T.Group()
 const yellowSauceLayer=developerContent?new T.Group():undefined
@@ -168,7 +169,7 @@ function showStock(){
  const type=freshTypes[i];p.visible=j<freshCounts[i]&&type>=0
  if(type>=0){(p.material as T.MeshLambertMaterial).color.set(colors[vegetableId(type)]);p.scale.set(type===4?.052:type===1?.079:.067,type===1?.092:.079,type===4?.115:.077);p.rotation.y=type===4?.32*(j%2?1:-1):0}
  }))
- setSpitPortions(meatRemaining)
+ setSpitPortions(meatRemaining+(cut&&carvingTool?1:0))
  sauceLevels.forEach((fill,i)=>{
  const level=sauces[i]/sauceCapacity
  fill.visible=level>0;fill.scale.y=.16*Math.max(.01,level);fill.position.y=1.016+.08*level
@@ -321,7 +322,12 @@ export function tick(dt:number,fastClock=false){
  const stationModels=[...tools,...chopping,...spareSpits,knifeHome,pass,drinkPass,dirtyPass].flatMap(it=>it?[it.model]:[])
  disposalFrame(dt)
  physics(dt,projectileImpact,[...stationModels,tongRack,...utensils.slice(6),...grills.map(g=>g.bread),...preparedVisuals.filter((g):g is T.Group=>!!g)]);updateCut(dt);tickWash(dt);tickServing(dt)
- stabTime=Math.max(0,stabTime-dt);spatulaTime=Math.max(0,spatulaTime-dt);cut=Math.max(0,cut-dt);blink=Math.max(0,blink-dt)
+ stabTime=Math.max(0,stabTime-dt);spatulaTime=Math.max(0,spatulaTime-dt);cut=Math.max(0,cut-dt)
+ if(carvingTool&&(!cut||equipped()!==carvingTool)){
+  carvingTool=undefined;cut=0
+  setSpitPortions(meatRemaining)
+ }
+ blink=Math.max(0,blink-dt)
 }
 
 let submitted=false,submittedCorrect=false,bellTime=0,recallTime=0,review=''
@@ -349,8 +355,8 @@ const stack:T.Group[]=[]
 const paper=new T.Group(),plate=new T.Group(),knife=new T.Group(),stains=new T.Group()
 const washRig=new T.Group(),washArms=[actionArm(1),actionArm(0)]
 const washDuration=4
-export const washCameraPosition=new T.Vector3(.51+sinkOffsetX,1.67,4.83)
-export const washCameraTarget=new T.Vector3(.59+sinkOffsetX,1.09,3.95)
+export const washCameraPosition=new T.Vector3(.565+sinkOffsetX,1.71,4.62)
+export const washCameraTarget=new T.Vector3(.61+sinkOffsetX,1.12,3.985)
 const washToolSpots=[new T.Vector3(1.11,.954,3.75),new T.Vector3(1.10,.954,4.02),new T.Vector3(1.31,.954,3.76)]
 let washedItem:Item|null=null
 let washing=0
@@ -362,9 +368,35 @@ const washProgress=document.getElementById('washProgress')!
 const washBar=document.getElementById('washBar')!
 const washLabel=document.getElementById('washLabel')!
 export const washActive=()=>washing>0
-export const toolInMotion=()=>cut>0||stabTime>0||spatulaTime>0
+const carveDuration=.52
+const roastCenter=new T.Vector3(),radial=new T.Vector3()
+const blade=new T.Vector3(),cutPoint=new T.Vector3()
+const bladeRotation=new T.Quaternion(),bladeAngles=new T.Euler(0,0,0,'YXZ')
+let carvingTool:Item|undefined
+function startCarve(){
+ spitBody.getWorldPosition(roastCenter)
+ radial.set(player.x-roastCenter.x,0,player.z-roastCenter.z)
+ if(radial.lengthSq()<.0001)radial.set(Math.sin(player.yaw),0,Math.cos(player.yaw))
+ radial.normalize()
+ cut=carveDuration
+}
+export const carving=()=>cut>0&&equipped()===carvingTool
+function carveFrame(model:T.Group){
+ // Restore the quick, straight downstroke and release from the old animation.
+ // Anchor the stroke on the side of the spit facing the player.
+ const t=1-cut/carveDuration
+ const reach=Math.min(1,t*4,(1-t)*4)
+ const height=roastCenter.y+.808-.81*t
+ const profile=T.MathUtils.clamp((height-roastCenter.y-.014)/.852,0,1)
+ const radius=spitRadius(profile)*spitBody.scale.x
+ bladeRotation.setFromEuler(bladeAngles.set(0,Math.atan2(-radial.z,radial.x),-.46))
+ blade.set(-.197,.016,0).applyQuaternion(bladeRotation)
+ cutPoint.copy(roastCenter).addScaledVector(radial,radius).setY(height).sub(blade)
+ model.position.lerp(cutPoint,reach)
+ model.quaternion.slerp(bladeRotation,reach)
+}
 export const cuttingKnife=()=>chopTime>0
-export const kitchenBusy=()=>cuttingKnife()||servingActive()||sleepActive()
+export const kitchenBusy=()=>cuttingKnife()||servingActive()||sleepActive()||breakerFlipActive()
 export function canWash(){return equipped()?.kind==='dirtyPlate'}
 export function startWash(){
  if(washActive()||!canWash())return false
@@ -420,59 +452,58 @@ function tickWash(dt:number){
   blink=1.6;message='Teller sauber'
  }
 }
-const lerpPath=(from:T.Vector3,to:T.Vector3,t:number)=>from.clone().lerp(to,T.MathUtils.smoothstep(t,0,1))
-function washFrame(){
- const held=equipped()!
- const t=washDuration-washing
- held.model.position.copy(washPoint);held.model.rotation.set(.08,0,0)
- const worldSpot=(p:T.Vector3)=>p.clone().add(new T.Vector3(sinkOffsetX,0,0))
- const localSpot=(p:T.Vector3)=>p.clone().add(new T.Vector3(-sinkOffsetX,0,0))
- const soapSpot=worldSpot(washToolSpots[0]),brushSpot=worldSpot(washToolSpots[1]),towelSpot=worldSpot(washToolSpots[2])
- const right=new T.Vector3(.657+sinkOffsetX,1.118,4.01)
- const idle=new T.Vector3(.25+sinkOffsetX,1.19,4.2)
- const center=new T.Vector3(.50+sinkOffsetX,1.16,4)
+function washFrame(cam:T.Camera){
+ const plate=equipped()!.model,t=washDuration-washing
+ const V=T.Vector3,ease=T.MathUtils.smoothstep
+ const across=new V(1,0,0).applyQuaternion(cam.quaternion),offset=new V(sinkOffsetX,0,0)
+ const rinse=ease(t,0,.26)*(1-ease(t,.47,.77))+ease(t,2.38,2.63)*(1-ease(t,2.92,3.18))
+ const exit=ease(t,3.78,4)
+ plate.position.copy(washPoint)
+ plate.position.z+=.028*rinse*Math.sin(t*9)+.09*exit
+ plate.position.y+=.018*rinse+.043*exit
+ plate.rotation.set(.08+.17*rinse+.07*exit,0,.07*rinse*Math.cos(t*8))
+ const rim=plate.localToWorld(new V(-.147,.035,.028))
+ poseActionArm(washArms[0],cam.position,across,rim,.63,.94,-.09)
+
+ // Approach, lift clear of the counter, work, then return each tool to its
+ // own spot. The hand stays in the tool's local grip throughout the stroke.
  const soap=props.washSoap,brush=props.washBrush,towel=props.washTowel
- const left=idle.clone()
- brush.position.copy(washToolSpots[1]);brush.rotation.set(0,0,0)
- towel.position.copy(washToolSpots[2]);towel.rotation.set(0,0,0)
- soap.position.copy(washToolSpots[0]);soap.rotation.set(0,0,0)
- if(t<.72){left.copy(center);left.x-=.10;left.z+=.04*Math.sin(t*12)}
- else if(t<1.25){
- const f=(t-.72)/.53
- // The bottle is picked up and tipped so the soap falls onto the plate.
- const pump=soapSpot.clone().add(new T.Vector3(.025,.245,.02))
- const overPlate=new T.Vector3(.49+sinkOffsetX,1.27,4)
- const lift=Math.min(1,f*4,(1-f)*4)
- const carry=lerpPath(soapSpot,overPlate,lift)
- soap.position.copy(localSpot(carry));soap.rotation.z=-lift*1.65
- left.copy(lerpPath(idle,pump,Math.min(1,f*6))).lerp(carry.clone().add(new T.Vector3(.025,.055,.02)),lift)
+ const rest=washPoint.clone().add(new V(.157,.075,.09))
+ rest.x-=.036*rinse;rest.z-=.042*rinse*Math.sin(t*9)
+ const tip=rest.clone()
+ const grip=[new V(.046,.109,.028),new V(.013,.052,.043),new V(0,.044,.013)]
+ let close=.23,turn=.26
+ const spans=[[.42,.72,1.22,1.38],[1.22,1.38,2.36,2.62],[2.80,3.11,3.79,4]]
+ for(const [i,tool] of [soap,brush,towel].entries()){
+  const [approach,pick,drop,leave]=spans[i]
+  tool.position.copy(washToolSpots[i]);tool.rotation.set(0,0,0)
+  if(t<approach||t>leave)continue
+  const f=ease(t,pick,drop)
+  const lift=ease(f,0,.23)*(1-ease(f,.77,1))
+  const arc=Math.sin(lift*Math.PI)
+  const target=washPoint.clone().sub(offset)
+  if(i===0){
+   target.add(new V(.16,.145,-.01))
+   tool.rotation.z=1.37*lift
+  }else if(i===1){
+   const angle=5*Math.PI*f
+   target.add(new V(.068*Math.sin(angle),.027,.086+.039*Math.cos(angle)))
+   tool.rotation.y=.27*Math.sin(angle)*lift
+  }else{
+   target.add(new V(.089*Math.sin(f*13),.025,.052*Math.sin(f*7)))
+   tool.rotation.y=.24*Math.sin(f*11)*lift
+  }
+  tool.position.lerp(target,lift);tool.position.y+=arc*.135
+  const take=ease(t,approach,pick)*(1-ease(t,drop,leave))
+  const handle=grip[i].applyQuaternion(tool.quaternion).add(tool.position).add(offset)
+  tip.lerp(handle,take)
+  tip.y+=.088*Math.sin(Math.PI*take)
+  close+=take*[.67,.51,.06][i]
+  turn+=take*[.77,.27,.03][i]
+  break
  }
- else if(t<2.38){
- const f=(t-1.25)/1.13
- const scrub=new T.Vector3(.51+sinkOffsetX+.075*Math.sin(f*22),1.132,4.08+.045*Math.cos(f*18))
- const blend=Math.min(1,f*7,(1-f)*7)
- brush.position.copy(localSpot(lerpPath(brushSpot,scrub,blend)));brush.rotation.y=.23*Math.sin(f*17)*blend
- left.copy(worldSpot(brush.position)).add(new T.Vector3(0,.045,.025))
- }
- else if(t<3.12){left.copy(center);left.x-=.10;left.z+=.035*Math.sin(t*15)}
- else{
- const f=(t-3.12)/.88,blend=Math.min(1,f*8,(1-f)*8)
- const dry=new T.Vector3(.51+sinkOffsetX+.08*Math.sin(f*16),1.128,4+.055*Math.cos(f*13))
- towel.position.copy(localSpot(lerpPath(towelSpot,dry,blend)))
- towel.rotation.y=.32*Math.sin(f*14)*blend
- left.copy(worldSpot(towel.position)).add(new T.Vector3(-.043,.044,.035))
- }
- const endpoints=[left,right]
- washArms.forEach(({hand,upper,lower},i)=>{
- const side=i===0?-1:1,tip=endpoints[i]
- hand.position.copy(tip);hand.rotation.set(1.20,i===0?.15:-.9,0,'YXZ')
- const shoulder=new T.Vector3(.51+sinkOffsetX+side*.37,1.47,4.96)
- const elbow=new T.Vector3(.51+sinkOffsetX+side*.29,1.20,4.49)
- elbow.x+=.22*(tip.x-elbow.x)
- const wrist=tip.clone().add(new T.Vector3(0,.012,.05))
- connectLimb(upper,shoulder,elbow)
- connectLimb(lower,elbow,wrist)
- })
+ tip.y-=exit*.16
+ poseActionArm(washArms[1],cam.position,across,tip,close,turn)
  const foam=t>=.95&&t<3.12?Math.min(1,(t-.95)*3,(3.12-t)*3):0
  washDots.forEach((dot,i)=>{
  const phase=(t*1.6+i*.173)%1,a=i*2.399+t*.8,r=.025+.105*phase
@@ -480,12 +511,6 @@ function washFrame(){
  dot.scale.setScalar((i%3===0?.005:.009)*(1-.5*phase))
  dot.material.opacity=foam*(.85-.40*phase)
  })
-}
-function connectLimb(segment:T.Group,a:T.Vector3,b:T.Vector3){
- const delta=b.clone().sub(a)
- segment.position.lerpVectors(a,b,.5)
- segment.scale.y=delta.length()
- segment.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize())
 }
 const markers:T.Group[]=[]
 function setupMarkers(){
@@ -613,7 +638,7 @@ function item(kind:string,i=0){
  if(kind==='fresh'){it.label=vegName(i);m.add(copy(produce[i]));it.radius=.08}
  if(kind==='sliced'||kind==='portion'){m.add(copy(food[vegetableId(i)]));m.children[0].position.y=.016;it.label=vegName(i)+' · geschnitten'}
  if(i>=2&&['raw','toast','burnt'].includes(kind)){
-  it.label='D\u00fcr\u00fcm ? '+labels[kind]
+  it.label='Dürüm · '+labels[kind]
   const sheet=durumBread()
   sheet.position.y=.004
   sheet.material.color.setHex(kind==='raw'?0xffffff:kind==='toast'?0xe1aa67:0x362017)
@@ -660,7 +685,8 @@ function station(it:Item,p:T.Vector3){
 const chopSpots=[.58,.32,.06].map(x=>new T.Vector3(x,1.005,2.97))
 const chopDuration=1.6
 const knifePosition=new T.Vector3(-.17,.975,2.91)
-const {hand:cutGrip,lower:cutArm,upper:cutSleeve}=actionArm(0)
+const choppingArm=actionArm(0),steadyArm=actionArm(1),cutRig=new T.Group()
+cutRig.name='cuttingHands'
 export const cutCameraPosition=new T.Vector3(.32,1.68,2.19)
 export const cutCameraTarget=new T.Vector3(.32,1.03,2.97)
 function setChopping(it:Item,index:number){
@@ -1090,8 +1116,9 @@ function initItems(){
  lump(0,.144,0,.021,.009,.021,'#537333')
  }
  group(knife);b(0,-.015,0,.26,.061,.007,'#c8d0ce');b(.19,.012,0,.137,.04,.031,'#412f29')
- group(null);scene.add(cutGrip)
- scene.add(cutArm,cutSleeve);knife.visible=cutGrip.visible=cutArm.visible=cutSleeve.visible=false
+ group(null)
+ for(const {upper,lower,hand} of [choppingArm,steadyArm])cutRig.add(upper,lower,hand)
+ scene.add(cutRig);knife.visible=cutRig.visible=false
 
  for(const g of [plate,paper,props.tool,...produce])g.removeFromParent()
  for(let i=0;i<cleanLimit;i++){
@@ -1172,9 +1199,9 @@ export function resetMeal(){
  clearItems();clearBoard();replaceTool(item('tool',0),0);replaceTool(item('tool',1),1);replaceTool(null,2);replaceTool(null,3);putKnife(item('knife'))
  freshCounts.fill(0);freshTypes.fill(-1);panTypes.fill(-1);wasteCounts.fill(0);showWaste();returnNotice.hidden=true;binOpen=closingBin=false;outsideBinLid.rotation.x=0;resetDisposal();incomingWaste.forEach((_,model)=>model.removeFromParent());incomingWaste.clear()
  pass?.model.removeFromParent();pass=null
- chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=cutGrip.visible=cutArm.visible=cutSleeve.visible=false
+ chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=cutRig.visible=false
  dirtyPass?.model.removeFromParent();dirtyPass=null
- cancelWash();blink=cut=stabTime=spatulaTime=0;plates=0;dirtyPlates=0
+ cancelWash();carvingTool=undefined;blink=cut=stabTime=spatulaTime=0;plates=0;dirtyPlates=0
  grills.forEach((grill,i)=>{
  grill.placement=0;grill.sheet.position.set(grill.z-4.05,1.103,3);grill.sheet.rotation.x=0;grill.durum=grill.occupied=grill.closed=false;grill.time=breadTime;grill.heat=9;showHeat(i)
  props['lid'+i].rotation.z=1.36;timer(grill)
@@ -1192,21 +1219,23 @@ function updateCut(dt:number){
  chopTime=chopQueue.length?chopDuration:0
  }
  if(!chopTime){
- knife.visible=cutGrip.visible=cutArm.visible=cutSleeve.visible=false
+ knife.visible=cutRig.visible=false
  if(knifeHome)knifeHome.model.visible=true
  return
  }
  chopTime-=remaining
- const elapsed=chopDuration-chopTime,travel=T.MathUtils.smoothstep(elapsed,0,.24)
- const stroke=Math.max(0,elapsed-.24)/(chopDuration-.24)*4
- knife.visible=true
- knife.position.set(T.MathUtils.lerp(chopFromX,chopSpots[chopQueue[0]].x,travel),elapsed<.24?1.19:1.09+.085*(1+Math.cos(stroke*Math.PI*2)),2.99)
- knife.rotation.set(0,-Math.PI*3/4,.10*Math.sin(stroke*Math.PI*2),'YXZ')
- cutGrip.position.copy(knife.localToWorld(new T.Vector3(.19,.027,0)));cutGrip.quaternion.copy(knife.quaternion);cutGrip.rotateX(.74)
- cutGrip.visible=cutArm.visible=cutSleeve.visible=true
- const wrist=new T.Vector3(.265,.055,0).applyQuaternion(knife.quaternion).add(knife.position)
- const elbow=new T.Vector3(-.03,1.12,2.55),shoulder=new T.Vector3(-.09,1.48,2.20)
- connectLimb(cutArm,elbow,wrist);connectLimb(cutSleeve,shoulder,elbow)
+ const elapsed=chopDuration-chopTime
+ const ease=T.MathUtils.smoothstep,travel=ease(elapsed,0,.31)
+ const stroke=Math.max(0,elapsed-.31)/(chopDuration-.31)*4
+ const phase=stroke%1
+ // Raise the handle first, slice down and forward, rock back on the edge.
+ const rise=ease(phase,0,.47),fall=ease(phase,.47,.81)
+ const height=rise-fall,rock=Math.sin(phase*Math.PI*2)
+ const advance=ease(stroke,0,4)
+ const x=T.MathUtils.lerp(chopFromX,chopSpots[chopQueue[0]].x-.016-.070*advance,travel)
+ knife.visible=cutRig.visible=true
+ knife.position.set(x,1.067+.096*height+.11*Math.sin(travel*Math.PI)+.123*(1-travel),2.94+.033*rock)
+ knife.rotation.set(0,-Math.PI*.61,.29*height+.054*rock,'YXZ')
 }
 function transformCustomer(index:number){
  if(tutorialActive())return false
@@ -1227,7 +1256,7 @@ function hitGuestWithSpatula(index:number,source?:T.Vector3,point?:T.Vector3){
  }
  return true
 }
-export function strikeGuest(index:number,act=false){
+export function strikeGuest(index:number,act=false,contact?:T.Vector3){
  const kind=equipped()?.kind
  if(chopTime||tutorialActive())return ''
  if(kind==='knife'){
@@ -1237,7 +1266,10 @@ export function strikeGuest(index:number,act=false){
  }
  if(kind==='tool'||kind==='meat'){
   if(spatulaTime)return ''
-  if(act){if(!hitGuestWithSpatula(index,new T.Vector3(player.x,0,player.z)))return '';spatulaTime=.38}
+  if(act){
+   if(!hitGuestWithSpatula(index,new T.Vector3(player.x,player.y+player.eye,player.z),contact))return ''
+   spatulaTime=.38
+  }
   return 'Mit dem Spatel schlagen'
  }
  return ''
@@ -1637,7 +1669,7 @@ export function cook(id:string,act=false):string{
  if(act){
  take()
  if(held==='meal'&&current?.recipe?.base==='plate')give(item('dirtyPlate'))
- if(held==='meat'){cut=0;give(item('tool',current!.variant))}
+ if(held==='meat'){cut=0;setSpitPortions(meatRemaining);give(item('tool',current!.variant))}
  addWaste(index,held)
  blink=1.2;message=label+' entsorgt'
  }
@@ -1673,7 +1705,7 @@ export function cook(id:string,act=false):string{
    return 'D\u00fcr\u00fcm'
   }
   if(!wrapStock[slot])return 'Leer'
-  return receive('D\u00fcr\u00fcm ? '+wrapStock[slot],()=>{wrapStock[slot]--;showStock();return item('raw',i)})
+  return receive('Dürüm nehmen · '+wrapStock[slot],()=>{wrapStock[slot]--;showStock();return item('raw',i)})
  }
  if(held==='raw'&&current!.variant<2&&stock[i]<4){
  if(act){stock[i]++;take();showStock()}
@@ -1739,7 +1771,11 @@ export function cook(id:string,act=false):string{
  if(id==='spit'&&held==='tool'){
  if(!spitPowered())return unpoweredSpitHint
  if(!meatRemaining)return 'Spieß leer'
- if(act){take();give(item('meat',current!.variant));cut=.52;meatRemaining--;showStock()}
+ if(act){
+  startCarve()
+  take();carvingTool=item('meat',current!.variant);give(carvingTool)
+  meatRemaining--;showStock()
+ }
  return 'Fleisch abschneiden'
  }
  if(id.startsWith('food')){
@@ -2009,7 +2045,23 @@ export function mealFrame(cam:T.Camera,seconds:number){
  if(knifeHome)knifeHome.model.visible=owned('veg')&&!chopTime
  tongRack.visible=owned('prep')
  updateMarkers(seconds)
- if(washActive()){washFrame();return}
+ if(washActive()){washFrame(cam);return}
+ if(chopTime){
+  const grip=knife.localToWorld(new T.Vector3(.192,.034,.007))
+  const across=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion)
+  const elapsed=chopDuration-chopTime
+  const settle=T.MathUtils.smoothstep(elapsed,.035,.32)
+  const release=T.MathUtils.smoothstep(chopTime,0,.145)
+  const brace=settle*release
+  const food=chopSpots[chopQueue[0]]
+  // Keep the curled fingertips to the left of the blade and lift between boards.
+  const guide=food.clone().add(new T.Vector3(.058,.132,-.099))
+  guide.x=T.MathUtils.lerp(chopFromX+.09,food.x+.058,settle)
+  guide.y+=.091*(1-brace)
+  guide.z-=.083*(1-brace)
+  poseActionArm(steadyArm,cam.position,across,guide,.28+.23*brace,.21,-.12)
+  poseActionArm(choppingArm,cam.position,across,grip,.94,.97,.16*knife.rotation.z)
+ }
  const current=equipped()
  if(!current)return
  const m=current.model
@@ -2022,11 +2074,6 @@ export function mealFrame(cam:T.Camera,seconds:number){
  if(current.kind==='meal'){m.position.set(.232,-.159,-.69).applyQuaternion(cam.quaternion).add(cam.position);m.rotateY(-.36)}
  if(current.kind==='meat'||current.kind==='tool'){m.rotateY(-.74);if(spatulaTime){const swing=Math.sin(Math.PI*spatulaTime/.38);m.translateZ(-.22*swing);m.rotateX(-.82*swing);m.rotateZ(.34*swing)}}
  
- if(cut&&current.kind==='meat'){
- const t=1-cut/.52,reach=Math.min(1,t*4,(1-t)*4)
- m.position.lerp(blade.set(-4.67,1.91-.81*t,2.47),reach)
- m.quaternion.slerp(new T.Quaternion(),reach)
- m.rotateY(Math.PI/2*reach);m.rotateZ(-.46*reach)
- }
+ if(carving())carveFrame(m)
 }
 

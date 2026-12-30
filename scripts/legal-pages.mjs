@@ -1,7 +1,13 @@
-import {writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 
 const directory=process.argv[2]??'dist'
+const html=readFileSync(directory+'/index.html','utf8')
+const scriptHashes=Array.from(html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi),([,body])=>body?` 'sha256-${createHash('sha256').update(body.replace(/\r\n?/g,'\n')).digest('base64')}'`:'').join('')
+const policy=`default-src 'none'; script-src 'self'${scriptHashes}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`
+const baseHeaders=readFileSync('public/_headers','utf8').trimEnd()
+writeFileSync(directory+'/_headers',baseHeaders+'\n  Content-Security-Policy: '+policy+'\n')
 const {outputFiles}=await build({
  entryPoints:['src/legal-html.ts'],bundle:true,format:'esm',platform:'node',write:false
 })

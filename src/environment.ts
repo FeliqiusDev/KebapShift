@@ -3,7 +3,7 @@ import {buildRecipeBook} from './recipe-book'
 import {durumBread} from './durum'
 ﻿import {developerContent} from './developer-content'
 import {attachLever} from './door-handles'
-import {circuits,panelZ,breakerY} from './electricity'
+import {panelZ,breakerY} from './electricity'
 import {diningRoom,surroundings} from './restaurant'
 import {mountWallPosters} from './wall-posters'
 import {mountRadio} from './radio'
@@ -99,6 +99,7 @@ export function furniturePreview(id:FurnitureId){
 export function hideFurniturePreviews(){for(const p of previews.values())p.root.visible=false}
 export function resetEntranceBoards(){entranceBoards.children.forEach((board,i)=>{board.position.set(-4.3,.6+i*.48,7.69);board.rotation.set(0,0,i%2?.13:-.13);board.visible=true})}
 const steel='#b6b9b2',red='#942c20',dark='#343630',cream='#f7eaca',wood='#a66b42',gold='#ffd27a',white='#fff9de',half=Math.PI/2
+const sideWallX=6,backWallZ=7.6,wallThickness=.16
 export const sinkOffsetX=-.24
 export const spareSpitRackX=-4.85
 export const panels:T.Group[]=[]
@@ -135,6 +136,10 @@ function servicePartition(){
 export const spit=new T.Group()
 export const spitPortions=58
 export const spitBody=new T.Group()
+// Shared by the lathed mesh and the blade contact, in unscaled roast space.
+export function spitRadius(f:number){
+ return .139+.121*f+.021*Math.sin(f*Math.PI)+.003*Math.sin(f*27)
+}
 export function setSpitPortions(count:number){
  const fraction=T.MathUtils.clamp(count/spitPortions,0,1)
  spitBody.visible=fraction>0
@@ -154,8 +159,8 @@ function building(){
  for(let i=0;i<10;i++)for(let j=0;j<13;j++)
  b(-5.4+i*1.2,-.045,-7.4+j*1.2,1.20,.09,1.2,j<7?(i+j)%2?'#ab7753':'#ab724d':(i+j)%2?'#94614a':'#905942','tile')
  b(0,3.015,-.2,12.25,.25,15.92,'#ada28d');b(0,3.21,-.2,12.42,.16,16,red)
- wall(-6,-.2,.16,15.6,2.9);wall(6,-.2,.16,15.6,2.9)
- wall(-5.505,7.6,.99,.16,2.9);wall(1.205,7.6,9.59,.16,2.9);wall(-4.3,7.6,1.42,.16,.7,2.55)
+ wall(-sideWallX,-.2,wallThickness,15.6,2.9);wall(sideWallX,-.2,wallThickness,15.6,2.9)
+ wall(-5.505,backWallZ,.99,wallThickness,2.9);wall(1.205,backWallZ,9.59,wallThickness,2.9);wall(-4.3,backWallZ,1.42,wallThickness,.7,2.55)
  servicePartition()
  for(const x of [-5.89,5.89]){
   b(x,.52,-.2,.06,1.04,15.46,'#25443c','wood')
@@ -203,13 +208,21 @@ function building(){
    lamp.name='tubeDownlight';ceiling.push(lamp)
   }
  }
- for(const [i,x,z,a] of [[0,-5.36,7.47,Math.PI],[1,5.87,4.18,-half],[2,5.87,2.65,-half],[3,5.87,2.29,-half]]){
-  const mount=new T.Group();group(mount)
-  b(0,0,0,.19,.23,.05,white);b(0,0,.025,.14,.17,.02,dark)
-  const key=new T.Group();group(key);b(0,0,0,.12,.145,.032,'#ebe3cd');b(0,.044,.019,.035,.01,.004,red)
-  group(null);mount.add(key);key.position.z=.051;switches.push(key)
+ const innerSide=sideWallX-wallThickness/2,innerBack=backWallZ-wallThickness/2
+ for(const [i,x,z,a] of [[0,-5.36,innerBack,Math.PI],[1,innerSide,4.18,-half],[2,innerSide,2.65,-half],[3,innerSide,2.29,-half]]){
+  const mount=new T.Group();mount.name='wallLightSwitch';scene.add(mount)
+  const frame=terminalHousing(.187,.187,.022,new T.MeshLambertMaterial({color:'#dddfe0'}),.003,.002)
+  frame.position.z=.003;mount.add(frame)
+  const surround=terminalHousing(.146,.146,.006,new T.MeshLambertMaterial({color:'#787b7c'}),.005,.0015)
+  surround.position.z=.017;mount.add(surround)
+  const key=new T.Group()
+  const rocker=terminalHousing(.137,.137,.018,new T.MeshLambertMaterial({color:'#f0f1f0'}),.005,.003)
+  key.add(rocker);mount.add(key);key.position.z=.031;switches.push(key)
   mount.position.set(x,1.43,z);mount.rotation.y=a
-  target('light'+i,x,1.43,z,i?.15:.27,.3,i?.26:.15)
+  frame.geometry.computeBoundingBox()
+  // Seat the actual back of the beveled frame just inside the wall surface.
+  mount.translateZ(-frame.geometry.boundingBox!.min.z-frame.position.z-.001)
+  target('light'+i,mount.position.x,mount.position.y,mount.position.z,i?.15:.27,.3,i?.26:.15)
  }
  const z=panelZ
  const vent=new T.Group();group(vent)
@@ -230,30 +243,56 @@ function building(){
  }
  for(const x of [-.29,.29])for(const y of [-.25,.25])cy(x,y,.10,.018,.018,steel).rotation.x=half
  group(null);vent.position.set(-5.814,2.52,z+.69);vent.rotation.y=half
- b(-5.82,1.46,z,.18,1.08,.94,'#505856')
- b(-5.72,1.46,z,.04,1.01,.88,'#9b9e91')
- for(const side of [-1,1])b(-5.68,1.46,z+side*.44,.13,1.08,.035,steel)
- circuits.forEach((name,i)=>{
-  const y=breakerY(i)
-  sign(-5.692,y,z+.101,.584,.093,[name],half,i===3?'#81271c':'#233832','#fff6da')
-  b(-5.672,y,z-.293,.076,.19,.162,dark)
+ const cabinetY=1.46,doorX=-5.556,hingeZ=z+.47
+ b(-5.83,cabinetY,z,.19,1.08,.94,'#424b4d')
+ b(-5.716,cabinetY,z,.035,1.006,.867,'#777e7a')
+ for(const side of [-1,1]){
+  b(-5.653,cabinetY,z+side*.448,.196,1.08,.044,'#596467')
+  b(-5.653,cabinetY+side*.518,z,.196,.044,.85,'#596467')
+ }
+ const circuitLabels=['Personallicht','Küchenlicht','Gastraumlicht','Hauptschalter']
+ circuitLabels.forEach((name,i)=>{
+  const y=breakerY(i),handleZ=z-.295
+  b(-5.68,y,z,.044,.199,.834,i===3?'#404749':'#51595a')
+  b(-5.648,y,handleZ,.045,.176,.144,'#272e30')
+  cy(-5.619,y,handleZ,.035,.025,'#6a7474').rotation.z=half
+  b(-5.644,y,z+.323,.052,.045,.071,'#252c2d')
+  const indicator=new T.Mesh(new T.BoxGeometry(.008,.025,.048),new T.MeshBasicMaterial({color:'#29352f'}))
+  indicator.name='breakerIndicator'
+  indicator.position.set(-5.614,y,z+.323)
+  scene.add(indicator);breakerIndicators.push(indicator)
+  const label:T.Mesh=sign(-5.655,y,z+.016,.418,.061,[name],half,'#bcc2bb','#222a29','700 40px monospace')
+  label.material=new T.MeshLambertMaterial({map:(label.material as T.MeshBasicMaterial).map})
   const lever=new T.Group();group(lever)
-  b(0,0,0,.082,.09,.133,i===3?red:cream)
-  b(.043,0,0,.006,.014,.101,dark)
-  group(null);lever.position.set(-5.623,y,z-.293);breakerKeys.push(lever)
-  target('breaker'+i,-5.62,y,z,.18,.212,.85)
+  b(.049,0,0,.098,.024,.049,'#747d7d')
+  b(.082,0,0,.047,.038,.071,i===3?'#b85040':'#d7d9d0')
+  b(.099,0,0,.006,.02,.055,i===3?'#d9755e':'#f0f0e5')
+  group(null);lever.position.set(-5.632,y,handleZ);breakerKeys.push(lever)
+  target('breaker'+i,-5.585,y,z,.19,.208,.85)
  })
  group(fuseCover)
- b(0,0,-.47,.051,1.08,.94,'#717978','wood')
- for(const y of [-.39,.39])cy(0,y,0,.041,.19,steel)
- b(.046,0,-.847,.067,.196,.059,dark)
- sign(.028,0,-.47,.348,.348,['ϟ'],half,'#f7c128','#171718')
+ b(.022,0,-.47,.04,1.08,.94,'#697376')
+ for(const y of [-.38,.38])cy(.006,y,0,.027,.154,'#454e50')
+ b(.051,-.04,-.846,.025,.154,.088,'#333b3d')
+ b(.067,-.04,-.846,.018,.112,.049,'#596363')
+ const warning=canvas(128,128,c=>{
+  c.lineJoin='round';c.lineWidth=7;c.strokeStyle='#353630';c.fillStyle='#cec871'
+  c.beginPath();c.moveTo(64,14);c.lineTo(114,103);c.lineTo(14,103);c.closePath();c.fill();c.stroke()
+  c.fillStyle='#353630';c.beginPath()
+  c.moveTo(69,36);c.lineTo(50,66);c.lineTo(63,66);c.lineTo(55,88)
+  c.lineTo(81,57);c.lineTo(67,57);c.lineTo(75,36);c.closePath();c.fill()
+ })
+ const warningPlate=new T.Mesh(new T.PlaneGeometry(.171,.171),new T.MeshLambertMaterial({map:warning,alphaTest:.3}))
+ warningPlate.name='breakerWarning'
+ warningPlate.rotation.y=half
+ warningPlate.position.set(.043,.125,-.495)
+ fuseCover.add(warningPlate)
  const lidHit=new T.Mesh(new T.BoxGeometry(.08,1.08,.94),new T.MeshBasicMaterial({visible:false}))
  lidHit.position.z=-.47;lidHit.userData.id='fuseCover';controls.push(lidHit);fuseCover.add(lidHit)
- group(null);fuseCover.position.set(-5.55,1.46,z+.47)
- target('fuseCover',-5.65,1.46,z,.18,1.12,.98)
+ group(null);fuseCover.position.set(doorX,cabinetY,hingeZ)
+ target('fuseCover',-5.62,cabinetY,z,.17,1.12,.98)
 }
-export const fuseCover=new T.Group(),ventRotor=new T.Group(),breakerKeys:T.Group[]=[],electricLoads:T.Object3D[]=[]
+export const fuseCover=new T.Group(),ventRotor=new T.Group(),breakerKeys:T.Group[]=[],breakerIndicators:T.Mesh<T.BoxGeometry,T.MeshBasicMaterial>[]=[],electricLoads:T.Object3D[]=[]
 export const spitHeating=new T.Group()
 function poweredStrip(x:number,y:number,z:number,w:number,h:number,d:number,color:string){
  const housing=new T.Group();group(housing)
@@ -261,13 +300,32 @@ function poweredStrip(x:number,y:number,z:number,w:number,h:number,d:number,colo
  group(null);electricLoads.push(housing)
 }
 export const switches:T.Group[]=[]
-function terminalHousing(width:number,height:number,depth:number,material:T.Material){
- const x=width/2,y=height/2,r=.047
+let ksMark:T.MeshLambertMaterial|undefined
+function ksDecal(name:string,width:number){
+ // Fit the painted area of the original PNG without its transparent margins.
+ const imageSize=1254,left=181,top=397,artWidth=882,artHeight=518
+ if(!ksMark){
+  const file='book-logo.png'
+  const embedded=JSON.parse(document.getElementById('posterAssets')?.textContent??'{}') as Record<string,string>
+  const map=new T.TextureLoader().load(embedded[file]??'./posters/'+file)
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=4
+  map.offset.set(left/imageSize,1-(top+artHeight)/imageSize)
+  map.repeat.set(artWidth/imageSize,artHeight/imageSize)
+  ksMark=new T.MeshLambertMaterial({map,alphaTest:.16,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.13})
+ }
+ const decal=new T.Mesh(new T.PlaneGeometry(width,width*artHeight/artWidth),ksMark)
+ decal.name=name
+ decal.rotation.y=Math.PI
+ return decal
+}
+function terminalHousing(width:number,height:number,depth:number,material:T.Material,r=.047,bevel=.017){
+ const x=width/2,y=height/2
  const outline=new T.Shape()
  outline.moveTo(-x+r,-y);outline.lineTo(x-r,-y);outline.quadraticCurveTo(x,-y,x,-y+r)
  outline.lineTo(x,y-r);outline.quadraticCurveTo(x,y,x-r,y);outline.lineTo(-x+r,y)
  outline.quadraticCurveTo(-x,y,-x,y-r);outline.lineTo(-x,-y+r);outline.quadraticCurveTo(-x,-y,-x+r,-y)
- const body=new T.ExtrudeGeometry(outline,{depth,bevelEnabled:true,bevelSegments:2,bevelThickness:.017,bevelSize:.014,curveSegments:2})
+ const body=new T.ExtrudeGeometry(outline,{depth,bevelEnabled:true,bevelSegments:2,bevelThickness:bevel,bevelSize:bevel*.014/.017,curveSegments:2})
  body.translate(0,0,-depth/2)
  return new T.Mesh(body,material)
 }
@@ -323,7 +381,9 @@ function register(){
   cy(side*.485,y,-.119,.011,.014,steel).rotation.x=half
   b(side*.485,y,-.127,.014,.002,.003,dark).rotation.z=side*.51
  }
- sign(0,.011,-.132,.65,.225,['KEBAP SHIFT'],Math.PI,'#28463d','#ffdc9b')
+ const logo=ksDecal('registerLogo',.43)
+ logo.position.set(0,.011,-.126)
+ terminal.add(logo)
  for(let i=0;i<11;i++)b((i-5)*.063,-.233,-.115,.039,.011,.010,dark)
  const cable=new T.CatmullRomCurve3([
   new T.Vector3(.26,-.252,-.117),new T.Vector3(.28,-.35,-.179),
@@ -476,7 +536,7 @@ function kitchen(){
  const profile=[new T.Vector2(0,0),new T.Vector2(.109,0),new T.Vector2(.139,.014)]
  for(let i=1;i<=32;i++){
   const t=i/32
-  profile.push(new T.Vector2(.139+.121*t+.021*Math.sin(t*Math.PI)+.003*Math.sin(t*27),.014+.852*t))
+  profile.push(new T.Vector2(spitRadius(t),.014+.852*t))
  }
  profile.push(new T.Vector2(.251,.886),new T.Vector2(.226,.898),new T.Vector2(.164,.903),new T.Vector2(0,.903))
  const roast=new T.Mesh(new T.LatheGeometry(profile,48),new T.MeshLambertMaterial({map:roastMap}))
@@ -820,12 +880,24 @@ function ingredientMarker(x:number,index:number,raw=false){
  scene.add(plaque)
 }
 function island(){
- solid(.87,.2,9.98,.96);shade(.87,.2,9.98,.96)
- b(.87,.915,.2,9.98,.075,.96,steel)
- b(.87,.46,-.25,9.98,.92,.07,'#234940','wood')
+ const center=.87,length=9.98
+ solid(center,.2,length,.96);shade(center,.2,length,.96)
+ b(center,.915,.2,length,.075,.96,steel)
+ b(center,.46,-.25,length,.92,.07,'#234940','wood')
  for(let j=0;j<54;j++)b(-4+j*.184,.46,-.296,.096,.78,.045,wood,'wood')
- for(const y of [.08,.87])b(.87,y,-.315,9.98,.044,.052,gold)
- sign(.1,.49,-.33,2.22,.47,['KEBAP SHIFT'],Math.PI,'#25413a')
+ for(const y of [.08,.87])b(center,y,-.315,length,.044,.052,gold)
+ const badge=new T.Group()
+ badge.name='counterLogoPlate'
+ badge.position.set(center,.47,-.328)
+ group(badge)
+ b(0,0,0,.49,.49,.023,'#626b6c')
+ for(const x of [-.198,.198])for(const y of [-.198,.198]){
+  cy(x,y,-.014,.012,.007,'#a4a8a2').rotation.x=half
+ }
+ group(null)
+ const logo=ksDecal('counterLogo',.37)
+ logo.position.z=-.014
+ badge.add(logo)
 
  const ingredients=['#ba281b','#83a542','#eee3d7','#742352','#519543','#ffc32a','#93a75a','#f2d89e','#ed6132']
  ingredients.forEach((c,i)=>{

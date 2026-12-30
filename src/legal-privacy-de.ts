@@ -278,8 +278,9 @@ Fortführung des Spiels.
 
 Zum Wiederherstellen eines Spielstands wird ein individueller, 32-stelliger hexadezimaler Speichercode verwendet.
 
-Der Speichercode kann beim manuellen Speichern angezeigt und auf
-ausdrückliche Anforderung in die Zwischenablage kopiert werden.
+Der Speichercode wird beim manuellen Speichern erst auf ausdrückliche
+Anforderung abgerufen. Er kann in die Zwischenablage kopiert oder
+angezeigt werden. Automatische Sicherungen übertragen keinen Speichercode.
 
 Bei der Überprüfung eines Speichercodes wird dessen Hashwert mit
 dem in der Datenbank hinterlegten Hashwert abgeglichen.
@@ -295,8 +296,9 @@ zugeordnet werden.
 
 7.5 Schutz deines Speichercodes
 
-Jede Person, die deinen gültigen Speichercode kennt, kann deinen
-Spielstand laden und gegebenenfalls verändern.
+Jede Person, die deinen gültigen Speichercode kennt, kann eine Kopie
+deines Spielstands importieren. Änderungen am Original erfordern
+die zugehörige Browsersitzung.
 
 Bewahre deinen Speichercode daher sicher auf.
 

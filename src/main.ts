@@ -14,10 +14,10 @@ import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mo
 import {servingFrame,servingActive} from './serving-animation'
 import {tutorialFrame} from './tutorial'
 import {startTestShift,saveGame,loadGame,startAutosave,stopAutosave,autosaveError,saveAfterDay} from './save'
-import {startServerGame,clearServerGame,serverRunId,hasCurrentSave,recordAction} from './server-game'
+import {startServerGame,clearServerGame,serverRunId,hasCurrentSave,revealSaveCode,recordAction} from './server-game'
 import {balance,orderSnapshot,restoreOrders,spend} from './orders'
 import {deliveryHint,truckContact} from './supply'
-import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,toolInMotion,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,cutCameraPosition,cutCameraTarget} from './cooking'
+import {cancelPanSelection,choosingDish,setup,tick,notice,hotkey,drawBelt,makeOrderImages,makeStockImages,stockEntries,carving,washActive,cancelWash,cuttingKnife,kitchenBusy,washCameraPosition,washCameraTarget,cutCameraPosition,cutCameraTarget} from './cooking'
 import {aim,tryReadRecipeBook,use,serviceFrame,resetKitchen,washUse,interactionIcon,hoverInfo,lights,powerOn,restoreLight,lightingSnapshot} from './service'
 import {emoteWheelOpen,openEmoteWheel,moveEmoteCursor,closeEmoteWheel,cancelEmoteWheel} from './emotes'
 import {emotePlaying,emoteReady,thirdPerson,startEmote,cancelAnimation,updateAnimation,animateCharacter,animateCamera} from './emote-animation'
@@ -115,7 +115,8 @@ game.append(rememberRow('streamer-mode','Streamermodus',streamerModeEnabled(),se
 const back=document.createElement('button');localized(back,'← Zurück');settings.append(back)
 function options(show:boolean){
  document.body.classList.toggle('portrait',show)
- ;(show?portrait:scene).add(usta.root)
+ if(show)portrait.add(usta.root)
+ else usta.root.removeFromParent()
  settings.hidden=!show;$('section').hidden=show;$('h1').hidden=show
  if(!show)avatarZoom=0
  avatar.show(show&&!editor.hidden)
@@ -318,30 +319,41 @@ $('#start').onclick=async()=>{
 const savePanel=$('#savePanel'),saveCode=$('#saveCode') as HTMLInputElement
 setupMenuDocuments(()=>!playing&&!requesting&&settings.hidden&&savePanel.hidden&&!$('main').hidden)
 let saveMode:'save'|'load'='load'
-function closeSavePanel(){savePanel.hidden=true;$('section').hidden=false;localized($('#saveMessage'),'');menuButtons()}
+function closeSavePanel(){saveCode.value='';savePanel.hidden=true;$('section').hidden=false;localized($('#saveMessage'),'');menuButtons()}
 $('#saveBack').onclick=closeSavePanel
 async function showSavePanel(mode:'save'|'load'){
  saveMode=mode;savePanel.hidden=false;$('section').hidden=true;$('#error').textContent=''
  localized($('#saveTitle'),mode==='save'?'Speichern …':'Spiel laden / beitreten')
  localized($('#saveAction'),mode==='save'?'Code kopieren':'Spiel laden / beitreten')
- saveCode.readOnly=mode==='save';saveCode.value='';localized($('#saveMessage'),mode==='save'?'Mit dem Code kannst du deinen Spielstand auf anderen Geräten laden.':'32 Zeichen zum Laden oder sechs Ziffern zum Beitreten.')
+ saveCode.readOnly=mode==='save';saveCode.hidden=mode==='save';saveCode.type='password';saveCode.value='';localized($('#saveMessage'),mode==='save'?'Halte deinen Code geheim. Auf anderen Geräten wird eine Kopie des Spielstands geladen.':'32 Zeichen zum Laden oder sechs Ziffern zum Beitreten.')
  if(mode==='save'){
  const action=$('#saveAction') as HTMLButtonElement,back=$('#saveBack') as HTMLButtonElement
  action.disabled=back.disabled=true
- try{saveCode.value=await saveGame();localized($('#saveTitle'),'Spiel gespeichert')}catch(e){localized($('#saveTitle'),'Speichern fehlgeschlagen');localized($('#saveMessage'),e instanceof Error?e.message:'Speichern fehlgeschlagen.')}
- finally{action.disabled=back.disabled=false}
+ try{await saveGame();localized($('#saveTitle'),'Spiel gespeichert')}catch(e){localized($('#saveTitle'),'Speichern fehlgeschlagen');localized($('#saveMessage'),e instanceof Error?e.message:'Speichern fehlgeschlagen.')}
+ finally{action.disabled=!hasCurrentSave();back.disabled=false}
  }
- saveCode.focus();if(mode==='save')saveCode.select()
+ if(mode==='save')$('#saveAction').focus();else saveCode.focus()
 }
 $('#save').onclick=()=>showSavePanel('save')
 $('#load').onclick=()=>showSavePanel('load')
 $('#saveAction').onclick=async()=>{
  if(saveMode==='save'){
- if(!saveCode.value)return
- saveCode.select()
- if(navigator.clipboard)navigator.clipboard.writeText(saveCode.value).then(()=>localized($('#saveMessage'),'Code kopiert.')).catch(()=>localized($('#saveMessage'),'Code markiert. Mit Strg+C kopieren.'))
- else localized($('#saveMessage'),document.execCommand('copy')?'Code kopiert.':'Code markiert. Mit Strg+C kopieren.')
- return
+  const action=$('#saveAction') as HTMLButtonElement,back=$('#saveBack') as HTMLButtonElement
+  if(action.disabled)return
+  action.disabled=back.disabled=true
+  try{
+   const code=await revealSaveCode()
+   try{
+    await navigator.clipboard.writeText(code)
+    localized($('#saveMessage'),'Code kopiert.')
+   }catch{
+    saveCode.hidden=false;saveCode.type='text';saveCode.value=code
+    saveCode.select()
+    localized($('#saveMessage'),'Code markiert. Mit Strg+C kopieren.')
+   }
+  }catch(error){localized($('#saveMessage'),error instanceof Error?error.message:'Speichern fehlgeschlagen.')}
+  finally{action.disabled=back.disabled=false}
+  return
  }
  const action=$('#saveAction') as HTMLButtonElement,back=$('#saveBack') as HTMLButtonElement
  if(action.disabled)return
@@ -663,34 +675,51 @@ function draw(now:number){
  const capture=developerContent&&playing&&captureView
  document.body.classList.toggle('capture-view',capture)
  worldHud.visible=!capture
- tutorialFrame(worldTime,playing&&!introActive()&&!entranceActive()&&!servingActive()&&!recipeBookActive(),!capture)
+ tutorialFrame(worldTime,playing&&!introActive()&&!entranceActive()&&!kitchenBusy()&&!washActive()&&!recipeBookActive(),!capture)
  computerView(cam,pcBlend)
  $('#hud').hidden=!!spectator||!playing||introActive()||entranceActive()||computerFocused()||recipeBookActive();$('#cash').hidden=!playing||introActive()||entranceActive()||computerFocused()||recipeBookActive()
  presentDay(playing&&!introActive()&&!entranceActive()&&!computerFocused(),guestsInside())
  $('#introBlink').hidden=!playing||!introActive();if(!playing||computerFocused())$('#introPrompt').style.visibility='hidden';else $('#introPrompt').style.visibility='visible'
  const held=equipped()
- if(held)held.model.visible=!spectator&&!truckRecoveryActive()&&!computerFocused()&&!emotePlaying()&&!kitchenBusy()&&!washActive()&&!entranceActive()&&!introActive()&&!menu
- const carrying=!!held&&held.model.visible
+ if(held)held.model.visible=!spectator&&!truckRecoveryActive()&&!computerFocused()&&!emotePlaying()&&!kitchenBusy()&&!entranceActive()&&!introActive()&&!menu
+ const carrying=!!held&&held.model.visible&&!washActive()
  const preview=!settings.hidden
  const outfit=(preview?avatar.previewOutfit():null)??look.outfit
  if(renderedLook!==look||renderedOutfit!==outfit){
   usta.dispose();usta=createUsta({...look,outfit})
   bindActionArms(usta)
-  ;(preview?portrait:scene).add(usta.root)
+  if(preview)portrait.add(usta.root)
   renderedLook=look;renderedOutfit=outfit
  }
  resetHeldShoulder(usta)
  const {root,head,arms,legs}=usta
  root.visible=preview||(!menu&&(spectator?.showSkin??true)&&!introActive()&&!entranceActive()&&!washActive()&&!computerFocused()&&!kitchenBusy())
  head.visible=preview||!!spectator
- const stride=preview?0:Math.sin(p.phase*.5)*Math.min(1,Math.hypot(p.vx,p.vz)/3)
+ const pace=preview?0:Math.min(1,Math.hypot(p.vx,p.vz)/3)
+ const stride=Math.sin(p.phase*.5)*pace
  for(let i=0;i<2;i++){
  const swing=stride*(i?1:-1)
- arms[i].rotation.x=-.06+swing*.27
+ arms[i].rotation.x=-.055+swing*.32
  legs[i].rotation.x=-swing*.36
+ }
+ // Relax the elbows and transfer weight through the torso between steps.
+ const idlePose=()=>{
+  const breath=Math.sin(now*.0024)*(1-pace)
+  usta.chest.rotation.x=.018+pace*.05+breath*.009
+  usta.chest.rotation.y=stride*.06
+  usta.hips.rotation.y=-stride*.042
+  for(let i=0;i<2;i++){
+   const side=i===0?-1:1
+   const fingers=usta.wrists[i].getObjectByName('knuckles')
+   if(fingers)fingers.rotation.z=-side*(.18+.032*breath)
+   arms[i].rotation.z=side*(.10+.017*breath)
+   usta.elbows[i].rotation.x=-.145-.13*pace+side*stride*.09
+   usta.wrists[i].rotation.z=-side*.084
+  }
  }
  if(preview){
  animateCharacter(usta)
+ if(!emotePlaying())idlePose()
  root.position.set(0,0,0);root.scale.setScalar(1)
  const rotation=editor.hidden?{angle:Math.sin(now*.00052)*.33,manual:false}:avatar.rotation(now,elapsed)
  root.rotation.y=rotation.angle
@@ -712,8 +741,14 @@ function draw(now:number){
  if(spectator||thirdPerson()){
  root.position.set(p.x,p.y,p.z);root.scale.setScalar(1)
  }
+ // The pause renderer skips posing. Only reattach after restoring the world pose.
+ if(root.parent!==scene){
+  head.rotation.set(0,0,0)
+  scene.add(root)
+ }
  animateCharacter(usta)
- if(held&&carrying&&root.visible)poseHeldArm(usta,held,toolInMotion())
+ if(!emotePlaying()&&(!held||!carrying))idlePose()
+ if(held&&carrying&&root.visible)poseHeldArm(usta,held,carving())
  if(spectator)head.rotation.x=p.pitch
  if(emotePlaying())animateCamera(cam)
  renderWithLightVolumes(renderer,scene,cam)

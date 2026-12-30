@@ -7,6 +7,9 @@ export const panX=(i:number)=>-2.295+i*.75
 export const sauceX=(i:number)=>-3.87+i*.4
 export const entranceX=4.75
 export const street={halfLength:48,fogStart:32,fogEnd:43,sidewalkZ:-9.61}
+export const driveway={x:-13,width:4.45,sidewalkNear:-7.95,sidewalkFar:-11.25}
+export const crosswalk={left:driveway.x-driveway.width/2,right:driveway.x+driveway.width/2,near:-8.23,far:-11.02}
+export const yardGate={x:-6,near:11.4,far:14.8,postRadius:.041}
 export const counterX=3.55
 export const passX=counterX-.3,drinkX=counterX+.3
 export const handoff={left:.83,right:2.25,z:3.46,wallZ:3.5,depth:.46,top:1.13,lintel:1.45,reach:4.8}

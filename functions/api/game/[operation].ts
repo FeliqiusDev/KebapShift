@@ -28,6 +28,7 @@ const schema=[
  'CREATE TABLE IF NOT EXISTS game_runs (id TEXT PRIMARY KEY, owner TEXT NOT NULL, revision INTEGER NOT NULL, ledger TEXT NOT NULL, updated INTEGER NOT NULL, last_request TEXT)',
  'CREATE TABLE IF NOT EXISTS game_saves (code_hash TEXT PRIMARY KEY, run_id TEXT NOT NULL, revision INTEGER NOT NULL, ledger TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL)',
  'CREATE TABLE IF NOT EXISTS game_run_slots (run_id TEXT PRIMARY KEY, code_hash TEXT NOT NULL)',
+ 'CREATE TABLE IF NOT EXISTS game_private_codes (run_id TEXT PRIMARY KEY, seed TEXT NOT NULL)',
  'CREATE TABLE IF NOT EXISTS game_rates (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)',
  'CREATE INDEX IF NOT EXISTS game_rates_expiry ON game_rates(expires)',
  'CREATE INDEX IF NOT EXISTS game_runs_updated ON game_runs(updated)',
@@ -47,14 +48,22 @@ const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
 const hex=(bytes:Uint8Array)=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
 const random=()=>hex(crypto.getRandomValues(new Uint8Array(32)))
 async function hash(value:string){return hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))))}
+async function privateCode(session:string,seed:string){
+ const encoder=new TextEncoder()
+ const key=await crypto.subtle.importKey('raw',encoder.encode(session),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+ const digest=await crypto.subtle.sign('HMAC',key,encoder.encode('kebap-save:'+seed))
+ return hex(new Uint8Array(digest).subarray(0,16))
+}
 const token=(request:Request)=>request.headers.get('Cookie')?.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1)
 function response(data:unknown,status=200,session?:string){
- const headers=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+ const headers=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+  'Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"})
  if(session)headers.set('Set-Cookie',cookieName+'='+session+'; Path=/; Secure; HttpOnly; SameSite=Strict')
  return new Response(JSON.stringify(data),{status,headers})
 }
 async function read(request:Request){
- if(!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))throw new Invalid(415,'Ungültige Anfrage.')
+ if(request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw new Invalid(415,'Ungültige Anfrage.')
+ if(Number(request.headers.get('Content-Length'))>MAX_BYTES)throw new Invalid(413,'Spielstand zu groß.')
  const reader=request.body?.getReader()
  if(!reader)throw new Invalid(400,'Ungültige Anfrage.')
  const decoder=new TextDecoder('utf-8',{fatal:true})
@@ -64,23 +73,28 @@ async function read(request:Request){
    if(size>MAX_BYTES){await reader.cancel();throw new Invalid(413,'Spielstand zu groß.')}
    text+=decoder.decode(value,{stream:true})
   }
-  const parsed=JSON.parse(text+decoder.decode());if(!object(parsed))throw Error();return parsed
+  const parsed=JSON.parse(text+decoder.decode(),(key,value)=>{
+   if(key==='__proto__'||key==='constructor'||key==='prototype')throw Error()
+   return value
+  })
+  if(!object(parsed))throw Error()
+  return parsed
  }catch(e){if(e instanceof Invalid)throw e;throw new Invalid(400,'Ungültige Anfrage.')}
 }
-async function rate(db:Database,operation:string,identity:string){
+async function rate(db:Database,operation:string,identity:string,limit=30){
  const now=Math.floor(Date.now()/1000),window=Math.floor(now/60)
  const bucket=await hash(operation+'|'+identity+'|'+window)
  const hit=await db.prepare('INSERT INTO game_rates (bucket,count,expires) VALUES (?,1,?) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count').bind(bucket,(window+2)*60).first<{count:number}>()
- if(!hit||hit.count>30)throw new Invalid(429,'Zu viele Anfragen. Bitte kurz warten.')
+ if(!hit||hit.count>limit)throw new Invalid(429,'Zu viele Anfragen. Bitte kurz warten.')
  // Expired buckets and abandoned unsaved sessions are cheap to prune occasionally.
  if(Math.random()<.03){
-  await db.batch([db.prepare('DELETE FROM game_rates WHERE expires<?').bind(now),db.prepare('DELETE FROM game_runs WHERE updated<?').bind(now-30*86400),db.prepare('DELETE FROM game_run_slots WHERE run_id NOT IN (SELECT id FROM game_runs)')])
+  await db.batch([db.prepare('DELETE FROM game_rates WHERE expires<?').bind(now),db.prepare('DELETE FROM game_runs WHERE updated<?').bind(now-30*86400),db.prepare('DELETE FROM game_run_slots WHERE run_id NOT IN (SELECT id FROM game_runs)'),db.prepare('DELETE FROM game_private_codes WHERE run_id NOT IN (SELECT id FROM game_runs)')])
  }
 }
 function newLedger(days=false){return {diningSetup:true,pendingCargo:{} as Record<string,number[]>,cents:0,xp:0,aliDue:false,claimed:false,key:false,unlocked:false,bought:[] as string[],installed:[] as string[],
  index:0,cancelled:[] as number[],recipes:generateOrders(days),seed:days?Math.floor(Math.random()*4294967296):undefined,
  daily:undefined as (DayTotals&{number:number})|undefined,purchased:false,washed:false,ownedOutfits:[] as number[],streamerMode:false,language:'en' as 'en'|'de',vipArrival:-1,saucePortions:true,stock:Object.fromEntries(products.map(p=>[p.id,0])) as Record<string,number>}}
-type Ledger=ReturnType<typeof newLedger>
+type Ledger=ReturnType<typeof newLedger> & {orderEventAt?:number,developerProgress?:boolean}
 function migrateSauceLedger(l:Ledger){
  if(l.saucePortions)return
  for(const id of ['sauce0','sauce1','sauce2'])l.stock[id]=Math.floor((l.stock[id]??0)*sauceCapacity/legacySauceCapacity)
@@ -106,6 +120,13 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
  l.daily??={number:1,...emptyTotals()}
  l.pendingCargo??={}
  const now=Date.now()
+ const orderInterval=2000
+ function orderEvent(){
+  if(developer)return
+  // Bound rewards and free replacements by server time, including batched saves.
+  l.orderEventAt=Math.max(l.orderEventAt??0,previousUpdate*1000-orderInterval)+orderInterval
+  assert(l.orderEventAt<=now)
+ }
  function ordered(id:string){
   const timestamps=l.pendingCargo[id]??=[]
   if(timestamps.length>=100)timestamps.shift()
@@ -129,6 +150,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
    case 'streamer': assert(typeof a.enabled==='boolean');l.streamerMode=a.enabled;break
    case 'levelBoost':{
     assert(developer)
+    l.developerProgress=true
     const progress=experienceProgress(l.xp),previousLevel=progress.level
     l.xp+=progress.required-progress.remaining
     if(previousLevel<10&&experienceProgress(l.xp).level>=10)l.aliDue=true
@@ -164,8 +186,8 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     for(const id of a.ids){const p=products.find(p=>p.id===id);assert(p);assert(experienceProgress(l.xp).level>=supplyUnlockLevel(id));spend(l,p!.price);ordered(id);l.stock[id]??=0;l.stock[id]+=p!.units*portions(id)}
     l.purchased=true;break
    }
-   case 'cancel': assert(l.washed&&a.index===l.index&&!l.cancelled.includes(a.index));if(l.aliDue)l.aliDue=false;l.cancelled.push(a.index);l.daily.missed++;l.stock.spit+=58;advance(l);break
-   case 'expire': assert(l.washed&&a.index===l.index);if(l.aliDue)l.aliDue=false;l.cancelled.push(l.index);l.daily.missed++;advance(l);break
+   case 'cancel': assert(l.washed&&a.index===l.index&&!l.cancelled.includes(a.index));orderEvent();if(l.aliDue)l.aliDue=false;l.cancelled.push(a.index);l.daily.missed++;l.stock.spit+=58;advance(l);break
+   case 'expire': assert(l.washed&&a.index===l.index);orderEvent();if(l.aliDue)l.aliDue=false;l.cancelled.push(l.index);l.daily.missed++;advance(l);break
    case 'pickup':
    case 'serve':{
     // Older clients still submit regular counter sales at this position.
@@ -185,6 +207,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     if(a.water)use(l,'water');if(a.cola)use(l,'cola')
     const correct=!!r.durum===!!a.durum&&matchesOrder(r,a.contents,a.ayran,!!a.water,!!a.cola)
     assert(l.washed||correct)
+    orderEvent()
     if(vip&&l.aliDue)l.aliDue=false
     if(correct){
      const original=orderPrice(r.ayran,false,false,!!r.water,!!r.cola),base=orderPrice(r.ayran,pickup,vip,!!r.water,!!r.cola),amount=base+(vip?orderTip(base,limit,a.timeLeft,original):orderTip(base,limit,a.timeLeft)),previousLevel=experienceProgress(l.xp).level
@@ -357,7 +380,7 @@ function validateState(s:Json,l:Ledger){
  l.stock=count
 }
 type RunRow={updated:number,revision:number,ledger:string,last_request:string|null}
-type SaveRow={ledger:string,state:string,revision:number}
+type SaveRow={ledger:string,state:string,revision:number,owner:string|null,seed:string|null}
 const roomLease=25
 const guestLease=12
 const guestActions=['use','alt','drop','Digit1','Digit2','Digit3','next','prev']
@@ -446,23 +469,35 @@ export async function onRequest({request,env,params}:Context){
   const roomOps=['room-open','room-close','room-host','room-join','room-guest','room-leave']
   const multiplayer=roomOps.includes(op)
   if(multiplayer&&!multiplayerEnabled)throw new Invalid(503,'Coming Soon')
-  if(!multiplayer&&!['start','save','load'].includes(op))throw new Invalid(404,'Ungültige Anfrage.')
+  if(!multiplayer&&!['start','save','save-code','load'].includes(op))throw new Invalid(404,'Ungültige Anfrage.')
   const db=env.DB;if(!db)throw new Invalid(503,'Spielserver nicht verfügbar.')
   await init(db)
+  const ip=request.headers.get('CF-Connecting-IP')??'unknown'
+  if(op!=='room-host'&&op!=='room-guest')await rate(db,op,ip)
   const data=await read(request)
-  if(op!=='room-host'&&op!=='room-guest')await rate(db,op,request.headers.get('CF-Connecting-IP')??'unknown')
   const previous=token(request),session=previous&&/^[a-f0-9]{64}$/.test(previous)?previous:random(),owner=await hash(session)
   const now=Math.floor(Date.now()/1000)
-  if(multiplayer)return await roomRequest(db,op,data,owner,session,now,developer)
+  if(multiplayer){
+   if(op==='room-host'||op==='room-guest'){
+    if(!previous||session!==previous)throw new Invalid(403,'Ungültige Spielsitzung.')
+    await rate(db,op,owner,180)
+   }
+   return await roomRequest(db,op,data,owner,session,now,developer)
+  }
   if(op==='start'||op==='load'){
-   let ledger=newLedger(data.days===true),state:unknown,revision=0
+   const privateSlot=!developer||data.privateCodes===true
+   let ledger:Ledger=newLedger(!developer||data.days===true),state:unknown,revision=0
    const id=crypto.randomUUID()
-   let code=(await hash(session+'|'+id+'|save')).slice(0,32)
+   let seed=random(),code=await privateCode(session,seed),fork=false
    if(op==='load'){
     if(typeof data.code!=='string'||!/^[a-f0-9]{32}$/.test(data.code))throw new Invalid(400,'Bitte einen gültigen Speicher-Code eingeben.')
-    const saved=await db.prepare('SELECT ledger,state,revision FROM game_saves WHERE code_hash=?').bind(await hash(data.code)).first<SaveRow>()
+    const saved=await db.prepare(`SELECT s.ledger,s.state,s.revision,r.owner,p.seed FROM game_saves s
+     LEFT JOIN game_runs r ON r.id=s.run_id LEFT JOIN game_private_codes p ON p.run_id=s.run_id WHERE s.code_hash=?`)
+     .bind(await hash(data.code)).first<SaveRow>()
     if(!saved)throw new Invalid(404,'Spielstand nicht gefunden.')
-    ledger=JSON.parse(saved.ledger);ledger.recipes=normalizeOrders(ledger.recipes);migrateSauceLedger(ledger)
+    ledger=JSON.parse(saved.ledger)
+    if(!developer&&ledger.developerProgress)throw new Invalid(404,'Spielstand nicht gefunden.')
+    ledger.recipes=normalizeOrders(ledger.recipes);migrateSauceLedger(ledger)
     if(!ledger.pendingCargo){
      ledger.pendingCargo={}
      const previous=JSON.parse(saved.state)
@@ -484,24 +519,41 @@ export async function onRequest({request,env,params}:Context){
     if(experienceProgress(ledger.xp).level<10){ledger.aliDue=false;ledger.vipArrival=-1}
     const savedState=JSON.parse(saved.state);migrateDiningRoom(ledger,savedState);if(experienceProgress(ledger.xp).level<10)savedState.orders.vipIndex=-1;savedState.orders.recipes=ledger.recipes;savedState.orders.xp=ledger.xp;savedState.orders.aliDue=ledger.aliDue
     state=developer?savedState:publicState(savedState)
-    revision=saved.revision;code=data.code
+    revision=saved.revision
+    // A code grants import. Only its existing browser session can replace that save.
+    fork=saved.owner!==owner||(privateSlot&&!saved.seed)
+    if(!fork){code=data.code;seed=saved.seed??seed}
    }
-   await db.batch([
-    db.prepare('INSERT INTO game_runs (id,owner,revision,ledger,updated) VALUES (?,?,?,?,?)').bind(id,owner,revision,JSON.stringify(ledger),now),
-    db.prepare('INSERT INTO game_run_slots (run_id,code_hash) VALUES (?,?)').bind(id,await hash(code))
-   ])
-    return response({id,revision,code,recipes:ledger.recipes,seed:ledger.seed,state},200,session)
+   const ledgerJson=JSON.stringify(ledger),codeHash=await hash(code)
+   const statements=[
+    db.prepare('INSERT INTO game_runs (id,owner,revision,ledger,updated) VALUES (?,?,?,?,?)').bind(id,owner,revision,ledgerJson,now),
+    db.prepare('INSERT INTO game_run_slots (run_id,code_hash) VALUES (?,?)').bind(id,codeHash)
+   ]
+   if(privateSlot)statements.push(db.prepare('INSERT INTO game_private_codes (run_id,seed) VALUES (?,?)').bind(id,seed))
+   if(fork)statements.push(db.prepare('INSERT INTO game_saves (code_hash,run_id,revision,ledger,state,created) VALUES (?,?,?,?,?,?)')
+    .bind(codeHash,id,revision,ledgerJson,JSON.stringify(state),now))
+   await db.batch(statements)
+   return response({id,revision,...(privateSlot?{}:{code}),recipes:ledger.recipes,seed:ledger.seed,state},200,session)
   }
   if(!previous||session!==previous||typeof data.id!=='string'||!/^[a-f0-9-]{36}$/.test(data.id)||!integer(data.revision,0,1000000))throw new Invalid(403,'Ungültige Spielsitzung.')
   const row=await db.prepare('SELECT updated,revision,ledger,last_request FROM game_runs WHERE id=? AND owner=?').bind(data.id,owner).first<RunRow>()
   if(!row)throw new Invalid(403,'Ungültige Spielsitzung.')
   const requestHash=await hash(JSON.stringify(data)),revision=data.revision+1
   const slot=await db.prepare('SELECT code_hash FROM game_run_slots WHERE run_id=?').bind(data.id).first<{code_hash:string}>()
-  if(typeof data.code!=='string'||!/^[a-f0-9]{32}$/.test(data.code))throw new Invalid(403,'Ungültige Spielsitzung.')
-  const code=data.code
-  const codeHash=await hash(code)
-  if(slot?.code_hash!==codeHash)throw new Invalid(403,'Ungültige Spielsitzung.')
-  if(row.revision===revision&&row.last_request===requestHash)return response({code,revision})
+  const privateSlot=await db.prepare('SELECT seed FROM game_private_codes WHERE run_id=?').bind(data.id).first<{seed:string}>()
+  if(!slot)throw new Invalid(403,'Ungültige Spielsitzung.')
+  if(op==='save-code'){
+   if(!privateSlot||row.revision<1||row.revision!==data.revision)throw new Invalid(403,'Ungültige Spielsitzung.')
+   const code=await privateCode(session,privateSlot.seed)
+   if(await hash(code)!==slot.code_hash)throw new Invalid(403,'Ungültige Spielsitzung.')
+   const saved=await db.prepare('SELECT revision FROM game_saves WHERE code_hash=?').bind(slot.code_hash).first<{revision:number}>()
+   if(saved?.revision!==row.revision)throw new Invalid(409,'Spielstand wurde bereits geändert.')
+   return response({code})
+  }
+  const code=data.code,codeHash=slot.code_hash
+  if(privateSlot?code!==undefined:!developer||typeof code!=='string'||!/^[a-f0-9]{32}$/.test(code)||await hash(code)!==codeHash)
+   throw new Invalid(403,'Ungültige Spielsitzung.')
+  if(row.revision===revision&&row.last_request===requestHash)return response({...(!privateSlot?{code}:{}),revision})
   if(row.revision!==data.revision)throw new Invalid(409,'Spielstand wurde bereits geändert.')
   const ledger:Ledger=JSON.parse(row.ledger)
   try{
@@ -521,7 +573,7 @@ export async function onRequest({request,env,params}:Context){
   ])
   const committed=await db.prepare('SELECT revision,last_request FROM game_runs WHERE id=? AND owner=?').bind(data.id,owner).first<RunRow>()
   if(committed?.revision!==revision||committed?.last_request!==requestHash)throw new Invalid(409,'Spielstand wurde bereits geändert.')
-  return response({code,revision})
+  return response({...(!privateSlot?{code}:{}),revision})
  }catch(e){
   if(e instanceof Invalid)return response({error:e.message},e.status)
   return response({error:'Spielserver nicht verfügbar.'},503)

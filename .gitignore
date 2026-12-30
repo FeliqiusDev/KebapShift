@@ -5,5 +5,7 @@ dist-developer/
 *.local
 .env
 .env.*
+.dev.vars
+.dev.vars.*
 *.jpg
 *.log

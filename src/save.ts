@@ -118,7 +118,7 @@ function snapshotForStorage(){
  }))
  return {...state,avatar:avatarSnapshot()}
 }
-let saving:Promise<string>|undefined
+let saving:Promise<void>|undefined
 let saveGeneration=0
 let autosaveTimer:number|undefined
 let lastAutosaveError=''
@@ -153,9 +153,8 @@ export function saveGame(){
  window.clearTimeout(hideSaveIndicator)
  saveIndicator.hidden=false
  const started=performance.now()
- saving=storeServerGame(JSON.parse(serialized)).then(code=>{
+ saving=storeServerGame(JSON.parse(serialized)).then(()=>{
   if(generation===saveGeneration){lastAutosaveError='';lastAutoSnapshot=serialized}
-  return code
  }).finally(()=>{
   if(generation!==saveGeneration)return
   saving=undefined

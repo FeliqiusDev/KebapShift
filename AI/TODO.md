@@ -1,5 +1,39 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- Alle vier Lichtschalter liegen an der tatsächlichen Wandfläche an. Der Edge-Test prüft die Position der Rahmenrückseiten und das Umschalten. Beide Builds bestanden.
+
+- diner-interactions-test in Edge prüft die Mundposition beim Biss für Dürüm und Döner, den ruhenden Teller, Kontaktstelle und Geräusch eines Spatula-Treffers sowie die neuen Wandschalter. durum-wrap-test und beide Builds bestanden.
+
+- Charaktervorschau wird beim Schließen der Einstellungen sofort entfernt. Der nächste Spielframe stellt die Spielerpose wieder her. avatar-test prüft Abgang ins Pausenmenü, Fortsetzen und erneutes Pausieren in Edge. Beide Builds bestanden.
+
+- Sicherungskasten: Modell und Handgriff in Edge visuell geprüft. breaker-test prüft Tür, Armreichweite, Umschalten erst beim Hebelanschlag, Statusleuchten und Abbruch beim Laden. Bestehende Tutorial- und Lieferprüfungen bestanden.
+
+- KS-Logo an Kasse und Theke: beide Motive und die zentrierte Metallplatte in Edge geprüft. Beide Builds und `Spielen.html` aktualisiert.
+
+- Fassadenrahmen: Vier dünne Metallprofile umschließen das 2487 × 315 Pixel große Panorama. KS-Logos in den versetzten Reihen an Übergängen und Außenkanten ergänzt. In Edge visuell geprüft. wall-posters-test prüft Rahmen, Proportionen, Texturübergänge und beide Build-Ausgaben.
+
+- Fassadenblende auf Dachbreite erweitert. Linke und rechte Musterflächen folgen derselben Musterteilung wie das mittige Originalpanorama. In Edge visuell geprüft. wall-posters-test prüft zusätzlich beide Übergänge pixelweise und die Original-PNGs in beiden Ausgaben. Beide Builds bestanden.
+
+- Fassadenpanorama: 851 × 315 Pixel mit unverändertem Seitenverhältnis mittig auf der gekürzten Blende. Vorder- und Rückansicht in Edge geprüft. wall-posters-test verifiziert Zentrierung, Proportionen und bytegleiche PNG-Kopien für Pages und Standalone. Beide Builds bestanden.
+
+- Ladenfront: Vorderseite bei Dämmerung und Rückseite mit vier Streben bei Tageslicht in Edge geprüft. wall-posters-test prüft das Laden der Fassadenmotive und die PNGs in der Website und Standalone-Datei sowie die Posterpositionen. Beide Builds bestanden.
+
+- Secret-Konfiguration: keine `.env` oder `.dev.vars` in Git-Index oder verfügbaren Refs gefunden. Dev-Server-Konfiguration, beide Builds und `Spielen.html` mit künstlicher `VITE_`-Variable geprüft. Cloudflare-Konfiguration eines konkreten Keys steht separat an, falls eine Function ihn benötigt.
+
+- Hoftor: Zaunpfosten und Asphaltkanten verwenden dieselben Maße. crosswalk-test prüft die Fläche innen und außen an beiden Pfosten sowie den unveränderten LKW-Verkehr. Beide Builds bestanden.
+
+- Zufahrt: crosswalk-test prüft in Edge sieben Markierungen auf dem Asphalt, Anhalten und Weiterfahren des LKW in beiden Richtungen sowie die Vorfahrt für Fußgänger in der Fahrspur eines Autos. book-cargo-timing und beide Builds bestanden.
+
+- Alte Spießanimation: kurzer Abwärtszug ohne Kamerafahrt, an die aktuelle Spießposition angepasst. Edge-Tests für fünf Schnittwinkel inklusive letzter Portion sowie 48 Griffkombinationen bestanden. Beide Builds und `Spielen.html` aktualisiert.
+
+- Lokalisierung: Edge prüft den EN/DE-Wechsel in der Dürüm-Hotbar, zusammengesetzte Küchen- und Bedienhinweise sowie den Sperrstatus auf den 3D-Buchseiten. Öffentlicher Build, Developer-Build und neue `Spielen.html` erfolgreich erstellt.
+
+- Build, Browsertests zum Spieß (5 Winkel inklusive Restportion), Griff/Armlängen, Dürüm, Avatar, D1-Validierung und öffentlicher Build mit CSP/Speichern geprüft. npm audit meldete keine bekannten Advisories. Live-HEAD zeigt den älteren Header-Stand. Pages/D1-Produktionskonfiguration und serverseitige Simulation der Küchenaktionen sind offen. Der große Startup-Test bleibt beim Einsammeln des Startgelds hängen (0 statt erwartetem Guthaben); die unabhängigen Online-Speichertests liefen durch.
+
+- Armbewegungen: Build, tutorial-shift (inkl. drei Schneideplätzen), held-arm und durum-wrap bestanden. Spülen, Schneiden und Wickeln in Edge per Screenshots geprüft. Multiplayer-Fremdansicht offen.
+
+- Build und Edge-Tests bestanden: tutorial-shift (Teller und genau eine unverzerrte Uhr in fünf Spülphasen), held-arm (48 Kombinationen), durum-wrap, book-cargo-timing (Silhouette vor und Produktbild nach Freischaltung).
+
 - Tutorial und Küche: Build, Edge-Tests tutorial-shift (Abgang, DE/EN, letzte Wäsche, 3 s, Spieß), tutorial-order-display, held-arm (48 Fälle) und durum-wrap bestanden. Ältere Tests customer-orders (Gast noch unterwegs), chopping (fresh setup) und serving (erwartet 0.9.2) offen.
 
 - Entwickler-Levelaufstieg mit L ohne Zeitlimit. Tastaturwiederholungen bleiben durch die Keydown-Prüfung gesperrt.

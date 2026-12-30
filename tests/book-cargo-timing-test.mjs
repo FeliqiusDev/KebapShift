@@ -11,7 +11,8 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import {looseItems} from './inventory'
  import {openRecipeBook,syncRecipeBookExperience,recipeBookFrame,recipeBookPose} from './recipe-book'
  import {PerspectiveCamera} from 'three'
- window.test={scene,startTestShift,snapshot,apply,orderSupplies,deliveryTick,deliveryVisible,movingDelivery,deliverySnapshot,looseItems,openRecipeBook,syncRecipeBookExperience,recipeBookFrame,recipeBookPose,PerspectiveCamera}
+ import {setLanguage} from './i18n'
+ window.test={scene,startTestShift,snapshot,apply,orderSupplies,deliveryTick,deliveryVisible,movingDelivery,deliverySnapshot,looseItems,openRecipeBook,syncRecipeBookExperience,recipeBookFrame,recipeBookPose,PerspectiveCamera,setLanguage}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -38,9 +39,29 @@ try{
   const t=window.test,verify=(value,msg)=>{if(!value)throw Error(msg)}
   const camera=new t.PerspectiveCamera()
   const book=t.scene.getObjectByName('recipeBook')
-  t.syncRecipeBookExperience(1e6)
+  t.syncRecipeBookExperience(0)
   t.openRecipeBook()
+  window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyD'}))
+  t.recipeBookFrame(.8,camera,false)
+  const colors=side=>{
+   const sheet=book.children[side].material.map.image
+   const pixels=sheet.getContext('2d').getImageData(78,56,356,244).data
+   const inks=new Set()
+   for(let i=0;i<pixels.length;i+=4)inks.add(pixels[i]*65536+pixels[i+1]*256+pixels[i+2])
+   return inks
+  }
+  verify(colors(1).has(0x504238),'locked icon has no silhouette')
+  verify(!colors(0).has(0x504238),'starter item has silhouette')
   const printed=i=>bookPrinting.get(book.children[i].material.map.image)
+  verify(printed(1)[0]==='Locked','English locked recipe label')
+  t.setLanguage('de')
+  verify(printed(1)[0]==='Gesperrt','German locked recipe label')
+  t.setLanguage('en')
+  t.syncRecipeBookExperience(1e6)
+  verify(!colors(1).has(0x504238),'silhouette remains after unlock')
+  window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyA'}))
+  t.recipeBookFrame(.8,camera,false)
+
   const contents=printed(1).filter((_,i)=>i%2===1)
   const pages=[]
   for(let i=1;i<=3;i++){

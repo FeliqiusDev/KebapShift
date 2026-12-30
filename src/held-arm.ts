@@ -14,23 +14,99 @@ export function bindActionArms(character:ReturnType<typeof createUsta>){
  for(const {side,upper,lower,hand} of actionArms){
   const elbow=character.elbows[side],wrist=character.wrists[side]
   for(const [pivot,joint,bone] of [[upper,character.arms[side],elbow],[lower,elbow,wrist]] as const){
+   // Author the mesh once in bone space. Only the joint rotations change.
    const model=joint.children[0].clone()
    const axis=new T.Quaternion().setFromUnitVectors(bone.position.clone().normalize(),new T.Vector3(0,-1,0))
    model.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(axis))
-   const length=new T.Group()
-   length.scale.y=1/bone.position.length()
-   length.position.y=.5
-   length.add(model)
-   pivot.clear().add(length)
+   pivot.clear().add(model)
+   pivot.userData.restLength=bone.position.length()
   }
-  const fingers=wrist.children[0].clone()
-  fingers.position.sub(new T.Vector3(0,-.048,.019))
-  hand.clear().add(fingers)
+  const watch=elbow.getObjectByName('wristwatch')
+  if(watch){
+   const strap=watch.clone()
+   strap.quaternion.setFromUnitVectors(wrist.position.clone().normalize(),new T.Vector3(0,-1,0))
+   strap.position.applyQuaternion(strap.quaternion)
+   lower.add(strap)
+  }
+  hand.clear()
+  for(const part of wrist.children){
+   const copy=part.clone()
+   copy.position.sub(palmOffset)
+   hand.add(copy)
+  }
  }
 }
 
 type Character=ReturnType<typeof createUsta>
 const palmOffset=new T.Vector3(0,-.048,.019)
+const axisY=new T.Vector3(),axisX=new T.Vector3(),axisZ=new T.Vector3(),basis=new T.Matrix4()
+
+// Use the back of the hand as a roll reference. A shortest-arc rotation alone
+// flips the cuff when the arm passes the vertical during an overhead shot.
+function connectLimb(segment:T.Group,a:T.Vector3,b:T.Vector3,normal:T.Vector3){
+ axisY.subVectors(a,b)
+ segment.position.copy(a)
+ axisY.normalize()
+ axisX.crossVectors(axisY,normal)
+ if(axisX.lengthSq()<.0001)axisX.crossVectors(axisY,across)
+ if(axisX.lengthSq()<.0001)axisX.crossVectors(axisY,vertical)
+ axisX.normalize()
+ axisZ.crossVectors(axisX,axisY)
+ segment.quaternion.setFromRotationMatrix(basis.makeBasis(axisX,axisY,axisZ))
+}
+
+type ActionArm=ReturnType<typeof actionArm>
+const vertical=new T.Vector3(0,1,0)
+const shoulder=new T.Vector3(),joint=new T.Vector3(),toward=new T.Vector3(),pole=new T.Vector3()
+const back=new T.Vector3(),across=new T.Vector3(),hinge=new T.Vector3(),normal=new T.Vector3()
+// Two fixed links meet at the elbow. For remote stations the cook leans
+// towards the work surface as a whole; the mesh lengths never depend on reach.
+function solveElbow(end:T.Vector3,a:number,b:number){
+ toward.subVectors(end,shoulder)
+ const span=toward.length()
+ if(span<.0001)toward.copy(vertical).negate()
+ else toward.divideScalar(span)
+ const reach=T.MathUtils.clamp(span,Math.abs(a-b)+.024,a+b-.016)
+ shoulder.addScaledVector(toward,span-reach)
+ const along=(a*a-b*b+reach*reach)/(2*reach)
+ axisX.copy(pole).addScaledVector(toward,-pole.dot(toward))
+ if(axisX.lengthSq()<.0001)axisX.crossVectors(toward,back)
+ if(axisX.lengthSq()<.0001)axisX.crossVectors(toward,vertical)
+ axisX.normalize()
+ joint.copy(shoulder).addScaledVector(toward,along).addScaledVector(axisX,Math.sqrt(Math.max(0,a*a-along*along)))
+}
+export function poseActionArm(parts:ActionArm,eye:T.Vector3,right:T.Vector3,point:T.Vector3,curl:number,twist=0,pitch=0){
+ const {upper,lower,hand,side}=parts,sign=side===0?1:-1
+ across.copy(right).setY(0).normalize()
+ back.crossVectors(across,vertical)
+ shoulder.copy(eye).addScaledVector(across,sign*.256).addScaledVector(back,.018)
+ shoulder.y-=.318
+ pole.copy(across).multiplyScalar(sign*.86).addScaledVector(vertical,-.95).addScaledVector(back,.45)
+ const upperLength=upper.userData.restLength,lowerLength=lower.userData.restLength
+ // First estimate the direction the palm faces, then solve to the wrist,
+ // rather than adding the palm length after solving the elbow.
+ solveElbow(point,upperLength,lowerLength)
+
+ // The long axis of the fingers follows the forearm, with a small independent
+ // bend at the wrist. The thumb points inwards on either side of the food.
+ axisY.subVectors(joint,point).normalize()
+ // When pointing straight down, follow camera yaw instead of flipping the thumb.
+ axisZ.copy(across).multiplyScalar(-sign)
+ axisZ.addScaledVector(axisY,-axisZ.dot(axisY))
+ if(axisZ.lengthSq()<.001)axisZ.copy(back)
+ axisZ.normalize()
+ axisX.crossVectors(axisY,axisZ)
+ hand.position.copy(point)
+ hand.quaternion.setFromRotationMatrix(basis.makeBasis(axisX,axisY,axisZ))
+ hand.rotateX(pitch*sign);hand.rotateY(twist*sign)
+ const fingers=hand.getObjectByName('knuckles')
+ if(fingers)fingers.rotation.z=sign*(.055+1.11*curl)
+ hinge.copy(palmOffset).applyQuaternion(hand.quaternion).negate().add(point)
+ normal.set(-sign,0,0).applyQuaternion(hand.quaternion)
+ solveElbow(hinge,upperLength,lowerLength)
+ connectLimb(lower,joint,hinge,normal)
+ connectLimb(upper,shoulder,joint,back)
+}
 const supportedItems=new Set(['plate','dirtyPlate','paper','raw','toast','burnt','meal','sliced','portion'])
 const handles=new Set(['knife','tool','meat','tongs','spatula','shopKey'])
 const contact=new T.Vector3(),palm=new T.Vector3(),target=new T.Vector3()
@@ -58,8 +134,6 @@ export function heldGripPoint(item:Item,out:T.Vector3){
  return out.set(lerp(min.x,max.x,.76),lerp(min.y,max.y,.43),lerp(min.z,max.z,.82))
 }
 
-// Scripted actions own the tool trajectory. Let the shoulder follow the reach
-// off camera instead of clamping the carving blade back to the idle pose.
 const shoulderRest=new WeakMap<T.Group,T.Vector3>()
 export function resetHeldShoulder(character:Character){
  const arm=character.arms[0]
@@ -67,6 +141,7 @@ export function resetHeldShoulder(character:Character){
  if(rest)arm.position.copy(rest)
  else shoulderRest.set(arm,arm.position.clone())
 }
+
 export function poseHeldArm(character:Character,item:Item,followTool=false){
  // The character faces local +Z, so joint zero is its anatomical right arm.
  const arm=character.arms[0],elbow=character.elbows[0],wrist=character.wrists[0]
@@ -74,7 +149,7 @@ export function poseHeldArm(character:Character,item:Item,followTool=false){
  heldGripPoint(item,contact)
  model.localToWorld(contact)
  model.getWorldQuaternion(handRotation)
- const tilt=item.bulk||supportedItems.has(item.kind)?1.40:item.kind==='supplyBox'?1.04:.74
+ const tilt=item.bulk||supportedItems.has(item.kind) ? 1.40 : item.kind==='supplyBox' ? 1.04 : .74
  handRotation.multiply(gripRotation.setFromEuler(handAngle.set(tilt,0,-.20)))
 
  // Solve the shoulder and elbow in the body's coordinates. If the camera pose
@@ -104,6 +179,11 @@ export function poseHeldArm(character:Character,item:Item,followTool=false){
  elbow.quaternion.setFromUnitVectors(lower.normalize(),localTarget.normalize())
  elbow.getWorldQuaternion(inverse)
  wrist.quaternion.copy(inverse.invert()).multiply(handRotation)
+ const fingers=wrist.getObjectByName('knuckles')
+ if(fingers){
+  const closed=handles.has(item.kind) ? 1.14 : .83
+  fingers.rotation.z=item.bulk ? .74 : supportedItems.has(item.kind) ? .25 : closed
+ }
 
  wrist.localToWorld(palm.copy(palmOffset))
  if(model.parent){

@@ -121,6 +121,32 @@ function oval(c:number,x:number,y:number,z:number,w:number,h:number,d:number,rz=
 function tube(c:number,x:number,y:number,z:number,a:number,b:number,h:number,rz=0,rx=0){
  piece(new T.CylinderGeometry(a,b,h,12),c,x,y,z,rx,rz)
 }
+// Elliptical sections give clothes a fitted waist and a sloping shoulder line
+// without changing the UVs or adding another draw call per garment.
+function tailored(color:number,rings:[number,number,number][]){
+ const shell=new T.LatheGeometry(rings.map(([y,w])=>new T.Vector2(w,y)),16)
+ const p=shell.attributes.position
+ for(let i=0;i<p.count;i++){
+  const [,width,depth]=rings[i%rings.length]
+  p.setZ(i,p.getZ(i)*depth/width)
+ }
+ shell.computeVertexNormals()
+ piece(shell,color,0,0,0)
+}
+// Round the side seams around the ribs while leaving the centre flat for
+// the printed logo. The same panel follows the hips below the belt.
+function apronPanel(color:number,y:number,z:number,width:number,height:number,depth:number,flare:number){
+ const panel=new T.BoxGeometry(width,height,depth,12,4,1)
+ const pos=panel.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const u=pos.getX(i)*2/width,v=.5-pos.getY(i)/height
+  const drape=.0018*Math.cos(u*11)*v
+  pos.setXYZ(i,pos.getX(i)*(1+flare*(v-.5)),pos.getY(i)-v*.006*Math.cos(u*Math.PI),
+   pos.getZ(i)-.065*u**4+drape)
+ }
+ panel.computeVertexNormals()
+ piece(panel,color,0,y,z)
+}
 type LensContour=readonly (readonly [number,number])[]
 const roundLens:LensContour=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)])
 const lensStyles:{rim:number,width:number,height:number,outline:LensContour,thickness:number,tint:number,opacity:number}[]=[
@@ -274,14 +300,21 @@ export function createAvatarHead(look:Look,guest=false,female=0,developerAvatar=
  for(let i=0;i<pos.count;i++){
  const y=pos.getY(i),z=pos.getZ(i),x=pos.getX(i)
  const nose=Math.max(0,1-Math.abs(x)*4)*Math.max(0,1-Math.abs(y+.22)*3)
- const width=yard?.151-Math.max(0,-y-.35)*.027:.15
- pos.setXYZ(i,x*width,y*.182,z*.156+(z>0?nose*(yard?.027:.036):0))
+ const jaw=T.MathUtils.smoothstep(-y,.27,.93)
+ const cheek=Math.exp(-((y+.20)**2)/.08)
+ const width=yard?.151-Math.max(0,-y-.35)*.027:.15+.006*cheek-.021*jaw
+ const chin=!yard&&z>0?.015*jaw:0
+ pos.setXYZ(i,x*width,y*.182,z*.156+chin+(z>0?nose*(yard?.027:.036):0))
  skull.attributes.uv.setX(i,skull.attributes.uv.getX(i)+.25)
  }
  skull.computeVertexNormals()
  const face=new T.Mesh(skull,new T.MeshLambertMaterial({map:yard?yardFace():portraitMap(look,female,true,vip)}))
  face.name='avatarFace';head.add(face)
- for(const s of [-1,1])oval(skin,s*.147,-.008,.015,.022,.042,.026)
+ for(const s of [-1,1]){
+  oval(skin,s*.147,-.008,.015,.022,.042,.026)
+  oval(skin,s*.15,-.034,.018,.014,.019,.016)
+  oval(new T.Color(skin).multiplyScalar(.7).getHex(),s*.163,-.008,.019,.007,.023,.013)
+ }
  if(female){
  flush(head)
  const originalHair=new T.Group();originalHair.name='guestHair';head.add(originalHair)
@@ -345,10 +378,16 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
  const hips=new T.Group(),hipBody=new T.Group(),chest=new T.Group(),chestBody=new T.Group()
  hips.name="hips";chest.name="chest";hips.position.y=.90;hipBody.position.y=-.90;hips.add(hipBody);root.add(hips)
  chest.position.y=1.03;chestBody.position.y=-1.03;chest.add(chestBody);hipBody.add(chest)
- chestBody.add(head);head.position.set(0,1.595,.044)
-if(!yard)tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
- oval(red,0,1.37,0,.26,.085,.189)
- tube(edge,0,1.439,0,.105,.119,.024)
+ chestBody.add(head);head.position.set(0,1.622,.039)
+ if(!yard){
+  const waist=female?.207:.232
+  tailored(red,[[.976,waist+.017,.186],[1.044,waist,.174],[1.146,waist+.009,.187],
+   [1.258,.256,.204],[1.35,.265,.184],[1.399,.217,.151],[1.435,.11,.105]])
+  tube(skin,0,1.466,.011,.088,.098,.132)
+  for(const s of [-1,1])oval(red,s*.142,1.375,.003,.128,.05,.139,s*-.217)
+  tube(edge,0,1.429,0,.112,.127,.03)
+  tube(red,0,1.446,0,.106,.114,.011)
+ }else oval(red,0,1.37,0,.26,.085,.189)
  if(guest){
  tube(red,0,.92,0,female?.232:.266,.25,.19)
  tube(edge,0,.85,0,.258,.262,.048)
@@ -390,15 +429,15 @@ if(!yard)tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
   if(chef)oval(edge,side*.063,1.347,.202,.009,.012,.008)
  }
  flush(chestBody)
- box(apron,0,1.152,.221,.386,.267,.073)
+ apronPanel(apron,1.152,.221,.401,.267,.073,-.16)
  box(apron,0,1.029,.224,.440,.064,.071)
- box(edge,0,1.282,.261,.386,.010,.008)
+ apronPanel(edge,1.282,.261,.37,.010,.008,0)
  for(const side of [-1,1]){
   box(apron,side*.133,1.335,.165,.040,.035,.224,0,.50)
   box(edge,side*.133,1.289,.269,.040,.030,.009)
-  box(edge,side*.187,1.170,.261,.008,.221,.008)
+  box(edge,side*.187,1.170,.211,.008,.221,.008)
  }
- box(edge,0,1.039,.264,.436,.017,.012)
+ apronPanel(edge,1.039,.264,.431,.017,.012,0)
  if(chef){
   box(edge,.105,1.214,.264,.101,.017,.012)
   box(0xc0ad87,.105,1.214,.272,.076,.006,.003)
@@ -408,9 +447,9 @@ if(!yard)tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
  }
  flush(bib)
  }else{
- oval(apron,0,1.10,.025,.273,.22,.249)
- box(apron,0,1.17,.23,.397,.287,.063)
- box(edge,0,1.309,.262,.395,.009,.007)
+ tailored(apron,[[.986,.245,.21],[1.046,.241,.205],[1.18,.255,.221],[1.308,.264,.198]])
+ apronPanel(apron,1.17,.232,.404,.287,.063,-.14)
+ apronPanel(edge,1.309,.262,.375,.009,.007,0)
 
  box(edge,0,1.029,.285,.289,.123,.022)
  box(apron,0,1.022,.297,.276,.096,.008)
@@ -419,7 +458,7 @@ if(!yard)tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
  box(apron,s*.155,1.37,.152,.048,.052,.319,0,.56)
  box(brass,s*.155,1.325,.268,.062,.047,.009)
  box(apron,s*.155,1.325,.274,.047,.027,.005)
- box(edge,s*.18,.85,.261,.008,.31,.009,s*.09)
+ box(edge,s*.18,.85,.24,.008,.31,.009,s*.09)
  if(cut==='crossback'||cut==='heritage')box(apron,s*.08,1.206,-.184,.042,.376,.026,s*.53,.12)
  if(cut==='vest')box(edge,s*.167,1.23,.272,.039,.159,.02,s*.35)
  if(cut==='leather')for(const y of [1.04,1.286])oval(brass,s*.18,y,.272,.013,.013,.007)
@@ -443,8 +482,15 @@ if(!yard)tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
  // Separate pelvis and apron skirt, allowing independent hip movement.
  oval(pants,0,.855,-.015,.247,.165,.191)
  if(!guest){
- box(apron,0,.832,.229,.464,.42,.055)
- box(edge,0,.635,.258,.46,.008,.006)
+ apronPanel(apron,.832,.225,.46,.42,.055,.12)
+ // A double-stitched waistband ties at the back above the split apron.
+ tube(apron,0,1.018,0,.249,.252,.051)
+ box(edge,0,1.014,-.247,.111,.044,.031)
+ for(const s of [-1,1]){
+  box(apron,s*.047,.949,-.249,.036,.158,.012,s*.38)
+  box(edge,s*.076,.881,-.249,.033,.011,.014,s*.38)
+ }
+ apronPanel(edge,.635,.255,.486,.009,.006,0)
  if(cut==='waist'||cut==='leather'||cut==='chef'){
   const width=cut==='leather'?.125:.16
   for(const side of [-1,1]){
@@ -453,51 +499,90 @@ if(!yard)tube(red,0,1.206,0,female?.207:.222,female?.233:.266,.449)
    box(edge,side*.116,.895,.276,width,.014,.013)
   }
  }
- if(cut==='stripe')for(let i=-4;i<=4;i++)box(edge,i*.05,.832,.258,.005,.404,.005)
+ if(cut==='stripe')for(let i=-4;i<=4;i++)box(edge,i*.05,.832,.258-.065*(i*.05/.23)**4,.005,.404,.005)
  if(cut==='heritage'){
-  box(edge,0,.72,.26,.409,.025,.006)
+  apronPanel(edge,.72,.259,.409,.025,.006,0)
   for(const side of [-1,1])box(edge,side*.206,.844,.26,.012,.386,.006)
  }
  }
  flush(hipBody)
  for(const s of [-1,1]){
  const arm=new T.Group();arms.push(arm);chestBody.add(arm);arm.position.set(.248*s,1.35,0)
+ arm.rotation.z=s*.09
  oval(courier?courierTrim:red,s*.012,-.056,0,.091,.132,.104,s*.2)
- tube(courier?courierTrim:red,s*.034,-.138,0,.088,.084,.144,s*.18)
+ tube(courier?courierTrim:red,s*.031,-.132,0,.091,.077,.148,s*.18)
  tube(edge,s*.048,-.208,0,.091,.09,.04,s*.18)
  const longSleeve=vip||!guest&&(cut==='chef'||cut==='hoodie')
- tube(longSleeve?red:skin,s*.06,-.285,.009,.068,.061,.14,s*.12,-.14)
- oval(skin,s*.065,-.348,.027,.063,.071,.061)
+ tube(longSleeve?red:skin,s*.059,-.279,.012,.066,.054,.157,s*.12,-.17)
+ oval(skin,s*.065,-.348,.027,.059,.063,.058)
+ if(!longSleeve){
+  tube(red,s*.05,-.231,0,.082,.08,.019,s*.18)
+  tube(edge,s*.052,-.241,.002,.081,.079,.006,s*.18)
+ }
  flush(arm)
  const elbow=new T.Group()
  elbow.position.set(s*.065,-.348,.027);arm.add(elbow);elbows.push(elbow)
- tube(longSleeve?red:skin,s*.067,-.46,.079,.063,.041,.258,0,-.41)
+ // The forearm widens below the elbow and narrows towards the carpal bones.
+ const forearmColor=longSleeve?red:skin
+ tube(forearmColor,s*.066,-.390,.046,.054,.058,.105,0,-.43)
+ tube(forearmColor,s*.066,-.509,.101,.058,.035,.164,0,-.43)
+ oval(skin,s*.066,-.582,.135,.039,.043,.039)
+ if(!longSleeve)tube(skin,s*.066,-.566,.127,.041,.039,.037,0,-.43)
  if(longSleeve)tube(edge,s*.066,-.563,.126,.05,.049,.036,0,-.41)
+
  flush(elbow)
  elbow.children[0].position.copy(elbow.position).negate()
  const wrist=new T.Group();wrist.position.set(s*.001,-.235,.108);elbow.add(wrist);wrists.push(wrist)
- oval(skin,s*.066,-.615,.153,.045,.077,.056)
- for(let j=0;j<4;j++)oval(skin,s*.06,-.674+j*.005,.122+j*.022,.015,.047,.013,-s*.26)
- oval(skin,s*.036,-.616,.191,.021,.043,.022,-s*.35)
- if(s===1&&!yard){
- tube(charcoal,.067,-.538,.112,.049,.048,.043,0,-.41)
- tube(brass,.067,-.529,.154,.034,.034,.016,0,Math.PI/2)
- tube(0xe8dbc4,.067,-.529,.164,.028,.028,.006,0,Math.PI/2)
- box(charcoal,.067,-.52,.17,.004,.02,.004)
- box(charcoal,.06,-.526,.17,.015,.004,.004)
- }
+ // Thumb and knuckles oppose one another. Keep the four fingers on a common
+ // hinge so that a flat palm can close around a utensil without scaling it.
+ const origin=elbow.position.clone().add(wrist.position)
+ oval(skin,s*.067,-.607,.143,.036,.055,.046)
+ oval(skin,s*.066,-.632,.155,.030,.037,.052)
+ oval(skin,s*.041,-.610,.180,.021,.036,.023,-s*.55)
+ oval(skin,s*.022,-.631,.181,.016,.026,.016,-s*.68)
  flush(wrist)
- wrist.children[0].position.copy(elbow.position).add(wrist.position).negate()
+ wrist.children[0].position.copy(origin).negate()
+ const knuckles=new T.Group()
+ knuckles.name='knuckles'
+ knuckles.position.set(0,-.066,.018);wrist.add(knuckles)
+ for(let j=0;j<4;j++){
+  const z=(j-1.5)*.022,len=[.042,.052,.059,.054][j]
+  oval(skin,-s*.003,-len*.36,z,.012,len*.51,.011,-s*.16)
+  oval(skin,-s*.008,-len*.64,z,.0125,.014,.0115)
+  oval(skin,-s*.016,-len*.81,z,.012,len*.34,.011,-s*.68)
+  oval(skin,-s*.005,-len*.875,z,.003,.009,.007,-s*.68)
+ }
+ flush(knuckles)
+ knuckles.rotation.z=-s*.18
+ // Keep the strap on the forearm while the palm turns around a handle.
+ if(s===1&&!yard){
+  tube(charcoal,.067,-.538,.112,.054,.053,.043,0,-.41)
+  tube(brass,.067,-.520,.158,.033,.033,.014,0,Math.PI/2-.41)
+  tube(0xe8dbc4,.067,-.516,.167,.027,.027,.006,0,Math.PI/2-.41)
+  box(charcoal,.067,-.506,.167,.004,.02,.004,0,-.41)
+  box(charcoal,.06,-.513,.17,.015,.004,.004)
+  flush(elbow)
+  const watch=elbow.children.at(-1)!
+  watch.name='wristwatch';watch.position.copy(elbow.position).negate()
+ }
  const leg=new T.Group();hipBody.add(leg);legs.push(leg);leg.position.set(s*.123,.9,0)
- tube(pants,0,-.221,0,.122,.093,.51)
+ tube(pants,0,-.196,0,.121,.092,.454)
+ tube(pants,0,-.413,.003,.095,.082,.107,0,-.07)
+ oval(pants,0,-.455,.01,.084,.075,.09)
  flush(leg)
  const knee=new T.Group();knee.position.set(0,-.465,0);leg.add(knee);knees.push(knee)
- tube(guest?0x242b33:pants,0,-.621,0,.099,.085,.405)
+ const trouser=guest?0x242b33:pants
+ tube(trouser,0,-.529,-.007,.085,.094,.144,0,.09)
+ tube(trouser,0,-.687,-.012,.094,.072,.191,0,-.045)
+ tube(trouser,0,-.761,0,.079,.084,.047)
  flush(knee)
  knee.children[0].position.copy(knee.position).negate()
  const ankle=new T.Group();ankle.position.set(0,-.33,0);knee.add(ankle);ankles.push(ankle)
- oval(0x201e20,0,-.804,.044,.098,.081,.166)
- box(0x151415,0,-.872,.045,.18,.049,.294)
+ oval(0x201e20,0,-.814,.052,.095,.066,.161)
+ oval(0x28272a,0,-.8,.002,.088,.069,.094)
+ for(const z of [.069,.091,.113])box(0x4a4540,0,-.756-(z-.069)*.33,z,.101,.008,.01,0,-.31)
+ oval(0x151415,0,-.868,.051,.098,.031,.17)
+ box(0x141313,0,-.888,.036,.161,.021,.258)
  flush(ankle)
  ankle.children[0].position.copy(knee.position).add(ankle.position).negate()
  }

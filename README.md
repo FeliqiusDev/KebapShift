@@ -31,6 +31,8 @@ Der Build enthält ausschließlich die Website-Dateien. Die lokale Spielen.html 
 
 In Cloudflare Pages unter **Settings → Bindings → Add → D1 database** die Variable `DB` mit der Datenbank `kebab-saves` verbinden. Für Production (und bei Bedarf Preview) einstellen und neu deployen. Die API erstellt ihre Tabellen und Indizes bei der ersten Anfrage automatisch. Die Functions müssen im Repository-Wurzelordner liegen, der Build-Output bleibt `dist`.
 
+Externe API-Keys für Pages Functions gehören im Pages-Projekt unter **Settings → Variables and Secrets → Add** als verschlüsseltes **Secret** in die jeweilige Umgebung. Der Variablenname muss zum Zugriff über `context.env` in der Function passen. Anschließend neu deployen. Lokale Values können in einer ignorierten `.dev.vars` neben der Wrangler-Konfiguration liegen. Beide Vite-Builds schließen eigene Umgebungsvariablen aus. Die aktuelle D1-API nutzt das Binding `DB`.
+
 Offizielle Dokumentation: https://developers.cloudflare.com/pages/get-started/git-integration/
 
 ## Lokal
@@ -47,7 +49,9 @@ Am Laden-PC unter **Mehrspieler** nach dem Tutorial eine Runde öffnen. Ein Gast
 
 ## Spielstände
 
-Spielstände liegen ausschließlich in D1. Der 32-stellige zufällige bzw. kryptografisch abgeleitete Hex-Code ist der geheime Wiederherstellungsschlüssel und funktioniert geräteübergreifend. Alle fünf Minuten wird der aktuelle Spielstand unter demselben Code aktualisiert. Auch manuelles Speichern aktualisiert diese Welt. Beim Laden wird der ursprünglich eingegebene Code weiterverwendet. Gleichzeitige Sitzungen erhalten bei überholten Revisionen einen Konflikt, damit ein neuerer Stand erhalten bleibt. Sitzungscookies sind HttpOnly, Secure und SameSite=Strict; Codes werden gehasht gespeichert. Lokale Altspielstände werden nicht übernommen. Die Sprache und Charaktereinstellungen bleiben reine Browserpräferenzen.
+Spielstände liegen in D1. Der 32-stellige Speichercode erlaubt den Import des Spielstands und muss geheim bleiben. Autosaves laufen alle fünf Minuten über das Sitzungscookie. Der Browser erhält den Code erst über „Code kopieren“. Beim Laden in derselben Browsersitzung bleibt der Code gültig. Ein anderer Browser erstellt eine eigene Kopie mit eigenem Code. Ältere Codes bleiben importierbar. Der erste Import eines älteren Spielstands in das neue System erstellt ebenfalls eine Kopie. Gleichzeitige Änderungen an veralteten Revisionen werden abgelehnt. D1 speichert Code-Hashes. Das Sitzungscookie nutzt HttpOnly, Secure und SameSite=Strict. Sprache und Charaktereinstellungen bleiben Browserpräferenzen.
+
+Beim Speichern berechnet die API Kontostand, XP und Bestand aus Regeln und validierten Aktionen. Das Browserspiel simuliert die Küche lokal. Die API verifiziert somit die Folgen eines Spielzugs beim Speichern, während die Ausführung im Browser liegt. Der Produktionsbuild generiert eine Content Security Policy für die statischen Seiten. Die Regeln gelten nach dem gemeinsamen Deployment von `dist` und `functions`.
 
 Der Server berechnet beim Speichern den Saldo, Bestellfortschritt, Möbelkäufe und Warenansprüche aus validierten Spielaktionen und prüft den Snapshot. Die Physik und einzelnen Kochaktionen bleiben im Browser. Ein manipulierter Client kann regelkonforme Aktionen simulieren; für vollständige Anti-Cheat-Autorität müssten alle Spielaktionen serverseitig simuliert werden. Es gibt keine Echtgeldtransaktionen.
 

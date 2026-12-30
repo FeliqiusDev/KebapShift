@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {deliveryX,deliveryZ} from './world'
+import {driveway} from './layout'
 
 const route=(points:number[][])=>new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
 
-export const accessX=-13
+export const accessX=driveway.x
 const radius=2.4,straight=deliveryX-accessX-radius
 const turnEnd=deliveryZ+radius
 export const deliveryInbound=route([[45,-15.35],[-7,-15.35],[-10,-15.35],[-13,-13],[-13,-7],[-13,8],[-11,12.6],[-8,13.1],[deliveryX,deliveryZ]])

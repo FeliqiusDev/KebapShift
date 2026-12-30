@@ -1,12 +1,13 @@
 import {tutorialInteractionAllowed} from './tutorial-permissions'
+import {beginBreakerFlip,breakerAngle,breakerFlipActive,breakerFlipFrame,cancelBreakerFlip} from './breaker-animation'
 import {flyingFurniture} from './inventory'
 import {powerDisplays} from './art'
 import {ingredientMarkers,freshMarkers,props as kitchenProps} from './environment'
 import {developerContent} from './developer-content'
 import {radioUse,radioFrame,resetRadio} from './radio'
-import {electrical,mains,supplied,spitPowered,circuits,breakerY,panelZ} from './electricity'
+import {electrical,mains,supplied,spitPowered,circuits,panelZ} from './electricity'
 import {daylightFrame,dimDownlight,scene} from './art'
-import {fuseCover,breakerKeys,electricLoads,pcScreen,spitHeating} from './environment'
+import {spitBody,fuseCover,breakerKeys,breakerIndicators,electricLoads,pcScreen,spitHeating} from './environment'
 import {tr} from './i18n'
 import {resetTutorial} from './tutorial-state'
 import {extractUnit,cancelPanSelection,cook,itemInfo,mealFrame,resetMeal,useLoose,canWash,startWash,washActive,kitchenBusy,strikeGuest,assignedPanHint,unpoweredSpitHint} from './cooking'
@@ -151,6 +152,14 @@ function aimTarget(cam:T.PerspectiveCamera){
  return ''
  }
  const object=yardTrace??trace(ray,entered()&&insideShop(player.x,player.z))
+ // A ray entering the edge of the station box can meet a neighbouring grill
+ // before the box face, especially when standing close on either side.
+ if(held?.kind==='tool'&&entered()&&insideShop(player.x,player.z)&&stationAvailable('spit')&&spitBody.visible){
+  const meat=ray.intersectObject(spitBody,true)[0]
+  if(meat&&meat.distance<=object.obstruction+.035&&(!object.id||meat.distance<object.distance)){
+   focus='spit';hint=cook(focus);return hint
+  }
+ }
  focus=''
  if(keyTarget(ray.ray)){focus='introKey';return 'Schlüssel nehmen'}
  if(caseTarget(ray.ray)){focus='introCase';return 'Koffer öffnen'}
@@ -203,6 +212,7 @@ function aimTarget(cam:T.PerspectiveCamera){
  for(const hit of hits){
  const id=hit.object.userData.id
  if(id==='cold'||id==='drinks')continue
+ if(id==='spit'&&held?.kind==='tool'&&hit.distance>object.obstruction+.035)continue
  if(!stationAvailable(id))continue
  if(!entered()&&id!=='back')continue
  if(id==='back'&&!entered()){focus=id;return equipped()?.kind==='shopKey'?'E/LMB · Aufschließen':'Abgeschlossen'}
@@ -258,6 +268,7 @@ const zones=[0,0,1,2],power=[false,false,false],positions=[false,false,false,fal
 export const lightSnapshot=()=>power[0]
 export const lightingSnapshot=()=>({power:[...power],positions:[...positions],breakers:[...electrical.breakers],brightness:electrical.brightness,warmth:electrical.warmth})
 export function restoreLight(on:boolean,state?:ReturnType<typeof lightingSnapshot>){
+ cancelBreakerFlip()
  electrical.open=false;fuseCover.rotation.y=0
  electrical.breakers=state?.breakers?.slice()??[true,true,true,true]
  electrical.brightness=T.MathUtils.clamp(state?.brightness??100,50,150);electrical.warmth=state?.warmth??68
@@ -294,7 +305,8 @@ export function lights(){
  electricLoads.forEach(o=>o.visible=powered)
  spitHeating.visible=spitPowered()
  ;(pcScreen.material as T.MeshBasicMaterial).color.set(mains()?0xffffff:0x000000)
- breakerKeys.forEach((key,i)=>{key.position.y=breakerY(i)+(electrical.breakers[i]?.043:-.043)})
+ breakerKeys.forEach((key,i)=>{if(!breakerFlipActive(key))key.rotation.z=breakerAngle(electrical.breakers[i])})
+ breakerIndicators.forEach((lamp,i)=>lamp.material.color.set((i===3?mains():supplied(i))?'#73e5a1':'#29352f'))
 }
 export function washUse(guestWash?:()=>void){if(!tutorialAllows(focus))return;cancelPanSelection();if(focus.startsWith('loose')){const box=looseItem(focus);if(supplyBox(box)){if(box.quantity)extractUnit(box);else openPackage(focus);return}}if(focus==='tap'&&canWash()){if(guestWash){guestWash();return}player.vx=player.vz=0;startWash()}}
 export function use(guestWash?:()=>void){
@@ -303,7 +315,13 @@ export function use(guestWash?:()=>void){
  if(!id||!tutorialAllows(id))return
  focus=''
  if(id==='fuseCover'){electrical.open=!electrical.open;slide(-5.6,panelZ,false);return}
- if(id.startsWith('breaker')){const i=Number(id.slice(7));electrical.breakers[i]=!electrical.breakers[i];lights();return}
+ if(id.startsWith('breaker')){
+  const i=Number(id.slice(7)),on=!electrical.breakers[i]
+  const commit=()=>{electrical.breakers[i]=on;lights()}
+  if(guestWash)commit()
+  else beginBreakerFlip(breakerKeys[i],on,commit)
+  return
+ }
  if(id==='noPower')return
  if(id==='introCase'){collectCase();return}
  if(id==='introKey'){collectKey();return}
@@ -311,7 +329,11 @@ export function use(guestWash?:()=>void){
  if(id==='sleepBag'){if(!guestWash)beginSleep(guestsInside());return}
  if(id==='installFurniture'){const it=equipped();if(it instanceof FurniturePackage&&ray.ray.intersectBox(furnitureBounds(it.furnitureId),new T.Vector3())&&installFurniture(it.furnitureId)){take();hideFurniturePreviews();updateFurniture();indexSurfaces()}return}
  if(id==='back'&&!entered()){beginEntrance();return}
- if(id.startsWith('guest')){const guest=reachableGuest();if(guest&&id==='guest'+guest.index)strikeGuest(guest.index,true);return}
+ if(id.startsWith('guest')){
+  const guest=reachableGuest()
+  if(guest&&id==='guest'+guest.index)strikeGuest(guest.index,true,ray.ray.at(guest.distance,new T.Vector3()))
+  return
+ }
  if(id==='place'){place();return}
  if(id.startsWith('loose')){useLoose(id,true);return}
 
@@ -334,7 +356,8 @@ export function serviceFrame(cam:T.Camera,now:number){
  clockHands.forEach((hand,i)=>hand.rotation.z=-minutes*Math.PI*2/[720,60,1][i%3])
  shopSignFrame(dt)
  fuseCover.rotation.y=T.MathUtils.lerp(fuseCover.rotation.y,electrical.open?-1.77:0,1-Math.exp(-dt*12))
- switches.forEach((key,i)=>key.rotation.x=T.MathUtils.lerp(key.rotation.x,positions[i]?.22:-.22,1-Math.exp(-dt*20)))
+ breakerFlipFrame(dt,cam)
+ switches.forEach((key,i)=>key.rotation.x=T.MathUtils.lerp(key.rotation.x,positions[i]?.14:-.14,1-Math.exp(-dt*20)))
  waterFrame(now,washActive())
  radioFrame(dt)
  mealFrame(cam,now/1000)

@@ -172,6 +172,10 @@ export function transformSound(x:number,z:number){
  sound(x,z,240,.12,.19,false)
  sound(x,z,660,.08,.23,false)
 }
+export function spatulaContactSound(x:number,z:number){
+ sound(x,z,245,.095,.075,false)
+ sound(x,z,1850,.075,.058,true)
+}
 let hornWave:PeriodicWave|undefined
 export function truckHorn(){
  if(!ctx)return

@@ -18,6 +18,7 @@ const app=await build({entryPoints:['src/main.ts'],bundle:true,write:false,plugi
      get appearance(){return look},
      get angle(){return usta.root.rotation.y},
      get zoom(){return avatarZoom},
+     get avatarLayer(){return usta.root.parent===portrait?'preview':usta.root.parent===scene?'world':'detached'},
      get apron(){return !!usta.root.getObjectByName('apronBib')},
      get outfit(){return renderedOutfit},
      get frames(){return usta.root.getObjectByName('glasses')?.children.length??0},
@@ -146,13 +147,22 @@ try{
  assert.ok(await page.getByRole('button',{name:'Buy · $25.00'}).isDisabled())
  assert.equal(await page.evaluate(()=>avatarTest.appearance.outfit),0)
  await page.screenshot({path:'avatar-outfit-review.jpg'})
+ assert.equal(await page.evaluate(()=>avatarTest.avatarLayer),'preview')
  await page.locator('aside > button').click()
  assert.equal(await page.locator('[data-category]').count(),6)
  await page.locator('aside > button').click()
+ assert.equal(await page.evaluate(()=>avatarTest.avatarLayer),'detached')
+ await page.locator('#start').click()
+ await page.waitForFunction(()=>document.pointerLockElement&&avatarTest.avatarLayer==='world')
+ await page.keyboard.press('Escape')
+ await page.locator('#save').waitFor({state:'visible'})
  const save=async()=>{
   await page.locator('#save').click()
-  await page.waitForFunction(()=>document.querySelector('#saveCode').value.length===32)
-  const code=await page.locator('#saveCode').inputValue()
+  await page.getByText('Game saved',{exact:true}).waitFor()
+  assert.equal(await page.locator('#saveCode').inputValue(),'')
+  const revealing=page.waitForResponse(r=>r.url().endsWith('/api/game/save-code'))
+  await page.locator('#saveAction').click()
+  const {code}=await (await revealing).json()
   await page.locator('#saveBack').click()
   return code
  }
@@ -161,7 +171,7 @@ try{
  await page.locator('[data-option="4"]').click()
  await page.getByRole('button',{name:'Buy · $25.00'}).click()
  assert.equal(await page.evaluate(()=>avatarTest.appearance.outfit),4)
- assert.equal(await page.evaluate(()=>avatarTest.balance),147500)
+ assert.equal(await page.evaluate(()=>avatarTest.balance),177500)
  await page.keyboard.press('Escape');await page.keyboard.press('Escape')
  assert.equal(await save(),code)
  await page.locator('#return').click()
@@ -171,7 +181,7 @@ try{
  await page.locator('#saveAction').click()
  await page.waitForFunction(()=>document.pointerLockElement&&avatarTest.appearance.outfit===4)
  assert.equal(await page.evaluate(()=>avatarTest.appearance.colors.eyes),savedEyeColor)
- assert.equal(await page.evaluate(()=>avatarTest.balance),147500)
+ assert.equal(await page.evaluate(()=>avatarTest.balance),177500)
  await page.close()
 
  const touch=await openPage({viewport:{width:420,height:800},hasTouch:true,isMobile:true})

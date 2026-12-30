@@ -145,10 +145,10 @@ export function powerDisplays(on:boolean,icons:T.Mesh[]){
  const strips=mats.get('lit') as T.MeshBasicMaterial|undefined
  strips?.color.set(on?0xffffff:0)
 }
-export function sign(x:number,y:number,z:number,w:number,h:number,lines:string[],angle=0,bg='#651e18',fg='#ffdf98'){
+export function sign(x:number,y:number,z:number,w:number,h:number,lines:string[],angle=0,bg='#651e18',fg='#ffdf98',font='900 italic 48px Arial'){
  const width=Math.round(64*w/h*lines.length)
  const paint=(c:CanvasRenderingContext2D)=>{
- c.fillStyle=bg;c.fillRect(0,0,width,64*lines.length);c.fillStyle=fg;c.textAlign='center';c.font='900 italic 48px Arial'
+ c.fillStyle=bg;c.fillRect(0,0,width,64*lines.length);c.fillStyle=fg;c.textAlign='center';c.font=font
  lines.forEach((s,i)=>c.fillText(tr(s),width/2,49+i*64,width*.93))
  for(let i=0;i<width;i++){c.fillStyle='#14070033';c.fillRect((i*37)%width,(i*17)%(64*lines.length),2,2)}
  }

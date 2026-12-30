@@ -1,5 +1,9 @@
 # Architektur und Einstiegspunkte
 
+- Vite reicht keine eigenen Umgebungsvariablen an den Browser weiter. Secrets für Pages Functions gehören in Cloudflares Variables and Secrets und bleiben serverseitig in `context.env`.
+
+- Die öffentliche Spiel-API bindet Schreibrechte an Session und Revision. Der Browser erhält den Speichercode separat über save-code. Bei einem Import aus fremder Sitzung entsteht eine unabhängige D1-Kopie. Das Aktionsprotokoll bleibt klientseitig erzeugt und wird beim Speichern serverseitig ausgewertet.
+
 Die TypeScript-Module liegen in src/, Tests in tests/, standalone.mjs in scripts/. Cloudflare Pages veröffentlicht nur dist/ aus npm run build:pages. Die Geometrie und Texturen werden überwiegend prozedural erzeugt, es gibt keine externe Modellbibliothek.
 
 | Datei | Aufgabe und wichtige Symbole |
@@ -23,7 +27,7 @@ Die TypeScript-Module liegen in src/, Tests in tests/, standalone.mjs in scripts
 | world.ts | player, walls, solid(), doors, panel(), blocked(), swing(), step(), jump(), insideShop(). Spielerphysik und bewegliche Tür-Hitboxen. |
 | art.ts | scene, box(), cyl(), lump(), group(), finish(), sign(), canvas(), light(), downlight(), surfaces. Prozedurale Materialien, gerichtete Deckenbeleuchtung und Instancing. |
 | environment.ts | build(), building(), kitchen(), island(), fridge(), pantry(), wash(), outside(), grounds(). Karte, Modelle, Hitbox-Registrierung, Stationen und Vorratsmodelle. |
-| restaurant.ts / traffic.ts | Gastraum und Straßenkulisse. Zwei wiederverwendete Fahrzeuge fahren mit eigenen Leuchten auf getrennten Spuren. Straßengrenzen und Gehweg liegen in layout.ts. |
+| restaurant.ts / traffic.ts | Gastraum und Straßenkulisse. Zwei wiederverwendete Fahrzeuge fahren mit eigenen Leuchten auf getrennten Spuren. Straßengrenzen und Zebrastreifen liegen in layout.ts. traffic.ts und supply.ts prüfen Fußgänger vor Straße und Zufahrt. |
 | pedestrians.ts | Lokale Gehweganimation mit wiederverwendeten Figuren und einer festen Spur je Richtung. |
 | light-volume.ts | Gemeinsame volumetrische Beleuchtung und Nebel an den Straßenenden. Die Szenentiefe verdeckt Lichtkegel und bestimmt den Nebel pro Bildpunkt. |
 | flatbread.ts | Gemeinsames Brotprofil für Vorrat, Grill und belegten Döner. Die Papierkontur verwendet denselben Brotrand. |
@@ -60,7 +64,7 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 
 ## Geometrie und Koordinaten
 
-- Y ist Höhe. Der Laden reicht von X −6 bis +6 und Z −8 bis +7,6. layout.ts definiert Tischplätze, Zugangswege, Fächer und Ausgabe. restaurant.ts baut Gastraum, Eingang, Straße und Hof.
+- Y ist Höhe. Der Laden reicht von X −6 bis +6 und Z −8 bis +7,6. layout.ts definiert Tischplätze, Zugangswege, Fächer und Ausgabe. restaurant.ts baut Gastraum, Eingang, Straße und Hof. facade-sign.ts baut die durchgehende Frontblende mit Stahlstreben und lädt das durchgehende Panorama mit ergänztem KS-Muster als einzelne PNG-Textur. Die Standalone-Datei bettet sie über posterAssets ein.
 - Tresen bei Z 0 mit Durchgang links. Kochzeile bei Z 3, Trennwand bei Z 3,5 mit Durchgang rechts. Spüle und Kühlung bei Z 4, Gemüseregal und PC an der Rückwand. Personaltür bei X −4,3. LKW bei Z 13,1.
 - Die Spülenstation liegt um 0,24 m weiter links; der Mittelpunkt aus sauberem und schmutzigem Tellerstapel liegt auf der Mitte der Durchreiche bei X 1,54. Das Spülbecken endet auf derselben Höhe wie die Arbeitsfläche; der Beckenboden füllt die Innenöffnung nahezu vollständig, und die fünf Wandbürsten hängen mittig über der Öffnung. Der obere Wandabschnitt über der Durchreiche ist eine vollständige Fliesenreihe mit Oberkante Y 2,9; die heiße Soße ist auf X 1,54 ausgerichtet. `environment.ts` skaliert Wandfliesen auf einheitliche Ziegelmaße und richtet die geschlossenen Holzblöcke unter den Arbeitsplattenkanten aus.
 - Das Holzregal an der Rückwand hat vier anwählbare Paketplätze je Regalhöhe (`woodShelf{level}_{slot}`); `stockDelivery()` legt das Paket in genau den anvisierten freien Slot und dreht seine Vorderseite zum Spieler. Alte gespeicherte Kartons auf diesem Regal werden beim Laden ebenfalls gedreht.

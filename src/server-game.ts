@@ -14,10 +14,10 @@ export type GameAction=
  | {type:'serve'|'pickup',index:number,contents:number[],ayran:boolean,water?:boolean,cola?:boolean,wrapped:boolean,durum?:boolean,timeLeft?:number,vip?:boolean}
 
 type Recipes=ReturnType<typeof generateOrders>
-type Run={id:string,revision:number,code:string,recipes:Recipes,seed?:number}
+type Run={id:string,revision:number,recipes:Recipes,seed?:number}
 let run:Run|undefined,actions:GameAction[]=[]
 let session=0
-let pending:{id:string,revision:number,code:string,actions:GameAction[],state:unknown}|undefined
+let pending:{id:string,revision:number,actions:GameAction[],state:unknown}|undefined
 
 class GameRequestError extends Error{constructor(public status:number,message:string){super(message)}}
 export async function gameRequest<T>(path:string,data:unknown):Promise<T>{
@@ -34,7 +34,7 @@ export function clearServerGame(){session++;run=undefined;actions=[];pending=und
 export async function startServerGame(){
  clearServerGame()
  const version=session
- const next=await gameRequest<Run>('start',{days:true})
+ const next=await gameRequest<Run>('start',{days:true,privateCodes:true})
  if(version!==session)throw Error('Spiel wurde gewechselt.')
  run=next
  return {recipes:next.recipes,seed:next.seed}
@@ -48,21 +48,27 @@ export async function storeServerGame(state:unknown){
  let actionCount=actions.length
  if(pending){
   const previous=pending
-  let receipt:{code:string,revision:number}
+  let receipt:{revision:number}
   try{receipt=await gameRequest('save',previous)}catch(error){if(error instanceof GameRequestError&&error.status<500&&error.status!==429)pending=undefined;throw error}
   if(run!==current)throw Error('Spiel wurde gewechselt.')
   current.revision=receipt.revision;actions.splice(0,previous.actions.length);actionCount-=previous.actions.length;pending=undefined
  }
- const request={id:current.id,revision:current.revision,code:current.code,actions:actions.slice(0,actionCount),state}
+ const request={id:current.id,revision:current.revision,actions:actions.slice(0,actionCount),state}
  pending=request
  try{
-  const result=await gameRequest<{code:string,revision:number}>('save',request)
+  const result=await gameRequest<{revision:number}>('save',request)
   if(run!==current)throw Error('Spiel wurde gewechselt.')
   current.revision=result.revision;actions.splice(0,request.actions.length);pending=undefined
-  return result.code
  }catch(error){if(error instanceof GameRequestError&&error.status<500&&error.status!==429)pending=undefined;throw error}
 }
+export async function revealSaveCode(){
+ const current=run
+ if(!current||current.revision===0)throw Error('Spielstand nicht gefunden.')
+ const result=await gameRequest<{code:string}>('save-code',{id:current.id,revision:current.revision})
+ if(run!==current)throw Error('Spiel wurde gewechselt.')
+ return result.code
+}
 export async function fetchServerGame<T>(code:string){
- const result=await gameRequest<Run&{state:T}>('load',{code})
+ const result=await gameRequest<Run&{state:T}>('load',{code,privateCodes:true})
  return {state:result.state,activate:()=>{clearServerGame();run=result}}
 }

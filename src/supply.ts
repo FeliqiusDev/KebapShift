@@ -3,8 +3,8 @@ import {returnFurniture} from './progression'
 import {refundDelivery,shopLevel} from './orders'
 import {truckOverlap} from './world'
 import {lightVolume,lightVolumeGroup} from './light-volume'
-import {clearLane,truckRoad} from './traffic'
-import {street} from './layout'
+import {clearLane,streetPedestrians,truckRoad} from './traffic'
+import {street,crosswalk} from './layout'
 import {deliveryInbound,deliveryExitRoad,deliveryReverse} from './delivery-route'
 import {truckAudio} from './audio'
 import {cartonSound} from './audio'
@@ -351,6 +351,20 @@ function addTruckBeams(group:T.Group,lights:ReturnType<typeof lightVolume>[]){
 type Phase='idle'|'inbound'|'lowering'|'parked'|'raising'|'outbound'
 let phase:Phase='idle',travel=0,speed=0,beepTime=0
 const routes=[deliveryReverse,deliveryExitRoad]
+function crossingDistances(route:T.Curve<T.Vector3>){
+ const length=route.getLength()
+ const step=.08,point=new T.Vector3()
+ let entry=Infinity,exit=0
+ for(let d=0;d<length;d+=step){
+  route.getPointAt(d/length,point)
+  if(point.z<crosswalk.far||point.z>crosswalk.near)continue
+  entry=Math.min(entry,d);exit=d
+ }
+ // Leave room for the cab before the first stripe, and for the tail after the last.
+ return {stopAt:entry-3.85,clearAt:exit+2.35}
+}
+const inboundCrossing=crossingDistances(deliveryInbound)
+const outboundCrossing=crossingDistances(deliveryExitRoad)
 let leg=0
 const heading=new T.Vector3(),location=new T.Vector3()
 const exhaust=new T.Group()
@@ -418,10 +432,16 @@ function drive(dt:number){
  const distance=route.getLength()-travel
  const limit=backwards?1.95:onRoad&&p.x>0?9:4.7
  const following=!arrival&&leg===1&&roadTruck.visible&&roadTruck.position.x-p.x<9&&p.z< -10
+ const crossing=arrival?inboundCrossing:outboundCrossing
+ const pedestrianWaiting=!backwards&&travel<crossing.clearAt&&streetPedestrians().some(({x,z,radius})=>
+  x+radius>=crosswalk.left-.95&&x-radius<=crosswalk.right+.95&&z+radius>=crosswalk.far&&z-radius<=crosswalk.near)
+ const crossingGap=pedestrianWaiting?Math.max(0,crossing.stopAt-travel):Infinity
  const stop=waiting||merging||blocked||following
- const target=stop?0:Math.min(limit,Math.sqrt(9*Math.max(0,distance)))
+ const target=stop?0:Math.min(limit,Math.sqrt(9*Math.max(0,distance)),Math.sqrt(18*crossingGap))
  speed+=T.MathUtils.clamp(target-speed,-12*dt,4*dt)
- travel=Math.min(route.getLength(),travel+speed*dt)
+ const advance=Math.min(crossingGap,speed*dt)
+ if(advance===crossingGap)speed=0
+ travel=Math.min(route.getLength(),travel+advance)
  const u=travel/route.getLength()
  route.getPointAt(u,location);route.getTangentAt(u,heading)
 

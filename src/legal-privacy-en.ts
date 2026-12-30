@@ -203,7 +203,7 @@ These data allow the game to be resumed and continued correctly.
 
 An individual 32-character hexadecimal save code is used to restore a saved game.
 
-The code can be displayed when you save manually and copied to the clipboard at your explicit request.
+When you save manually, the code is retrieved only at your request. It can be copied to the clipboard or displayed. Automatic saves do not transmit the save code.
 
 To verify a save code, the server compares its hash against the hash stored in the database.
 
@@ -215,7 +215,7 @@ Under some circumstances, game information can be indirectly linked to a person 
 
 7.5 Protecting Your Save Code
 
-Anyone who knows your valid save code can load your saved game and may be able to change it.
+Anyone with your valid code can import a copy of the saved game. Changes to the original require the associated browser session.
 
 Keep your save code somewhere safe.
 
