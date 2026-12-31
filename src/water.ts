@@ -3,7 +3,7 @@ import {sinkOffsetX,stream} from './environment'
 import {tapTurn,waterFlowing} from './audio'
 
 // Coordinates are relative to the underside of the nozzle.
-const height=.54
+const height=.60
 const waterMaterial=new T.MeshLambertMaterial({
  color:0xb9e8ef,transparent:true,opacity:.66,depthWrite:false
 })
@@ -27,15 +27,27 @@ const rings=Array.from({length:3},()=>{
  ring.rotation.x=-Math.PI/2;ring.position.y=-height+.005;stream.add(ring)
  return ring
 })
+const spray=new T.InstancedMesh(new T.CylinderGeometry(.0025,.0015,1,5),streak.material,8)
+spray.frustumCulled=false
+stream.add(spray)
 const dummy=new T.Object3D()
 let lastFlowing=false
 export function waterFrame(now:number,washing=false){
  const flowing=stream.visible
- if(flowing!==lastFlowing){tapTurn(flowing,.51+sinkOffsetX,4);lastFlowing=flowing}
- waterFlowing(flowing,.51+sinkOffsetX,4)
+ if(flowing!==lastFlowing){tapTurn(flowing,.43+sinkOffsetX,4);lastFlowing=flowing}
+ waterFlowing(flowing,.43+sinkOffsetX,4)
  if(!flowing)return
  const time=now/1000
- const dropHeight=washing?.211:height
+ const dropHeight=washing?(stream.userData.impact??.196):height
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4,r=.027+.04*dropHeight+.002*Math.cos(time*21+i)
+  const dx=r*Math.cos(a),dz=r*Math.sin(a)
+  dummy.position.set(dx/2,-dropHeight/2,dz/2)
+  dummy.scale.set(1,Math.hypot(dropHeight,r-.027),1)
+  dummy.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(dx*.4,-dropHeight,dz*.4).normalize())
+  dummy.updateMatrix();spray.setMatrixAt(i,dummy.matrix)
+ }
+ spray.instanceMatrix.needsUpdate=true
  const duration=Math.sqrt(2*dropHeight/9.81)
  jet.position.y=streak.position.y=-dropHeight/2
  streak.scale.y=dropHeight/height

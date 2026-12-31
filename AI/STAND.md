@@ -1,5 +1,9 @@
 # Aktueller Funktionsstand
 
+- Lieferwagen mit zwei gepolsterten Sitzen, zufälligem Gastfahrer am Steuer und glatter Motorhaube. Der Laderaum hat Zurrschienen, Bodenösen, Dachrippen und zwei kaltweiße Deckenleuchten auf halber Stärke.
+
+- Weißer KS-Delivery-Kofferwagen mit flachem Fahrerhaus, sichtbarem Fahrer und beweglichen Rädern. Kabine, Spiegel und Koffer haben getrennte Kollisionsflächen. Der geparkte Laderaum bleibt über die Heckrampe zugänglich.
+
 - Beim Essen zeigt das offene Dürüm-Ende zum Gast und folgt beim Abbeißen den Lippen. Der Teller bleibt stehen. Spatula-Treffer zeigen Sterne auf der Körperoberfläche und spielen dort einen kurzen Effekt ab. Die vier Wandlichtschalter haben quadratische, weiße Wippen.
 
 - Sicherungskasten mit bündiger Tür und gedrucktem Warnsymbol. Innen je Stromkreis ein Hebel, eine beschriftete Zeile und eine grüne Statusleuchte bei aktiver Versorgung. Die Hand legt den Hebel um, dann wechselt die Versorgung.
@@ -308,3 +312,6 @@ Neues Spiel mit Schwarz- und Tonblende. Investor laeuft ueber Zufahrt und Gehweg
 
 - Pommes-Teller mit eigenem Serviermodell und kompletter Portion im Hotbar-Bild. Im K?hlfach hebt sich das Ziel und wird einzeln entnommen.
 - Im lokalen Entwickler-Build öffnet K einen Order-Editor. Er zeigt Döner, Dürüm, Beilagen-Pommes, Pommes allein, verfügbare Saucen und Getränke anhand des aktuellen Bestands. Anwenden ersetzt das Rezept am aktuellen Bestellindex; der Gast bleibt derselbe. Die erzwungene Order gilt nur bis zur nächsten Bestellung und wird nicht gespeichert.
+- [x] Spüle mit Brause, Seifenspender, Schwamm und Tuch. Oben links im roten Gestell zehn schmutzige Teller, rechts im grünen zehn saubere. Zwei Klapptüren darunter mit je zehn sauberen Reserveplätzen. Ältere Spielstände verteilen saubere Restbestände auf die Fächer und schmutzigen Überhang ins Trockenlager.
+- Spüle auf Stahlgestell mit offener Gitterablage für zwei Reservestapel à zehn Teller, Siphon und gelegentlichen Tropfen mit kurz sichtbarer Pfütze. Die Reserveteller liegen mittig und flach. serviceFrame übergibt die Zeitdifferenz an sinkDrip. Der Browser-Test prüft Wachstum, Fall, Spritzer, Schrumpfen und Ausblenden. Wandbesteck und Türen entfernt.
+- 1.0.3 „Vom Lieferhof bis zur Spüle“ mit deutschen und englischen Patch Notes in src/release-notes.ts. Die linke Querstrebe unter dem Becken verbindet Vorder- und Hinterbein auf Höhe der Gitterablage.

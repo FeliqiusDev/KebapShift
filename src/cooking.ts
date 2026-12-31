@@ -3,6 +3,7 @@ import {actionArm,poseActionArm} from './held-arm'
 import {breakerFlipActive} from './breaker-animation'
 import {finishRecallTutorial} from './secondary-tutorials'
 import {durumBread,rolledDurum} from './durum'
+import {toolsAtSink as washToolSpots,placeOnShelf,placeInRack,rackCapacity} from './sink'
 import {wraps} from './environment'
 import {ayranShelfIds,ayranShelfSize,expectedContents,legacySauceCapacity,sauceCapacity,sauceTankCapacity} from './rules'
 import {flatbread,flatbreadMarks,flatbreadRadius,flatbreadRim} from './flatbread'
@@ -417,7 +418,12 @@ function friesMode(){
 const tools:(Item|null)[]=[null,null,null,null]
 let knifeHome:Item|null=null
 let cut=0,stabTime=0,spatulaTime=0,blink=0,plates=0,dirtyPlates=0
-const cleanLimit=22
+const cleanLimit=rackCapacity
+const reserves=[0,0]
+const reserveModels:T.Group[][]=[[],[]]
+const slotIndex=(id:string)=>/^sinkSlot[01]$/.test(id)?Number(id.at(-1)):-1
+const cleanTotal=()=>plates+reserves[0]+reserves[1]
+
 const recovered:Item[]=[]
 const boardSlots:string[]=[]
 const dirtyStack:T.Group[]=[]
@@ -426,15 +432,15 @@ const stack:T.Group[]=[]
 const paper=new T.Group(),plate=new T.Group(),knife=new T.Group(),stains=new T.Group()
 const washRig=new T.Group(),washArms=[actionArm(1),actionArm(0)]
 const washDuration=4
-export const washCameraPosition=new T.Vector3(.565+sinkOffsetX,1.71,4.62)
-export const washCameraTarget=new T.Vector3(.61+sinkOffsetX,1.12,3.985)
-const washToolSpots=[new T.Vector3(1.11,.954,3.75),new T.Vector3(1.10,.954,4.02),new T.Vector3(1.31,.954,3.76)]
+export const washCameraPosition=new T.Vector3(.48+sinkOffsetX,1.71,4.62)
+export const washCameraTarget=new T.Vector3(.44+sinkOffsetX,1.12,3.985)
+
 let washedItem:Item|null=null
 let washing=0
 let washStain:T.MeshLambertMaterial|null=null
 const washParticles=new T.Group()
 const washDots:T.Mesh<T.IcosahedronGeometry,T.MeshBasicMaterial>[]=[]
-const washPoint=new T.Vector3(.51+sinkOffsetX,1.10,4)
+const washPoint=new T.Vector3(.43+sinkOffsetX,1.10,4)
 const washProgress=document.getElementById('washProgress')!
 const washBar=document.getElementById('washBar')!
 const washLabel=document.getElementById('washLabel')!
@@ -485,7 +491,7 @@ export function cancelWash(){
  if(washStain){washStain.opacity=1;washStain.alphaTest=.03;washStain=null}
  washing=0;washedItem=null;stream.visible=false;washRig.visible=false;washProgress.hidden=true
  for(const [i,name] of ['washSoap','washBrush','washTowel'].entries()){
- props[name].position.copy(washToolSpots[i]);props[name].rotation.set(0,0,0)
+ props[name].scale.y=1;props[name].position.copy(washToolSpots[i]);props[name].rotation.set(0,0,0)
  }
 }
 function setupStains(){
@@ -534,6 +540,7 @@ function washFrame(cam:T.Camera){
  plate.position.z+=.028*rinse*Math.sin(t*9)+.09*exit
  plate.position.y+=.018*rinse+.043*exit
  plate.rotation.set(.08+.17*rinse+.07*exit,0,.07*rinse*Math.cos(t*8))
+ stream.userData.impact=stream.position.y-plate.position.y-.024
  const rim=plate.localToWorld(new V(-.147,.035,.028))
  poseActionArm(washArms[0],cam.position,across,rim,.63,.94,-.09)
 
@@ -543,7 +550,7 @@ function washFrame(cam:T.Camera){
  const rest=washPoint.clone().add(new V(.157,.075,.09))
  rest.x-=.036*rinse;rest.z-=.042*rinse*Math.sin(t*9)
  const tip=rest.clone()
- const grip=[new V(.046,.109,.028),new V(.013,.052,.043),new V(0,.044,.013)]
+ const grip=[new V(.046,.109,.028),new V(.006,.046,.017),new V(0,.044,.013)]
  let close=.23,turn=.26
  const spans=[[.42,.72,1.22,1.38],[1.22,1.38,2.36,2.62],[2.80,3.11,3.79,4]]
  for(const [i,tool] of [soap,brush,towel].entries()){
@@ -559,13 +566,14 @@ function washFrame(cam:T.Camera){
    tool.rotation.z=1.37*lift
   }else if(i===1){
    const angle=5*Math.PI*f
-   target.add(new V(.068*Math.sin(angle),.027,.086+.039*Math.cos(angle)))
+   target.add(new V(.078*Math.sin(angle),.024,.058*Math.cos(angle)))
    tool.rotation.y=.27*Math.sin(angle)*lift
   }else{
    target.add(new V(.089*Math.sin(f*13),.025,.052*Math.sin(f*7)))
    tool.rotation.y=.24*Math.sin(f*11)*lift
   }
   tool.position.lerp(target,lift);tool.position.y+=arc*.135
+  if(i===1)tool.scale.y=1-lift*(.15+.09*Math.sin(f*31))
   const take=ease(t,approach,pick)*(1-ease(t,drop,leave))
   const handle=grip[i].applyQuaternion(tool.quaternion).add(tool.position).add(offset)
   tip.lerp(handle,take)
@@ -576,11 +584,19 @@ function washFrame(cam:T.Camera){
  }
  tip.y-=exit*.16
  poseActionArm(washArms[1],cam.position,across,tip,close,turn)
- const foam=t>=.95&&t<3.12?Math.min(1,(t-.95)*3,(3.12-t)*3):0
+ const foam=T.MathUtils.smoothstep(t,.89,1.56)*(1-T.MathUtils.smoothstep(t,2.4,3.10))
+ const nozzle=soap.localToWorld(new V(-.081,.2,0))
  washDots.forEach((dot,i)=>{
  const phase=(t*1.6+i*.173)%1,a=i*2.399+t*.8,r=.025+.105*phase
- dot.position.set(.51+sinkOffsetX+Math.cos(a)*r,1.13+(i%3===0?.04*Math.sin(phase*Math.PI):.005),4+Math.sin(a)*r)
- dot.scale.setScalar((i%3===0?.005:.009)*(1-.5*phase))
+ dot.position.set(plate.position.x+Math.cos(a)*r,plate.position.y+.031+Math.sin(a)*r*plate.rotation.x+(i%3===0?.04*Math.sin(phase*Math.PI):.005),plate.position.z+Math.sin(a)*r)
+ if(i<5&&t>.86&&t<1.12){
+  const u=((t-.86)*5+i*.2)%1
+  dot.position.copy(nozzle);dot.position.y-=u*u*(nozzle.y-plate.position.y-.031)
+  dot.material.color.setHex(0x70e2cc);dot.material.opacity=.95;dot.scale.setScalar(.007)
+  return
+ }
+ if(i<5)dot.material.color.setHex(0xf2f7e9)
+ dot.scale.setScalar((i%3===0?.005:.012)*(1-.5*phase))
  dot.material.opacity=foam*(.85-.40*phase)
  })
 }
@@ -633,7 +649,7 @@ export function stockEntries():StockEntry[]{
  // Include each physical Item once, wherever it is. Station counters are
  // separate; board items already belong to inventoryItems' loose world.
  const items=[...new Set([...inventoryItems(),...chopping.filter((it):it is Item=>!!it),...tools.filter((it):it is Item=>!!it),...spareSpits.filter((it):it is Item=>!!it),...[knifeHome,pass,drinkPass,friesPass,dirtyPass].filter((it):it is Item=>!!it)])] as Portable[]
- let clean=plates,dirty=dirtyPlates,used=diners().reduce((n,d)=>n+(d.recipe.fries==='side'?2:1),0),paperCount=papers,bread=stock.reduce((a,b)=>a+b,0)+grills.filter(g=>!g.durum&&g.occupied&&g.time> -grace).length
+ let clean=cleanTotal(),dirty=dirtyPlates,used=diners().reduce((n,d)=>n+(d.recipe.fries==='side'?2:1),0),paperCount=papers,bread=stock.reduce((a,b)=>a+b,0)+grills.filter(g=>!g.durum&&g.occupied&&g.time> -grace).length
  let sheets=wrapStock[0]+wrapStock[1]+grills.filter(g=>g.durum&&g.occupied&&g.time> -grace).length
  let cola=colaStock.filter(c=>c.visible).length,ayran=ayranStock.filter(c=>c.visible).length,water=waterStock.filter(c=>c.visible).length,replacements=0
  const raw=Array<number>(6).fill(0),prepared=Array<number>(6).fill(0),bulk=[0,0,0]
@@ -1215,10 +1231,14 @@ function initItems(){
 
  for(const g of [plate,paper,props.tool,...produce])g.removeFromParent()
  for(let i=0;i<cleanLimit;i++){
- const g=copy(plate);g.position.set(2.12+sinkOffsetX,1.02+i*.023,4.07);stack.push(g);scene.add(g);collisionGroups.push(g)
- }
- for(let i=0;i<22;i++){
- const g=item('dirtyPlate').model;g.position.set(1.44+sinkOffsetX,1.02+i*.023,4.07);dirtyStack.push(g);scene.add(g);collisionGroups.push(g)
+  for(const [side,row] of [dirtyStack,stack].entries()){
+   const g=side?copy(plate):item('dirtyPlate').model
+   placeInRack(g,side,i,sinkOffsetX)
+   row.push(g);scene.add(g);collisionGroups.push(g)
+   const spare=copy(plate)
+   placeOnShelf(spare,side,i,sinkOffsetX)
+   reserveModels[side].push(spare);scene.add(spare);collisionGroups.push(spare)
+  }
  }
  resetMeal()
 }
@@ -1238,6 +1258,7 @@ function restoreLooseItem(it:Item){
  if(it.home){returnToDrawer(it);return}
 
  if(it.kind==='plate'&&plates<cleanLimit){plates++;return}
+ if(it.kind==='plate'&&reserves.some(n=>n<cleanLimit)){reserves[reserves.findIndex(n=>n<cleanLimit)]++;return}
  if(it.kind==='dirtyPlate'&&dirtyPlates<dirtyStack.length){dirtyPlates++;return}
  if(it.kind==='paper'&&papers<paperStack.length){papers++;return}
  if(it.kind==='sauce'&&it.variant>=6&&it.variant<=8&&!utensils[it.variant].visible){utensils[it.variant].visible=true;return}
@@ -1300,7 +1321,7 @@ export function resetMeal(){
  pass?.model.removeFromParent();pass=null
  chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=cutRig.visible=false
  dirtyPass?.model.removeFromParent();dirtyPass=null
- cancelWash();carvingTool=undefined;blink=cut=stabTime=spatulaTime=0;plates=0;dirtyPlates=0
+ cancelWash();carvingTool=undefined;blink=cut=stabTime=spatulaTime=0;plates=0;dirtyPlates=0;reserves.fill(0)
  grills.forEach((grill,i)=>{
  grill.placement=0;grill.sheet.position.set(grill.z-4.05,1.103,3);grill.sheet.rotation.x=0;grill.durum=grill.occupied=grill.closed=false;grill.time=breadTime;grill.heat=9;showHeat(i)
  props['lid'+i].rotation.z=1.36;timer(grill)
@@ -1577,8 +1598,10 @@ function stockDelivery(id:string,act:boolean){
  const door=doors.find(d=>d.id==='drinks')!
  if(!door.open||door.t<.85)return 'Kühlschrank öffnen'
  const empty=shelf.items.filter(c=>!c.visible);amount=Math.min(box.quantity,empty.length);transfer=()=>empty.slice(0,amount).forEach(c=>c.visible=true)
- }else if(kind==='plates'&&id==='plate'){
- amount=Math.min(box.quantity,cleanLimit-plates);transfer=()=>{plates+=amount}
+ }else if(kind==='plates'&&(id==='plate'||slotIndex(id)>=0)){
+ const slot=slotIndex(id)
+ amount=Math.min(box.quantity,cleanLimit-(slot<0?plates:reserves[slot]))
+ transfer=()=>{if(slot<0)plates+=amount;else reserves[slot]+=amount}
  }else if(kind==='paper'&&id==='paper'){
  amount=Math.min(box.quantity,paperStack.length-papers);transfer=()=>{papers+=amount}
  }else if(kind==='spit'&&id==='spit'){
@@ -1653,6 +1676,7 @@ export function cook(id:string,act=false):string{
   if(act)beginFryerApproach(index,'serve')
   return 'Pommes auf Teller geben'
  }
+ const slot=slotIndex(id)
  const supplyAction=stockDelivery(id,act)
  if(supplyAction)return supplyAction
  if(id==='recall'){
@@ -1871,14 +1895,24 @@ export function cook(id:string,act=false):string{
  }
  return label+' entsorgen'
  }
+ if(slot>=0){
+  if(held==='plate'&&!current?.recipe?.onPlate&&!current?.rawBread){
+   if(reserves[slot]>=cleanLimit)return 'Ablage voll'
+   if(act){take();reserves[slot]++;showStock()}
+   return 'Teller zurücklegen'
+  }
+  if(!reserves[slot])return 'Tellerfach leer'
+  return receive('Teller nehmen',()=>{reserves[slot]--;showStock();return item('plate')})
+ }
  if(id==='plate'||id==='paper'){
  if(id==='plate'&&held==='dirtyPlate')return 'Erst abwaschen · Spülbecken benutzen'
- if(id==='plate'&&!plates&&(held!=='plate'||current?.recipe?.onPlate||current?.rawBread))return 'Teller in den Schubladen'
+ if(id==='plate'&&!plates&&(held!=='plate'||current?.recipe?.onPlate||current?.rawBread))return 'Tellerständer leer'
  if(id==='paper'&&!papers&&(held!=='paper'||current?.recipe?.onPlate||current?.rawBread)){
  const remaining=inventoryItems().some(it=>it.kind==='paper'&&!(it as Portable).recipe?.onPlate&&!(it as Portable).rawBread)
  return remaining?'Papierstapel leer · übriges Papier holen':'Papier aufgebraucht'
  }
  const stackFull=id==='plate'?plates>=cleanLimit:papers>=paperStack.length
+ if(held===id&&stackFull&&!current?.recipe?.onPlate&&!current?.rawBread)return 'Ablage voll'
  if(held===id&&!stackFull&&!current?.recipe?.onPlate&&!current?.rawBread){
  if(act){take();if(id==='plate')plates++;else papers++;showStock()}
  return labels[id]+' zurücklegen'
@@ -2060,7 +2094,7 @@ export function tutorialKitchen(){
  const cutTypes=new Set<number>([...chopping.filter(it=>it?.kind==='sliced').map(it=>it!.variant),...items.filter(it=>it.kind==='sliced'||it.kind==='portion').map(it=>it.variant)])
  const stocked={
  bread:stock.reduce((a,b)=>a+b,0)>0||items.some(it=>it.kind==='raw'||it.kind==='toast')||grills.some(g=>g.occupied)||!!dish,
- spit:meatRemaining>0,plates:plates>0||dishes.some(it=>it.kind==='plate'||it.recipe?.base==='plate'),
+ spit:meatRemaining>0,plates:cleanTotal()>0||dishes.some(it=>it.kind==='plate'||it.recipe?.base==='plate'),
  paper:papers>0||items.some(it=>it.kind==='paper')||!!dish?.recipe?.wrapped,
  ayran:ayranStock.some(c=>c.visible),water:waterStock.some(c=>c.visible),cola:colaStock.some(c=>c.visible),
  ...Object.fromEntries(availableRaw.map((n,i)=>['fresh'+i,n>0||prepared[i]>0||cutTypes.has(i)||!!dish?.recipe?.contents.includes(vegetableId(i))])),
@@ -2072,7 +2106,7 @@ export function kitchenSnapshot(){
  return {
  fryerInstalled:owned('fryer'),fryTimes:wells.map(w=>w.time),
  wrapStock:[...wrapStock],stock:[...stock],veg:[...veg],saucePortions:true,sauces:[...sauces],bulkSauces:[...bulkSauces],freshCounts:[...freshCounts],...(developerContent?{mysteryBottleTaken}:{}),
- freshTypes:[...freshTypes],panTypes:[...panTypes],wasteVolumeVersion:1,wasteCounts:[...wasteCounts],papers,meatRemaining,plates,dirtyPlates,
+ freshTypes:[...freshTypes],panTypes:[...panTypes],wasteVolumeVersion:1,wasteCounts:[...wasteCounts],papers,meatRemaining,plates,dirtyPlates,plateReserves:[...reserves],
  ayran:ayranStock.map(c=>c.visible),utensils:utensils.map((g,i)=>i<6||g.visible),sauceSlots:[...sauceSlots],
  grills:grills.map(({occupied,closed,time,heat,durum})=>({occupied,closed,time,heat,durum})),
  tools:tools.map(encodeOptional),knifeHome:encodeOptional(knifeHome),chopping:chopping.map(encodeOptional),
@@ -2110,6 +2144,11 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  arrays.forEach((arr,i)=>arr.splice(0,arr.length,...values[i]))
  wasteCounts.forEach((_,i)=>wasteCounts[i]=Math.min(wasteCapacity,(state.wasteCounts[i]??0)*(state.wasteVolumeVersion===1?1:4)))
  ;({papers,meatRemaining,plates,dirtyPlates,submitted,submittedCorrect,review,chopTime,chopFromX}=state)
+ reserves.forEach((_,i)=>{
+  reserves[i]=state.plateReserves?.[i]??Math.min(cleanLimit,Math.max(0,plates-cleanLimit*(i+1)))
+ })
+ plates=Math.min(plates,cleanLimit)
+
  ayranStock.forEach((cup,i)=>cup.visible=state.ayran[i])
  frozenShelves.forEach((row,i)=>row.forEach((bag,j)=>bag.visible=j<(state.frozenStock?.[i]??0)))
  waterStock.forEach((cup,i)=>cup.visible=state.water?.[i]===true)
@@ -2156,6 +2195,8 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  }
  recovered.length=0
  for(const saved of state.inventory.world)if(saved.recalled){const id=ids.get(saved.id),it=id?looseItem(id):undefined;if(it){it.model.userData.recallId=id;recovered.push(it)}}
+ // Recover legacy overflow after the inventory and the shelf have been restored.
+ while(dirtyPlates>cleanLimit){dirtyPlates--;restoreLooseItem(item('dirtyPlate'))}
  boardSlots.splice(0,boardSlots.length,...state.boardSlots.map(id=>ids.get(id)).filter((id):id is string=>!!id))
  for(const id of boardSlots)looseItem(id)?.model.rotation.set(0,0,0)
  showStock();showWaste()
@@ -2211,6 +2252,7 @@ export function itemInfo(id:string):string{
   case 'toolBoardFar':return describe(tools[2]??tools[3])
   case 'spit':return count(labels.replacementSpit,meatRemaining,spitPortions,'Portionen')
   case 'paper':return count('Dönerpapier',papers,paperStack.length)
+  case 'sinkSlot0':case 'sinkSlot1':return count(labels.plate,reserves[slotIndex(id)],cleanLimit)
   case 'plate':return count(labels.plate,plates,cleanLimit)
   case 'dirtyStack':return dirtyPlates?count(labels.dirtyPlate,dirtyPlates,dirtyStack.length):''
   case 'cola':return count('Cola',colaStock.filter(c=>c.visible).length,colaStock.length)
@@ -2234,6 +2276,7 @@ export function mealFrame(cam:T.Camera,seconds:number){
  fryingFrame(cam)
  kitchenAmbience([...heating,...wells.map((w,i)=>w.foam.visible?-.57-i*.32:undefined)])
  grillVapor(heating,seconds)
+ reserveModels.forEach((row,j)=>row.forEach((g,i)=>g.visible=owned('sink')&&i<reserves[j]))
  stack.forEach((g,i)=>g.visible=owned('sink')&&i<plates)
  dirtyStack.forEach((g,i)=>g.visible=owned('sink')&&i<dirtyPlates)
  const slots=boardItems()

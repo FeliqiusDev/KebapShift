@@ -1,7 +1,7 @@
 import {retryDelivery} from './tutorial-state'
 import {returnFurniture} from './progression'
 import {refundDelivery,shopLevel} from './orders'
-import {truckOverlap} from './world'
+import {attachCargoLighting,buildDeliveryModel,rollTruck} from './delivery-truck'
 import {lightVolume,lightVolumeGroup} from './light-volume'
 import {approachRoad,clearLane,streetPedestrians,truckRoad} from './traffic'
 import {street,crosswalk} from './layout'
@@ -15,7 +15,7 @@ import {balance,spend} from './orders'
 import {unlockFryer,shopReady,entered,furniture,buyFurniture,ordered,type FurnitureId} from './progression'
 import {tutorialActive,tutorialPurchased,tutorialPurchase} from './tutorial-state'
 import {truckHorn} from './audio'
-import {insideShop,setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
+import {insideShop,setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal,truckOverlap,truckCab} from './world'
 
 import {recordAction} from './server-game'
 import {products,product,kitchenFurniture,diningFurniture,legacyAyranCartonSize,validSupplyOrder,supplyCargoPosition,cargoLayout,supplyUnlockLevel,type ProductId} from './rules'
@@ -309,49 +309,8 @@ export function orderSupplies(ids:readonly ProductId[]){
 export function setupDelivery(){
  if(initialized)return
  initialized=true
- group(truck)
- const gray='#a5aca6',dark='#343b37',white='#e1e3d8'
- b(0,.62,0,2.1,.16,4.0,gray)
- for(const side of [-1,1])b(side*.91,.78,1.08,.24,.14,.81,gray)
- b(0,.39,-.1,2.16,.19,4.1,dark)
- for(const side of [-1,1]){
- b(side*1.04,1.71,0,.10,2.05,4.0,white)
- for(const y of [.735,2.70])b(side*1.099,y,0,.034,.062,4.02,gray)
- for(const z of [-1.96,1.96])b(side*1.099,1.71,z,.035,1.98,.065,gray)
- for(const z of [-1.52,-.76,0,.76,1.52])b(side*1.094,1.16,z,.016,.73,.027,'#bfc4bd')
- b(side*1.10,1.63,0,.025,.42,3.8,'#446657')
- sign(side*1.121,1.65,-.05,2.9,.25,['KEBAP SHIFT · LIEFERUNG'],side*Math.PI/2,'#446657','#e9e9d8')
- for(const z of [-2.7,1.08]){
- const wheel=cy(side*.97,.36,z,.35,.25,'#222725');wheel.rotation.z=Math.PI/2
- const hub=cy(side*1.11,.36,z,.19,.04,gray);hub.rotation.z=Math.PI/2
- }
- b(side*.95,.76,2.03,.22,.12,.08,'#b92825','lit')
- }
- b(0,cargoRoof+.06,0,2.18,.12,4.05,white)
- b(0,2.65,.55,.44,.045,.12,'#fcf2d5','lit')
- for(const side of [-1,1]){
- b(side*1.03,1.66,2.02,.16,2.09,.13,gray)
- b(side*1.13,1.72,1.51,.10,1.96,1.02,'#c7ccc2')
- b(side*1.19,1.73,1.48,.025,1.75,.056,gray)
- }
- b(0,1.72,-2.0,2.1,2.06,.12,white)
- b(0,1.17,-2.70,2.11,1.45,1.35,'#52766a')
- b(0,1.93,-2.72,2.09,.14,1.34,'#52766a')
- for(const side of [-1,1]){
- b(side*1.06,1.56,-2.70,.022,.49,.95,'#30434a')
- b(side*1.14,1.16,-2.51,.035,.042,.19,gray)
- b(side*1.18,1.52,-3.22,.25,.055,.052,dark)
- b(side*1.30,1.60,-3.22,.065,.22,.11,dark)
- }
- b(0,1.58,-3.39,1.84,.50,.045,'#263f47')
- b(0,.46,-3.42,2.19,.18,.15,dark)
- for(const x of [-.78,.78])b(x,.80,-3.40,.35,.19,.06,'#fce4a5','lit')
- for(let z=-1.85;z<=1.95;z+=.23)b(0,.708,z,1.94,.014,.026,'#777c73')
- group(ramp)
- b(0,0,1.03,2.12,.065,2.06,gray)
- for(let i=0;i<13;i++)b(0,.041,i*.157+.08,1.90,.016,.026,'#717a72')
- for(const x of [-1,1])b(x,.047,1.03,.06,.10,2.06,'#52605a')
- group(null);truck.add(ramp)
+ scene.add(truck)
+ buildDeliveryModel(truck,ramp,cargoRoof)
  truck.traverse(o=>{if(o instanceof T.Mesh){o.material=o.material.clone();paint.add(o.material)}})
  scene.add(exhaust)
  addTruckBeams(truckBeams,deliveryBeams)
@@ -373,12 +332,14 @@ export function setupDelivery(){
  })
  scene.add(approaching)
  collisionGroups.push(approaching)
+ // Only the active truck opens its ramp. The two road copies stay sealed.
+ cargoBeams=attachCargoLighting(truck,cargoRoof)
 }
 function addTruckBeams(group:T.Group,lights:ReturnType<typeof lightVolume>[]){
  group.visible=false
  for(const side of [-1,1]){
   for(const front of [true,false]){
-   const x=side*(front?.78:.95),y=front?.80:.76,z=front?-3.432:2.072
+   const x=side*(front?.766:.95),y=front?.932:.50,z=front?-4.21:2.11
    const beam=lightVolume(new T.Color(front?'#fff0c8':'#ed4029'),
     new T.Vector3(x,y,z),new T.Vector3(x,.008,z+(front?-6.2:1.75)),
     front?.24:.42,front?.46:.36,front?{width:.35,depth:.19}:{width:.22,depth:.12},group)
@@ -400,13 +361,14 @@ function crossingDistances(route:T.Curve<T.Vector3>){
   entry=Math.min(entry,d);exit=d
  }
  // Leave room for the cab before the first stripe, and for the tail after the last.
- return {stopAt:entry-3.85,clearAt:exit+2.35}
+ return {stopAt:entry-truckCab.front-.35,clearAt:exit+2.5}
 }
 const inboundCrossing=crossingDistances(deliveryInbound)
 const outboundCrossing=crossingDistances(deliveryExitRoad)
 let leg=0
 const heading=new T.Vector3(),location=new T.Vector3()
 const exhaust=new T.Group()
+let cargoBeams:T.Group
 const truckBeams=lightVolumeGroup()
 const deliveryBeams:ReturnType<typeof lightVolume>[]=[]
 const roadBeams=lightVolumeGroup()
@@ -419,6 +381,13 @@ const fumes=Array.from({length:18},()=>{
  return {puff,age:2,drift:new T.Vector3(),life:1}
 })
 let emission=0
+function syncCargoBeams(){
+ cargoBeams.visible=truck.visible&&ramp.rotation.x> -Math.PI/2+.001
+ if(cargoBeams.visible){
+  cargoBeams.position.copy(truck.position)
+  cargoBeams.quaternion.copy(truck.quaternion)
+ }
+}
 function truckEffects(dt:number){
  const alpha=1-T.MathUtils.smoothstep(Math.abs(truck.position.x),street.fogStart,street.fogEnd-2)
  truckBeams.visible=truck.visible&&phase!=='parked'&&alpha>0
@@ -437,7 +406,7 @@ function truckEffects(dt:number){
    emission-=.075
    particle.age=0;particle.life=1.05+Math.random()*.26
    puff.visible=true
-   puff.position.set(.9,.38,1.93).applyQuaternion(truck.quaternion).add(truck.position)
+   puff.position.set(.9,.24,2.01).applyQuaternion(truck.quaternion).add(truck.position)
    drift.set((Math.random()-.5)*.44,.45+Math.random()*.34,.72+Math.random()*.54).applyQuaternion(truck.quaternion)
   }
   particle.age+=dt
@@ -455,9 +424,10 @@ const roadPaint=new Set<T.Material>()
 const approachPaint=new Set<T.Material>()
 function fadeTruck(alpha:number,materials=paint){
  for(const mat of materials){
-  if(mat.opacity===alpha)continue
-  if(mat.transparent!==(alpha<1)){mat.transparent=alpha<1;mat.needsUpdate=true}
-  mat.opacity=alpha
+  const opacity=alpha*(mat.userData.glassOpacity??1)
+  if(mat.opacity===opacity)continue
+  if(mat.transparent!==(opacity<1)){mat.transparent=opacity<1;mat.needsUpdate=true}
+  mat.opacity=opacity
  }
 }
 function drive(dt:number){
@@ -487,6 +457,9 @@ function drive(dt:number){
 
  const yaw=Math.atan2(-heading.x,-heading.z)+(backwards?Math.PI:0)
  const nextYaw=truck.rotation.y+T.MathUtils.clamp(Math.atan2(Math.sin(yaw-truck.rotation.y),Math.cos(yaw-truck.rotation.y)),-1.7*dt,1.7*dt)
+ const signedAdvance=backwards?-advance:advance
+ const steering=advance>.0001?Math.atan(4.26*(nextYaw-truck.rotation.y)/signedAdvance):0
+ rollTruck(truck,signedAdvance,T.MathUtils.clamp(steering,-.44,.44))
  p.copy(location)
  truck.rotation.y=nextYaw
  truckRoad(p.x,waiting?-15.35:merging?-8:p.z)
@@ -526,6 +499,7 @@ function driveRoadTruck(dt:number){
   const p=roadTruck.position
   const limit=clearLane(p.x+6,p.z,1,0)?9:0
   roadSpeed+=T.MathUtils.clamp(limit-roadSpeed,-12*dt,4*dt)
+  rollTruck(roadTruck,roadSpeed*dt)
   p.x+=roadSpeed*dt
   roadTruck.visible=p.x<45
   updateRoadLights()
@@ -545,7 +519,9 @@ function approach(dt:number){
  const obstructed=approachDistance>0&&!clearLane(x-6,-15.35,-1,.35)
  const target=obstructed?0:Math.min(9,Math.sqrt(18*gap))
  approachSpeed+=T.MathUtils.clamp(target-approachSpeed,-12*dt,4*dt)
- approachDistance+=Math.min(gap,approachSpeed*dt)
+ const advance=Math.min(gap,approachSpeed*dt)
+ rollTruck(approaching,advance)
+ approachDistance+=advance
  if(approachDistance>=holdingDistance)approachSpeed=0
  const u=approachDistance/deliveryInbound.getLength()
  deliveryInbound.getPointAt(u,approaching.position)
@@ -558,7 +534,7 @@ function finishTruck(){
  phase='idle';travel=speed=leg=beepTime=0;truckRoad();truckAudio(0,0,false,0)
  truckBeams.visible=false;for(const f of fumes){f.age=2;f.puff.visible=false}truck.rotation.z=0;fadeTruck(1)
  waitingSeconds=0;cargo.clear();clearStagedCargo();secondHorn=departing=0
- truck.visible=false;setDeliveryPresent(false)
+ truck.visible=cargoBeams.visible=false;setDeliveryPresent(false)
 }
 export function resetDelivery(){
  finishTruck();roadTruck.visible=roadBeams.visible=false;truckRoad(Infinity,0,true)
@@ -584,6 +560,7 @@ export function restoreDelivery(state:ReturnType<typeof deliverySnapshot>,restor
  }
  waitingSeconds=state.visible?T.MathUtils.clamp(state.waitingSeconds??0,0,600):0
  phase=state.visible?'parked':'idle';truck.position.set(deliveryX,0,deliveryZ);truck.rotation.y=-Math.PI/2;ramp.rotation.x=Math.asin(.70/2.06);truck.visible=state.visible;setDeliveryPresent(state.visible);departing=state.departing
+ syncCargoBeams()
  const cargoIds=state.cargoIds?.map(id=>id&&restoredIds?restoredIds.get(id):id)
  if(truck.visible)for(const it of looseItems())if((!cargoIds||cargoIds.includes(looseId(it)))&&aboard(it.model.position.x,it.model.position.z)&&(it.kind==='furniturePackage'||it.kind==='supplyBox'))cargo.set(it,cargoType(it))
 }
@@ -610,6 +587,7 @@ export function mirrorMovingDelivery(motion:ReturnType<typeof movingDelivery>|un
   const [x,z,yaw]=motion.leaving
   roadTruck.position.set(x,0,z);roadTruck.rotation.set(0,yaw,0)
  }
+ syncCargoBeams()
  updateRoadLights()
 }
 export function truckContact(){
@@ -735,6 +713,7 @@ export function deliveryTick(dt:number){
   if(down&&travel>=.65)truckAudio(0,0,false,0)
   if(!down)truckAudio(deliveryX,deliveryZ,true,0,false,false,deliveryX-2,deliveryZ,travel)
   ramp.rotation.x=T.MathUtils.lerp(-Math.PI/2,Math.asin(.70/2.06),down?t:1-t)
+  syncCargoBeams()
   if(t<1)return
   travel=0
   if(!down){phase='outbound';return}
@@ -759,7 +738,7 @@ export function deliveryTick(dt:number){
    departing=2
   }
  }
- const p=deliveryLocal(player.x,player.z),near=Math.abs(p.x)<1.5&&p.z>-3.7&&p.z<4.1
+ const p=deliveryLocal(player.x,player.z),near=Math.abs(p.x)<1.55&&p.z> -truckCab.front-.25&&p.z<4.1
  const onTruck=[...looseSet].some(it=>!!it.model.parent&&aboard(it.model.position.x,it.model.position.z))
  settleCargo(dt,looseSet)
  if(!cargo.size)waitingSeconds=0

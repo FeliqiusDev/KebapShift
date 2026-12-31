@@ -1,5 +1,9 @@
 # Aufgaben und Entwicklungsprotokoll
 
+- LKW-Innenraum: Beide Sitze und freie Fußräume per Raycast geprüft. delivery-model-test prüft außerdem zwei Deckenlampen, Lichtgrenzen und die Volumen beim Öffnen, Laden und Schließen. Edge-Sichtprüfung von Kabine, Haube, offener Ladefläche und Heck. Beide Builds, crosswalk-test und book-cargo-timing-test bestanden.
+
+- Lieferwagen in Edge von beiden Seiten und durch die Frontscheibe geprüft. delivery-model-test prüft Aufdruck, Glas, Räder, Kollision, Rampe, Wiederherstellung und zweite Bestellung. crosswalk-test und book-cargo-timing-test bestanden. delivery-flow-test scheitert vor dem LKW-Teil an der Spießprüfung, dining-setup-test an der erwarteten Anzahl der Küchengeräte (6 erwartet, 7 erhalten).
+
 - Alle vier Lichtschalter liegen an der tatsächlichen Wandfläche an. Der Edge-Test prüft die Position der Rahmenrückseiten und das Umschalten. Beide Builds bestanden.
 
 - diner-interactions-test in Edge prüft die Mundposition beim Biss für Dürüm und Döner, den ruhenden Teller, Kontaktstelle und Geräusch eines Spatula-Treffers sowie die neuen Wandschalter. durum-wrap-test und beide Builds bestanden.
@@ -491,3 +495,4 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - 31.12.2026 – Gästelimit auf Level 1–5 auf zwei aktive Gäste gesenkt; steigt danach stufenweise bis acht auf Level 25. `customer-food-animation.mjs` prüft Grenzwerte 1, 5, 6, 7 und 25.
 
 - 31.12.2026 – Lokaler Entwickler-Order-Editor per K: Bestand begrenzt Zutatenauswahl, Getränke, Dürüm und Pommes; Apply setzt das Rezept am aktuellen Orderindex. `npm run build` und `node tests/force-order-test.mjs` in Edge bestanden, inklusive Stock-Limits, Fries-Beilage, Zutaten-Extras, Sauce, Ayran, Escape und mobilem Scrolllayout.
+- [x] Spüle geprüft mit npm run build, npm run test:saves und node tests/sink-test.mjs in Edge (Zielen, beide Türen, Entnahme, Rückgabe, Waschen und Altbestand). Gemeinsames Spülen im Multiplayer noch offen für einen manuellen Test.

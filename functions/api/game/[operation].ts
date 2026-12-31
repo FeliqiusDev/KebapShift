@@ -331,6 +331,10 @@ function validateState(s:Json,l:Ledger){
   }
  }
  add('plates',k.plates);add('plates',k.dirtyPlates);add('spit',k.meatRemaining);add('paper',k.papers)
+ if(k.plateReserves!==undefined){
+  assert(Array.isArray(k.plateReserves)&&k.plateReserves.length===2&&integer(k.plates,0,10)&&integer(k.dirtyPlates,0,10))
+  for(const n of k.plateReserves){assert(integer(n,0,10));add('plates',n)}
+ }
  assert(integer(k.plates,0,22)&&integer(k.papers,0,12)&&integer(k.meatRemaining,0,58))
  assert(Array.isArray(k.ayran)&&k.ayran.length===24&&k.ayran.every((v:unknown)=>typeof v==='boolean'))
  assert(Array.isArray(k.utensils)&&k.utensils.length===9&&k.utensils.every((v:unknown)=>typeof v==='boolean'))

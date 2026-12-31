@@ -107,7 +107,7 @@ export function startTestShift(){
  Object.assign(state.player,{x:-.55,y:0,z:1.55,yaw:0,pitch:-.49,eye:1.65,vy:0})
  for(const door of state.doors)Object.assign(door,{open:false,t:0,swingSide:-1})
  const k=state.kitchen
- k.stock.fill(4);k.plates=6;k.papers=12;k.meatRemaining=spitPortions
+ k.stock.fill(4);k.plates=6;k.plateReserves=[0,0];k.papers=12;k.meatRemaining=spitPortions
  k.ayran.fill(true);k.bulkSauces.fill(sauceTankCapacity);k.sauces.fill(sauceCapacity)
  k.freshTypes=[0,1,2,3,4,5];k.panTypes=[...k.freshTypes]
  k.freshCounts.fill(6);k.veg.fill(6)

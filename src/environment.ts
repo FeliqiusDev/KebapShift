@@ -1,3 +1,4 @@
+import {buildSink} from './sink'
 import {potatoBag} from './frying'
 import {wells} from './frying'
 import {ayranShelfIds,ayranShelfSize,type CaptureFurniture} from './rules'
@@ -713,36 +714,6 @@ function kitchen(){
  target('recipeBook',1.54,1.095,2.91,.78,.24,.60)
  endFurniture();beginFurniture('sink')
  wash()
- // The nozzle and water share the same outlet position.
- cy(.51,1.19,3.71,.032,.47,steel)
- const pipe=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([
- new T.Vector3(.51,1.39,3.71),new T.Vector3(.51,1.44,3.73),
- new T.Vector3(.51,1.465,3.79),new T.Vector3(.51,1.465,3.92),
- new T.Vector3(.51,1.44,3.985),new T.Vector3(.51,1.37,4)
- ]),24,.029,9,false),new T.MeshLambertMaterial({color:0xb6b9b2}))
- scene.add(pipe)
- cy(.51,1.354,4,.034,.034,steel)
- cy(.51,1.335,4,.023,.004,dark)
- cy(.51,1.005,3.71,.073,.028,steel)
- b(.51,1.019,3.76,.037,.026,.13,steel)
- cy(.51,1.027,3.816,.017,.007,'#648ab0')
- // One soap pump, a dish brush and a drying towel are stored beside the basin.
- group(props.washSoap=new T.Group())
- b(0,.084,0,.098,.168,.085,'#4c9b83');b(0,.084,.044,.063,.078,.006,cream)
- cy(0,.177,0,.033,.026,steel);cy(0,.204,0,.013,.043,white)
- b(.025,.229,0,.077,.019,.027,white);b(.058,.218,0,.014,.025,.02,white)
- group(null);props.washSoap.position.set(1.11,.954,3.75)
- group(props.washBrush=new T.Group())
- b(0,.026,0,.036,.035,.16,'#57816c');lump(0,.026,-.09,.046,.035,.062,cream)
- for(let x=-1;x<=1;x++)for(let z=-2;z<=2;z++)b(x*.011,.006,-.09+z*.011,.008,.025,.008,'#d0bb83')
- group(null);props.washBrush.position.set(1.10,.954,4.02)
- group(props.washTowel=new T.Group())
- b(0,.012,0,.14,.024,.10,'#eee8d8');for(let i=0;i<3;i++)b(0,.006+i*.007,.052,.13,.003,.004,'#d3cbbb')
- group(null);props.washTowel.position.set(1.31,.954,3.76)
- b(.2,1.77,3.71,.37,.45,.22,white);b(.2,1.47,3.76,.23,.22,.02,cream)
- const brushRackX=(handoff.left+handoff.right)/2-sinkOffsetX
- b(brushRackX,2.16,3.65,1.22,.04,.06,steel)
- for(let i=0;i<5;i++){const x=brushRackX+(i-2)*.22;cy(x,1.98,3.7,.014,.36,dark);lump(x,1.77,3.7,.068,.11,.025,steel)}
  endFurniture(sinkOffsetX);makeClock(.51+sinkOffsetX,1);makeClock(-1.92,-1)
  beginFurniture('veg')
  b(.38,2.13,3.35,.40,.075,.09,steel)
@@ -1192,22 +1163,7 @@ function closedCabinet(x:number,z:number,w:number,depth:number,top:number,front:
 function wash(){
  solid(1.22,4,2.44,.72)
  shade(1.22,4,2.44,.72)
- b(1.73,.844,4,1.42,.206,.72,steel)
- b(.51,.747,4,.89,.04,.56,'#717c7c')
- for(const s of [-1,1]){
- b(.51+s*.48,.847,4,.06,.2,.72,steel)
- b(.51,.847,4+s*.321,.92,.2,.078,steel)
- }
- cy(.51,.772,4,.059,.009,dark)
- for(let i=-2;i<=2;i++)b(.51+i*.016,.778,4,.006,.003,.085,steel)
- closedCabinet(1.22,4.39,2.44,.75,.73,1)
- stream.position.set(.51,1.333,4)
- scene.add(stream);stream.visible=false
- target('tap',.51,1.12,4,.9,.72,.68)
- b(2.12,.988,4.07,.48,.063,.428,'#25463b')
- b(1.44,.988,4.07,.48,.063,.428,'#5d4034')
- target('plate',2.12,1.121,4.07,.45,.29,.42)
- target('dirtyStack',1.44,1.121,4.07,.45,.29,.42)
+ buildSink(props,stream,target)
 }
 
 export function build(){building();kitchen();outdoorBins();surroundings();finish()

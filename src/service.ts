@@ -18,7 +18,8 @@ import {trace,place,canPlace,equipped,looseItem,take} from './inventory'
 import {waterFrame} from './water'
 import {guestTarget} from './customer'
 import {slide} from './audio'
-import {entered,stationAvailable,installFurniture} from './progression'
+import {sinkDrip} from './sink'
+import {owned,entered,stationAvailable,installFurniture} from './progression'
 import {caseTarget,collectCase,keyTarget,collectKey,beginEntrance,entranceActive,hideIntroPrompt,resetIntro} from './intro'
 import {updateFurniture,furniturePreview,furnitureBounds,hideFurniturePreviews} from './environment'
 import {indexSurfaces} from './inventory'
@@ -185,7 +186,7 @@ function aimTarget(cam:T.PerspectiveCamera){
  if(fridge)return fridge
  if(supplyBox(held)&&entered()&&insideShop(player.x,player.z)){
   // A shelf behind a refill target must not take the held carton.
-  const refillHit=hits.find(hit=>/^(bread[0-3]|fresh[0-9]+|sauceRefill[0-9]+|plate|paper|ayran[12]?|water|cola|spit)$/.test(hit.object.userData.id))
+  const refillHit=hits.find(hit=>/^(bread[0-3]|fresh[0-9]+|sauceRefill[0-9]+|plate|sinkSlot[01]|paper|ayran[12]?|water|cola|spit)$/.test(hit.object.userData.id))
   const shelfHit=hits.find(hit=>hit.distance<Math.min(refillHit?.distance??Infinity,object.id?object.distance:Infinity)&&/^(?:wood|supply)Shelf\d+_\d+$/.test(hit.object.userData.id))
   if(shelfHit){const id=shelfHit.object.userData.id,label=cook(id);if(label){focus=id;hint=label;return label}}
  }
@@ -360,6 +361,7 @@ export function serviceFrame(cam:T.Camera,now:number){
  fuseCover.rotation.y=T.MathUtils.lerp(fuseCover.rotation.y,electrical.open?-1.77:0,1-Math.exp(-dt*12))
  breakerFlipFrame(dt,cam)
  switches.forEach((key,i)=>key.rotation.x=T.MathUtils.lerp(key.rotation.x,positions[i]?.14:-.14,1-Math.exp(-dt*20)))
+ if(owned('sink'))sinkDrip(dt)
  waterFrame(now,washActive())
  radioFrame(dt)
  mealFrame(cam,now/1000)

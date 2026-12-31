@@ -71,6 +71,28 @@ const releases:readonly Release[]=[
     ['Spectator Mode','Adjust flight speed with the mouse wheel from 0.1× to 8×.']
    ]
   }
+ },
+ {
+  version:'1.0.3',
+  title:{de:'Vom Lieferhof bis zur Spüle',en:'From the Loading Bay to the Sink'},
+  notes:{
+   de:[
+    ['KS Delivery','Der neue Lieferwagen trägt auf beiden Seiten das KS-Logo und den Delivery-Schriftzug in Pixelschrift. Die Motorhaube ist flacher. Durch die Scheiben siehst du den Fahrer hinter dem Lenkrad und den Beifahrersitz.'],
+    ['Laderaum und Heckklappe','Über die heruntergeklappte Rampe erreichst du den Laderaum mit Zurrschienen und zwei kaltweißen Deckenleuchten. Die Lichtkegel bleiben im Laderaum. Die Kollisionsflächen passen jetzt zur neuen Karosserie.'],
+    ['Neue Spüle','Die Edelstahlspüle hat ein einzelnes Becken mit Federbrause, einen offenen Rahmen und einen gebogenen Abfluss. Am Rohr bilden sich gelegentlich blaue Tropfen, die auf den Fliesen verspritzen und eine kleine Pfütze hinterlassen. Sie schrumpft und verblasst nach kurzer Zeit.'],
+    ['Teller und Vorräte','Im roten Gestell ist Platz für zehn schmutzige Teller, im grünen für zehn saubere. Metallbügel halten die Teller aufrecht. Auf der offenen Gitterablage darunter kannst du zwei Stapel mit je zehn sauberen Tellern direkt aus Kartons auffüllen oder einzelne Teller entnehmen und zurücklegen.'],
+    ['Abwasch','Die Hände greifen zum Seifenspender, schrubben den Teller mit dem Schwamm und trocknen ihn nach dem Klarspülen mit dem Tuch ab. Schaum bildet sich beim Schrubben. Beim Abspülen spritzt Wasser vom Teller.'],
+    ['Ältere Spielstände','Überzählige saubere Teller wandern beim Laden auf die untere Ablage. Ist das rote Gestell voll, findest du die übrigen schmutzigen Teller im Trockenlager.']
+   ],
+   en:[
+    ['KS Delivery','The new truck sports the KS logo and pixel lettering on both sides. A lower hood and clear windows give you a view of the driver behind the wheel and the passenger seat.'],
+    ['Cargo bay and tailgate','Lower the tailgate to reveal a ribbed interior with tie-down rails and two cool white ceiling lights. The beams stay inside the cargo bay. Collision shapes now match the new truck body.'],
+    ['New sink','The stainless steel sink has a single basin, a spring-neck sprayer and an open frame with a curved drainpipe. Blue drops occasionally splash onto the tiles and leave a small puddle that shrinks and fades away.'],
+    ['Plate storage','The red rack holds ten dirty plates and the green rack holds ten clean ones. Wire dividers keep each plate upright. The open shelf below holds two stacks of ten clean plates each. Stock them straight from a box or take and return individual plates.'],
+    ['Washing up','Your hands reach for the soap dispenser, scrub the plate with a sponge and dry it with a towel after rinsing. Foam builds up as you scrub and water splashes off the plate as you rinse.'],
+    ['Older saves','Extra clean plates move to the lower shelf when you load a save. If the red rack fills up, you can find the remaining dirty plates on the dry storage shelf.']
+   ]
+  }
  }
 ]
 

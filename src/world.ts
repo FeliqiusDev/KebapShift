@@ -25,18 +25,27 @@ function touches(x:number,z:number,o:Door,t=o.t){
  return hit(dx*c-dz*s,dx*s+dz*c,{x:0,z:0,w:o.w,d:o.d})
 }
 export const player={x:1.55,z:2.06,y:0,yaw:1.19,pitch:-.14,vx:0,vz:0,vy:0,eye:1.65,phase:0}
-function hit(x:number,z:number,b:Rect){
- return Math.max(0,Math.abs(x-b.x)-b.w/2)**2+Math.max(0,Math.abs(z-b.z)-b.d/2)**2<.247**2
+function hit(x:number,z:number,b:Rect,margin=0){
+ return Math.max(0,Math.abs(x-b.x)-b.w/2)**2+Math.max(0,Math.abs(z-b.z)-b.d/2)**2<(.247+margin)**2
 }
 export const deliveryX=.2,deliveryZ=13.1
 // Local truck x/z, with the truck pointing toward the opposite end of the rear boundary.
 export const deliveryLocal=(x:number,z:number)=>({x:z-deliveryZ,z:deliveryX-x})
+export const truckCab={front:4.25,halfWidth:.99}
+const truckShell=[
+ {x:0,z:0,w:2.23,d:4.17},
+ {x:0,z:-(truckCab.front+2)/2,w:2*truckCab.halfWidth,d:truckCab.front-2},
+ {x:0,z:-3.16,w:2.56,d:.20}
+]
+const parkedTruck=[...truckShell.slice(1),
+ {x:-1.04,z:0,w:.12,d:4},{x:1.04,z:0,w:.12,d:4},
+ {x:0,z:-2,w:2.1,d:.12}
+]
 let deliveryPresent=false
 export function truckOverlap(x:number,z:number,yaw:number,px:number,pz:number,margin=0){
  const c=Math.cos(yaw),s=Math.sin(yaw),dx=px-x,dz=pz-z
- const lateral=Math.abs(c*dx-s*dz),along=s*dx+c*dz
- const radius=.247+margin
- return lateral<1.15+radius&&along> -3.51-radius&&along<2.1+radius
+ const lateral=c*dx-s*dz,along=s*dx+c*dz
+ return truckShell.some(rect=>hit(lateral,along,rect,margin))
 }
 export function setDeliveryPresent(present:boolean){deliveryPresent=present}
 export function deliveryGround(x:number,z:number){
@@ -46,7 +55,7 @@ export function deliveryGround(x:number,z:number){
 }
 export function blocked(x:number,z:number){
  const local=deliveryLocal(x,z)
- if(deliveryPresent&&([{x:-1.04,z:0,w:.12,d:4},{x:1.04,z:0,w:.12,d:4},{x:0,z:-2.70,w:2.1,d:1.55}].some(b=>hit(local.x,local.z,b))))return true
+ if(deliveryPresent&&parkedTruck.some(rect=>hit(local.x,local.z,rect)))return true
  return walls.some(b=>(!b.station||owned(b.station))&&hit(x,z,b))||doors.some(o=>stationAvailable(o.id)&&touches(x,z,o))
 }
 export const insideShop=(x:number,z:number)=>Math.abs(x)<5.92&&z>-7.92&&z<7.52
