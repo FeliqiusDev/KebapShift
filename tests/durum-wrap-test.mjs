@@ -8,12 +8,12 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import {scene} from './art'
  import {snapshot,apply} from './save'
  import {player} from './world'
- import {useLoose} from './cooking'
+ import {useLoose,buildDish} from './cooking'
  import {equipped,looseItem} from './inventory'
  import {servingActive,finishServing} from './serving-animation'
  import {rolledDurum} from './durum'
- import {Raycaster,Vector3} from 'three'
- window.test={scene,snapshot,apply,player,useLoose,equipped,looseItem,servingActive,finishServing,rolledDurum,Raycaster,Vector3}
+ import {Box3,Raycaster,Vector3} from 'three'
+ window.test={scene,snapshot,apply,player,useLoose,buildDish,equipped,looseItem,servingActive,finishServing,rolledDurum,Box3,Raycaster,Vector3}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -79,7 +79,9 @@ try{
   ).intersectObject(roll,true)[0]?.object.name
   const heel=hit([-.25,.012,.014],[1,0,0])
   const underside=[-.12,-.072,-.025,.04].map(x=>hit([x,-.15,0],[0,1,0]))
-  return {recipe,heel,underside,visible:roll.getObjectByName('sleeve').visible,selected:ids(roll),plain:ids(t.rolledDurum([5,5]))}
+  const open=t.buildDish('plate',true,false,[1,0,5],false,false).model
+  const stack=open.children.filter(part=>part.name.startsWith('layer'))
+  return {recipe,heel,underside,visible:roll.getObjectByName('sleeve').visible,selected:ids(roll),plain:ids(t.rolledDurum([5,5])),sequence:ids(t.rolledDurum([5,1,0])),stack:stack.map(part=>{const bounds=new t.Box3().setFromObject(part);return {name:part.name,min:bounds.min.y,max:bounds.max.y}})}
  })
  assert.equal(result.recipe.wrapped,true)
  assert.deepEqual(result.recipe.contents,[0,1,2,3,4,5,5,6,9])
@@ -88,6 +90,9 @@ try{
  assert.deepEqual(result.underside,Array(4).fill('sleeve'))
  assert.deepEqual(result.selected,[0,1,2,3,4,5,6,9])
  assert.deepEqual(result.plain,[5])
+ assert.deepEqual(result.sequence,[5,1,0])
+ assert.deepEqual(result.stack.map(part=>part.name),['layer1','layer0','layer5'])
+ assert.ok(result.stack.every((part,i)=>!i||part.min>result.stack[i-1].min&&part.min<result.stack[i-1].max&&result.stack[i-1].max-part.min<.005),'later toppings rise in order and overlap the prior layer slightly')
  assert.deepEqual(failures,[])
  console.log('Wrapping phases, actual filling ingredients and restored Dueruem passed')
 }finally{await browser.close()}

@@ -87,7 +87,7 @@ function drawFurnitureCheckout(c:CanvasRenderingContext2D){
  button.setAttribute('aria-label',label);button.disabled=disabled
  button.onclick=()=>{if(orderFurniture(section))render()};shop.append(button)
 }
-const shopProducts=()=>tutorialActive()&&!tutorialPurchased()?starterProducts:products.filter(p=>shopLevel()>=supplyUnlockLevel(p.id))
+const shopProducts=()=>tutorialActive()&&!tutorialPurchased()?starterProducts:products.filter(p=>p.id!=='fryer'&&shopLevel()>=supplyUnlockLevel(p.id))
 const canAddProduct=(id:ProductId,count:number)=>!tutorialActive()||(tutorialPurchased()?id==='emptyBox':id!=='emptyBox'&&count===0)
 const cartSize=()=>[...cart.values()].reduce((a,b)=>a+b,0)
 const cartTotal=()=>products.reduce((sum,p)=>sum+p.price*(cart.get(p.id)??0),0)
@@ -178,6 +178,34 @@ function adjust(index:number,value:number){
  render()
 }
 function drawShopIcon(c:CanvasRenderingContext2D,id:string,x:number,y:number,size:number){
+ if(id==='fries'){
+  // Draw at the actual shop resolution so the seal and frost mark stay legible.
+  c.save()
+  c.translate(x,y)
+  c.scale(size/36,size/36)
+  const rect=(x:number,y:number,w:number,h:number,color:string)=>{
+   c.fillStyle=color
+   c.fillRect(x,y,w,h)
+  }
+  rect(4,3,28,31,'#12201d')
+  rect(6,2,24,31,'#ffb898')
+  rect(7,4,22,27,'#c53723')
+  rect(9,6,18,23,'#ed5230')
+  for(const y of [2,30])rect(5,y,26,3,'#fff0c7')
+  for(let i=0;i<5;i++){
+   const h=[9,13,11,14,9][i],x=9+i*4
+   rect(x,24-h,3,h,'#ffbd29')
+   rect(x,24-h,2,h-2,'#ffe68a')
+  }
+  rect(8,21,20,6,'#962d20')
+  rect(10,21,16,4,'#fff5ce')
+  rect(22,4,10,10,'#227c9d')
+  rect(26,5,2,8,'#ecffff')
+  rect(23,8,8,2,'#ecffff')
+  for(const a of [24,29])for(const b of [6,11])rect(a,b,1,1,'#ecffff')
+  c.restore()
+  return
+ }
  const src=stockSource().find(r=>r.id===id)?.icon
  if(src){
   let image=stockIcons.get(id)

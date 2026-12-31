@@ -80,11 +80,12 @@ sheet.width=sheet.height=96
 const ctx=sheet.getContext('2d')!
 export function thumbnail(renderer:T.WebGLRenderer,item:Item,front=false){
  const model=item.model.clone()
+ model.visible=true
  model.position.set(0,0,0);model.rotation.set(0,0,0)
  const box=new T.Box3().setFromObject(model)
  model.position.sub(box.getCenter(new T.Vector3()))
  iconScene.add(model)
- lens.position.set(front?0:.66,front?.66:item.kind==='meal'?2.45:1.23,1.8);lens.lookAt(0,0,0)
+ lens.position.set(front?0:.66,front?.66:item.kind==='friesPlate'?3.2:item.kind==='meal'?2.45:1.23,1.8);lens.lookAt(0,0,0)
  lens.zoom=1.86/Math.max(.1,box.getSize(new T.Vector3()).length())
  lens.updateProjectionMatrix()
  const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),color=renderer.getClearColor(new T.Color())

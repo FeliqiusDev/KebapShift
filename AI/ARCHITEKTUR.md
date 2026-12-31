@@ -35,10 +35,11 @@ Die TypeScript-Module liegen in src/, Tests in tests/, standalone.mjs in scripts
 | day.ts / rules.ts | Tageszustand mit Uhrzeit, Ladenschild, Tagesstatistik und speicherbarer Wartezeit bis zur ersten Ankunft. Die Morgen-Checkliste prüft Hauptstrom und Schild. Zufallsrezepte entstehen reproduzierbar aus Spielstand-Seed und Bestellindex. |
 | service.ts | aim(), use(), washUse(), serviceFrame(), resetKitchen(). Raycast, Interaktionsprioritäten, Licht, Uhr, Zugang zum Kunden. |
 | inventory.ts | Item, give(), take(), equipped(), space(), pickup(), loose(), replaceLoose(), trace(), place(), hotkey(), updateThrow(), physics(). Drei Slots, PNGs, freie Ablage und Wurfphysik. Aus Mesh-Geometrie berechnete Item-Bounds, räumliches Raster für statische und bewegliche Kollisionskörper, lageabhängige Auflage und Reibung. collisionGroups in art.ts registriert bewegliche Weltobjekte; cooking.ts übergibt zusätzlich belegte Stationen an physics(). canDropHeld() sperrt alle Ablage- und Wurfwege für den Personalschlüssel. |
-| cooking.ts | setup(), tick(), cook(), item(), useLoose(), buildDish(), paperWrap(), setupUtensils(), showStock(), mealFrame(), resetMeal(). Gesamter Küchenablauf, Müll, Übergabe, Spießwechsel. `sauceSlots` ordnet die drei Soßensorten den Ablageplätzen zu und wird im Küchensnapshot gespeichert. Rezept-`contents` behalten doppelte Zutaten für bestellte Extra-Portionen. |
+| cooking.ts | setup(), tick(), cook(), item(), useLoose(), buildDish(), paperWrap(), setupUtensils(), showStock(), mealFrame(), resetMeal(). Gesamter Küchenablauf, Müll, Übergabe, Spießwechsel. `sauceSlots` ordnet die drei Soßensorten den Ablageplätzen zu und wird im Küchensnapshot gespeichert. Rezept-`contents` behalten doppelte Zutaten für bestellte Extra-Portionen und ihre Reihenfolge; offene Zutatenstapel nutzen echte Modellhöhen mit leichter Schichtüberlappung. |
 | serving-animation.ts | animateTopping(), animateRefill(), animateSauce(), animateWrap(), tickServing(), servingFrame(). Soße folgt den Streifen im Gericht, beim Wickeln falten sich die beiden Hälften des bedruckten Papiermodells. Die logische Übertragung erfolgt einmal vor der Animation. kitchenBusy() blockiert weitere Eingaben. |
 | orders.ts | Bestellung, Guthaben, gespeicherte Restzeit und synchron animierte Timer auf Kasse und Sprechblase. `rules.ts` definiert Kurierposition, Zeitlimits und Preise für Browser und Server. |
-| customer.ts | Einzelner Kundeneinlass, Schichtauftakt, Tresen, Ablauf, Abholung und Transformation. `rules.ts` ordnet alte und neue Bestelllisten den passenden Modellen zu. Der Host treibt den Timer am Tresen. Die Gastansicht übernimmt Zeit und Abholanimationen aus dem Raumzustand. |
+| force-order.ts | Lokaler Entwickler-Order-Editor mit Bestandsgrenzen; `main.ts` öffnet ihn mit K und `orders.forceCurrentOrder()` setzt das ausgewählte Rezept für den aktuellen Index. |
+| customer.ts | Einzelner Kundeneinlass, Schichtauftakt, Tresen, Ablauf, Abholung und Transformation. `rules.ts` ordnet alte und neue Bestelllisten den passenden Modellen zu. Der Host treibt den Timer am Tresen. Die Gastansicht übernimmt Zeit und Abholanimationen aus dem Raumzustand. Tischgäste greifen bei Pommes-Bestellungen periodisch mit gebeugtem Arm zu einem sichtbaren Dreierbündel und konsumieren die passenden Stücke vom Teller; Getränkemodelle kippen beim Trinken zum Mund. |
 | usta.ts | createUsta(look, guest, female, courier), portraitMap(). Charaktermeshes, Gesichts-Texturen, Gelenkhierarchie sowie Helm, Outfit und Rucksack für LieferAli. |
 | yard-regular.ts | Feste Hoffigur an der hinteren rechten Zaunecke. Verwendet das Charakterrig aus usta.ts für Leerlauf und Handbewegung. Öltropfen, Bodenspritzer und Rauch verwenden wiederverwendete Geometrien. Die aufnehmbare Pfütze wird im Mehrspieler gespiegelt. cooking.ts verwaltet die schwarze Flasche und ihre im Item gespeicherten Portionen. |
 | guest-oil.ts | Wiederverwendete Tropfen und kleine Bodenflecken für Gäste, deren Haare mit dem ersten Bissen eines Döners mit Gelber Soße umschalten. `yellowSauce` steht separat neben den Zutaten im Rezept. Der Haarzustand wird bei Tischgästen gespeichert und im Mehrspieler gespiegelt. |
@@ -117,3 +118,17 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 - rules.ts enthaelt den gemeinsamen Katalog fuer Kueche und Gastraum sowie das Startguthaben. environment.ts registriert einzelne Gastraummodelle fuer Vorschau, Aufbau und Kollision. Die Pages-Funktion uebernimmt Gastraumobjekte beim Laden alter Saves in den vorhandenen Bestand.
 - durum.ts erzeugt die geometrisch verformbaren Fladen- und Papierflaechen und die gespeicherten Zutaten als separate Instanzen. serving-animation.ts steuert das zweihandige Einschlagen, Rollen und Einwickeln. Die Rezeptdaten gelten bereits zu Beginn der Animation.
 - held-arm.ts richtet den rechten Avatararm per Schulter-/Ellbogen-IK am Griffpunkt des Items aus. Der Griffpunkt beruecksichtigt lokale Modellgrenzen und die volle Welttransformation.
+
+- Die Fritteuse wird im Küchen-Snapshot als installiert gespeichert. supply.ts reiht bei Shop-Level 25 einmalig den kostenlosen fryer-Karton ein; das Flag bleibt im deliverySnapshot erhalten. Das unsichtbare Küchenmodell und der Installationszielpunkt liegen in environment.ts zwischen Belegstation und Grill.
+
+- fryer ist ein optionales M?bel au?erhalb der Startausstattung. M?belvorschauen nutzen zw?lf Au?enkanten.
+
+- frying.ts steuert zwei K?rbe, Arm, ?lpartikel und ?bergaben. kitchen.fryTimes speichert die beiden Garzeiten in Sekunden. cooking.ts bringt den Spieler vor dem Einlegen mittig vor die Fritteuse und zur Telleraufnahme in die L?cke an der Prep-Seite; erst nach dem Ausrichten beginnt die Korbanimation.
+
+- supply.ts speichert in furnitureAhead pro Warenauftrag die Anzahl vorheriger Moebelkartons. Der wartende Wagen reserviert die Spur in traffic.ts und uebernimmt den Auftrag erst bei freier Zufahrt.
+
+- kitchen.frozenStock speichert vier Fachmengen mit je 0 bis 6 Portionen. Die API rechnet sie zum Bestand.
+
+- audio.ts erzeugt je Korb einen wiederverwendbaren Rauschpuffer. frying.ts bindet Tropfen und Teller an den gewaehlten Korb.
+
+- aimShelf und clearShelfFocus in cooking.ts verbinden die Auswahl im Kamerastrahl mit der Entnahme. frying.ts zeigt einen tempor?ren Teller am Animationsrig.

@@ -10,7 +10,7 @@ const recipes=([
  {key:'ayran',level:3,price:'$2.00',en:'Ayran',de:'Ayran',descriptionEn:'A cold, salty yogurt drink. The classic cooler alongside a kebab.',descriptionDe:'Ein kaltes, leicht salziges Joghurtgetränk. Der Klassiker zum Döner.',icon:'ayran'},
  {key:'durum',level:10,price:'$8.00',en:'Dürüm',de:'Dürüm',descriptionEn:'Thin, round flatbread. Warm it briefly before rolling it around the filling.',descriptionDe:'Dünnes, rundes Fladenbrot. Kurz erwärmen und um die Füllung rollen.',icon:'durum'},
  {key:'water',level:5,price:'$1.50',en:'Water',de:'Wasser',descriptionEn:'A chilled bottle of water for a clean, simple refresh.',descriptionDe:'Eine gekühlte Flasche Wasser für eine schlichte Erfrischung.',icon:'water'},
- {key:'fries',level:25,price:'',en:'Fries',de:'Pommes',descriptionEn:'Golden, crispy fries are planned. Preview only, coming soon.',descriptionDe:'Goldene, knusprige Pommes sind geplant. Vorschau, demnächst verfügbar.',icon:'fries'},
+ {key:'fries',level:25,price:'$3.00',en:'Fries',de:'Pommes',descriptionEn:'Order frozen fries, stock the back fridge and empty one bag into a basket. Take a plate when it rises.',descriptionDe:'Fertig-Pommes bestellen und hinten im Lager kühlen. Eine Tüte pro Korb einfüllen. Sobald er oben ist, mit einem Teller abholen.',icon:'fries'},
  {key:'cola',level:20,price:'$2.50',en:'Cola',de:'Cola',descriptionEn:'An ice-cold can of SHIFT Cola. A fizzy companion for a loaded kebab.',descriptionDe:'Eine eiskalte Dose SHIFT Cola. Spritzige Erfrischung zum vollgepackten Döner.',icon:'cola'}
 ] satisfies Recipe[]).sort((a,b)=>a.level-b.level)
 let xp=0,page=0
@@ -28,7 +28,7 @@ export function recipeBookLevelUp(before:number,after:number){
  if(!opened.length&&!(oldLevel<15&&newLevel>=15))return
  for(const recipe of opened){
   const image=gameImages[recipe.key as keyof typeof gameImages]
-  celebrateUnlock({nameEn:recipe.en,nameDe:recipe.de,level:recipe.level,placeholder:recipe.key==='fries',art:image?'<img src="'+image+'" alt="">':svgIcon(recipe.icon,false)})
+  celebrateUnlock({nameEn:recipe.en,nameDe:recipe.de,level:recipe.level,placeholder:false,art:image?'<img src="'+image+'" alt="">':svgIcon(recipe.icon,false)})
  }
  if(oldLevel<15&&newLevel>=15)celebrateUnlock({nameEn:'Shop upgrades',nameDe:'Laden-Upgrades',level:15,placeholder:true,art:'<svg viewBox="0 0 96 96"><path fill="#d7a64e" d="M37 8h22v22h22v22H59v25H37V52H15V30h22z"/></svg>'})
 }

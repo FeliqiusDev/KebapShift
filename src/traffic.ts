@@ -76,6 +76,7 @@ export function buildTraffic(){
 }
 
 function enter(car:typeof cars[number],direction:number){
+ if(trucksOnRoad.some(t=>Math.abs(t.x+direction*carLimit)<7&&Math.abs(t.z-(direction>0?-12.65:-15.35))<1.6))return
  car.root.position.set(-direction*carLimit,-.022,direction>0?-12.65:-15.35)
  car.root.rotation.y=direction>0?0:Math.PI
  car.body.color.set(colors[Math.floor(Math.random()*colors.length)])
@@ -84,7 +85,10 @@ function enter(car:typeof cars[number],direction:number){
  car.root.visible=true
 }
 
-const trucksOnRoad=[{x:Infinity,z:0},{x:Infinity,z:0}]
+const trucksOnRoad=Array.from({length:3},()=>({x:Infinity,z:0}))
+export function approachRoad(x=Infinity){
+ Object.assign(trucksOnRoad[2],{x,z:-15.35})
+}
 export function truckRoad(x=Infinity,z=0,departing=false){
  Object.assign(trucksOnRoad[+departing],{x,z})
 }

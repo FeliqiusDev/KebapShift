@@ -69,9 +69,29 @@ try{
    verify(t.equipped().quantity===0&&stock.filter(c=>c.visible).length===12,kind+' carton failed')
    t.take()
   }
+  for(const stock of [t.waterStock,t.colaStock,t.ayranStock.slice(16)]){
+   camera.position.y=stock[0].position.y+.22
+   const front=stock.at(-2)
+   camera.position.x=t.player.x=front.position.x
+   camera.lookAt(front.position.x,front.position.y+.06,front.position.z)
+   camera.updateMatrixWorld()
+   t.aim(camera)
+   t.use()
+   verify(!front.visible&&stock[0].visible,'front unit')
+   t.take()
+   const last=stock.at(-1),y=last.position.y
+   camera.position.x=t.player.x=last.position.x
+   camera.lookAt(last.position.x,y+.085,last.position.z)
+   camera.updateMatrixWorld()
+   t.aim(camera)
+   verify(last.position.y>y,'wrong raised unit '+last.position.toArray())
+   t.use()
+   verify(!last.visible&&stock[0].visible,'wrong picked unit')
+   t.take()
+  }
   const state=t.snapshot()
   t.apply(state)
-  verify(counts()==='4,8,8','Shelf state did not round-trip')
+  verify(counts()==='4,8,6','Shelf state did not round-trip')
  })
  assert.deepEqual(failures,[])
  console.log('Fridge door, all Ayran shelves, legacy cartons, water, cola and stock restore passed')

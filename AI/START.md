@@ -53,6 +53,7 @@ Die Morgen-Checkliste verlangt den Hauptschalter am Sicherungskasten und das off
 
 Lokal auf localhost oder in Spielen.html öffnet gehaltenes T das Entwickler-Uhrzeitrad. Mit der Maus 07:00, 12:00, 16:00 oder 20:00 wählen und T loslassen.
 Im Entwickler-Build schaltet **U** während des Spiels die Einblendungen und Tutorialmarkierungen für Aufnahmen aus oder wieder ein.
+Im lokalen Entwickler-Build öffnet **K** den Order-Editor. Er bietet nur gerade verfügbare Zutaten, Getränke und Pommes an und ersetzt die aktuelle Order, ohne den Gast zu wechseln; ohne aktiven Gast gilt sie für den nächsten.
 
 In der Online-Version nach dem Tutorial am Laden-PC **Mehrspieler** öffnen und einschalten. Ein Gast gibt den sechsstelligen Code unter **Spiel laden / beitreten** ein. Der 32-stellige Speichercode lädt weiterhin den eigenen Spielstand.
 

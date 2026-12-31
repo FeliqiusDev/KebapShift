@@ -18,7 +18,7 @@ export const diningFurnitureOrders=diningFurnitureGroups.map(group=>({
 }))
 export const diningFurniture=diningFurnitureOrders.flatMap(order=>order.items)
 export const furniture=[...kitchenFurniture,...diningFurniture]
-export type FurnitureId=typeof furniture[number]['id']
+export type FurnitureId=typeof furniture[number]['id']|'fryer'
 export type CaptureFurniture=(id:FurnitureId,build:()=>void)=>void
 export const startingFunds=180000
 
@@ -43,6 +43,8 @@ export const products=[
  {id:'spit',name:'Dönerspieß',units:1,price:3900,color:'#ac6636'},
  {id:'paper',name:'Dönerpapier',units:12,price:120,color:'#f2e7cb'},
  {id:'plates',name:'Teller',units:6,price:600,color:'#e6e1d3'},
+ {id:'fries',name:'Fertig-Pommes',units:6,price:540,color:'#efb33d'},
+ {id:'fryer',name:'Fritteuse',units:1,price:0,color:'#aeb7b4'},
  {id:'emptyBox',name:'Leerer Karton',units:0,price:100,color:'#b38b55'}
 ] as const
 export type ProductId=typeof products[number]['id']
@@ -61,7 +63,7 @@ export const sauceCapacity=10,sauceTankCapacity=100,legacySauceCapacity=8
 export type DayTotals={sales:number,expenses:number,served:number,missed:number}
 export type DayState=DayTotals&{number:number,minute:number,open:boolean,openingWait?:number}
 export const emptyTotals=():DayTotals=>({sales:0,expenses:0,served:0,missed:0})
-export const supplyUnlockLevel=(id:string)=>id==='cola'?20:id==='ayran'?3:id==='water'?5:id==='durum'?10:1
+export const supplyUnlockLevel=(id:string)=>id==='fryer'||id==='fries'?25:id==='cola'?20:id==='ayran'?3:id==='water'?5:id==='durum'?10:1
 export const starterProducts=products.filter(p=>p.id!=='emptyBox'&&supplyUnlockLevel(p.id)===1)
 export function validSupplyOrder(ids:readonly unknown[],learning:boolean,purchased:boolean){
  if(!ids.length||ids.length>deliveryLimit||ids.some(id=>!products.some(p=>p.id===id)))return false
@@ -76,10 +78,11 @@ export const courierGuestSlot=6
 // One courier slot and nine regular slots. Keep the bucket order stable for saved recipes.
 const arrivalSlots=[1,2,3,4,5,courierGuestSlot,7,8,9,10]
 export const guestSlot=(index:number,orderCount:number)=>orderCount===guestNames.length?(shiftGuestSlots[index]??index):index
-export const orderPrice=(ayran:boolean,courier=false,vip=false,water=false,cola=false)=>(750+(ayran?200:0)+(water?150:0)+(cola?250:0))*(courier?2:vip?5:1)
+export const orderPrice=(ayran:boolean,courier=false,vip=false,water=false,cola=false,fries?:OrderRecipe['fries'])=>((fries==='only'?0:750)+(fries?300:0)+(ayran?200:0)+(water?150:0)+(cola?250:0))*(courier?2:vip?5:1)
 export const isSauce=(id:number)=>id===6||id===7||id===8
 const toppingIds=[0,1,2,3,4,5,9]
 export type OrderRecipe={
+ fries?:'side'|'only'
  durum?:boolean
  name:string
  contents:number[]
@@ -120,7 +123,7 @@ export const expectedContents=(order:OrderRecipe)=>[
 ]
 export function orderExperience(order:OrderRecipe){
  const portions=order.contents.length+order.sauces.length+order.extras.reduce((sum,extra)=>sum+extra.quantity,0)
- return 30+5*(portions+Number(order.ayran)+Number(!!order.water)+Number(!!order.cola))
+ return order.fries==='only'?25:30+5*(portions+Number(!!order.fries)+Number(order.ayran)+Number(!!order.water)+Number(!!order.cola))
 }
 export function experienceProgress(total:number){
  let level=1,remaining=total
@@ -131,7 +134,8 @@ export function experienceProgress(total:number){
   remaining-=required
  }
 }
-export function matchesOrder(order:OrderRecipe,contents:readonly number[],ayran:boolean,water=false,cola=false){
+export function matchesOrder(order:OrderRecipe,contents:readonly number[],ayran:boolean,water=false,cola=false,fries?:OrderRecipe['fries']){
+ if(order.fries!==fries)return false
  const expected=expectedContents(order)
  if(!!order.cola!==cola||order.ayran!==ayran||!!order.water!==water||contents.length!==expected.length)return false
  const remaining=new Map<number,number>()
@@ -203,7 +207,7 @@ function levelRecipe(name:string,random:()=>number,level:number):OrderRecipe{
  return {name,contents:contents.sort((a,b)=>a-b),sauces:sauces.sort((a,b)=>a-b),extras,ayran:random()<.35}
 }
 // Use a stable slot so the ticket survives reloads and server replay.
-export function shiftRecipe(recipes:readonly OrderRecipe[],index:number,seed:number|undefined,xp:number){
+export function shiftRecipe(recipes:readonly OrderRecipe[],index:number,seed:number|undefined,xp:number):OrderRecipe{
  let order=recipeAt(recipes,index,seed)
  if(index>0){
   let state=((seed??1)^Math.imul(index+1,2246822519))>>>0
@@ -211,6 +215,12 @@ export function shiftRecipe(recipes:readonly OrderRecipe[],index:number,seed:num
   order=levelRecipe(order.name,random,experienceProgress(xp).level)
  }
  if(experienceProgress(xp).level<3)order={...order,ayran:false}
+ // Independent roll keeps seeded orders stable across reloads and server replay.
+ if(index>0&&experienceProgress(xp).level>=25){
+  const roll=((Math.imul(index+1,3266489917)^(seed??1))>>>0)/4294967296
+  if(roll<.10)return {name:order.name,contents:[],sauces:[],extras:[],ayran:false,fries:'only'}
+  if(roll<.35)order={...order,fries:'side'}
+ }
  if(experienceProgress(xp).level>=20){
   const colaRoll=((Math.imul(index+1,1597334677)^(seed??1))>>>0)/4294967296
   if(colaRoll<.25)return shiftBread({...order,ayran:false,water:false,cola:true},index,xp)

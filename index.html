@@ -379,6 +379,34 @@ body:has(main:not([hidden])) #returnNotice{display:none}
 #recipeBook:not([data-ready]){opacity:0;pointer-events:none}
 #recipeBook[data-ready]{opacity:1;transition:opacity .15s ease-out}
 @media(prefers-reduced-motion:reduce){#recipeBook[data-ready]{transition:none}}
+#forceOrder[hidden]{display:none}
+#forceOrder{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#090806c9;backdrop-filter:blur(3px);touch-action:pan-y}
+#forceOrderPanel{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;width:min(760px,100%);height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));max-height:100%;min-height:0;overflow:hidden;background:#211811;border:2px solid #b98246;box-shadow:7px 8px #0009;color:#fff0cd}
+#forceOrderHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #815b38;background:#2c1e15}
+#forceOrderHeader h2{margin:0;color:#ffb85b;font-size:clamp(17px,3.8vw,25px);text-transform:uppercase}
+#forceOrderClose{width:42px;height:40px;padding:0;font-size:26px;line-height:1;border:1px solid #ad7948;background:#1a110c}
+#forceOrderHint{margin:0;padding:9px 16px;color:#dfc7a4;font-size:12px;line-height:1.45;border-bottom:1px solid #674a30}
+#forceOrderBody{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px 16px 16px}
+.force-order-section{margin:0 0 14px;padding:10px;border:1px solid #765338;background:#1a130e}
+.force-order-section legend{padding:0 6px;color:#ffc16d;font-size:13px;text-transform:uppercase}
+.force-order-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.force-order-option{display:flex;align-items:center;gap:7px;min-height:42px;padding:7px 9px;border:1px solid #77583d;background:#2c2118;font-size:13px;cursor:pointer}
+#forceOrder label{width:auto;margin:0;justify-content:flex-start}
+.force-order-option span{position:static;transform:none;white-space:normal;background:transparent;padding:0}
+.force-order-option:has(input:checked){border-color:#ffb64f;background:#49321b;color:#ffe0a2}
+.force-order-option:has(input:disabled){opacity:.42;cursor:not-allowed}
+.force-order-option input{accent-color:#f5ae48;margin:0}
+#forceOrderIngredients,#forceOrderSauces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.force-order-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;padding:7px 8px;border:1px solid #59422e;background:#282018}
+.force-order-row>label{min-width:0;display:grid;gap:3px;font-size:13px}
+.force-order-row small{color:#bba88c;font-size:10px;font-weight:normal}
+.force-order-row select{width:68px;padding:5px;text-align:center}
+.force-order-row input[type=checkbox]{width:20px;height:20px;accent-color:#f5ae48}
+#forceOrderSummary{margin:0;padding:10px 12px;border-left:3px solid #e6a544;background:#33251a;color:#ffe0a2;font-size:12px;line-height:1.5}
+#forceOrderFooter{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid #815b38;background:#2c1e15}
+#forceOrderFooter button{width:auto;min-width:130px;padding:9px 14px;font-size:14px}
+#forceOrderApply{background:#ffb44c;color:#261613;border:2px solid #ffd08c}
+@media(max-width:560px){#forceOrder{padding:8px}#forceOrderPanel{width:100%}#forceOrderBody{padding:9px}#forceOrderIngredients,#forceOrderSauces{grid-template-columns:1fr}.force-order-options{grid-template-columns:1fr}#forceOrderHeader{padding:9px 12px}#forceOrderHint{padding:8px 12px;font-size:11px}#forceOrderFooter{padding:8px}#forceOrderFooter button{min-width:0;flex:1;font-size:12px}}
 </style></head><body><canvas></canvas><div id="fx"></div><div id="hud" hidden><img id="interactionIcon" alt="" hidden><span></span><div id="belt"></div></div>
 <div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
 <div id="mobileControls" hidden><div id="moveStick" role="group" aria-label="Movement"><div id="moveThumb"></div></div><button id="mobilePause" data-control="pause" aria-label="Pause">&#10074;&#10074;</button></div><div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
@@ -387,6 +415,16 @@ body:has(main:not([hidden])) #returnNotice{display:none}
 <div id="saleReward" role="status" hidden><strong id="saleTitle" data-translation="Bestellung stimmt!">Order correct!</strong><div id="moneyPlus"><div id="cashAward"></div><div id="xpAward"></div><div id="tipAward" hidden><b id="tipAmount"></b> <b data-translation="Trinkgeld">Tip</b></div></div></div>
 <canvas id="saleParticles" aria-hidden="true" hidden></canvas>
 <div id="dayHud" hidden><time id="dayClock"></time><div id="shopStatus"></div><div id="guestArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div><div id="courierArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div></div>
+<div id="forceOrder" role="dialog" aria-modal="true" aria-labelledby="forceOrderTitle" hidden>
+<section id="forceOrderPanel" tabindex="-1"><header id="forceOrderHeader"><h2 id="forceOrderTitle"></h2><button id="forceOrderClose" type="button" aria-label="Close">&times;</button></header>
+<p id="forceOrderHint"></p><div id="forceOrderBody">
+<fieldset class="force-order-section"><legend id="forceOrderMainTitle"></legend><div class="force-order-options" id="forceOrderMainOptions"></div></fieldset>
+<fieldset class="force-order-section" id="forceOrderToppingsSection"><legend id="forceOrderToppingsTitle"></legend><div id="forceOrderIngredients"></div></fieldset>
+<fieldset class="force-order-section" id="forceOrderSaucesSection"><legend id="forceOrderSaucesTitle"></legend><div id="forceOrderSauces"></div></fieldset>
+<fieldset class="force-order-section"><legend id="forceOrderDrinkTitle"></legend><div class="force-order-options" id="forceOrderDrinks"></div></fieldset>
+<fieldset class="force-order-section" id="forceOrderFriesSection"><legend id="forceOrderFriesTitle"></legend><div class="force-order-options" id="forceOrderFries"></div></fieldset>
+<p id="forceOrderSummary" aria-live="polite"></p></div>
+<footer id="forceOrderFooter"><button id="forceOrderCancel" type="button"></button><button id="forceOrderApply" type="button"></button></footer></section></div>
 
 <div id="openNotice" class="shift-checklist" hidden><strong data-translation="Öffnungscheckliste">Opening Checklist</strong><ul><li id="mainPowerTask" data-translation="Hauptstrom einschalten">Switch on main power</li><li id="morningLightsTask" data-translation="Licht einschalten">Switch on lights</li><li id="openShopTask" data-translation="Laden öffnen">Open shop</li></ul></div>
 <div id="closeNotice" class="shift-checklist" hidden><strong data-translation="Feierabend-Checkliste">Closing Checklist</strong><ul><li id="closeShopTask" data-translation="Laden schließen">Close the shop</li><li id="lightsOffTask" data-translation="Licht am Sicherungskasten ausschalten">Switch off lights at the breaker box</li><li id="lastGuestsTask" data-translation="Letzte Gäste abwarten">Wait for the last customers</li><li class="optional" data-translation="Küche auffüllen (optional)">Restock the kitchen (optional)</li></ul><p id="closingSleep" data-translation="Am Schlafsack übernachten" hidden>Sleep at the sleeping bag</p></div>

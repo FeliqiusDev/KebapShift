@@ -230,16 +230,50 @@ function stopGrillLoop(index:number){
  current.mod.gain.setTargetAtTime(.0001,now,.025)
  current.source.stop(now+.19);current.lfo.stop(now+.19)
 }
+// Short pressure bursts over a steady hiss. Render once per basket, off the frame loop.
+const oilBuffers:AudioBuffer[]=[]
+function oilSound(index:number){
+ if(oilBuffers[index])return oilBuffers[index]
+ const rate=ctx!.sampleRate
+ const buffer=ctx!.createBuffer(1,rate*6,rate)
+ const data=buffer.getChannelData(0)
+ // Vary the hiss in short irregular waves with a seamless loop boundary.
+ const levels=Array.from({length:72},()=>.28+Math.random()**2*.88)
+ for(let i=0;i<data.length;i++){
+  const phase=i/data.length*levels.length
+  const k=Math.floor(phase)
+  const strength=levels[k]+(levels[(k+1)%levels.length]-levels[k])*(phase-k)
+  data[i]=(Math.random()-.5)*strength
+ }
+ for(let i=0;i<2200;i++){
+  const start=Math.floor(Math.random()*data.length)
+  const size=Math.random()**3
+  const length=Math.floor(rate*(.0015+.018*size))
+  const pitch=(1300+Math.random()*4900)/rate
+  for(let n=0;n<length;n++){
+   const t=n/length
+   const crackle=Math.sin(2*Math.PI*pitch*n*(1-.18*t))+Math.random()-.5
+   data[(start+n)%data.length]+=crackle*(.13+.59*size)*Math.exp(-6*t)*Math.min(1,n/6)
+  }
+ }
+ oilBuffers[index]=buffer
+ return buffer
+}
+export function oilDrop(x:number){
+ sound(x,3.10,4800,.032,.066,true)
+}
 function startGrillLoop(index:number,x:number){
  if(!ctx||grillLoops[index])return
  const source=ctx.createBufferSource(),high=ctx.createBiquadFilter(),low=ctx.createBiquadFilter()
  const gain=ctx.createGain(),panner=ctx.createPanner(),lfo=ctx.createOscillator(),mod=ctx.createGain(),now=ctx.currentTime
- source.buffer=noiseBufferSource();source.loop=true
- high.type='highpass';high.frequency.value=310;high.Q.value=.55
- low.type='lowpass';low.frequency.value=3400;low.Q.value=.48
+ const oil=index>=2
+ source.buffer=oil?oilSound(index-2):noiseBufferSource();source.loop=true
+ high.type='highpass';high.frequency.value=oil?450:310;high.Q.value=.55
+ low.type='lowpass';low.frequency.value=oil?7800:3400;low.Q.value=.48
  panner.setPosition(x,1,3);panner.rolloffFactor=.67
- gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.037,now+.32)
- lfo.frequency.value=1.35;mod.gain.value=.006
+ gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(oil?.086:.037,now+(oil?.09:.32))
+ lfo.frequency.value=oil?.73+.17*index:1.35;mod.gain.value=oil?.004:.006
+ if(oil)gain.gain.setTargetAtTime(.059,now+.21,1.3)
  source.connect(high);high.connect(low);low.connect(gain);gain.connect(panner);panner.connect(master)
  lfo.connect(mod);mod.connect(gain.gain)
  source.start();lfo.start()

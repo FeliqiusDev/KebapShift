@@ -424,13 +424,13 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 
 - Taegliche Opening Checklist (Hauptstrom, Lichtkreise, Ladenschild) und Closing Checklist ab 20 Uhr wieder aktiv. Abendcheckliste bleibt bei anwesenden Gaesten sichtbar. Mobile beide unter Tutorial; Desktop Abstand folgt Tutorialhoehe. npm run build und Edge-Pruefung (Erledigung, Tag 2, Gaeste, Mobile) bestanden.
 
-- Kundenfrequenz steigt mit dem Shop-Level. Zufallsabstand nach Bestellungen sinkt gleitend von 20-45 Sekunden auf Level 1 bis 5-11.25 Sekunden ab Level 25. Bestehende Belegungsgrenze und Tutorial-Sperre bleiben erhalten.
+- Kundenfrequenz steigt mit dem Shop-Level. Zufallsabstand sinkt linear von 25,5–34,5 Sekunden auf Level 1 bis 2,55–3,45 Sekunden ab Level 25. Bestehende Belegungsgrenze und Tutorial-Sperre bleiben erhalten.
 
 - Alten Tag-2-Ausloeser fuer Easter Egg auf Client und Server entfernt. Gemeinsame Bedingung: Level mindestens 10, ausstehender Auftritt, Streamermodus aktiv und Englisch. Alte VIP-Markierung unter Level 10 beim Laden bereinigt. npm run build und 240 Bedingungskombinationen bestanden.
 
 - Ayran bleibt aus Starterkauf ausgeschlossen. Level-3-Guide verlangt echte Bestellung, Abholung und tatsaechliches Einraeumen in Getraenkekuehlschrank statt Abschluss per Produktauswahl. Guide-Schritte 5/6 bleiben im Save; bei Liefererstattung zurueck zum Einkauf. Server erlaubt Stocked-Liste bis Produktanzahl. npm run build und gezielte Fortschritts-/Savepruefung bestanden; kompletter LKW-Durchlauf offen.
 
-- Kunden-Nachschub wartet jetzt einheitlich fuenf Sekunden statt levelabhaengiger Zufallspause. Bestehende Regeln fuer Tutorial, Ladenschluss, belegte Bestellungen und freien Eingang gelten weiterhin.
+- Kunden-Nachschub verwendet die Level-Kadenz von durchschnittlich 30 Sekunden auf Level 1 bis 3 Sekunden ab Level 25. Tutorial, Ladenschluss, laufende Bestellungen und die Acht-Gäste-Grenze bleiben berücksichtigt.
 
 - Unlock-Anzeige von aside auf div umgestellt. Damit erbt sie nicht mehr Scroll- und Mobile-Settings-Stile; Inhalt bleibt ohne Scrollbar sichtbar, Produktnamen koennen umbrechen.
 
@@ -457,3 +457,37 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - dishwash-test wartet beim Spielstart vergeblich auf Pointer Lock. Die letzte Tutorial-Wäsche wurde im separaten Schichttest geprüft.
 
 - 28.12.2026 - Der erste Tutorialgast kann auch nach 20:00 eintreffen; die Öffnungswartezeit läuft im Tutorial weiter. Vollständiger Build bestanden. Browserablauf nicht separat getestet.
+
+- 31.12.2026 – Abfalleimer zwischen Belegstation und Grill entfernt; Paprika am Prep-Bereich abgerundet; Liefer-LKW startet Folgeaufträge ohne Spawn-Lane-Blockade und wartet vor der Kurve auf Verkehr. `npm run build` und `node tests/book-cargo-timing-test.mjs` bestanden. Die Fritteuse wird ab Level 25 einmalig über den LKW geliefert und kann zwischen Prep und Grill aufgestellt werden. Noch offen: Pommes-Zubereitung und Tellerablage, grobe Tutorial-Umrisse samt Kühlschrankbereinigung sowie Griff-/Arm-Animationsprüfung.
+- 31.12.2026 – Paprika-Modell korrigiert: zusätzliche Skalierung hatte die prozeduralen Gemüse-Meshes auf Metergröße gezogen. Skalierungsüberschreibung entfernt; npm run build und node tests/veg-placement-test.mjs bestanden.
+
+- 31.12.2026 – Level-25-Fritteusenauftrag im Edge-Smoke-Test geprüft: Auftrag gespeichert und Lieferung auf Anfahrt geschaltet. Der ältere delivery-flow-Test bricht zuvor an seiner veralteten Spießmodell-Erwartung ab.
+- Level 25 im Edge-Test bis zur Ankunft gepr?ft, M?belbox, 24 Linienpunkte und Kollision vor und nach Installation best?tigt. Pommes-Zubereitung weiterhin offen.
+
+- Edge gepr?ft mit zwei T?ten, beiden K?rben, Laden und Anrichten auf Teller. Bestellung ?ber PC und Klang noch manuell pr?fen.
+
+- Build und queue-check.mjs in Edge bestanden. Vier Auftraege mit belegtem Hof, Verkehr, Fussgaenger und Save/Load sowie Fritteuse vor Pommes geprueft.
+- Fritteuse mit abgestuftem Aufbauumriss und separaten Griffen. Edge check-preview.mjs misst 0,704 x 0,955 m inklusive Griffe. Build bestanden.
+- Frittierkoerbe lokal am Gehaeuse befestigt. Edge check-preview.mjs prueft Gitter, Pommes, Griffkontakt und Rueckkehr beider Koerbe. Build bestanden.
+- Oelblasen behalten 11 mm Grundmass. Edge check-preview.mjs misst Blasen und Pommes in beiden Koerben waehrend des Frittierens. Build bestanden.
+- Skip to Game startet mit installierter Fritteuse. Build, check-preview und queue-check in Edge bestanden, inklusive Level-25-Lieferung bei fehlendem Geraet.
+
+- Build und Edge-Tests fries-stock.mjs und drink-shelves-test.mjs bestanden. Einraeumen, normale Entnahme bei gehaltenem Leerkarton und Save/Load geprueft.
+
+- Edge check-preview.mjs bestanden: Griffkontakt, Tropfen, seitliches Kippen, einzelne fallende Pommes und Rueckkehr beider Koerbe. Klang subjektiv noch offen.
+
+- Build sowie Edge-Tests check-preview, fries-stock und drink-shelves bestanden. Gepr?ft wurden sichtbares Tellermodell, fallende Pommes, T?ten und beide Getr?nkereihen.
+- Teller von unten mit offener Hand und IK am Handgelenk getragen. Edge check-preview misst Handoberkante an beiden Koerben, held-arm 48 Kombinationen und Build bestanden.
+
+- 31.12.2026 – Ab Level 25 koennen Gaeste Pommes allein oder zum Doener bestellen. Dritte gruene Servierplattform links neben den bisherigen, mit gleichem Mittelpunktabstand. `npm run build`, `node tests/fries-orders.mjs` und `npm run test:saves` bestanden.
+- 31.12.2026 – Pommes-Plattform hat jetzt dieselbe Basis- und Outline-Farbe wie die anderen Servierplattformen. `npm run build` bestanden.
+- 31.12.2026 – Tischanimation für Pommes-Griff, sichtbaren Verbrauch und Getränkekippen ergänzt. Vollbuild und `node tests/customer-food-animation.mjs` bestanden. Der bestehende `customer-orders-test.mjs` stoppt weiterhin an seiner frühen Erwartung, Gast 1 stehe nach sechs simulierten Sekunden am Tresen; die Animationsprüfung besteht unabhängig davon.
+- 31.12.2026 – Gästeintervall an den Shop-Level gekoppelt: Level 1 Ø 30 Sekunden, Level 25 Ø 3 Sekunden, mit ±15 % Streuung. `customer-food-animation.mjs` prüft die Kadenz zusammen mit Essens- und Trinkanimationen.
+- 31.12.2026 – Fritteusenaktionen richten Spieler und Blick automatisch aus: Einlegen mittig vor dem Gerät, Entnehmen auf der Prep-Seite. `fryer-auto-position.mjs` prüft beide Endpositionen und dass die Aktion erst danach startet.
+- 31.12.2026 – Blickrichtung bei beiden Fritteusenpositionen um 180 Grad korrigiert, sodass der Spieler die Fritteuse ansieht. `fryer-auto-position.mjs` und Vollbuild bestanden.
+- 31.12.2026 – Pommes-Essanimation hält jetzt ein sichtbares Bündel aus drei Stücken mit Abstand vor der Hand, führt die gebeugte Hand unter den Mund und entfernt dieselben drei Stücke sichtbar vom Teller. `customer-food-animation.mjs` prüft Handbündel und Verbrauch.
+- 31.12.2026 – Döner- und Dürümfüllungen bewahren die Belegreihenfolge. Offene Zutaten werden mit Geometrie-Bounds ohne Unterstecken geschichtet; `durum-wrap-test.mjs` prüft unsortierte Reihenfolgen und steigende Schichthöhen.
+- 31.12.2026 – Zutatenlagen überlappen sich leicht, damit der Stapel kompakt bleibt. `durum-wrap-test.mjs` prüft geringe Bounding-Box-Überlappung und aufsteigende Reihenfolge.
+- 31.12.2026 – Gästelimit auf Level 1–5 auf zwei aktive Gäste gesenkt; steigt danach stufenweise bis acht auf Level 25. `customer-food-animation.mjs` prüft Grenzwerte 1, 5, 6, 7 und 25.
+
+- 31.12.2026 – Lokaler Entwickler-Order-Editor per K: Bestand begrenzt Zutatenauswahl, Getränke, Dürüm und Pommes; Apply setzt das Rezept am aktuellen Orderindex. `npm run build` und `node tests/force-order-test.mjs` in Edge bestanden, inklusive Stock-Limits, Fries-Beilage, Zutaten-Extras, Sauce, Ayran, Escape und mobilem Scrolllayout.

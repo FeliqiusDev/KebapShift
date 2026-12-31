@@ -141,6 +141,12 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
    case 'key': assert(!l.key);l.key=true;break
    case 'unlock': assert(l.key&&!l.unlocked);l.unlocked=true;break
    case 'furniture':{
+    if(a.id==='fryer'){
+     assert(experienceProgress(l.xp).level>=25&&!l.bought.includes(a.id))
+     l.bought.push(a.id)
+     ordered(a.id)
+     break
+    }
     const f=furniture.find(f=>f.id===a.id);assert(f&&l.unlocked&&!l.bought.includes(a.id));spend(l,f!.price);l.bought.push(a.id);ordered(a.id);break
    }
    case 'install': assert(l.bought.includes(a.id)&&!l.installed.includes(a.id));l.installed.push(a.id);break
@@ -169,9 +175,9 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     const stamp=l.pendingCargo[a.id]?.shift()
     if(a.type==='collectCargo')break
     assert(stamp!==undefined&&now-stamp>=600000)
-    if(f){
-     assert(l.bought.includes(f.id)&&!l.installed.includes(f.id))
-     l.bought=l.bought.filter(id=>id!==f.id)
+    if(f||a.id==='fryer'){
+     assert(l.bought.includes(a.id)&&!l.installed.includes(a.id))
+     l.bought=l.bought.filter(id=>id!==a.id)
     }else if(p){
      use(l,p.id,p.units*portions(p.id))
      if(!l.washed&&p.id!=='emptyBox')l.purchased=false
@@ -200,17 +206,29 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
     assert(!pickup||courierRecipe(r))
     assert(a.timeLeft===undefined||l.index>0&&Number.isFinite(a.timeLeft)&&a.timeLeft>=0&&a.timeLeft<=limit)
     assert(l.purchased&&allFurniture(l,l.installed)&&a.index===l.index&&Array.isArray(a.contents)&&a.contents.length<=12&&a.contents.every((i:unknown)=>integer(i,0,9))&&typeof a.ayran==='boolean'&&typeof a.wrapped==='boolean')
-    assert(l.stock.plates>0&&a.wrapped);assert(a.durum===undefined||typeof a.durum==='boolean');use(l,a.durum?'durum':'bread');use(l,'paper')
+    assert(a.fries===undefined||a.fries==='only'||a.fries==='side')
+    assert(l.stock.plates>=(a.fries==='side'?2:1))
+    assert(a.durum===undefined||typeof a.durum==='boolean')
+    if(a.fries){
+     assert(experienceProgress(l.xp).level>=25&&l.installed.includes('fryer'))
+     use(l,'fries')
+    }
+    if(a.fries==='only')assert(!a.wrapped&&!a.durum&&!a.contents.length)
+    else{
+     assert(a.wrapped)
+     use(l,a.durum?'durum':'bread')
+     use(l,'paper')
+    }
     for(const i of a.contents)use(l,ingredientProduct(i))
     assert(a.water===undefined||typeof a.water==='boolean');assert(a.cola===undefined||typeof a.cola==='boolean');assert(Number(!!a.water)+Number(!!a.ayran)+Number(!!a.cola)<=1)
     if(a.ayran)use(l,'ayran')
     if(a.water)use(l,'water');if(a.cola)use(l,'cola')
-    const correct=!!r.durum===!!a.durum&&matchesOrder(r,a.contents,a.ayran,!!a.water,!!a.cola)
+    const correct=!!r.durum===!!a.durum&&matchesOrder(r,a.contents,a.ayran,!!a.water,!!a.cola,a.fries)
     assert(l.washed||correct)
     orderEvent()
     if(vip&&l.aliDue)l.aliDue=false
     if(correct){
-     const original=orderPrice(r.ayran,false,false,!!r.water,!!r.cola),base=orderPrice(r.ayran,pickup,vip,!!r.water,!!r.cola),amount=base+(vip?orderTip(base,limit,a.timeLeft,original):orderTip(base,limit,a.timeLeft)),previousLevel=experienceProgress(l.xp).level
+     const original=orderPrice(r.ayran,false,false,!!r.water,!!r.cola,r.fries),base=orderPrice(r.ayran,pickup,vip,!!r.water,!!r.cola,r.fries),amount=base+(vip?orderTip(base,limit,a.timeLeft,original):orderTip(base,limit,a.timeLeft)),previousLevel=experienceProgress(l.xp).level
      l.cents+=amount;l.xp+=orderExperience(r);if(!vip&&previousLevel<10&&experienceProgress(l.xp).level>=10)l.aliDue=true;l.daily.sales+=amount;l.daily.served++
     }
     else l.daily.missed++
@@ -277,7 +295,12 @@ function validateState(s:Json,l:Ledger){
    assert(r.yellowSauce===undefined||typeof r.yellowSauce==='boolean'&&(!r.yellowSauce||k.mysteryBottleTaken===true))
    assert(d.yellowHair===undefined||typeof d.yellowHair==='boolean'&&(!d.yellowHair||r.yellowSauce===true&&!courierRecipe(recipeAt(l.recipes,d.index,l.seed))))
   }
-  add('plates',k.diners.length)
+  for(const d of k.diners){
+   const mode=d.recipe.fries
+   assert(mode===undefined||mode==='only'||mode==='side')
+   if(mode)assert(experienceProgress(l.xp).level>=25)
+   add('plates',mode==='side'?2:1)
+  }
  }
  const array=(value:unknown,length:number,min=0,max=10000):number[]=>{
   assert(Array.isArray(value)&&value.length===length&&value.every(n=>integer(n,min,max)));return value as number[]
@@ -295,6 +318,18 @@ function validateState(s:Json,l:Ledger){
  const bulk=array(k.bulkSauces,3,0,k.saucePortions?sauceTankCapacity:10)
  const sauce=array(k.sauces,3,0,k.saucePortions?sauceCapacity:legacySauceCapacity)
  bulk.forEach((n,i)=>add('sauce'+i,n*(k.saucePortions?1:legacySauceCapacity)+sauce[i]))
+ if(k.frozenStock!==undefined){
+  const portions=array(k.frozenStock,4,0,6)
+  if(portions.some(Boolean))assert(l.installed.includes('cold'))
+  for(const n of portions)add('fries',n)
+ }
+ if(k.fryTimes!==undefined){
+  assert(Array.isArray(k.fryTimes)&&k.fryTimes.length===2)
+  for(const time of k.fryTimes){
+   assert(Number.isFinite(time)&&time>=0&&time<=8)
+   if(time){assert(l.installed.includes('fryer'));add('fries',1)}
+  }
+ }
  add('plates',k.plates);add('plates',k.dirtyPlates);add('spit',k.meatRemaining);add('paper',k.papers)
  assert(integer(k.plates,0,22)&&integer(k.papers,0,12)&&integer(k.meatRemaining,0,58))
  assert(Array.isArray(k.ayran)&&k.ayran.length===24&&k.ayran.every((v:unknown)=>typeof v==='boolean'))
@@ -324,6 +359,8 @@ function validateState(s:Json,l:Ledger){
    case 'tongs': assert(integer(v.tongSlot,0,4)&&integer(v.variant,0,4));if(v.tongLoaded)add('fresh'+v.variant,1);break
    case 'meat': add('spit',1);break
    case 'replacementSpit': add('spit',58);break
+   case 'frozenFries':add('fries',1);break
+   case 'friesPlate':add('fries',1);add('plates',1);break
    case 'plate':case 'dirtyPlate': add('plates',1);break
    case 'paper': add('paper',1);break
    case 'ayran':case 'water':case 'cola': add(v.kind,1);break
@@ -353,6 +390,10 @@ function validateState(s:Json,l:Ledger){
  for(const [a,n] of [[k.tools,4],[k.chopping,3],[k.spareSpits,2]] as const){assert(Array.isArray(a)&&a.length===n);a.forEach((v:unknown)=>item(v))}
  assert(Array.isArray(k.boardSlots)&&k.boardSlots.length<=2&&k.boardSlots.every((id:string)=>ids.has(id)))
  assert(Array.isArray(k.chopQueue)&&k.chopQueue.length<=3&&k.chopQueue.every((i:unknown)=>integer(i,0,2))&&Number.isFinite(k.chopTime)&&Number.isFinite(k.chopFromX))
+ if(k.friesPass!=null){
+  assert(k.friesPass.kind==='friesPlate')
+  item(k.friesPass)
+ }
  for(const v of [k.knifeHome,k.pass,k.drinkPass,k.dirtyPass])item(v)
  assert(Array.isArray(s.delivery.manifest)&&s.delivery.manifest.length<=deliveryLimit&&Array.isArray(s.delivery.furnitureQueue)&&typeof s.delivery.visible==='boolean'&&Number.isFinite(s.delivery.departing))
  for(const id of s.delivery.manifest){const p=products.find(p=>p.id===id);assert(p);add(id,p!.units*portions(id))}
@@ -369,8 +410,9 @@ function validateState(s:Json,l:Ledger){
  assert(typeof k.submitted==='boolean'&&typeof k.submittedCorrect==='boolean'&&typeof k.review==='string')
  if(k.submitted){
   const r=shiftRecipe(l.recipes,l.index,l.seed,l.xp),contents=k.pass?.recipe?.contents
-  assert(r&&Array.isArray(contents)&&k.pass.recipe.wrapped)
-  k.submittedCorrect=!!r.durum===!!k.pass.recipe.durum&&matchesOrder(r,contents,k.drinkPass?.kind==='ayran',k.drinkPass?.kind==='water',k.drinkPass?.kind==='cola')
+  const fries=k.friesPass?(k.pass?'side':'only'):undefined
+  assert(r&&(fries==='only'||Array.isArray(contents)&&k.pass.recipe.wrapped))
+  k.submittedCorrect=!!r.durum===!!k.pass?.recipe?.durum&&matchesOrder(r,contents??[],k.drinkPass?.kind==='ayran',k.drinkPass?.kind==='water',k.drinkPass?.kind==='cola',fries)
  }else k.submittedCorrect=false
  // Discarded and otherwise consumed items cannot reappear in a later revision.
  for(const p of products){

@@ -67,6 +67,10 @@ export function apply(state:GameSave){
  // Older starter deliveries had no pepper crate. Don't block their stocking task.
  if(state.kitchen.freshCounts.length===5&&state.tutorial?.purchased&&!state.tutorial.stocked.includes('fresh5'))state.tutorial.stocked.push('fresh5')
  restoreTutorial(state.tutorial)
+ if(state.kitchen.fryerInstalled&&!state.progression.installed.includes('fryer')){
+  state.progression.bought.push('fryer')
+  state.progression.installed.push('fryer')
+ }
  restoreProgression(state.progression);updateFurniture();indexSurfaces()
  restoreIntro(state.intro);restoreOrders(state.orders);resetGuest()
  const {x,y,z,yaw,pitch,vy,eye,phase}=state.player
@@ -89,7 +93,7 @@ export function apply(state:GameSave){
 }
 // Local test shifts use the normal restore path, without creating a server run.
 export function startTestShift(){
- const state=snapshot(),ids=furniture.map(f=>f.id)
+ const state=snapshot(),ids:typeof state.progression.installed=[...furniture.map(f=>f.id),'fryer']
  state.progression={bought:ids,installed:ids,key:true,unlocked:true}
  state.intro={active:false,collected:true,openingDoor:false,elapsed:0,doorTime:0}
  state.tutorial={stage:'done',purchased:true,roastSeconds:5,stocked:starterProducts.map(p=>p.id),seenUnlocks:[],guideStep:0}

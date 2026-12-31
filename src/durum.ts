@@ -188,7 +188,8 @@ const ingredientGeometry=[
 const ingredientColors=[0xcf452d,0x709a3c,0xe3c7db,0x8e4164,0x75a04d,0x985e3b,0xf6e6c1,0xc34029,0x92a559,0xe8a832,0xe5bb35]
 function durumFilling(contents:readonly number[]){
  const filling=new T.Group();filling.name='durumFilling'
- const parts=contents.filter(id=>ingredientGeometry[id]).sort((a,b)=>a-b)
+ // Preserve the actual application order so the exposed end reads as a stack.
+ const parts=contents.filter(id=>ingredientGeometry[id])
  const solids=parts.filter(id=>id<6||id===9)
  if(!parts.length)return filling
  const dominant=solids.includes(5)?5:solids[0]??parts[0]

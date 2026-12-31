@@ -18,7 +18,10 @@ import {acceptingGuests,recordExpense,recordMiss,recordSale} from './day'
 const orders=generateOrders(true)
 let seed=Math.floor(Math.random()*4294967296)
 let cachedLevel=0,cachedIndex=-1,cachedRecipe:OrderRecipe
+const forcedOrders=new Map<number,OrderRecipe>()
 function recipe(i:number){
+ const forced=forcedOrders.get(i)
+ if(forced)return forced
  if(i===vipIndex)return aliVipOrder
  if(i!==cachedIndex||cachedLevel!==shopLevel()){
   cachedLevel=shopLevel()
@@ -79,6 +82,7 @@ function advance(){while(cancelled.has(index))index++;for(const past of cancelle
 export function cancelOrder(i:number,reason:'cancel'|'expire'='cancel'){
  if(i!==index||cancelled.has(i))return false
  if(i===index)syncOrderClock()
+ forcedOrders.delete(i)
  recordAction({type:reason,index:i});recordMiss();if(isVipOrder(i)&&aliDue)aliDue=false;if(isVipOrder(i))vipIndex=-1;cancelled.add(i);advance();last='';return true
 }
 let paymentAge=2
@@ -88,6 +92,19 @@ const display=new T.MeshBasicMaterial()
 const displayOff=new T.MeshLambertMaterial({color:'#111918'})
 let orderBoard:T.Mesh|undefined
 export const currentOrder=()=>recipe(index)
+export function forceCurrentOrder(order:Omit<OrderRecipe,'name'>){
+ const active=recipe(index)
+ const forced:OrderRecipe={
+  name:active.name,
+  ...(order.fries?{fries:order.fries}:{}),
+  ...(order.durum?{durum:true}:{}),
+  contents:[...order.contents],sauces:[...order.sauces],extras:order.extras.map(extra=>({...extra})),
+  ayran:order.ayran,...(order.water?{water:true}:{}),...(order.cola?{cola:true}:{})
+ }
+ forcedOrders.set(index,forced)
+ cachedIndex=-1;last='';orderDisplay()
+ return forced
+}
 export function displayedOrder(atCounter:boolean){
  if(!shopReady()||!atCounter)return
  if(tutorialActive()&&(index!==0||tutorialStages.indexOf(tutorialStage())<tutorialStages.indexOf('bread')))return
@@ -107,12 +124,13 @@ function collectReward(kind:'cash'|'xp'|'tip',amount:number){
   }
  }
 }
-export const price=(order:OrderRecipe)=>isVipOrder()?orderPrice(order.ayran,false,true,!!order.water,!!order.cola):orderPrice(order.ayran,courierRecipe(order),false,!!order.water,!!order.cola)
+export const price=(order:OrderRecipe)=>isVipOrder()?orderPrice(order.ayran,false,true,!!order.water,!!order.cola,order.fries):orderPrice(order.ayran,courierRecipe(order),false,!!order.water,!!order.cola,order.fries)
 let last=''
 type ProductImage={img:HTMLImageElement;bounds?:[number,number,number,number]}
 const productImages=new Map<string,ProductImage>()
 let renderMeal:((contents:number[],durum:boolean)=>string)|undefined
 let drinkImage:ProductImage|undefined
+let friesImage:ProductImage|undefined
 let waterImage:ProductImage|undefined,colaImage:ProductImage|undefined
 function productImage(url:string):ProductImage{
  const img=new Image(),image:ProductImage={img}
@@ -133,7 +151,8 @@ function productImage(url:string):ProductImage{
  img.src=url
  return image
 }
-export function setProductImages(meal:(contents:number[],durum:boolean)=>string,drink:string,water:string,cola:string){
+export function setProductImages(meal:(contents:number[],durum:boolean)=>string,drink:string,water:string,cola:string,fries:string){
+ friesImage=productImage(fries)
  renderMeal=meal;productImages.clear()
  drinkImage=productImage(drink)
  waterImage=productImage(water);colaImage=productImage(cola)
@@ -158,12 +177,12 @@ function drawProduct(c:CanvasRenderingContext2D,image:ProductImage|undefined,x:n
  c.imageSmoothingEnabled=false
  c.drawImage(image.img,sx,sy,sw,sh,Math.round(x+(width-w)/2),Math.round(y+(height-h)/2),Math.round(w),Math.round(h))
 }
-function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readonly number[],hasDrink:boolean,courier:boolean,flash:boolean,vip:boolean,water=false,cola=false){
+function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readonly number[],hasDrink:boolean,courier:boolean,flash:boolean,vip:boolean,water=false,cola=false,friesReady=false){
  const footer=boardHeight-footerHeight
  c.fillStyle='#182f28';c.fillRect(0,0,cardWidth,boardHeight)
  c.fillStyle=vip?'#62502a':headerColor(courier);c.fillRect(0,0,cardWidth,headerHeight)
  c.fillStyle='#fff0cd';c.font='bold 44px monospace';c.textBaseline='middle'
- c.fillText((vip?'Ali':order.name)+' / '+(order.durum?'D\u00dcR\u00dcM':currentLanguage()==='de'?'D\u00d6NER':'KEBAB'),16,35,470)
+ c.fillText((vip?'Ali':order.name)+' / '+(order.fries==='only'?tr('Pommes').toUpperCase():order.durum?'D\u00dcR\u00dcM':currentLanguage()==='de'?'D\u00d6NER':'KEBAB'),16,35,470)
  if(vip){c.fillStyle='#d5ad4e';c.fillRect(532,15,91,40);c.fillStyle='#2d2618';c.font='bold 25px monospace';c.textAlign='center';c.fillText('VIP',577,35);c.textAlign='left'}
  const counts=new Map<number,number>()
  for(const id of contents)counts.set(id,(counts.get(id)??0)+1)
@@ -172,6 +191,7 @@ function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readon
  const extras:TicketRow[]=order.extras.map(({ingredient,quantity})=>({
   label:'+'+quantity+' '+tr(ingredients[ingredient]),done:(counts.get(ingredient)??0)>=1+quantity
  }))
+ if(order.fries)extras.unshift({label:tr('Pommes'),done:friesReady})
  if(order.ayran)extras.push({label:'Ayran',done:hasDrink&&!water&&!cola})
  if(order.cola)extras.push({label:'Cola',done:hasDrink&&cola})
  if(order.water)extras.push({label:tr('Wasser'),done:hasDrink&&water})
@@ -199,8 +219,12 @@ function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readon
 
  const productTop=141+Math.max(1,order.sauces.length,extras.length)*27
  const productHeight=footer-productTop-3
- const meal=mealImage(expectedContents(order),!!order.durum)
- if(order.ayran||order.water||order.cola){
+ const meal=order.fries==='only'?friesImage:mealImage(expectedContents(order),!!order.durum)
+ if(order.fries==='side'){
+  drawProduct(c,meal,245,productTop,184,productHeight)
+  drawProduct(c,friesImage,427,productTop,110,productHeight)
+  if(order.ayran||order.water||order.cola)drawProduct(c,order.cola?colaImage:order.water?waterImage:drinkImage,539,productTop,77,productHeight)
+ }else if(order.ayran||order.water||order.cola){
   drawProduct(c,meal,290,productTop,228,productHeight)
   drawProduct(c,order.cola?colaImage:order.water?waterImage:drinkImage,524,productTop-4,86,productHeight+4)
  }else drawProduct(c,meal,340,productTop-5,238,productHeight+5)
@@ -210,7 +234,7 @@ function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readon
  c.fillStyle='#ffde9a';c.font='bold 35px monospace'
  c.fillText(moneyText(price(order)),29,footer+27)
 }
-export function orderDisplay(contents:readonly number[]|undefined=undefined,hasDrink=false,submitted=false,atCounter=false,water=false,cola=false){
+export function orderDisplay(contents:readonly number[]|undefined=undefined,hasDrink=false,submitted=false,atCounter=false,water=false,cola=false,friesReady=false){
  const ready=shopReady(),powered=ready&&mains()
  if(orderBoard)orderBoard.material=powered?display:displayOff
  const training=index===0,finishingTutorial=tutorialActive()&&!training
@@ -220,7 +244,7 @@ export function orderDisplay(contents:readonly number[]|undefined=undefined,hasD
  const stage=tutorialStage(),emphasize=learning&&['bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell'].includes(stage)
  const flash=emphasize&&Math.floor(performance.now()/450)%2===0
  const vip=isVipOrder()
- const key=ready?[index,contents?.join(','),hasDrink,water,cola,submitted,!!order,order?.durum,acceptingGuests(),finishingTutorial,blank,flash,vip,currentLanguage()].join('|'):'off'
+ const key=ready?[index,contents?.join(','),hasDrink,water,cola,friesReady,order?.fries,submitted,!!order,order?.durum,acceptingGuests(),finishingTutorial,blank,flash,vip,currentLanguage()].join('|'):'off'
  if(last===key){drawOrderClock();return}
  last=key
  clockKey=''
@@ -240,7 +264,7 @@ export function orderDisplay(contents:readonly number[]|undefined=undefined,hasD
   speech.visible=false;display.needsUpdate=true;return
  }
  const courier=courierOrder(index)
- display.map=canvas(cardWidth,boardHeight,c=>drawTicket(c,order,contents??[],hasDrink,courier,flash,vip,water,cola))
+ display.map=canvas(cardWidth,boardHeight,c=>drawTicket(c,order,contents??[],hasDrink,courier,flash,vip,water,cola,friesReady))
  display.needsUpdate=true
  drawOrderClock()
 }
@@ -302,7 +326,7 @@ export function speechAt(p?:T.Vector3,height=1.87){
 let orderBoardAspect=.565/.902
 export function attachOrderBoard(mesh:T.Mesh,aspect:number){mesh.name='orderBoard';orderBoard=mesh;orderBoardAspect=aspect;orderDisplay()}
 export function resetOrders(){
- orders.splice(0,orders.length,...generateOrders(true));seed=Math.floor(Math.random()*4294967296);cachedIndex=-1;productImages.clear()
+ orders.splice(0,orders.length,...generateOrders(true));seed=Math.floor(Math.random()*4294967296);cachedIndex=-1;forcedOrders.clear();productImages.clear()
  index=0;vipIndex=-1;xp=0;aliDue=false;syncOrderClock();cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
  pendingCash=pendingXp=0;resetSaleRewards()
  xp=0;syncRecipeBookExperience(xp);showExperience(xp)
@@ -313,7 +337,7 @@ export function orderSnapshot():OrderSnapshot{
  return {index,cents,xp,aliDue,vipIndex,cancelled:[...cancelled],recipes:normalizeOrders(orders),...(orders.length===1?{seed}:{}),...(timeLeft===undefined?{}:{timeLeft})}
 }
 export function restoreOrders(state:OrderSnapshot){
- orders.splice(0,orders.length,...normalizeOrders(state.recipes));productImages.clear()
+ orders.splice(0,orders.length,...normalizeOrders(state.recipes));forcedOrders.clear();productImages.clear()
  seed=state.seed??1;cachedIndex=-1
  index=state.index;vipIndex=state.vipIndex===state.index?state.index:-1;aliDue=state.aliDue===true;cents=shown=state.cents;cancelled.clear();state.cancelled.forEach(i=>cancelled.add(i));last='';paymentAge=2
  xp=typeof state.xp==='number'&&Number.isSafeInteger(state.xp)&&state.xp>=0?state.xp:0
@@ -325,20 +349,20 @@ export function restoreOrders(state:OrderSnapshot){
  money.textContent=moneyText(cents);payment.hidden=true
  orderDisplay()
 }
-export function matches(contents:number[]|undefined,drink:boolean,durum=false,water=false,cola=false){
+export function matches(contents:number[]|undefined,drink:boolean,durum=false,water=false,cola=false,fries?:OrderRecipe['fries']){
  const order=currentOrder()
  if(!order||!contents)return false
- return !!order.durum===durum&&matchesOrder(order,contents,drink,water,cola)
+ return !!order.durum===durum&&matchesOrder(order,contents,drink,water,cola,fries)
 }
-export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrapped=false,durum=false,water=false,cola=false){
+export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrapped=false,durum=false,water=false,cola=false,fries?:OrderRecipe['fries']){
  const order=currentOrder()
  if(!order)return 0
  // The guest clock stops as soon as the correct order is submitted at the bell.
  const remaining=timeLeft
- const vip=isVipOrder(),original=correct?orderPrice(order.ayran,false,false,!!order.water,!!order.cola):0,limit=recipeTime(order,vip)
- recordAction({type:courierOrder(index)?'pickup':'serve',index,contents:[...contents],ayran,...(water?{water:true}:{}),...(cola?{cola:true}:{}),wrapped,durum,timeLeft:remaining,...(vip?{vip:true}:{})})
+ const vip=isVipOrder(),original=correct?orderPrice(order.ayran,false,false,!!order.water,!!order.cola,order.fries):0,limit=recipeTime(order,vip)
+ recordAction({type:courierOrder(index)?'pickup':'serve',index,contents:[...contents],ayran,...(fries?{fries}:{}),...(water?{water:true}:{}),...(cola?{cola:true}:{}),wrapped,durum,timeLeft:remaining,...(vip?{vip:true}:{})})
  const base=correct?price(order):0,tip=correct&&vip?orderTip(base,limit,remaining,original):orderTip(base,limit,remaining),total=base+tip
- cents+=total;recordSale(total);if(vip&&aliDue)aliDue=false;vipIndex=-1;index++;advance()
+ cents+=total;recordSale(total);if(vip&&aliDue)aliDue=false;vipIndex=-1;forcedOrders.delete(index);index++;advance()
  if(correct){
  const earned=orderExperience(order)
  const previousXp=xp,previousLevel=experienceProgress(xp).level

@@ -36,10 +36,11 @@ import {looseItems} from './inventory'
 
 type Phase='outside'|'line'|'carry'|'sit'|'eat'|'rise'|'returnPlate'|'farewell'|'exit'|'sidewalk'|'gone'
 type Point=[number,number]
-export type GuestMeal={durum?:boolean,contents:number[],wrapped:boolean,ayran:boolean,water?:boolean,cola?:boolean,yellowSauce?:boolean}
+export type GuestMeal={fries?:'side'|'only',durum?:boolean,contents:number[],wrapped:boolean,ayran:boolean,water?:boolean,cola?:boolean,yellowSauce?:boolean}
 type Guest=ReturnType<typeof createUsta>&{phase:Phase;elapsed:number;seat:number;time:number;duration:number;yellowHair?:boolean;route:Point[];meal:T.Group|null;drink:T.Group|null;recipe:GuestMeal|null;upset:boolean;leaveWithMeal?:boolean;index:number;isVip:boolean;thanks:T.Sprite|null;thanksTime:number;hitRun:boolean;hitKick:T.Vector3;hitKickTime:number}
 type SlapEffect={burst:T.Group;burstMaterial:T.MeshBasicMaterial;cheeks:T.Mesh[];smoke:{mesh:T.Mesh;side:number;delay:number}[];burstTime:number;reaction:boolean;smokeClock:number}
 const slapEffects=new WeakMap<Guest,SlapEffect>()
+const eatingFries=new WeakMap<Guest,T.Group>()
 function makeSlapEffect(g:Guest){
  const burst=new T.Group();burst.name='spatulaComicBurst';burst.position.set(0,1.18,.31);burst.visible=false;g.root.add(burst)
  const burstMaterial=new T.MeshBasicMaterial({color:0xffd12e,transparent:true,opacity:1,depthWrite:false,side:T.DoubleSide})
@@ -131,7 +132,13 @@ vipKiss=farewellBubble(['Muuuuuaaaaaahhhh!'])
 vipGuest.root.add(vipFarewell,vipKiss)
 guests.push(vipGuest)
 const ease=T.MathUtils.smoothstep
-const guestInterval=()=>5
+export const guestArrivalInterval=(level=shopLevel(),roll=Math.random())=>{
+ const progress=T.MathUtils.clamp((level-1)/24,0,1)
+ const average=30-27*progress
+ return average*(.85+.30*T.MathUtils.clamp(roll,0,1))
+}
+export const guestCapacity=(level=shopLevel())=>level<=5?2:Math.round(2+6*T.MathUtils.clamp((level-5)/20,0,1))
+const guestInterval=()=>guestArrivalInterval()
 const announcementDuration=3
 const announcement=document.getElementById('shiftStart')!
 let shakeTime=0
@@ -204,6 +211,7 @@ function setGuestYellow(g:Guest,active:boolean){
  g.yellowHair=active;g.setYellowHair(active);setGuestOil(g.head,active)
 }
 function clearGuestMeal(g:Guest){
+ eatingFries.get(g)?.removeFromParent();eatingFries.delete(g)
  g.meal?.removeFromParent();g.drink?.removeFromParent()
  g.meal=g.drink=g.recipe=null
 }
@@ -480,6 +488,10 @@ function hold(g:Guest,amount:number){
 }
 const eatingGrip=new T.Vector3()
 const biteTarget=new T.Vector3(),biteEdge=new T.Vector3()
+const fryTarget=new T.Vector3(),fryHand=new T.Vector3(),fryWorld=new T.Vector3()
+const fryMouthHand=new T.Vector3()
+const fryHandOffset=new T.Vector3(0,.035,.085)
+const fryMouthOffset=new T.Vector3(0,-.13,-.02)
 const mouthLocal=new T.Vector3(0,-.098,.159)
 const openEdgeLocal=new T.Vector3(0,.073,.152)
 const up=new T.Vector3(0,1,0)
@@ -493,23 +505,27 @@ function seated(g:Guest,t:number,setDown:number){
   g.legs[j].rotation.x=-1.52*t;g.knees[j].rotation.x=1.48*t
  }
  if(!g.meal)return
- const bite=Math.pow(Math.max(0,Math.sin(g.time*2.35)),3)*setDown
+ const combo=g.recipe?.fries==='side',friesOnly=g.recipe?.fries==='only'
+ const cycle=g.time%5.2,cycleCount=Math.floor(g.time/5.2)
+ const eaten=Math.min(32,cycleCount*3+(cycle>=3.76?Math.min(3,Math.floor((cycle-3.76)/.075)+1):0))
+ const snackReach=(combo||friesOnly)&&eaten<32?ease(cycle,2.65,3)*(1-ease(cycle,4.03,4.32))*setDown:0
+ const bite=Math.pow(Math.max(0,Math.sin(g.time*2.35)),3)*setDown*(friesOnly?0:1-snackReach)
  if(developerContent&&g.phase==='eat'&&g.seat>=0&&g.recipe?.yellowSauce&&!courierOrder(g.index)&&bite>=.90)setGuestYellow(g,true)
  const sip=g.drink&&Math.sin(g.time*1.1)<-.65?(-Math.sin(g.time*1.1)-.65)/.35*setDown:0
- g.head.rotation.x=.15*t+.035*bite-.23*sip
+ g.head.rotation.x=.15*t+.035*(bite+snackReach)-.23*sip
  const y=(1.18-.39*setDown-g.root.position.y)/g.root.scale.y
  reachFor(g,1,.34-.19*sip,y+.06+.475*sip,.56-.35*sip,g.drink?1:0)
- g.meal.position.set(-.3*(1-setDown),y,.57+.10*setDown)
- const food=g.meal.children[1]
+ g.meal.position.set(-.3*(1-setDown)-(combo?.17*setDown:0),y,.57+.10*setDown)
+ const side=g.meal.getObjectByName('friesSide')
+ if(side)side.position.set(.35,0,-.17*sip)
+ const food=friesOnly?null:g.meal.children[1]
+ eatingGrip.set(-.3,1.13,.56)
  if(food){
-  // Match the exposed bread edge to a point just in front of the lips,
-  // using the animated head instead of a fixed lift height.
   biteTarget.copy(mouthLocal)
   g.head.localToWorld(biteTarget)
   g.root.worldToLocal(biteTarget)
   const roll=food.getObjectByName('durumRoll')
   const rim=roll?.getObjectByName('durumRim')
-  // The wrap opens along its +X axis. The kebab opens along +Z.
   const yaw=roll?Math.PI/2-roll.rotation.y:Math.PI
   turnAround.setFromAxisAngle(up,yaw)
   faceMouth.copy(g.head.quaternion).multiply(turnAround)
@@ -524,14 +540,46 @@ function seated(g:Guest,t:number,setDown:number){
   }
   biteEdge.applyQuaternion(food.quaternion)
   food.position.copy(biteTarget).sub(g.meal.position).sub(biteEdge).multiplyScalar(bite)
-  // Grip the wrapped side and keep the hand aligned as the food tilts.
   eatingGrip.applyQuaternion(food.quaternion)
   eatingGrip.add(food.position).add(g.meal.position)
-  reachFor(g,0,eatingGrip.x,eatingGrip.y,eatingGrip.z,1)
+ }
+ const friesGroup=side?.children[1]??(friesOnly?g.meal.children[1]:null)
+ const sticks=friesGroup?.children.filter((child):child is T.Mesh=>child instanceof T.Mesh)??[]
+ const nextStick=sticks[eaten]
+ if(nextStick&&snackReach>0){
+  g.root.updateMatrixWorld(true)
+  nextStick.getWorldPosition(fryWorld);g.root.worldToLocal(fryWorld)
+  fryTarget.copy(fryWorld).sub(fryHandOffset)
+  g.head.localToWorld(biteTarget);g.root.worldToLocal(biteTarget)
+  fryMouthHand.copy(biteTarget).add(fryMouthOffset)
+  fryHand.copy(fryTarget).lerp(fryMouthHand,ease(cycle,3.23,3.72))
+  let held=eatingFries.get(g)
+  if(!held){
+   held=new T.Group();held.name='heldEatingFry'
+   for(let i=0;i<3;i++){
+    const source=sticks[eaten+i]
+    if(!source)continue
+    const fry=source.clone()
+    fry.position.set((i-1)*.023,(i%2)*.012,(i-1)*.009)
+    fry.rotation.copy(source.rotation)
+    held.add(fry)
+   }
+   g.root.add(held);eatingFries.set(g,held)
+  }
+  held.visible=cycle<3.98&&snackReach>.04
+  held.position.copy(fryHand).add(fryHandOffset)
+  held.rotation.set(.16,0,.12)
+  eatingGrip.lerp(fryHand,snackReach)
+  reachFor(g,0,eatingGrip.x,eatingGrip.y,eatingGrip.z,friesOnly?snackReach:1)
+  sticks.forEach((stick,index)=>{stick.visible=index>=eaten})
+ }else{
+  const held=eatingFries.get(g);if(held)held.visible=false
+  reachFor(g,0,eatingGrip.x,eatingGrip.y,eatingGrip.z,friesOnly?0:1)
+  sticks.forEach((stick,index)=>{stick.visible=index>=eaten})
  }
  if(g.drink){
-  g.drink.position.set(.30-.19*sip,y+.475*sip,.60-.35*sip)
-  g.drink.rotation.x=-.86*sip
+  g.drink.position.set((combo?.45:.30)-.19*sip,y+.475*sip,.60-.35*sip)
+  g.drink.rotation.x=-.72*sip
  }
 }
 function leaveCounter(g:Guest,upset:boolean){
@@ -601,7 +649,7 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
  const vipEligible=aliSpawnAllowed(shopLevel(),levelVip,streamerModeEnabled(),currentLanguage())
  const firstTutorialGuest=index===0&&tutorialActive()
  const canAdmit=acceptingGuests(firstTutorialGuest)&&(index===0||!tutorialActive()&&!announcementTime)
- if(!hasOrder&&canAdmit&&!arrival&&active.length<8&&!awaitingDeparture&&!goingOut){
+ if(!hasOrder&&canAdmit&&!arrival&&active.length<guestCapacity()&&!awaitingDeparture&&!goingOut){
   const next=assignGuest(index,recipeSlot(recipeForGuest(index)),vipEligible)
   if(next){setVipCustomer(vipEligible?index:null);next.phase='line';next.root.visible=true}
  }
@@ -722,7 +770,12 @@ function advance(dt:number,meal:T.Group|null,drink:T.Group|null,correct:boolean,
    seated(g,1,1)
    if(g.time>=g.duration){
     const s=seats[g.seat]
-    if(!g.isVip||g.hitRun){clearGuestMeal(g);dirty(s.plateX,s.z)}
+    if(!g.isVip||g.hitRun){
+     const combo=g.recipe?.fries==='side'
+     clearGuestMeal(g)
+     dirty(s.plateX,s.z-(combo?.18:0))
+     if(combo)dirty(s.plateX,s.z+.18)
+    }
     g.time=0;g.phase='rise'
    }
   }else if(g.phase==='rise'){

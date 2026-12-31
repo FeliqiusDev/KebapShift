@@ -1,3 +1,5 @@
+import {potatoBag} from './frying'
+import {wells} from './frying'
 import {ayranShelfIds,ayranShelfSize,type CaptureFurniture} from './rules'
 import {buildRecipeBook} from './recipe-book'
 import {durumBread} from './durum'
@@ -8,7 +10,7 @@ import {diningRoom,surroundings} from './restaurant'
 import {mountWallPosters} from './wall-posters'
 import {mountRadio} from './radio'
 import {flatbread,flatbreadRadius} from './flatbread'
-import {panX,sauceX,passX,drinkX,handoff} from './layout'
+import {panX,sauceX,passX,drinkX,friesX,handoff} from './layout'
 import * as T from 'three'
 import {box as b,cyl as cy,fixture as f,light,downlight,sign,shade,rand,lump,finish,group,scene,shape,canvas,surfaces,collisionGroups} from './art'
 import {attachOrderBoard} from './orders'
@@ -65,29 +67,36 @@ export function furniturePreview(id:FurnitureId){
  if(preview)return preview
  const root=new T.Group();root.name='preview:'+id
  const bounds=furnitureBounds(id),vertices:number[]=[]
- const edgeCache=new Map<T.BufferGeometry,T.EdgesGeometry>()
- const instance=new T.Matrix4(),matrix=new T.Matrix4(),point=new T.Vector3()
- for(const model of furnishings.get(id)??[]){
-  model.updateWorldMatrix(true,true)
-  model.traverse(object=>{
-   if(!(object instanceof T.Mesh)||!object.visible||object.userData.id||object.userData.furnitureShadow)return
-   const materials=Array.isArray(object.material)?object.material:[object.material]
-   if(materials.every(m=>!m.visible||m.transparent&&(m.opacity<.2)))return
-   let edges=edgeCache.get(object.geometry)
-   if(!edges){edges=new T.EdgesGeometry(object.geometry,30);edgeCache.set(object.geometry,edges)}
-   const positions=edges.getAttribute('position')
-   const count=object instanceof T.InstancedMesh?object.count:1
-   for(let i=0;i<count;i++){
-    matrix.copy(object.matrixWorld)
-    if(object instanceof T.InstancedMesh){object.getMatrixAt(i,instance);matrix.multiply(instance)}
-    for(let j=0;j<positions.count;j++){
-     point.fromBufferAttribute(positions,j).applyMatrix4(matrix)
-     vertices.push(point.x,point.y,point.z)
-    }
-   }
-  })
+ if(id==='fryer'){
+  // Front and rear handles extend beyond the cabinet only at basket height.
+  const profile=[
+   [-.35,.02],[.35,.02],[.35,1.07],[.22,1.07],
+   [.22,1.14],[-.22,1.14],[-.22,1.07],[-.35,1.07]
+  ]
+  for(let i=0;i<profile.length;i++){
+   const [z,y]=profile[i], [nextZ,nextY]=profile[(i+1)%profile.length]
+   for(const x of [-.35,.35])vertices.push(x,y,z,x,nextY,nextZ)
+   vertices.push(-.35,y,z,.35,y,z)
+  }
+  for(const x of [-.16,.16]){
+   vertices.push(x,1.14,-.2,x,1.244,-.34,x,1.244,-.34,x,1.244,-.585)
+   vertices.push(x-.08,1.32,.33,x-.08,1.52,.33,x-.08,1.52,.33,x+.08,1.52,.33,x+.08,1.52,.33,x+.08,1.32,.33)
+  }
+  vertices.push(-.345,1.07,.34,-.345,1.32,.34,-.345,1.32,.34,.345,1.32,.34,.345,1.32,.34,.345,1.07,.34)
+  for(let i=0;i<vertices.length;i+=3){
+   vertices[i]+=fryerX
+   vertices[i+2]+=fryerZ
+  }
+ }else{
+ const edges=new T.EdgesGeometry(new T.BoxGeometry())
+ const positions=edges.getAttribute('position')
+ const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3())
+ for(let i=0;i<positions.count;i++){
+  const p=new T.Vector3().fromBufferAttribute(positions,i).multiply(size).add(center)
+  vertices.push(p.x,p.y,p.z)
  }
- for(const edges of edgeCache.values())edges.dispose()
+ edges.dispose()
+ }
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  const placeholder=new T.LineSegments(geometry,new T.LineBasicMaterial({color:0xffdc4f,transparent:true,opacity:.7,depthWrite:false}))
@@ -331,7 +340,7 @@ function terminalHousing(width:number,height:number,depth:number,material:T.Mate
 }
 function register(){
  b(4.02,1.00,.17,3.66,.116,1.03,steel)
- for(const [id,x,r] of [['pass',passX,.202],['drinkPass',drinkX,.114]] as const){
+ for(const [id,x,r] of [['pass',passX,.202],['drinkPass',drinkX,.114],['friesPass',friesX,.202]] as const){
   cy(x,1.06,.04,r,.008,'#214037')
   target(id,x,1.142,.04,r*2.15,.22,r*2.15)
  }
@@ -666,7 +675,7 @@ function kitchen(){
  endFurniture()
  indoorBin(2.94,4.02,0)
  indoorBin(-5.57,2.98,1)
- indoorBin(-.73,3.10,2)
+ buildFryerStation()
  beginFurniture('drinks');fridge(3.21,3,-1);mountRadio(3.21,2.1,2.95,-1);target('radio',3.21,2.25,2.95,.60,.29,.34);endFurniture()
  f(4.67,7.07,2.12,.755,.765,wood,'wood')
  b(4.67,.78,7.07,2.19,.065,.8,'#be8854','wood')
@@ -746,6 +755,7 @@ function kitchen(){
  endFurniture();pantry()
 }
  // Both cabinets have the same recessed chassis. Door planes face the aisle.
+export const frozenShelves:T.Group[][]=[]
 function fridge(x:number,z:number,front:1|-1){
  const drinks=front===-1
  let face=z+front*.37,angle=drinks?Math.PI:0
@@ -790,6 +800,14 @@ function fridge(x:number,z:number,front:1|-1){
  for(let i=0;i<4;i++){
  const y=.32+i*.37
  b(x,y,z,.795,.025,.62,steel)
+ const bags:T.Group[]=[]
+ for(let j=0;j<6;j++){
+  const bag=potatoBag()
+  bag.position.set(x+(j%3-1)*.192,y+.014,z+.16-Math.floor(j/3)*.135)
+  bag.visible=false
+  bags.push(bag)
+ }
+ frozenShelves.push(bags)
  target('coldShelf'+i,x,y+.17,z,.76,.32,.55)
 
  }
@@ -916,7 +934,11 @@ function island(){
  if(i<6)for(let j=0;j<60;j++){
  const a=i<6?x+(j%10-4.5)*.062+rand()*.01-.005:x+rand()*.19-.095
  const d=i<6?-.1+Math.floor(j/10)*.056+rand()*.01-.005:-.09+rand()*.26
- if([0,2,4].includes(i)){cy(a,1.024+j*.00042,d,.046,.014,c);cy(a,1.032+j*.00042,d,.026,.004,['#e55931','','#b39195','','#bcd986'][i])}
+ if(i===5){
+  // Rounded pepper pieces stay at their authored centimetre scale.
+  cy(a,1.028+j*.00042,d,.027,.014,c)
+  cy(a,1.034+j*.00042,d,.012,.004,'#ffd96a')
+ }else if([0,2,4].includes(i)){cy(a,1.024+j*.00042,d,.046,.014,c);cy(a,1.032+j*.00042,d,.026,.004,['#e55931','','#b39195','','#bcd986'][i])}
  else lump(a,1.04,d,.047,.03,.018,c).rotation.y=rand()*6
  }
  if(i<6){finish(vegetables[i]);ingredientMarker(x,i)}
@@ -1012,7 +1034,12 @@ function produceRack(){
    for(const level of [0,.101])b(0,level,side*.267,.78,.08,.035,'#c98e51','wood')
   }
   const pieces:T.Mesh[]=[];freshStock.push(pieces)
-  for(let n=0;n<6;n++)pieces.push(lump((n%3-1)*.19,.062,-.115+Math.floor(n/3)*.214,.07,.08,.07,red))
+  for(let n=0;n<6;n++){
+   const px=(n%3-1)*.19,pz=-.115+Math.floor(n/3)*.214
+   if(j===5){
+    pieces.push(lump(px,.07,pz,.064,.09,.067,'#f3bf2c'))
+   }else pieces.push(lump(px,.062,pz,.07,.08,.07,red))
+  }
   group(null);crate.position.set(px,y,z);crate.rotation.x=-.37
   collisionGroups.push(crate)
   ingredientMarker(px,j,true)
@@ -1076,6 +1103,69 @@ export const tubes:T.Mesh[]=[]
 export const ceiling:T.SpotLight[]=[]
 export const stream=new T.Group()
 export const props:Record<string,T.Group>={}
+export const fryerX=-.73,fryerZ=3.10
+function buildFryerStation(){
+ finish()
+ beginFurniture('fryer')
+ const x=fryerX,z=fryerZ,metal='#b9c5c6',rim='#eef5ee',dark='#30393c'
+ solid(x,z,.70,.70)
+ // Controls face the kitchen aisle.
+ const body=new T.Group()
+ group(body)
+ for(const a of [-.26,.26])for(const d of [-.26,.26]){
+  cy(a,.064,d,.062,.047,dark).rotation.z=half
+  b(a,.13,d,.043,.095,.044,metal)
+ }
+ b(0,.47,0,.65,.65,.66,'#838f95')
+ b(0,.45,.335,.61,.55,.026,metal)
+ b(0,.66,.365,.255,.03,.045,dark)
+ for(let i=0;i<5;i++)b(0,.21+i*.024,.351,.32,.011,.008,dark)
+ b(0,.835,.355,.68,.174,.07,metal)
+ b(0,.835,.394,.57,.125,.014,dark)
+ b(0,.82,0,.70,.05,.70,metal)
+ for(const k of [-1,1]){
+  b(k*.335,.93,0,.03,.20,.70,metal)
+  b(0,.93,k*.335,.66,.20,.03,metal)
+ }
+ for(const side of [-1,1]){
+  b(side*.332,1.04,0,.04,.055,.72,rim)
+  b(0,1.04,side*.33,.67,.055,.04,rim)
+ }
+ b(0,1.04,0,.018,.055,.64,rim)
+ b(0,1.15,-.34,.69,.34,.06,metal)
+ for(const side of [-1,1]){
+  const a=side*.16
+  b(a,.856,.404,.12,.051,.01,'#902e21')
+  for(let i=0;i<4;i++)b(a-.045+i*.03,.803,.404,.019,.016,.01,i===0?'#64ee91':rim)
+  b(a, .981,0,.296,.009,.61,'#b57617')
+  for(let n=0;n<4;n++)b(a-.095+n*.06,.987,.14*Math.cos(n*4),.038,.002,.095,'#ecc351')
+  // The rear rack stays fixed while each basket moves in its own local frame.
+  for(const height of [1.32,1.52])b(a,height,-.33,.16,.026,.037,rim)
+  for(const k of [-1,1])b(a+k*.076,1.37,-.33,.026,.33,.037,metal)
+  const basket=wells[side===1?0:1].basket
+  group(basket)
+  for(const k of [-1,1]){
+   for(let i=0;i<9;i++)b(k*.128,.05,-.2+i*.05,.009,.118,.008,metal)
+   for(let i=0;i<6;i++)b(0,i*.021,k*.20,.26,.007,.008,rim)
+   b(k*.024,.138,.27,.012,.22,.012,metal).rotation.x=.65
+   for(const h of [0,.11])b(k*.128,h,0,.012,.012,.41,rim)
+   for(let i=0;i<5;i++)b(k*.128,.004+i*.023,0,.006,.006,.40,metal)
+  }
+  b(0,.222,.455,.055,.045,.26,dark)
+  for(let i=0;i<8;i++)b(-.112+i*.032,-.004,0,.008,.007,.40,rim)
+  group(body)
+  body.add(basket)
+  basket.position.set(a,1.022,0)
+  target(side===1?'fry0':'fry1',x-a,1.14,z-.066,.316,.39,.79)
+ }
+ group(null)
+ body.position.set(x,0,z)
+ body.rotation.y=Math.PI
+ collisionGroups.push(body)
+ endFurniture()
+ // Only the station belongs to this footprint, including its raised handles.
+ furnitureAreas.set('fryer',new T.Box3().setFromObject(body))
+}
 export let pcScreen:T.Mesh
 function target(id:string,x:number,y:number,z:number,w:number,h:number,d:number){
  const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({visible:false}))

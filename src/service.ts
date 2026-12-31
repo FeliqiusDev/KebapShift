@@ -10,7 +10,7 @@ import {daylightFrame,dimDownlight,scene} from './art'
 import {spitBody,fuseCover,breakerKeys,breakerIndicators,electricLoads,pcScreen,spitHeating} from './environment'
 import {tr} from './i18n'
 import {resetTutorial} from './tutorial-state'
-import {extractUnit,cancelPanSelection,cook,itemInfo,mealFrame,resetMeal,useLoose,canWash,startWash,washActive,kitchenBusy,strikeGuest,assignedPanHint,unpoweredSpitHint} from './cooking'
+import {aimShelf,clearShelfFocus,extractUnit,cancelPanSelection,cook,itemInfo,mealFrame,resetMeal,useLoose,canWash,startWash,washActive,kitchenBusy,strikeGuest,assignedPanHint,unpoweredSpitHint} from './cooking'
 import * as T from 'three'
 import {controls,targets,stream,props,switches,ceiling,tubes,clockHands} from './environment'
 import {doors,interact,player,insideShop,staffDoorClosing} from './world'
@@ -74,7 +74,7 @@ const stationNames:Record<string,string>={
  trash:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',...(developerContent?{yardRegular:'T'}:{}),
  cold:'Kühlschrank',drinks:'Getränkekühlschrank',recall:'Rückholknopf',computer:'Kebab OS',radio:'Radio',
  spitRack:'Spießhalter',supplyShelf:'Trockenlager',coldShelf:'Kühlschrank',woodShelf:'Holzregal',dirtyStack:'Schmutzige Teller',
- chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',drinkPass:'Ayran',grill:'Grill'
+ chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',friesPass:'Pommes',drinkPass:'Ayran',grill:'Grill'
 }
 const stationName=(id:string)=>stationNames[id.replace(/_\d+$/,'').replace(/\d+$/,'')]
 const names:Record<string,string>={tap:'Spülbecken',light:'Licht'}
@@ -111,6 +111,7 @@ export function tryReadRecipeBook(){
  openRecipeBook();return true
 }
 export function aim(cam:T.PerspectiveCamera){
+ clearShelfFocus()
  const label=aimTarget(cam)
  if(focus&&!tutorialAllows(focus)){focus='';hint='';passiveItem='';return ''}
  return label
@@ -241,10 +242,11 @@ function aimTarget(cam:T.PerspectiveCamera){
  const z=ray.ray.direction.y<-.01?ray.ray.origin.z+(1.035-ray.ray.origin.y)/ray.ray.direction.y*ray.ray.direction.z:hit.point.z
  if(z<.48)station='toolBoardFar'
  }
+ if(!supplyBox(held)||!held.quantity)aimShelf(station,ray.ray)
  const label=cook(station)
  if(!label&&stationName(id)&&!passiveItem)passiveItem=id
  if(!label&&!passiveItem&&(station==='knifeRack'||station==='spit'||station.startsWith('spitRack')))passiveItem=station
- if(!label)continue
+ if(!label){clearShelfFocus();continue}
  focus=station;hint=label;return label
  }
  focus=id

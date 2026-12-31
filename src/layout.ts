@@ -12,4 +12,5 @@ export const crosswalk={left:driveway.x-driveway.width/2,right:driveway.x+drivew
 export const yardGate={x:-6,near:11.4,far:14.8,postRadius:.041}
 export const counterX=3.55
 export const passX=counterX-.3,drinkX=counterX+.3
+export const friesX=passX-(drinkX-passX)
 export const handoff={left:.83,right:2.25,z:3.46,wallZ:3.5,depth:.46,top:1.13,lintel:1.45,reach:4.8}

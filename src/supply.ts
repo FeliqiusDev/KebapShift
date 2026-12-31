@@ -3,7 +3,7 @@ import {returnFurniture} from './progression'
 import {refundDelivery,shopLevel} from './orders'
 import {truckOverlap} from './world'
 import {lightVolume,lightVolumeGroup} from './light-volume'
-import {clearLane,streetPedestrians,truckRoad} from './traffic'
+import {approachRoad,clearLane,streetPedestrians,truckRoad} from './traffic'
 import {street,crosswalk} from './layout'
 import {deliveryInbound,deliveryExitRoad,deliveryReverse} from './delivery-route'
 import {truckAudio} from './audio'
@@ -12,7 +12,7 @@ import * as T from 'three'
 import {scene,group,box as b,cyl as cy,sign,canvas,forgetSign,collisionGroups} from './art'
 import {Item,looseId,removeLoose,loose,looseItems,space,give,looseItem,invalidateItemShape} from './inventory'
 import {balance,spend} from './orders'
-import {shopReady,entered,furniture,buyFurniture,ordered,type FurnitureId} from './progression'
+import {unlockFryer,shopReady,entered,furniture,buyFurniture,ordered,type FurnitureId} from './progression'
 import {tutorialActive,tutorialPurchased,tutorialPurchase} from './tutorial-state'
 import {truckHorn} from './audio'
 import {insideShop,setDeliveryPresent,player,deliveryX,deliveryZ,deliveryLocal} from './world'
@@ -42,6 +42,11 @@ function packageIcon(id:ProductId|FurnitureId){
  else if(id==='bread'){oval(24,25,17,12,'#bc7a3a');oval(24,21,15,9,'#dba05d');for(let i=0;i<5;i++)rect(13+i*5,18+(i%2)*5,3,2,'#f3d9a2')}
  else if(id==='plates'){oval(24,26,17,12,'#a5a79a');oval(24,23,17,12,'#f5f0d9');oval(24,23,12,8,'#ded9c8')}
  else if(id==='paper'){rect(12,10,24,30,'#ae966d');rect(9,8,24,30,'#fff0cf');for(let i=0;i<4;i++)rect(13,15+i*5,15,2,'#c37f66')}
+ else if(id==='fries'){
+  rect(10,25,28,16,'#ba3524')
+  for(let n=0;n<6;n++)rect(12+n*4,9+n%3*3,3,18,'#ffcb52')
+ }
+ else if(id==='fryer'){rect(11,17,26,23,'#9ca5a1');rect(14,9,20,11,'#303836');rect(16,12,6,7,'#c38d45');rect(26,12,6,7,'#c38d45');rect(16,25,16,7,'#363d3a');rect(16,34,4,6,'#303431');rect(29,34,4,6,'#303431')}
  else if(id==='spit'){rect(22,7,4,35,'#757773');for(let i=0;i<6;i++)rect(12+i,10+i*4,24-i*2,4,i%2?'#a96735':'#c48c4e')}
  else if(id==='sink'){rect(10,18,28,18,'#939d99');rect(14,21,20,11,'#3b4544');rect(23,9,4,14,'#697c79');rect(23,9,10,4,'#697c79')}
  else if(id==='drinks'||id==='cold'){rect(13,7,22,33,'#697d7a');rect(16,10,16,12,'#b5c8be');rect(16,25,16,12,'#a4b8af');rect(28,16,3,5,'#43524f')}
@@ -65,12 +70,23 @@ let roadTruck:T.Group
 let initialized=false,secondHorn=0,departing=0
 let manifest:ProductId[]=[]
 let supplyQueue:ProductId[][]=[]
+// Each entry counts furniture boxes still ahead of the corresponding order.
+let furnitureAhead:number[]=[]
+let approaching:T.Group
+let approachDistance=0,approachSpeed=0
+const holdingDistance=50
+function queueSupplies(ids:readonly ProductId[]){
+ supplyQueue.push([...ids])
+ furnitureAhead.push(furnitureQueue.length)
+}
+let fryerScheduled=false
 let furnitureQueue:FurnitureId[]=[]
 const isDiningFurniture=(id:FurnitureId)=>diningFurniture.some(item=>item.id===id)
 const diningPackageScale=.76
 const diningPackagePitch=.72*diningPackageScale+.005
 const cargoRoof=2.71
 function packageLabel(id:FurnitureId){
+ if(id==='fryer')return 'Fritteuse'
  const furnitureItem=furniture.find(f=>f.id===id)!
  return 'number' in furnitureItem?furnitureItem.name+' '+furnitureItem.number:furnitureItem.name
 }
@@ -114,7 +130,8 @@ function expireCargo(){
   recordAction({type:'returnCargo',id})
   if(item instanceof FurniturePackage){
    returnFurniture(item.furnitureId)
-   refund+=furniture.find(f=>f.id===item.furnitureId)!.price
+   if(item.furnitureId==='fryer')fryerScheduled=false
+   if(item.furnitureId!=='fryer')refund+=furniture.find(f=>f.id===item.furnitureId)!.price
    retryDelivery(true)
   }else if(item instanceof SupplyBox){
    refund+=product(item.productId).price
@@ -133,9 +150,11 @@ function deliveryBlock(){
 }
 export function deliveryHint(){return phase==='idle'&&pending()?deliveryBlock():''}
 export function deliveryStatus(){
- if(supplyQueue.length)return 'Bestellung in Auftrag gegeben'
+ if(approaching.visible&&approachDistance>=holdingDistance)return 'LKW wartet vor der Einfahrt'
+ if(phase==='idle'&&supplyQueue.length)return 'Bestellung in Auftrag gegeben'
  if(phase==='inbound'||phase==='lowering')return 'Lieferung unterwegs'
- if(pending())return 'Lieferung wartet · '+(manifest.length+furnitureQueue.length)+' Pakete'
+ if(phase==='parked'&&pending())return 'LKW hinten ? '+cargo.size+' Pakete'
+ if(pending())return 'Lieferung wartet · '+(manifest.length+furnitureQueue.length+supplyQueue.reduce((n,ids)=>n+ids.length,0))+' Pakete'
  if(truck.visible)return cargo.size?'LKW hinten · '+cargo.size+' Pakete':'LKW wird abgeholt'
  return 'Lieferung frei'
 }
@@ -254,6 +273,16 @@ export class SupplyBox extends Item{
  else if(this.productId==='spit'){cy(0,.13,0,.118,.21,'#ad693c');cy(0,.25,0,.012,.05,'#b3b6ad')}
  else if(this.productId==='plates')cy(0,.035+i*.028,0,.142,.024,'#eee8d7')
  else if(this.productId==='paper')b(0,.025+i*.027,0,.32,.024,.25,'#eee3c5')
+ else if(this.productId==='fries'){
+  b(x,.123,z,.104,.172,.074,'#bf3328')
+  b(x,.13,z+.038,.102,.056,.003,'#fff2cd')
+  for(let n=0;n<5;n++)b(x-.03+n*.015,.13,z+.041,.01,.04,.003,'#efaa33')
+ }
+ else if(this.productId==='fryer'){
+  b(x,.12,z,.15,.19,.15,'#aeb5b1');b(x,.22,z,.17,.025,.17,'#292e2d')
+  b(x,.14,z+.078,.11,.08,.008,'#343a38');b(x,.185,z+.085,.075,.035,.008,'#79827e')
+  for(const side of [-1,1]){b(x+side*.045,.245,z,.045,.045,.05,'#ad7c3e');b(x+side*.045,.28,z-.045,.035,.055,.01,'#aeb5b1')}
+ }
  else b(x,.12,z,.095,.16,.11,product(this.productId).color)
  this.contents.add(unit)
  }
@@ -275,7 +304,7 @@ export function orderSupplies(ids:readonly ProductId[]){
  if(!shopReady()||!validSupplyOrder(ids,tutorialActive(),tutorialPurchased()))return false
  const cost=ids.reduce((sum,id)=>sum+product(id).price,0)
  if(cost>balance()||!spend(cost))return false
- recordAction({type:'supplies',ids:[...ids]});supplyQueue.push([...ids]);if(tutorialActive())tutorialPurchase();return true
+ recordAction({type:'supplies',ids:[...ids]});queueSupplies(ids);if(tutorialActive())tutorialPurchase();return true
 }
 export function setupDelivery(){
  if(initialized)return
@@ -334,6 +363,16 @@ export function setupDelivery(){
  roadTruck.children[truck.children.indexOf(ramp)].rotation.x=-Math.PI/2
  roadTruck.traverse(o=>{if(o instanceof T.Mesh){o.material=o.material.clone();roadPaint.add(o.material)}})
  scene.add(roadTruck);collisionGroups.push(roadTruck)
+ approaching=roadTruck.clone()
+ approaching.name='waitingDeliveryTruck'
+ approaching.traverse(o=>{
+  if(o instanceof T.Mesh){
+   o.material=o.material.clone()
+   approachPaint.add(o.material)
+  }
+ })
+ scene.add(approaching)
+ collisionGroups.push(approaching)
 }
 function addTruckBeams(group:T.Group,lights:ReturnType<typeof lightVolume>[]){
  group.visible=false
@@ -413,6 +452,7 @@ function truckEffects(dt:number){
 }
 const paint=new Set<T.Material>()
 const roadPaint=new Set<T.Material>()
+const approachPaint=new Set<T.Material>()
 function fadeTruck(alpha:number,materials=paint){
  for(const mat of materials){
   if(mat.opacity===alpha)continue
@@ -493,6 +533,27 @@ function driveRoadTruck(dt:number){
  }
  truckRoad(roadTruck.visible?roadTruck.position.x:Infinity,-12.65,true)
 }
+// The next order stays in the queue until the truck takes the driveway.
+function approach(dt:number){
+ if(!approaching.visible){
+  if(!clearLane(45,-15.35,-1,0))return
+  approaching.visible=true
+  approachDistance=approachSpeed=0
+ }
+ const gap=Math.max(0,holdingDistance-approachDistance)
+ const x=approaching.position.x
+ const obstructed=approachDistance>0&&!clearLane(x-6,-15.35,-1,.35)
+ const target=obstructed?0:Math.min(9,Math.sqrt(18*gap))
+ approachSpeed+=T.MathUtils.clamp(target-approachSpeed,-12*dt,4*dt)
+ approachDistance+=Math.min(gap,approachSpeed*dt)
+ if(approachDistance>=holdingDistance)approachSpeed=0
+ const u=approachDistance/deliveryInbound.getLength()
+ deliveryInbound.getPointAt(u,approaching.position)
+ deliveryInbound.getTangentAt(u,heading)
+ approaching.rotation.y=Math.atan2(-heading.x,-heading.z)
+ fadeTruck(1-T.MathUtils.smoothstep(approaching.position.x,street.fogStart,street.fogEnd-2),approachPaint)
+ approachRoad(approaching.position.x)
+}
 function finishTruck(){
  phase='idle';travel=speed=leg=beepTime=0;truckRoad();truckAudio(0,0,false,0)
  truckBeams.visible=false;for(const f of fumes){f.age=2;f.puff.visible=false}truck.rotation.z=0;fadeTruck(1)
@@ -501,12 +562,26 @@ function finishTruck(){
 }
 export function resetDelivery(){
  finishTruck();roadTruck.visible=roadBeams.visible=false;truckRoad(Infinity,0,true)
- manifest=[];supplyQueue=[];furnitureQueue=[]
+ approaching.visible=false
+ approachRoad()
+ manifest=[];supplyQueue=[];furnitureQueue=[];furnitureAhead=[];fryerScheduled=false
 }
-export function deliverySnapshot(){return {waitingSeconds,cargoIds:[...cargo.keys()].map(looseId),manifest:[...manifest],supplyQueue:supplyQueue.map(ids=>[...ids]),furnitureQueue:[...furnitureQueue],visible:phase==='parked',departing}}
+export function deliverySnapshot(){return {waitingSeconds,cargoIds:[...cargo.keys()].map(looseId),manifest:[...manifest],supplyQueue:supplyQueue.map(ids=>[...ids]),furnitureAhead:[...furnitureAhead],furnitureQueue:[...furnitureQueue],fryerScheduled,visible:phase==='parked',departing}}
 export function restoreDelivery(state:ReturnType<typeof deliverySnapshot>,restoredIds?:ReadonlyMap<string,string>){
  resetDelivery();manifest=[...state.manifest];furnitureQueue=[...state.furnitureQueue]
- supplyQueue=(state.supplyQueue??[]).map(ids=>[...ids])
+
+ fryerScheduled=ordered('fryer')
+ supplyQueue=(state.supplyQueue??[]).map(ids=>ids.filter(id=>id!=='fryer')).filter(ids=>ids.length)
+ furnitureAhead=(state.supplyQueue??[]).flatMap((ids,i)=>{
+  if(!ids.some(id=>id!=='fryer'))return []
+  const count=state.furnitureAhead?.[i]
+  return [Number.isSafeInteger(count)?T.MathUtils.clamp(count,0,furnitureQueue.length):0]
+ })
+ manifest=manifest.filter(id=>id!=='fryer')
+ if(!fryerScheduled&&looseItems().some(it=>it instanceof FurniturePackage&&it.furnitureId==='fryer')){
+  unlockFryer()
+  fryerScheduled=true
+ }
  waitingSeconds=state.visible?T.MathUtils.clamp(state.waitingSeconds??0,0,600):0
  phase=state.visible?'parked':'idle';truck.position.set(deliveryX,0,deliveryZ);truck.rotation.y=-Math.PI/2;ramp.rotation.x=Math.asin(.70/2.06);truck.visible=state.visible;setDeliveryPresent(state.visible);departing=state.departing
  const cargoIds=state.cargoIds?.map(id=>id&&restoredIds?restoredIds.get(id):id)
@@ -539,7 +614,7 @@ export function mirrorMovingDelivery(motion:ReturnType<typeof movingDelivery>|un
 }
 export function truckContact(){
  const overlaps=(model:T.Group)=>model.visible&&truckOverlap(model.position.x,model.position.z,model.rotation.y,player.x,player.z)
- return phase!=='parked'&&overlaps(truck)||overlaps(roadTruck)
+ return phase!=='parked'&&overlaps(truck)||overlaps(roadTruck)||overlaps(approaching)
 }
 const aboard=(x:number,z:number)=>{
  const p=deliveryLocal(x,z)
@@ -577,6 +652,7 @@ function registerArrivalCargo(){
  }
  manifest=[]
  furnitureQueue.splice(0,furnitureCount)
+ furnitureAhead=furnitureAhead.map(n=>Math.max(0,n-furnitureCount))
  clearStagedCargo()
 }
 function stageFurniture(){
@@ -594,6 +670,7 @@ function stageFurniture(){
   for(const x of columns){
    if(occupied.some(p=>Math.abs(p.x-x)<.42*scale+p.radius&&Math.abs(p.z-z)<.38*scale+p.radius))continue
    for(let layer=0;layer<layers;layer++){
+    if(count===(furnitureAhead[0]??Infinity))return
     const id=furnitureQueue[count]
     if(!id||isDiningFurniture(id)!==dining)return
     stageCargo(new FurniturePackage(id),x,z,cargoLayout.deck+layer*diningPackagePitch)
@@ -625,12 +702,29 @@ export function deliveryTick(dt:number){
  driveRoadTruck(dt)
  if(truck.visible)truckEffects(dt)
  if(secondHorn>0){secondHorn-=dt;if(secondHorn<=0)truckHorn()}
- const hasSupplyOrder=manifest.length>0||supplyQueue.length>0
- if(phase==='idle'&&(hasSupplyOrder||furnitureQueue.length)&&!deliveryBlock()&&clearLane(45,-15.35,-1,0)){
-  if(!manifest.length)manifest=supplyQueue.shift()??[]
-  phase='inbound';travel=speed=leg=0;truck.visible=true;truck.position.set(45,0,-15.35);truck.rotation.y=Math.PI/2
-  ramp.rotation.x=-Math.PI/2;fadeTruck(0)
+ if(!fryerScheduled&&shopLevel()>=25){
+  unlockFryer()
+  fryerScheduled=true
+  furnitureQueue.push('fryer')
  }
+ if(phase==='idle'&&pending()&&!deliveryBlock()&&(approaching.visible||clearLane(45,-15.35,-1,0))){
+  if(!manifest.length&&supplyQueue.length&&furnitureAhead[0]===0){
+   manifest=supplyQueue.shift()!
+   furnitureAhead.shift()
+  }
+  phase='inbound'
+  travel=approaching.visible?approachDistance:0
+  speed=approaching.visible?approachSpeed:0
+  leg=0
+  truck.visible=true
+  truck.rotation.y=approaching.visible?approaching.rotation.y:Math.PI/2
+  deliveryInbound.getPointAt(travel/deliveryInbound.getLength(),truck.position)
+  approaching.visible=false
+  approachRoad()
+  ramp.rotation.x=-Math.PI/2;fadeTruck(1-T.MathUtils.smoothstep(truck.position.x,street.fogStart,street.fogEnd-2))
+ }
+ const returning=phase==='parked'||phase==='raising'||phase==='outbound'
+ if((returning&&pending())||approaching.visible)approach(dt)
  if(phase==='inbound'||phase==='outbound'){drive(dt);return}
  if(phase==='lowering'||phase==='raising'){
   const down=phase==='lowering'

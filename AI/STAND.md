@@ -15,6 +15,10 @@
 
 - Küchenarme mit geführtem Ellbogen, beweglichen Fingerknöcheln und drehbarem Unterarm. Beim Abwasch hält die linke Hand den Rand und die rechte führt die Werkzeuge. Beim Schneiden stabilisiert die freie Hand das Gemüse. Ruhige Körperhaltung und gegenläufige Gehbewegung im Avatar.
 
+- Der Abfalleimer zwischen Belegstation und Grill ist entfernt. Gelbe Paprika sind an der Prep-Station runder geformt und heben sich damit stärker von den flachen Zutaten ab.
+- Aufträge starten den nächsten Liefer-LKW direkt, sobald der vorherige die Zufahrt verlassen hat. Vor der Einbiegung wartet er weiterhin auf freien Verkehr.
+- Ab Level 25 wird einmalig eine Fritteuse über die gespeicherte Lieferwarteschlange geschickt. Sie kommt als Einzelkarton; E am freien Platz zwischen Prep und Grill stellt das Low-Poly-Gerät auf.
+
 - Küchenanimationen nutzen den gedrehten Handballen als Griffpunkt. Die Uhr sitzt starr am Unterarm. Beim Abwasch bleibt der Teller im Becken sichtbar. Gesperrte Rezepte zeigen Silhouette, lokalisierten Sperrstatus und Freischaltlevel.
 
 - Nach dem Abwasch endet die Anleitung. Der zweisprachige Rezepthinweis verschwindet nach drei Spielsekunden. Der Investor geht bei freier Spielersteuerung weiter bis hinter die Straßenecke. Küchenaktionen nutzen Armgeometrie des Avatars. Beim Schneiden führt der Spatel die Hand. Dürüm mit durchgehendem Radius, gefaltetem Papierboden und Krümeln.
@@ -285,3 +289,22 @@ Neues Spiel mit Schwarz- und Tonblende. Investor laeuft ueber Zufahrt und Gehweg
 - Mehrteilige Moebel verwenden die gemeinsame Aufbauzone aller Bauteile. Bei der Gemuese-Station umfasst sie Arbeitsplatte, Unterschrank, Sossenstation und Werkzeughalter.
 - Gehaltene Items werden mit der rechten Avatarhand verbunden. Kisten, flache Teller und Werkzeuge greifen an unterschiedlichen Kontaktpunkten. Beim Drehen folgt das Handgelenk dem Item.
 - Im Tutorial bleibt der Bestellmonitor waehrend der Vorbereitung und bis zur Ankunft des ersten Kunden am Tresen leer.
+
+- Ab Level 25 koennen Laufkundschaft und Lieferkunden Pommes als Beilage oder allein bestellen. Die dritte gruene Servierplattform liegt links von der Belegstation; alle drei Plattformmittelpunkte haben gleichen Abstand.
+- Gäste mit Pommes-Beilage lösen beim Essen abwechselnd eine Hand vom Döner, greifen ein sichtbares Bündel aus drei Pommes und führen es mit angewinkeltem Arm unterhalb des Mundes zu den Lippen; die drei sichtbaren Stücke verschwinden dabei vom Teller. Ayran, Cola und Wasser werden beim Trinken leicht zum Mund gekippt.
+- Gäste-Nachschub skaliert mit dem Shop-Level: Level 1 wartet durchschnittlich 30 Sekunden, Level 25 durchschnittlich 3 Sekunden. Das gleichzeitige Gästelimit liegt auf Level 1 bis 5 bei zwei und steigt danach bis auf acht auf Level 25.
+- Vor dem Einlegen läuft der Spieler mittig vor die Fritteuse; vor dem Herausnehmen stellt er sich in die Lücke zwischen Fritteuse und Prep-Board. Die Aktion startet nach dem Ausrichten, die Position bleibt während der Animation erhalten.
+- Döner- und Dürümzutaten bleiben in der aufgelegten Reihenfolge. Jede neue offene Schicht sitzt mit leichter Überlappung oberhalb der tatsächlichen Bounding-Box der vorherigen; der Dürümanschnitt bewahrt die Rezeptreihenfolge.
+
+- Doppelfritteuse ab Level 25 als M?belpaket mit drei Slots und fester Kollision.
+
+- Ab Level 25 sechs Einzelportionen Fertig-Pommes pro Karton. Im hinteren Lagerk?hlschrank abstellen, per Rechtsklick entnehmen und mit E im gew?hlten Korb frittieren. Zum Anrichten sauberen Teller halten.
+
+- Frozen Fries mit roter Packung und Schneeflocke im Einkauf. Der Folge-LKW wartet auf der Strasse vor der Einfahrt.
+
+- Pommes im hinteren Kuehlschrank mit normaler Interaktion einraeumen und einzeln nehmen. Der leere Karton bleibt in der Hand.
+
+- Pommes abtropfen, Korb schuetteln, seitlich auf den Teller kippen. Oel mit unregelmaessigen Zisch- und Knackgeraeuschen.
+
+- Pommes-Teller mit eigenem Serviermodell und kompletter Portion im Hotbar-Bild. Im K?hlfach hebt sich das Ziel und wird einzeln entnommen.
+- Im lokalen Entwickler-Build öffnet K einen Order-Editor. Er zeigt Döner, Dürüm, Beilagen-Pommes, Pommes allein, verfügbare Saucen und Getränke anhand des aktuellen Bestands. Anwenden ersetzt das Rezept am aktuellen Bestellindex; der Gast bleibt derselbe. Die erzwungene Order gilt nur bis zur nächsten Bestellung und wird nicht gespeichert.

@@ -19,6 +19,12 @@ export function buyFurniture(ids:readonly FurnitureId[],spend:(amount:number)=>b
  for(const id of ids){bought.add(id);recordAction({type:'furniture',id})}
  return true
 }
+export function unlockFryer(){
+ if(!ordered('fryer')){
+  bought.add('fryer')
+  recordAction({type:'furniture',id:'fryer'})
+ }
+}
 export function returnFurniture(id:FurnitureId){
  if(!installed.has(id))bought.delete(id)
 }
@@ -33,6 +39,7 @@ export function restoreProgression(state:ReturnType<typeof progressionSnapshot>)
 export function stationFor(id:string):FurnitureId|undefined{
  if(/^(sink|tap$|plate$|dirtyStack$)/.test(id))return 'sink'
  if(/^(prep|food|board$|paper$|toolBoard)/.test(id))return 'prep'
+ if(id==='fryer')return 'fryer'
  if(/^(spit$|bread|grill)/.test(id))return 'grill'
  if(/^(veg|fresh|chop|knifeRack$|sauceRefill|tool$|tool2$|recipeBook$)/.test(id))return 'veg'
  if(/^(drinks$|ayran[12]?$|water$|cola$|radio$)/.test(id))return 'drinks'

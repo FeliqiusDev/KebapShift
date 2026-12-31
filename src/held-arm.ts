@@ -75,13 +75,37 @@ function solveElbow(end:T.Vector3,a:number,b:number){
  axisX.normalize()
  joint.copy(shoulder).addScaledVector(toward,along).addScaledVector(axisX,Math.sqrt(Math.max(0,a*a-along*along)))
 }
-export function poseActionArm(parts:ActionArm,eye:T.Vector3,right:T.Vector3,point:T.Vector3,curl:number,twist=0,pitch=0){
- const {upper,lower,hand,side}=parts,sign=side===0?1:-1
+function placeShoulder(parts:ActionArm,eye:T.Vector3,right:T.Vector3){
+ const sign=parts.side===0?1:-1
  across.copy(right).setY(0).normalize()
  back.crossVectors(across,vertical)
  shoulder.copy(eye).addScaledVector(across,sign*.256).addScaledVector(back,.018)
  shoulder.y-=.318
  pole.copy(across).multiplyScalar(sign*.86).addScaledVector(vertical,-.95).addScaledVector(back,.45)
+ return sign
+}
+
+export function supportPlate(parts:ActionArm,eye:T.Vector3,right:T.Vector3,dish:T.Group){
+ const sign=placeShoulder(parts,eye,right)
+ const {upper,lower,hand}=parts
+ // The open palm faces up. Point the fingers from the near rim towards the centre.
+ hand.position.set(.054,-.038,.053).applyQuaternion(dish.quaternion).add(dish.position)
+ axisX.copy(vertical).multiplyScalar(-sign)
+ axisY.set(.32,0,1).normalize().applyQuaternion(dish.quaternion)
+ axisZ.crossVectors(axisX,axisY)
+ hand.quaternion.setFromRotationMatrix(basis.makeBasis(axisX,axisY,axisZ))
+ const fingers=hand.getObjectByName('knuckles')
+ if(fingers)fingers.rotation.z=0
+ hinge.copy(palmOffset).applyQuaternion(hand.quaternion).negate().add(hand.position)
+ pole.addScaledVector(vertical,-.65)
+ solveElbow(hinge,upper.userData.restLength,lower.userData.restLength)
+ connectLimb(lower,joint,hinge,vertical)
+ connectLimb(upper,shoulder,joint,back)
+}
+
+export function poseActionArm(parts:ActionArm,eye:T.Vector3,right:T.Vector3,point:T.Vector3,curl:number,twist=0,pitch=0){
+ const {upper,lower,hand}=parts
+ const sign=placeShoulder(parts,eye,right)
  const upperLength=upper.userData.restLength,lowerLength=lower.userData.restLength
  // First estimate the direction the palm faces, then solve to the wrist,
  // rather than adding the palm length after solving the elbow.
@@ -107,7 +131,7 @@ export function poseActionArm(parts:ActionArm,eye:T.Vector3,right:T.Vector3,poin
  connectLimb(lower,joint,hinge,normal)
  connectLimb(upper,shoulder,joint,back)
 }
-const supportedItems=new Set(['plate','dirtyPlate','paper','raw','toast','burnt','meal','sliced','portion'])
+const supportedItems=new Set(['friesPlate','plate','dirtyPlate','paper','raw','toast','burnt','meal','sliced','portion'])
 const handles=new Set(['knife','tool','meat','tongs','spatula','shopKey'])
 const contact=new T.Vector3(),palm=new T.Vector3(),target=new T.Vector3()
 const direction=new T.Vector3(),bend=new T.Vector3(),elbowPoint=new T.Vector3()
