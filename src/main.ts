@@ -46,6 +46,7 @@ import {setupComputer,computerActive,computerOpening,computerEscapeHeld,closeCom
 import {recipeBookFrame,recipeBookActive,closeRecipeBook,setRecipeBookProductImages} from './recipe-book'
 import {setupForceOrder} from './force-order'
 const $=(s:string)=>document.querySelector<HTMLElement>(s)!
+const menuActions=$('main > section')
 const view=document.querySelector('canvas')!,cam=new T.PerspectiveCamera(90,1,.028,85),renderer=new T.WebGLRenderer({canvas:view})
 build();if(developerContent)setupYardRegular();setup();setupIntro();lights();setupComputer(stockEntries);setRecipeBookProductImages(makeOrderImages(renderer));makeStockImages(renderer)
 // Prepare furniture outlines between frames while the menu is idle.
@@ -118,7 +119,7 @@ function options(show:boolean){
  document.body.classList.toggle('portrait',show)
  if(show)portrait.add(usta.root)
  else usta.root.removeFromParent()
- settings.hidden=!show;$('section').hidden=show;$('h1').hidden=show
+ settings.hidden=!show;menuActions.hidden=show;$('h1').hidden=show
  if(!show)avatarZoom=0
  avatar.show(show&&!editor.hidden)
 }
@@ -334,10 +335,10 @@ $('#start').onclick=async()=>{
 const savePanel=$('#savePanel'),saveCode=$('#saveCode') as HTMLInputElement
 setupMenuDocuments(()=>!playing&&!requesting&&settings.hidden&&savePanel.hidden&&!$('main').hidden)
 let saveMode:'save'|'load'='load'
-function closeSavePanel(){saveCode.value='';savePanel.hidden=true;$('section').hidden=false;localized($('#saveMessage'),'');menuButtons()}
+function closeSavePanel(){saveCode.value='';savePanel.hidden=true;menuActions.hidden=false;localized($('#saveMessage'),'');menuButtons()}
 $('#saveBack').onclick=closeSavePanel
 async function showSavePanel(mode:'save'|'load'){
- saveMode=mode;savePanel.hidden=false;$('section').hidden=true;$('#error').textContent=''
+ saveMode=mode;savePanel.hidden=false;menuActions.hidden=true;$('#error').textContent=''
  localized($('#saveTitle'),mode==='save'?'Speichern …':'Spiel laden / beitreten')
  localized($('#saveAction'),mode==='save'?'Code kopieren':'Spiel laden / beitreten')
  saveCode.readOnly=mode==='save';saveCode.hidden=mode==='save';saveCode.type='password';saveCode.value='';localized($('#saveMessage'),mode==='save'?'Halte deinen Code geheim. Auf anderen Geräten wird eine Kopie des Spielstands geladen.':'32 Zeichen zum Laden oder sechs Ziffern zum Beitreten.')

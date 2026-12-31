@@ -43,9 +43,20 @@ async function pages(viewport,options={}){
  await page.waitForFunction(()=>document.getElementById('load').textContent==='Load / Join Game')
  return page
 }
-async function language(page,lang){
+async function checkSettings(page){
  await page.locator('#options').click()
- assert.equal(await page.locator('#legalFooter').isVisible(),false)
+ for(const tab of ['gameTab','editTab','gameTab']){
+  await page.locator('#'+tab).click()
+  assert.equal(await page.locator('main>section button:visible,#legalFooter :visible,main>h1:visible').count(),0)
+  assert.ok(await page.locator('.menu-version').isVisible())
+ }
+ await page.locator('aside > button').click()
+ assert.ok(await page.locator('#options').isVisible())
+ assert.ok(await page.locator('#legalFooter').isVisible())
+}
+async function language(page,lang){
+ await checkSettings(page)
+ await page.locator('#options').click()
  await page.locator('#language').selectOption(lang)
  await page.locator('aside > button').click()
 }
@@ -125,7 +136,7 @@ try{
  for(const path of ['dist/impressum.html','dist/legal-notice.html'])
   assert.match(readFileSync(path,'utf8'),/href="mailto:kebapshift@gmx\.de"/)
  const page=await pages({width:1920,height:1080})
- assert.equal(await page.locator('.menu-version').textContent(),'Version 1.0.2')
+ assert.equal(await page.locator('.menu-version').textContent(),'Version 1.0.3')
  const patchNotes=page.locator('#patchNotesButton')
  assert.equal(await page.locator('main>section>button:visible').last().getAttribute('id'),'patchNotesButton')
  const [patchSize,settingsSize]=await Promise.all([patchNotes.boundingBox(),page.locator('#options').boundingBox()])
@@ -133,9 +144,9 @@ try{
  await patchNotes.click()
  assert.equal(await page.locator('#legalTitle').textContent(),'Patch Notes')
  assert.ok(await page.locator('main>h1').isHidden())
- assert.equal(await page.locator('.release-entry h3').first().textContent(),'Version 1.0.2')
- assert.equal(await page.locator('.release-entry h4').first().textContent(),'Shop Improvements')
- assert.equal(await page.locator('.release-entry li').count(),17)
+ assert.equal(await page.locator('.release-entry h3').first().textContent(),'Version 1.0.3')
+ assert.equal(await page.locator('.release-entry h4').first().textContent(),'From the Loading Bay to the Sink')
+ assert.equal(await page.locator('.release-entry li').count(),23)
  if(process.env.KEBAP_PATCH_REVIEW)await page.screenshot({path:process.env.KEBAP_PATCH_REVIEW+'/kebap-patch-notes.jpg'})
  await page.keyboard.press('Escape')
  assert.equal(await page.evaluate(()=>document.activeElement.id),'patchNotesButton')
@@ -209,8 +220,9 @@ try{
  await page.waitForFunction(()=>!document.querySelector('main').hidden&&!document.pointerLockElement)
  assert.deepEqual(await page.locator('main>section>button:visible').evaluateAll(buttons=>buttons.slice(-3).map(button=>button.id)),
   ['options','patchNotesButton','return'])
+ await checkSettings(page)
  await patchNotes.click()
- assert.equal(await page.locator('.release-entry h4').first().textContent(),'Feinschliff im Laden')
+ assert.equal(await page.locator('.release-entry h4').first().textContent(),'Vom Lieferhof bis zur Spüle')
  await page.locator('#legalBack').click()
  assert.equal(await page.locator('#start').textContent(),'Fortsetzen')
  assert.equal(await page.evaluate(()=>document.pointerLockElement),null)
@@ -298,9 +310,9 @@ try{
  const standalone=await browser.newPage()
  observe(standalone)
  await standalone.goto(pathToFileURL('Spielen.html').href)
- assert.equal(await standalone.locator('.menu-version').textContent(),'Version 1.0.2')
+ assert.equal(await standalone.locator('.menu-version').textContent(),'Version 1.0.3')
  await standalone.locator('#patchNotesButton').click()
- assert.equal(await standalone.locator('.release-entry h3').first().textContent(),'Version 1.0.2')
+ assert.equal(await standalone.locator('.release-entry h3').first().textContent(),'Version 1.0.3')
  await standalone.keyboard.press('Escape')
  await open(standalone,'privacy','Privacy Policy')
  await standalone.keyboard.press('Escape')
