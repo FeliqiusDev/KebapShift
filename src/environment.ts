@@ -1,3 +1,5 @@
+import {vegetablePan} from './vegetable-models'
+import {buildDeskComputer} from './desk-computer'
 import {buildSink} from './sink'
 import {potatoBag} from './frying'
 import {wells} from './frying'
@@ -157,7 +159,7 @@ export function setSpitPortions(count:number){
  const thickness=Math.sqrt(fraction)
  spitBody.scale.set(thickness,1,thickness)
 }
-export const freshStock:T.Mesh[][]=[]
+export const freshStock:T.Group[][]=[]
 export const wasteLayers:T.Group[][]=[]
 export const clockHands:T.Group[]=[]
 export const outsideBinLid=new T.Group()
@@ -680,16 +682,7 @@ function kitchen(){
  beginFurniture('drinks');fridge(3.21,3,-1);mountRadio(3.21,2.1,2.95,-1);target('radio',3.21,2.25,2.95,.60,.29,.34);endFurniture()
  f(4.67,7.07,2.12,.755,.765,wood,'wood')
  b(4.67,.78,7.07,2.19,.065,.8,'#be8854','wood')
- const beige='#cec4a5'
- b(4.87,.86,7.16,.48,.1,.38,dark)
- b(4.87,1.15,7.18,.584,.487,.426,beige)
- b(4.87,1.15,6.954,.51,.406,.054,dark)
- pcScreen=sign(4.87,1.168,6.922,.466,.316,['Kebab OS','----------','> Bestand','  Einkauf'],Math.PI,'#102921','#92efa1')
- target('computer',4.87,1.15,6.91,.58,.48,.10)
- target('computer',4.06,1.066,6.89,.27,.50,.12)
- b(4.87,.838,6.807,.5,.049,.174,beige)
- for(let i=0;i<13;i++)for(let j=0;j<4;j++)b(4.655+i*.036,.87,6.75+j*.037,.031,.018,.03,j===3?steel:cream)
- lump(4.49,.852,6.81,.045,.036,.067,beige)
+ pcScreen=buildDeskComputer(target,poweredStrip)
  // Left of the monitor when facing the desk, clear of the mouse and keyboard.
  b(5.41,.832,6.85,.265,.039,.235,dark)
  cy(5.41,.861,6.85,.097,.025,steel)
@@ -698,9 +691,6 @@ function kitchen(){
  cy(0,.043,0,.068,.008,'#ff5942')
  group(null);props.recallButton.position.set(5.41,.874,6.85)
  target('recall',5.41,.896,6.85,.25,.18,.24)
- b(4.06,1.066,7.14,.254,.498,.479,beige)
- for(let i=0;i<6;i++)b(4.06,.91+i*.023,6.895,.19,.01,.012,dark)
- b(4.06,1.209,6.894,.195,.025,.02,dark);poweredStrip(4.13,1.15,6.89,.018,.018,.02,'#94f237')
  beginFurniture('veg')
  for(let i=0;i<3;i++)target('chop'+i,.58-i*.26,1.10,2.97,.26,.24,.49)
  // Cold prep under the strip windows
@@ -894,25 +884,9 @@ function island(){
  b(x,.97,.04,i<6?.711:.35,.065,.37,dark)
  if(i<6){
  b(x,.986,.04,.67,.023,.345,'#717a76')
- finish()
- const portion=new T.Group();scene.add(portion);vegetables.push(portion)
+ const portion=vegetablePan(i,x);scene.add(portion);vegetables.push(portion)
+ ingredientMarker(x,i)
  }
- if(i<6){
- const bed=new T.Group();group(bed)
- b(x,1,.04,.67,.03,.345,c);group(null)
- vegetables[i].add(bed)
- }
- if(i<6)for(let j=0;j<60;j++){
- const a=i<6?x+(j%10-4.5)*.062+rand()*.01-.005:x+rand()*.19-.095
- const d=i<6?-.1+Math.floor(j/10)*.056+rand()*.01-.005:-.09+rand()*.26
- if(i===5){
-  // Rounded pepper pieces stay at their authored centimetre scale.
-  cy(a,1.028+j*.00042,d,.027,.014,c)
-  cy(a,1.034+j*.00042,d,.012,.004,'#ffd96a')
- }else if([0,2,4].includes(i)){cy(a,1.024+j*.00042,d,.046,.014,c);cy(a,1.032+j*.00042,d,.026,.004,['#e55931','','#b39195','','#bcd986'][i])}
- else lump(a,1.04,d,.047,.03,.018,c).rotation.y=rand()*6
- }
- if(i<6){finish(vegetables[i]);ingredientMarker(x,i)}
  })
  b(.27,.973,.48,.69,.031,.29,'#e1ba7e','wood')
  target('toolBoard',.27,1.035,.48,.69,.13,.29)
@@ -1004,12 +978,13 @@ function produceRack(){
    b(side*.369,.04,0,.04,.22,.555,wood,'wood')
    for(const level of [0,.101])b(0,level,side*.267,.78,.08,.035,'#c98e51','wood')
   }
-  const pieces:T.Mesh[]=[];freshStock.push(pieces)
+  const pieces:T.Group[]=[];freshStock.push(pieces)
   for(let n=0;n<6;n++){
-   const px=(n%3-1)*.19,pz=-.115+Math.floor(n/3)*.214
-   if(j===5){
-    pieces.push(lump(px,.07,pz,.064,.09,.067,'#f3bf2c'))
-   }else pieces.push(lump(px,.062,pz,.07,.08,.07,red))
+   const piece=new T.Group()
+   piece.position.set((n%3-1)*.224,-.038,-.131+Math.floor(n/3)*.255)
+   piece.rotation.y=.17*Math.sin(n*2.7)+(n%3===1?Math.PI/2:0)
+   piece.scale.setScalar(.91)
+   crate.add(piece);pieces.push(piece)
   }
   group(null);crate.position.set(px,y,z);crate.rotation.x=-.37
   collisionGroups.push(crate)

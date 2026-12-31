@@ -132,3 +132,4 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 - audio.ts erzeugt je Korb einen wiederverwendbaren Rauschpuffer. frying.ts bindet Tropfen und Teller an den gewaehlten Korb.
 
 - aimShelf und clearShelfFocus in cooking.ts verbinden die Auswahl im Kamerastrahl mit der Entnahme. frying.ts zeigt einen tempor?ren Teller am Animationsrig.
+- `vegetable-models.ts` stellt ganze und geschnittene Gemüsemodelle für Kisten, Portionen und instanzierte Thekenfächer bereit. `vegetable-cut.ts` gibt den Messer- und Haltehandpfad pro Sorte vor. `desk-computer.ts` liefert die PC-Modelle und die Monitorabmessungen für Kamerafahrt und Klickflächen.

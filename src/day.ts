@@ -12,6 +12,9 @@ let day=startDay(),phase:RecapPhase|null=null,phaseTime=0,mirrored=false,last=''
 const hud=document.getElementById('dayHud')!
 const clock=document.getElementById('dayClock')!
 const sign=document.getElementById('shopStatus')!
+const signLabel=document.getElementById('shopStatusLabel')!
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let signPulse:Animation|undefined
 const closing=document.getElementById('closeNotice')!
 const opening=document.getElementById('openNotice')!
 const mainPowerTask=document.getElementById('mainPowerTask')!
@@ -167,6 +170,18 @@ export function presentDay(visible:boolean,guestsInside:boolean){
  last=key
  const hours=String(Math.floor(minute/60)%24).padStart(2,'0'),minutes=String(minute%60).padStart(2,'0')
  clock.textContent=tr('Tag')+' '+day.number+' · '+hours+':'+minutes
- sign.textContent=tr(day.open?'Geöffnet':'Geschlossen')
- sign.dataset.open=String(day.open)
+ const status=tr(day.open?'Geöffnet':'Geschlossen')
+ if(signLabel.textContent!==status){signLabel.textContent=status;sign.title=status}
+ const open=String(day.open)
+ if(sign.dataset.open!==open){
+  if(sign.dataset.open!==undefined&&!reducedMotion.matches){
+   signPulse?.cancel()
+   signPulse=sign.animate([
+    {transform:'scale(1)',boxShadow:'0 0 0 0 transparent'},
+    {transform:'scale(1.24)',boxShadow:day.open?'0 0 0 4px #9cda8755':'0 0 0 4px #e8817855',offset:.36},
+    {transform:'scale(1)',boxShadow:'0 0 0 8px transparent'}
+   ],{duration:480,easing:'ease-out'})
+  }
+  sign.dataset.open=open
+ }
 }

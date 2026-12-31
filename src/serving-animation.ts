@@ -148,7 +148,7 @@ export function animateDurum(dish:T.Group,openDish:T.Group){
  const paper=roll.getObjectByName('sleeve') as T.Mesh<T.BufferGeometry>
  const paperHeel=roll.getObjectByName('durumPaperHeel') as T.Mesh<T.BufferGeometry>
  const finishedFilling=roll.children.filter(part=>part!==shell&&part!==paper&&part!==paperHeel)
- const layers=openDish.children.slice(2).map(part=>({part,position:part.position.clone(),scale:part.scale.clone()}))
+ const layers=openDish.children.slice(2).map(part=>({part,position:part.position.clone(),scale:part.scale.clone(),yaw:part.rotation.y}))
  dish.add(...layers.map(layer=>layer.part))
  for(const part of finishedFilling)part.visible=false
  poseDurumBread(shell,0,0)
@@ -198,12 +198,12 @@ export function animateDurum(dish:T.Group,openDish:T.Group){
   const fillingClosed=curl>=.91
   poseDurumBread(shell,tuck,curl)
   for(const part of finishedFilling)part.visible=fillingClosed
-  for(const {part,position,scale} of layers){
+  for(const {part,position,scale,yaw} of layers){
    part.visible=!fillingClosed
    part.position.copy(position)
    part.position.y=lerp(position.y,.078,compact)
    part.position.z=lerp(position.z,0,compact)+roll.position.z
-   part.rotation.y=roll.rotation.y*compact
+   part.rotation.y=lerp(yaw,roll.rotation.y,compact)
    part.scale.set(scale.x*lerp(1,.90,compact),scale.y*lerp(1,.64,compact),scale.z*lerp(1,.72,compact))
   }
   const lift=smooth(t,.54,.62)*(1-smooth(t,.73,.81))
@@ -356,21 +356,18 @@ export function animateTopping(dish:T.Group,layer:T.Object3D,tool:T.Group,meat:b
  utensil.visible=true
  // Each slice has a separate fall time. Keep both faces of sliced tomatoes,
  // onions and cucumbers together as they leave the tongs.
- const pieces:T.Group[]=[]
- const stride=layer.children.length/7
- for(let i=0;i<7;i++){
-  const piece=new T.Group()
-  for(const face of layer.children.slice(i*stride,(i+1)*stride))piece.add(face.clone())
-  pieces.push(piece)
- }
+ const pieces=layer.children.map(source=>{
+  const piece=source.clone()
+  return {source,piece,position:new V(),rotation:new T.Quaternion(),scale:new V()}
+ })
  layer.visible=false
  const origin=tool.getWorldPosition(new V()),orientation=tool.getWorldQuaternion(new T.Quaternion())
  if(fromRack)tool.visible=false
- rig.add(utensil,...pieces);scene.add(rig)
+ rig.add(utensil,...pieces.map(({piece})=>piece));scene.add(rig)
  motion={time:0,duration:meat?.84:1.08,finish(){
   liftLid(0);layer.visible=true
   if(fromRack)tool.visible=true
-  rig.remove(utensil,...pieces)
+  rig.remove(utensil,...pieces.map(({piece})=>piece))
  },draw(t,cam){
   const center=dish.localToWorld(layer.position.clone())
   const fromPan=fromRack&&origin.distanceTo(center)<3
@@ -395,16 +392,20 @@ export function animateTopping(dish:T.Group,layer:T.Object3D,tool:T.Group,meat:b
   if(fromPan)utensil.rotateY(.87*arc)
   if(!meat)utensil.scale.z=1-.39*smooth(t,.09,.19)+.65*smooth(t,.47,.56)-.26*smooth(t,.76,.9)
   const tip=new V(meat?-.092:-.13,meat?.024:-.012,0).applyQuaternion(utensil.quaternion).add(utensil.position)
-  const flat=dish.getWorldQuaternion(new T.Quaternion())
-  layer.visible=t>=.70
-  pieces.forEach((piece,i)=>{
+  layer.visible=t>=.72
+  pieces.forEach(({source,piece,position,rotation,scale},i)=>{
    piece.visible=(!fromPan||t>.13)&&!layer.visible
    if(!piece.visible)return
-   const drop=T.MathUtils.clamp((t-.485-(i*3%7)*.011)/.14,0,1)
-   piece.position.lerpVectors(tip,center,drop*drop)
-   piece.quaternion.copy(utensil.quaternion).slerp(flat,drop)
+   const drop=T.MathUtils.clamp((t-.48-(i*3%7)*.011)/.16,0,1)
+   source.getWorldPosition(position)
+   source.getWorldQuaternion(rotation)
+   source.getWorldScale(scale)
+   piece.position.lerpVectors(tip,position,drop*drop)
+   piece.position.x+=.011*Math.sin(i*2.4)*(1-drop)
+   piece.position.z+=.012*Math.cos(i*2.4)*(1-drop)
+   piece.quaternion.copy(utensil.quaternion).slerp(rotation,drop)
    piece.rotateZ(.24*Math.sin(drop*Math.PI)*(i%2?1:-1))
-   piece.scale.set(lerp(meat?.72:.32,1,drop),lerp(.85,1,drop),lerp(meat?.67:.35,1,drop))
+   piece.scale.copy(scale).multiplyScalar(lerp(meat?.71:.48,1,drop))
   })
   const grab=fromPan?smooth(t,0,.14)*(1-smooth(t,.90,1)):1
   reach(cam,utensil,new V(meat?.144:.075,0,0),false,grab)

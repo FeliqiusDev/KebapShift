@@ -162,10 +162,16 @@ body:has(#emoteWheel:not([hidden])) #hud{visibility:hidden}
 #emoteCursor{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;border:1px solid #35210f;background:#ffe1a1;box-shadow:0 0 5px #000;transform:translate(-50%,-50%);z-index:1}
 #introBlink{position:fixed;inset:0;background:#050505;pointer-events:none;z-index:5;opacity:0}
 #introPrompt{position:fixed;left:50%;bottom:23%;transform:translateX(-50%);color:#e9e9d9;font-size:15px;text-shadow:2px 2px #111;pointer-events:none;z-index:3}
-#cash{--xp-blue:#42a7ec;--xp-light:#b6e4ff;--cash-green:#b1ff9d;position:fixed;right:24px;top:24px;z-index:1;display:flex;align-items:center;gap:9px;padding:8px 11px;background:#171b17c9;border:1px solid #aeb9a64d;border-left:3px solid #a6c58e;box-shadow:3px 3px #0005;pointer-events:none}
-.cash-icon{width:20px;height:13px;border:2px solid #a6c58e;box-shadow:2px -2px #52684b;position:relative}.cash-icon:after{content:'';position:absolute;inset:2px 6px;background:#a6c58e}
-#moneyTotal{position:relative;font-size:clamp(16px,2.1vw,24px);color:#e4efcf;font-variant-numeric:tabular-nums;letter-spacing:-.04em;text-shadow:2px 2px #111;transform-origin:70% 55%}
-#moneyTotal::after{content:'';position:absolute;inset:-3px -6px;pointer-events:none;opacity:0;background:linear-gradient(105deg,transparent 35%,#fff9 48%,#fff0 60%);transform:translateX(-70%);mix-blend-mode:screen}
+#cash{--xp-blue:#68befc;--xp-light:#b6e4ff;--cash-green:#b1ff9d;position:fixed;right:24px;bottom:24px;z-index:1;display:flex;align-items:center;gap:12px;pointer-events:none}
+#moneyPlate{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 11px 4px 13px;background:linear-gradient(180deg,#26362f,#141e1a);border:1px solid #6b886e;border-bottom:3px solid #0b130e;box-shadow:3px 3px #0006,inset 0 2px #c7f5a324}
+#moneyTotal{position:relative;font-size:clamp(16px,2.1vw,24px);color:#eaf5d9;font-variant-numeric:tabular-nums;letter-spacing:-.04em;text-shadow:2px 2px #0e1710}
+#cashBillAnchor{width:53px;height:32px;display:grid;place-items:center;perspective:160px;flex:none}
+#cashBillPulse{width:100%;height:100%;display:grid;place-items:center;transform-origin:center}
+#cashBill{position:relative;width:45px;height:26px;display:grid;place-items:center;background:#78b56a;border:2px solid #203f2b;box-shadow:1px 2px #294831,2px 3px #0e2116;transform:rotateZ(-12deg) rotateY(-12deg) rotateX(12deg);animation:cashIdle 9s ease-in-out infinite}
+#cashBill::before{content:'';position:absolute;inset:1px;border:1px solid #406a43;background:radial-gradient(ellipse at center,#a8d689 0 45%,transparent 46%),linear-gradient(120deg,#a4cf83,#5f9a58)}
+#cashBill::after{content:'';position:absolute;width:4px;height:4px;left:5px;top:5px;background:#416f46;box-shadow:27px 8px #416f46,0 8px #badf91,27px 0 #badf91}
+#cashBill b{position:relative;display:grid;place-items:center;border:1px solid #48774c;width:16px;height:17px;border-radius:48%;color:#214c2e;background:#b9da98;font:900 13px/1 monospace;text-shadow:1px 1px #e1efb7}
+@keyframes cashIdle{0%,55%,100%{transform:rotateZ(-12deg) rotateY(-12deg) rotateX(12deg)}63%{transform:rotateZ(-6deg) rotateY(8deg) rotateX(4deg)}72%{transform:rotateZ(-16deg) rotateY(-18deg) rotateX(14deg)}81%{transform:rotateZ(-10deg) rotateY(-6deg) rotateX(9deg)}}
 #grantAward{position:absolute;right:0;bottom:100%;padding:5px;color:var(--cash-green);font:700 16px monospace;white-space:nowrap;text-shadow:0 2px 6px #000}
 #saleParticles{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 #saleReward{--xp-light:#b6e4ff;--cash-green:#b1ff9d;position:fixed;left:50%;top:50%;translate:-50% -50%;z-index:3;width:max-content;max-width:calc(100vw - 20px);padding:11px 16px 10px;text-align:center;background:#142521f5;border:2px solid #618d6e;box-shadow:4px 4px #0a110e;font-family:monospace;white-space:nowrap;pointer-events:none}
@@ -181,25 +187,22 @@ body:has(#saleReward:not([hidden])) #hud span{visibility:hidden}
 #saleReward.pop{animation:salePop 1.36s ease-out both}
 @keyframes salePop{0%{scale:.82;opacity:0}13%{scale:1.04;opacity:1}25%,74%{scale:1;opacity:1}100%{scale:.98;opacity:0}}
 @property --xp-fill{syntax:'<percentage>';inherits:false;initial-value:0%}
-#xpBadge{position:relative;display:grid;place-items:center;flex:none;width:36px;height:36px;margin:-5px 3px -5px 0;border-radius:50%;background:conic-gradient(var(--xp-blue) var(--xp-fill),#293c50 0);box-shadow:0 0 0 1px #91c9ef4d,2px 2px #0e1219}
-#xpBadge::before{content:'';position:absolute;inset:3px;border-radius:50%;background:#162332}
+#xpBadge{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid #84bcde;background:conic-gradient(var(--xp-blue) var(--xp-fill),#2e455a 0);box-shadow:0 0 0 2px #102131,2px 3px #0007}
+#xpBadge::before{content:'';position:absolute;inset:4px;border-radius:50%;background:radial-gradient(ellipse at 42% 25%,#24425b,#112130 74%);border:1px solid #6a9fc04d;box-shadow:inset 0 2px #aecfff1a}
 #xpLevel{position:relative;color:var(--xp-light);font:700 15px monospace;line-height:1;text-shadow:1px 1px #0b1524}
 #xpBadge.xp-level-up{animation:xpLevelUp .44s ease-out}
 #xpBadge.xp-level-up::after{content:'';position:absolute;inset:0;border:2px solid var(--xp-light);border-radius:50%;animation:xpHalo .44s ease-out both}
 @keyframes xpLevelUp{0%,100%{transform:scale(1)}28%{transform:scale(1.17);box-shadow:0 0 15px var(--xp-blue)}}
 @keyframes xpHalo{from{opacity:1;transform:scale(.92)}to{opacity:0;transform:scale(1.6)}}
-.touch-mode #xpBadge{width:28px;height:28px;margin:-2px 0}
+.touch-mode #xpBadge{width:32px;height:32px}
+.touch-mode #moneyPlate{min-height:34px;padding:3px 7px 3px 9px;gap:5px}
+.touch-mode #cashBillAnchor{width:40px;height:24px}
+.touch-mode #cashBill{width:35px;height:20px}
+.touch-mode #cashBill b{width:13px;height:13px;font-size:10px}
+.touch-mode #cashBill::after{width:3px;height:3px;left:4px;top:4px;box-shadow:20px 6px #416f46,0 6px #badf91,20px 0 #badf91}
 .touch-mode #xpLevel{font-size:12px}
-@media(prefers-reduced-motion:reduce){#xpBadge.xp-level-up,#xpBadge.xp-level-up::after,#grantAward.paid,#saleReward.pop{animation:none}}
-.cash-pulse{animation:cashPulse .62s cubic-bezier(.2,.8,.25,1)}
-.cash-pulse .cash-icon{animation:cashIconPop .62s cubic-bezier(.2,.8,.25,1)}
-.cash-pulse #moneyTotal{animation:cashNumberSpring .62s cubic-bezier(.2,.8,.25,1)}
-.cash-pulse #moneyTotal::after{animation:cashShine .62s ease-out}
-@keyframes cashPulse{0%{transform:translateX(0) scale(1);filter:brightness(1)}18%{transform:translateX(3px) scale(1.035);filter:brightness(1.55)}42%{transform:translateX(-1px) scale(.98);filter:brightness(1.18)}68%{transform:translateX(1px) scale(1.012);filter:brightness(1)}100%{transform:none;filter:none}}
-@keyframes cashNumberSpring{0%{transform:scale(1,1)}23%{transform:scale(1.14,.86)}47%{transform:scale(.94,1.08)}72%{transform:scale(1.035,.98)}100%{transform:scale(1,1)}}
-@keyframes cashIconPop{0%,100%{transform:scale(1) rotate(0)}24%{transform:scale(1.24) rotate(-8deg)}48%{transform:scale(.94) rotate(4deg)}72%{transform:scale(1.06) rotate(-2deg)}}
-@keyframes cashShine{0%{opacity:0;transform:translateX(-70%)}22%{opacity:1}72%{opacity:.8}100%{opacity:0;transform:translateX(70%)}}
-@media(max-width:620px){#cash{right:10px;min-width:110px;padding:8px}}
+@media(prefers-reduced-motion:reduce){#cashBill,#xpBadge.xp-level-up,#xpBadge.xp-level-up::after,#grantAward.paid,#saleReward.pop{animation:none}}
+@media(max-width:620px){#cash{right:10px;gap:8px}}
 #washProgress{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:#1d211bee;border:1px solid #e6d5aa80;padding:10px 14px;width:230px;text-align:center;z-index:3;font-size:13px}#washProgress[hidden]{display:none}#washTrack{height:6px;margin-top:8px;background:#584e3b}#washBar{height:100%;width:0;background:#b8e3b1}
 body>canvas{display:block;width:100vw!important;height:100vh!important;outline:none;touch-action:none}
 #computerUI{position:fixed;inset:0;z-index:3;pointer-events:none;outline:none}
@@ -207,17 +210,12 @@ body>canvas{display:block;width:100vw!important;height:100vh!important;outline:n
 #computerHitArea{position:absolute}
 #computerStock{position:absolute;inset:0;opacity:0;overflow:hidden;pointer-events:auto}
 #computerStock[hidden]{display:none}
-#computerShop{position:absolute;inset:0;pointer-events:auto;opacity:0}
+#computerShop{position:absolute;inset:0;pointer-events:auto}
 #computerShop[hidden]{display:none}
-#computerUI #computerShop button{position:absolute;width:100%;height:100%;inset:0}
-#computerShop .shop-row{position:absolute;left:4%;width:92%;height:12.3%}
-#computerUI #computerShop .shop-remove{position:absolute;left:81%;width:9%;height:100%;top:0}
-#computerUI #computerShop #shopCheckout{position:absolute;left:54%;top:87%;width:42%;height:11%}
-#computerUI button{position:absolute;left:4.4%;width:91.2%;height:18.85%;padding:0;opacity:0;pointer-events:auto}
-#computerHitArea>button{height:14%}#computerHitArea>button:first-of-type{top:29%}#computerHitArea>button:nth-of-type(2){top:44%}#computerHitArea>button:nth-of-type(3){top:59%}
-#computerUI #toggleRoom{top:64%;height:13%}
-#computerHitArea>input{position:absolute;left:8%;width:84%;height:11%;margin:0;pointer-events:auto;opacity:0;cursor:pointer;touch-action:none}
-#computerPageTitle,#computerKeys{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#computerUI button{position:absolute;padding:0;opacity:0;pointer-events:auto}
+#computerUI button:focus-visible{opacity:1;background:transparent;color:transparent;outline:2px solid #9bf3ad;outline-offset:-3px;box-shadow:none;border:0}
+#computerHitArea>input{position:absolute;margin:0;pointer-events:auto;opacity:0;cursor:pointer;touch-action:none}
+#computerPageTitle,#computerKeys,#computerOrderStatus{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 section button{font-family:monospace;text-transform:uppercase;letter-spacing:.04em;border:2px solid #ad7948;box-shadow:4px 4px #0e0908}section button:hover{translate:0 -1px}#savePanel{display:grid;gap:12px;width:min(88vw,340px);padding:22px;background:#1a1714ea;border:2px solid #ad7948;box-shadow:5px 5px #0e0908}#savePanel[hidden]{display:none}#savePanel h2{margin:0 0 6px;font-size:23px}#savePanel input{background:#30271e;color:#ffe2ae;border:1px solid #cba16b;text-align:center;padding:12px;font:bold 14px monospace;letter-spacing:0;width:100%}#savePanel button{width:100%;font-size:17px}#saveMessage{font-size:13px;font-weight:normal;margin:0;line-height:1.4}
 #tutorial{position:fixed;top:24px;left:24px;z-index:1;width:min(330px,44vw);background:#201c16df;border:1px solid #e8c6806e;border-left:3px solid #e7bd53;box-shadow:3px 3px #0005;padding:12px 14px;pointer-events:none;color:#f5e8c8}#tutorial[hidden]{display:none}#tutorial header{display:flex;justify-content:space-between;font-size:11px;color:#e5b64e;letter-spacing:.08em}#tutorialTitle{font-size:16px;line-height:1.28;margin:8px 0 0}@media(max-width:620px){#tutorial{top:10px;left:10px;padding:8px;width:51vw}#tutorialTitle{font-size:13px}}
 #shiftStart{position:fixed;inset:14% 0 auto;display:grid;place-items:center;pointer-events:none;z-index:1;--shift-progress:1}
@@ -231,10 +229,14 @@ section button{font-family:monospace;text-transform:uppercase;letter-spacing:.04
 #cash{top:auto;bottom:24px}
 @keyframes cashRise{0%{opacity:0;translate:0 10px;scale:.85}20%{opacity:1}75%{opacity:1}100%{opacity:0;translate:0 -17px}}
 #dayHud{pointer-events:none;z-index:1}
-#dayClock,#shopStatus,.shift-checklist{position:fixed;padding:8px 11px;background:#171b17e8;color:#f5e8c8;border:1px solid #aeb9a64d;border-left:3px solid #d5ab64;box-shadow:3px 3px #0005;font:700 clamp(12px,1.3vw,16px)/1.2 monospace}
-#dayClock{right:24px;top:24px;font-variant-numeric:tabular-nums}
-#shopStatus{left:24px;bottom:24px;background:#48201df2;border-left-color:#ed8d82}
-#shopStatus[data-open=true]{background:#233e2bf2;border-left-color:#a6c58e}
+#dayClock,.shift-checklist{position:fixed;padding:8px 11px;background:#171b17e8;color:#f5e8c8;border:1px solid #aeb9a64d;border-left:3px solid #d5ab64;box-shadow:3px 3px #0005;font:700 clamp(12px,1.3vw,16px)/1.2 monospace}
+#dayHeader{position:fixed;right:24px;top:24px;display:flex;align-items:center;gap:12px}
+#dayClock{position:static;font-variant-numeric:tabular-nums}
+#shopStatus{--shop-indicator:#e88178;position:relative;display:grid;place-items:center;width:18px;height:18px;flex:none;border-radius:50%;background:#171b17e8;border:1px solid #aeb9a64d;box-shadow:2px 2px #0005}
+#shopStatus[data-open=true]{--shop-indicator:#9cda87}
+#shopStatus::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--shop-indicator);transition:background-color .22s}
+#shopStatusLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){#shopStatus::before{transition:none}}
 .shift-checklist{top:24px;left:24px;width:min(78vw,315px);z-index:2;pointer-events:none;animation:shiftStartEnter .35s ease-out both}
 body:has(#tutorial:not([hidden])) .shift-checklist{top:var(--tutorial-bottom,128px)}
 .shift-checklist strong{color:#f5db9c}
@@ -305,8 +307,8 @@ body:has(#recipeBook:not([hidden])) #hud,body:has(#recipeBook:not([hidden])) #ca
 @media(max-width:620px){#recipeUnlock{top:max(10px,env(safe-area-inset-top));left:10px}}
 @media(prefers-reduced-motion:reduce){#recipeUnlock.show{animation:none;transform:none;opacity:1}}
 @keyframes showMorning{0%,100%{opacity:0;translate:0 6px}28%,58%{opacity:1;translate:0 0}}
-@media(max-width:620px){#dayClock,#cash{right:10px}#dayClock,.shift-checklist{top:10px}#shopStatus,.shift-checklist{left:10px}#shopStatus,#cash{bottom:10px}}
-.touch-mode #cash{top:auto;bottom:10px}.touch-mode #shopStatus{bottom:10px}
+@media(max-width:620px){#dayHeader,#cash{right:10px}#dayHeader,.shift-checklist{top:10px}.shift-checklist{left:10px}#cash{bottom:10px}}
+.touch-mode #cash{top:auto;bottom:10px}
 @media(prefers-reduced-motion:reduce){#dayRecap dl div,.shift-checklist,#saveIndicator i,#recapCurrent,#recapPrevious,#nextDay,#recapHostWait{animation:none}#recapPrevious{visibility:hidden}}
 
 .touch-mode #mobileControls #moveStick{
@@ -316,10 +318,10 @@ body:has(#recipeBook:not([hidden])) #hud,body:has(#recipeBook:not([hidden])) #ca
 .touch-mode #mobileControls #moveStick{left:max(14px,env(safe-area-inset-left))}
 
 .touch-mode #mobileControls #mobilePause{top:max(5px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right));width:42px;min-width:42px;height:42px;font-size:20px}
-.touch-mode #dayClock{top:max(5px,env(safe-area-inset-top));right:calc(max(6px,env(safe-area-inset-right)) + 46px);padding:5px;font-size:11px}
-.touch-mode #shopStatus{left:50%;right:auto;transform:translateX(-50%);bottom:auto;top:max(5px,env(safe-area-inset-top));padding:4px 6px;min-width:0;font-size:11px;white-space:nowrap}
-.touch-mode #shopStatus{top:calc(max(5px,env(safe-area-inset-top)) + 30px)}
-.touch-mode #cash{top:auto;right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));padding:4px 6px;min-width:0}
+.touch-mode #dayHeader{top:max(5px,env(safe-area-inset-top));right:calc(max(6px,env(safe-area-inset-right)) + 48px);gap:8px}
+.touch-mode #dayClock{padding:5px;font-size:11px}
+.touch-mode #shopStatus{width:16px;height:16px}
+.touch-mode #cash{top:auto;right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));gap:7px}
 .touch-mode #moneyTotal{font-size:14px}
 .touch-mode #belt div{width:clamp(34px,10vw,50px);height:clamp(34px,10vw,50px)}
 .touch-mode #belt{top:auto;bottom:max(12px,env(safe-area-inset-bottom))}
@@ -335,7 +337,7 @@ body.touch-mode:has(#computerUI:not([hidden])) :is(#tasks,#mobileControls,#dayHu
 .touch-mode #cash{bottom:calc(58px + env(safe-area-inset-bottom))}
 .touch-mode #tasks{top:calc(max(5px,env(safe-area-inset-top)) + 60px);width:min(55vw,245px)}
 .touch-mode #mobileControls #moveStick{bottom:calc(76px + env(safe-area-inset-bottom))}
-.touch-mode #dayClock{top:50px;right:6px}
+.touch-mode #dayHeader{top:calc(max(5px,env(safe-area-inset-top)) + 45px);right:max(6px,env(safe-area-inset-right))}
 }
 
 .touch-mode #computerUI #mobilePCNav{display:flex;height:auto;width:100%}
@@ -411,10 +413,10 @@ body:has(main:not([hidden])) #returnNotice{display:none}
 <div id="introBlink" hidden></div><div id="introPrompt" hidden></div>
 <div id="mobileControls" hidden><div id="moveStick" role="group" aria-label="Movement"><div id="moveThumb"></div></div><button id="mobilePause" data-control="pause" aria-label="Pause">&#10074;&#10074;</button></div><div id="throwMeter" hidden aria-hidden="true"><div id="throwFill"></div></div>
 <div id="tutorialStamp" aria-hidden="true" hidden>✓</div><div id="tutorial" hidden><header><b data-translation="EINFÜHRUNG">TUTORIAL</b></header><h2 id="tutorialTitle"></h2></div>
-<div id="cash" hidden><div id="grantAward" role="status" hidden></div><div id="xpBadge" role="progressbar" aria-label="XP" aria-valuemin="0" aria-valuemax="50" aria-valuenow="0" aria-valuetext="Level 1 · 0 / 50 XP"><div id="xpLevel" aria-hidden="true">1</div></div><i class="cash-icon" aria-hidden="true"></i><div id="moneyTotal">$0.00</div></div>
+<div id="cash" hidden><div id="grantAward" role="status" hidden></div><div id="xpBadge" role="progressbar" aria-label="XP" aria-valuemin="0" aria-valuemax="50" aria-valuenow="0" aria-valuetext="Level 1 · 0 / 50 XP"><div id="xpLevel" aria-hidden="true">1</div></div><div id="moneyPlate"><div id="moneyTotal">$0.00</div><div id="cashBillAnchor" aria-hidden="true"><div id="cashBillPulse"><div id="cashBill"><b>$</b></div></div></div></div></div>
 <div id="saleReward" role="status" hidden><strong id="saleTitle" data-translation="Bestellung stimmt!">Order correct!</strong><div id="moneyPlus"><div id="cashAward"></div><div id="xpAward"></div><div id="tipAward" hidden><b id="tipAmount"></b> <b data-translation="Trinkgeld">Tip</b></div></div></div>
 <canvas id="saleParticles" aria-hidden="true" hidden></canvas>
-<div id="dayHud" hidden><time id="dayClock"></time><div id="shopStatus"></div><div id="guestArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div><div id="courierArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div></div>
+<div id="dayHud" hidden><div id="dayHeader"><div id="shopStatus" role="status"><span id="shopStatusLabel"></span></div><time id="dayClock"></time></div><div id="guestArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div><div id="courierArrival" class="arrival-notice" role="status" hidden><small></small><strong></strong></div></div>
 <div id="forceOrder" role="dialog" aria-modal="true" aria-labelledby="forceOrderTitle" hidden>
 <section id="forceOrderPanel" tabindex="-1"><header id="forceOrderHeader"><h2 id="forceOrderTitle"></h2><button id="forceOrderClose" type="button" aria-label="Close">&times;</button></header>
 <p id="forceOrderHint"></p><div id="forceOrderBody">
@@ -434,7 +436,7 @@ body:has(main:not([hidden])) #returnNotice{display:none}
 <div id="recipeBook" role="dialog" aria-modal="true" aria-label="KebapShift recipe book" hidden><button id="recipeClose" type="button" aria-label="Close recipe book">&#215;</button></div>
 <div id="recipeUnlock" role="status" hidden><span id="recipeUnlockText"></span></div>
 <div id="emoteWheel" hidden><div id="emoteRing"><div id="emoteCenter"><div id="emoteSelection">Emotes</div><small data-translation="F loslassen">Release F</small></div><div id="emoteCursor"></div></div></div>
-<div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcClose" aria-label="Close">&times;</button></div><div id="computerHitArea"><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><input id="brightness" type="range" min="50" max="150" step="5" hidden><input id="warmth" type="range" min="0" max="100" step="1" hidden><input id="effectsVolume" type="range" min="0" max="100" step="1" hidden><input id="musicVolume" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
+<div id="computerUI" role="dialog" aria-modal="true" aria-label="Kebab OS – PC" aria-describedby="computerKeys" tabindex="-1" hidden><div id="computerPageTitle" role="heading" aria-level="1">Kebab OS</div><p id="computerKeys">Pfeiltasten: Auswahl. Enter oder Linksklick: Öffnen. Escape: Zurück oder PC schließen.</p><div id="mobilePCNav"><button id="pcBack" data-translation="Zurück">Back</button><button id="pcClose" aria-label="Close">&times;</button></div><p id="computerOrderStatus" role="status" aria-atomic="true"></p><div id="computerHitArea"><button type="button" aria-label="Einkauf">Einkauf</button><button type="button">Einstellungen</button><button type="button">Mehrspieler</button><button type="button">Laden-Upgrades</button><input id="brightness" type="range" min="50" max="150" step="5" hidden><input id="warmth" type="range" min="0" max="100" step="1" hidden><input id="effectsVolume" type="range" min="0" max="100" step="1" hidden><input id="musicVolume" type="range" min="0" max="100" step="1" hidden><div id="computerStock" role="table" aria-label="Bestand" hidden></div><div id="computerShop" hidden></div><div id="computerRoom" hidden><button type="button" id="toggleRoom">Mehrspieler</button></div></div></div>
 <div id="shiftStart" role="status" hidden><div><strong data-translation="Schau dir neue Rezepte an!">Check out new recipes!</strong><i aria-hidden="true"></i></div></div>
 <main><h1>KEBAP<br><strong>SHIFT</strong></h1><section><button id="start">Neues Spiel</button><button id="skip" hidden>Skip to Game</button><button id="load">Spiel laden</button><button id="save" hidden>Spiel speichern</button><button id="options">Einstellungen</button><button id="patchNotesButton" type="button">Patch Notes</button><button id="return" hidden>Hauptmenü</button></section>
 <div id="avatarDrag" tabindex="0" role="group" hidden></div><aside hidden><nav><button id="gameTab">Spiel</button><button id="editTab">Charakter</button></nav><div id="game"></div><div id="editor" hidden></div></aside><div id="savePanel" hidden><h2 id="saveTitle">Spielstand</h2><input id="saveCode" inputmode="text" maxlength="32" spellcheck="false" autocapitalize="off" aria-label="Speicher-Code" autocomplete="off"><button id="saveAction">Laden</button><button id="saveBack">Zurück</button><p id="saveMessage" role="status"></p></div><div id="error" role="alert"></div><small class="menu-version"></small>

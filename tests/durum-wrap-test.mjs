@@ -81,7 +81,24 @@ try{
   const underside=[-.12,-.072,-.025,.04].map(x=>hit([x,-.15,0],[0,1,0]))
   const open=t.buildDish('plate',true,false,[1,0,5],false,false).model
   const stack=open.children.filter(part=>part.name.startsWith('layer'))
-  return {recipe,heel,underside,visible:roll.getObjectByName('sleeve').visible,selected:ids(roll),plain:ids(t.rolledDurum([5,5])),sequence:ids(t.rolledDurum([5,1,0])),stack:stack.map(part=>{const bounds=new t.Box3().setFromObject(part);return {name:part.name,min:bounds.min.y,max:bounds.max.y}})}
+  const contents=[5,0,2,1,3,4,9,5,6,0,2,7]
+  const full=[false,true].map(durum=>{
+   const full=t.buildDish('plate',true,false,contents,false,durum)
+   full.model.updateMatrixWorld(true)
+   const bounds=new t.Box3()
+   let rim=0
+   for(const layer of full.model.children.filter(part=>part.name.startsWith('layer'))){
+    for(const piece of layer.children){
+     const pieceBounds=new t.Box3().setFromObject(piece,true)
+     bounds.union(pieceBounds)
+     const x=Math.max(Math.abs(pieceBounds.min.x),Math.abs(pieceBounds.max.x))
+     const z=Math.max(Math.abs(pieceBounds.min.z-(durum?0:.022)),Math.abs(pieceBounds.max.z-(durum?0:.022)))
+     rim=Math.max(rim,Math.hypot(x/(durum?.158:.138),z/(durum?.113:.111)))
+    }
+   }
+   return {rim,contents:full.recipe.contents,height:bounds.max.y-bounds.min.y,width:bounds.max.x-bounds.min.x}
+  })
+  return {full,recipe,heel,underside,visible:roll.getObjectByName('sleeve').visible,selected:ids(roll),plain:ids(t.rolledDurum([5,5])),sequence:ids(t.rolledDurum([5,1,0])),stack:stack.map(part=>{const bounds=new t.Box3().setFromObject(part);return {name:part.name,min:bounds.min.y,max:bounds.max.y}})}
  })
  assert.equal(result.recipe.wrapped,true)
  assert.deepEqual(result.recipe.contents,[0,1,2,3,4,5,5,6,9])
@@ -92,7 +109,13 @@ try{
  assert.deepEqual(result.plain,[5])
  assert.deepEqual(result.sequence,[5,1,0])
  assert.deepEqual(result.stack.map(part=>part.name),['layer1','layer0','layer5'])
- assert.ok(result.stack.every((part,i)=>!i||part.min>result.stack[i-1].min&&part.min<result.stack[i-1].max&&result.stack[i-1].max-part.min<.005),'later toppings rise in order and overlap the prior layer slightly')
+ assert.ok(result.stack.every(part=>part.min<.071&&part.max<.102),'portions should sit inside the bread pocket')
+ for(const dish of result.full){
+  assert.deepEqual(dish.contents,[5,0,2,1,3,4,9,5,6,0,2,7])
+  assert.ok(dish.rim<=1.001,'ingredients must stay inside the bread: '+dish.rim)
+  assert.ok(dish.height<.061,'twelve portions must stay compact: '+dish.height)
+  assert.ok(dish.width>.18&&dish.width<.32,'filling spreads across the bread: '+dish.width)
+ }
  assert.deepEqual(failures,[])
  console.log('Wrapping phases, actual filling ingredients and restored Dueruem passed')
 }finally{await browser.close()}

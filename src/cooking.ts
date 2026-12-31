@@ -3,6 +3,9 @@ import {actionArm,poseActionArm} from './held-arm'
 import {breakerFlipActive} from './breaker-animation'
 import {finishRecallTutorial} from './secondary-tutorials'
 import {durumBread,rolledDurum} from './durum'
+import {kebabMeat,seatFilling} from './dish-filling'
+import {vegetableCutPose} from './vegetable-cut'
+import {wholeVegetable,cutVegetable,vegetablePortion,arrangeVegetablePortion,vegetableLayerHeight} from './vegetable-models'
 import {toolsAtSink as washToolSpots,placeOnShelf,placeInRack,rackCapacity} from './sink'
 import {wraps} from './environment'
 import {ayranShelfIds,ayranShelfSize,expectedContents,legacySauceCapacity,sauceCapacity,sauceTankCapacity} from './rules'
@@ -169,7 +172,9 @@ function showStock(){
  })
  freshStock.forEach((pieces,i)=>pieces.forEach((p,j)=>{
  const type=freshTypes[i];p.visible=j<freshCounts[i]&&type>=0
- if(type>=0){(p.material as T.MeshLambertMaterial).color.set(colors[vegetableId(type)]);p.scale.set(type===4?.052:type===1?.079:.067,type===5?.095:type===1?.092:.079,type===4?.115:type===5?.072:.077);p.rotation.y=type===4?.32*(j%2?1:-1):type===5?(j%2?-.12:.12):0}
+ if(type>=0&&p.userData.vegetable!==type){
+  p.clear();p.add(wholeVegetable(type));p.userData.vegetable=type
+ }
  }))
  setSpitPortions(meatRemaining+(cut&&carvingTool?1:0))
  sauceLevels.forEach((fill,i)=>{
@@ -198,11 +203,17 @@ function showStock(){
  displayedTypes[slot]=type
  }
  const g=preparedVisuals[slot]
+ utensils[slot].position.y=1.057+Math.max(0,veg[slot]-2)*vegetableLayerHeight
  if(!g)return
  const ratio=veg[slot]/capacity
  g.visible=ratio>0
- const bed=g.children[0];bed.scale.z=ratio;bed.position.z=-.131*(1-ratio)
- for(const mesh of g.children)if(mesh instanceof T.InstancedMesh)mesh.count=Math.round(mesh.instanceMatrix.count*ratio)
+ for(const mesh of g.children)if(mesh instanceof T.InstancedMesh){
+  const count=Math.round(mesh.instanceMatrix.count*ratio)
+  if(mesh.count!==count){
+   mesh.count=count
+   mesh.boundingBox=null
+  }
+ }
  })
 }
 function toastColor(g:T.Group,time:number){
@@ -215,18 +226,12 @@ export function setup(){
  pita.add(flatbread(true));marks.add(flatbreadMarks(true))
  lower.add(flatbread(false));upper.add(flatbread(false),flatbreadMarks(false))
  for(let i=0;i<list.length;i++){
+ if(i<5||i===9){food.push(vegetablePortion(i===9?5:i));continue}
  const g=new T.Group();food.push(g);group(g)
  for(let j=0;j<7;j++){
- const x=(j-3)*.033,z=.034*Math.sin(j*4+i),c=colors[i]
- if(i===9){
-  for(let n=0;n<5;n++){
-   const angle=(n-2)*.55+j*.86
-   b(x+Math.sin(angle)*.028,j*.001,z+Math.cos(angle)*.028,.018,.009,.009,c).rotation.y=angle
-  }
- }
- else if(i>5)b(x,0,0,.013,.009,.137,c).rotation.y=(j%2?1:-1)*.46
- else if(i%2===0){cy(x,0,z,.035,.01,c);cy(x,.006,z,.023,.005,['#f67946','','#bd89ae','','#acc947'][i])}
- else lump(x,0,z,.036,i===5?.016:.011,.051,c).rotation.y=j*1.41
+  const x=(j-3)*.033,z=.034*Math.sin(j*4+i),c=colors[i]
+  if(i>5)b(x,0,0,.008,.0038,.125,c).rotation.y=(j%2?1:-1)*.46
+  else lump(x,0,z,.036,.016,.051,c).rotation.y=j*1.41
  }
  }
  if(yellowSauceLayer){
@@ -716,7 +721,6 @@ export function stockEntries():StockEntry[]{
  }
  return rows
 }
-const produce:T.Group[]=[]
 const chopping:(Item|null)[]=[null,null,null]
 const chopQueue:number[]=[]
 let chopTime=0,chopFromX=.70
@@ -738,7 +742,7 @@ function item(kind:string,i=0){
  if(kind==='ayran'){m.add(ayranCup());it.radius=.055}
  if(kind==='cola'){it.label='Cola';m.add(colaCan());it.radius=.047}
  if(kind==='water'){it.label='Wasser';m.add(waterBottle());it.radius=.043}
- if(kind==='fresh'){it.label=vegName(i);m.add(copy(produce[i]));it.radius=.08}
+ if(kind==='fresh'){it.label=vegName(i);m.add(wholeVegetable(i));it.radius=.08}
  if(kind==='sliced'||kind==='portion'){m.add(copy(food[vegetableId(i)]));m.children[0].position.y=.016;it.label=vegName(i)+' · geschnitten'}
  if(i>=2&&['raw','toast','burnt'].includes(kind)){
   it.label='Dürüm · '+labels[kind]
@@ -787,6 +791,16 @@ function station(it:Item,p:T.Vector3){
 // Facing the counter, left-to-right runs from positive X towards negative X.
 const chopSpots=[.58,.32,.06].map(x=>new T.Vector3(x,1.005,2.97))
 const chopDuration=1.6
+const cutPieces=new T.Group()
+let cuttingItem:Item|null=null
+function clearCutPieces(){
+ if(cuttingItem){
+  const produce=cuttingItem.model.children[0]
+  produce.scale.setScalar(1);produce.position.set(0,0,0);produce.rotation.set(0,0,0)
+ }
+ cuttingItem=null
+ cutPieces.clear()
+}
 const knifePosition=new T.Vector3(-.17,.975,2.91)
 const choppingArm=actionArm(0),steadyArm=actionArm(1),cutRig=new T.Group()
 cutRig.name='cuttingHands'
@@ -797,6 +811,7 @@ function setChopping(it:Item,index:number){
  it.model.scale.set(it.kind==='sliced'?.82:1,1,it.kind==='sliced'?.86:1)
 }
 function beginCut(){
+ clearCutPieces()
  chopQueue.splice(0,chopQueue.length,...chopping.flatMap((it,i)=>it?.kind==='fresh'?[i]:[]))
  if(!chopQueue.length)return
  chopTime=chopDuration;chopFromX=knifePosition.x
@@ -896,29 +911,42 @@ export function buildDish(base:string,onPlate:boolean,wrapped:boolean,toppings:r
  const bottom=durum?durumBread():copy(lower)
  if(bottom instanceof T.Mesh){bottom.material.color.setHex(0xe1aa67);bottom.name='durumBase'}
  bottom.position.y=durum?.026:.035;m.add(bottom)
- let level=durum?.033:.054
+ const layers:T.Object3D[]=[]
  const counts=new Map<number,number>()
- let layerCount=0
- for(const i of toppings){
- const count=counts.get(i)??0;counts.set(i,count+1)
- const part=copy(food[i]);part.name='layer'+i+(count?'_'+count:'')
-  part.position.set(count?(count%2?-.028:.028):0,0,durum?count*.018:.037+count*.012)
- if(durum)part.scale.z=.72
-  const bounds=new T.Box3().setFromObject(part)
-  const overlap=layerCount?Math.min(.004,(bounds.max.y-bounds.min.y)*.22):0
-  part.position.y=level-bounds.min.y-overlap
-  level=part.position.y+bounds.max.y
-  m.add(part)
-  layerCount++
+ for(const [index,i] of toppings.entries()){
+  const count=counts.get(i)??0
+  counts.set(i,count+1)
+  const part=!durum&&i===5?kebabMeat():copy(food[i])
+  part.name='layer'+i+(count?'_'+count:'')
+  const sauce=i>=6&&i!==9
+  part.userData.sauce=sauce
+  const angle=index*2.39996323
+  // Offset each serving across the bread and press it into the filling below.
+  const x=Math.cos(angle)*(durum?.025:.017),z=Math.sin(angle)*(durum?.014:.022)
+  part.rotation.y=durum?.14*Math.sin(angle):.45*Math.sin(angle)
+  part.scale.set(durum?.93:.91,sauce?.82:durum?.65:.84,durum?.62:.91)
+  if(i<5||i===9)arrangeVegetablePortion(part,i===9?5:i,index)
+  else if(!sauce)part.children.forEach((piece,j)=>{
+   piece.position.x+=.014*Math.sin(j*3.1+angle)
+   piece.position.z+=.011*Math.cos(j*2.4+angle)
+   piece.position.y+=.004*Math.sin(j*2.9+angle)
+  })
+  part.position.set(x,durum?.030:.053,(durum?.006:.040)+z)
+  m.add(part);layers.push(part)
  }
  if(hasYellow&&yellowSauceLayer){
- const layer=copy(yellowSauceLayer);layer.name='yellowSauceLayer';layer.position.set(0,level,.037);m.add(layer);level+=.007
+  const layer=copy(yellowSauceLayer)
+  layer.name='yellowSauceLayer';layer.userData.sauce=true
+  layer.position.set(0,durum?.03:.053,durum?.006:.026)
+  layer.scale.z=durum?.62:.87
+  m.add(layer);layers.push(layer)
  }
+ const lidAngle=seatFilling(layers,durum)
   if(!durum){
   const top=copy(upper)
   top.position.set(0,.046,-.134)
-  top.rotateX(-Math.atan2(level-.044,.171))
-  top.translateZ(.134);top.translateY(.012);m.add(top)
+  top.rotateX(-lidAngle)
+  top.translateZ(.134);top.translateY(.004);m.add(top)
   if(toppings.length||hasYellow||wrapped){
   it.kind='meal';it.label=wrapped?'Döner · eingewickelt':'Döner'
   if(wrapped){
@@ -1216,20 +1244,12 @@ function initItems(){
  group(plate);cy(0,.009,0,.163,.018,'#fdf5db');cy(0,.020,0,.137,.005,'#e5e0ca')
  setupStains();setupWashRig();setupMarkers()
  group(paper);b(0,.004,0,.284,.008,.346,'#ffeac4')
- for(let i=0;i<6;i++){
- const g=new T.Group();produce.push(g);group(g)
- if(i===5){
-  for(const x of [-.04,0,.04])lump(x,.073,0,.046,.076,.065,colors[9])
-  cy(0,.154,0,.012,.034,'#427439')
- }else  lump(0,.073,0,.083,.074,i===4?.145:.08,colors[i])
- lump(0,.144,0,.021,.009,.021,'#537333')
- }
  group(knife);b(0,-.015,0,.26,.061,.007,'#c8d0ce');b(.19,.012,0,.137,.04,.031,'#412f29')
  group(null)
  for(const {upper,lower,hand} of [choppingArm,steadyArm])cutRig.add(upper,lower,hand)
- scene.add(cutRig);knife.visible=cutRig.visible=false
+ scene.add(cutRig,cutPieces);knife.visible=cutRig.visible=false
 
- for(const g of [plate,paper,props.tool,...produce])g.removeFromParent()
+ for(const g of [plate,paper,props.tool ])g.removeFromParent()
  for(let i=0;i<cleanLimit;i++){
   for(const [side,row] of [dirtyStack,stack].entries()){
    const g=side?copy(plate):item('dirtyPlate').model
@@ -1319,6 +1339,7 @@ export function resetMeal(){
  clearItems();clearBoard();replaceTool(item('tool',0),0);replaceTool(item('tool',1),1);replaceTool(null,2);replaceTool(null,3);putKnife(item('knife'))
  freshCounts.fill(0);freshTypes.fill(-1);panTypes.fill(-1);wasteCounts.fill(0);showWaste();returnNotice.hidden=true;binOpen=closingBin=false;outsideBinLid.rotation.x=0;resetDisposal();incomingWaste.forEach((_,model)=>model.removeFromParent());incomingWaste.clear()
  pass?.model.removeFromParent();pass=null
+ clearCutPieces()
  chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=cutRig.visible=false
  dirtyPass?.model.removeFromParent();dirtyPass=null
  cancelWash();carvingTool=undefined;blink=cut=stabTime=spatulaTime=0;plates=0;dirtyPlates=0;reserves.fill(0)
@@ -1333,6 +1354,7 @@ function updateCut(dt:number){
  let remaining=Math.max(0,dt)
  while(chopTime>0&&remaining>=chopTime){
  remaining-=chopTime
+ clearCutPieces()
  const index=chopQueue.shift()!,old=chopping[index]!
  old.model.removeFromParent();setChopping(item('sliced',old.variant),index)
  chopFromX=chopSpots[index].x
@@ -1344,18 +1366,29 @@ function updateCut(dt:number){
  return
  }
  chopTime-=remaining
- const elapsed=chopDuration-chopTime
- const ease=T.MathUtils.smoothstep,travel=ease(elapsed,0,.31)
- const stroke=Math.max(0,elapsed-.31)/(chopDuration-.31)*4
- const phase=stroke%1
- // Raise the handle first, slice down and forward, rock back on the edge.
- const rise=ease(phase,0,.47),fall=ease(phase,.47,.81)
- const height=rise-fall,rock=Math.sin(phase*Math.PI*2)
- const advance=ease(stroke,0,4)
- const x=T.MathUtils.lerp(chopFromX,chopSpots[chopQueue[0]].x-.016-.070*advance,travel)
+ const index=chopQueue[0],workpiece=chopping[index]!
+ const {profile,settle,completed,x,z,lift,roll}=vegetableCutPose(workpiece.variant,chopDuration-chopTime,chopDuration)
+ const spot=chopSpots[index]
+ if(cuttingItem!==workpiece){
+  clearCutPieces()
+  cuttingItem=workpiece
+  cutPieces.position.copy(spot)
+  for(let i=0;i<profile.strokes;i++)cutPieces.add(cutVegetable(workpiece.variant))
+ }
+ const raw=workpiece.model.children[0]
+ raw.rotation.set(0,workpiece.variant===4?Math.PI/2:.17*Math.sin(workpiece.variant),profile.tilt*settle)
+ // Keep the remaining piece over the board as slices peel away.
+ const remainingSize=Math.max(.20,1-completed/profile.strokes*.83)
+ raw.scale.set(workpiece.variant===4?1:remainingSize,1,workpiece.variant===4?remainingSize:1)
+ raw.position.set(completed/profile.strokes*.036,profile.tilt>.9?.041*settle:0,0)
+ cutPieces.children.forEach((piece,i)=>{
+  piece.visible=i<completed
+  piece.position.set(-.088+i*.028,.003+i*.003,.059+.017*Math.sin(i*2.7))
+  piece.rotation.y=i*.91
+ })
  knife.visible=cutRig.visible=true
- knife.position.set(x,1.067+.096*height+.11*Math.sin(travel*Math.PI)+.123*(1-travel),2.94+.033*rock)
- knife.rotation.set(0,-Math.PI*.61,.29*height+.054*rock,'YXZ')
+ knife.position.set(T.MathUtils.lerp(chopFromX,spot.x+x,settle),spot.y+.041+profile.lift*lift+.15*(1-settle),spot.z+z)
+ knife.rotation.set(0,Math.PI*.53,roll,'YXZ')
 }
 function transformCustomer(index:number){
  if(tutorialActive())return false
@@ -2124,6 +2157,7 @@ export function syncGrillTimers(state:ReturnType<typeof kitchenSnapshot>['grills
  state.forEach((g,i)=>{grills[i].time=g.time;timer(grills[i])})
 }
 export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
+ clearCutPieces()
  clearShelfFocus()
  restoreFrying(state.fryTimes)
 
@@ -2298,17 +2332,14 @@ export function mealFrame(cam:T.Camera,seconds:number){
  if(chopTime){
   const grip=knife.localToWorld(new T.Vector3(.192,.034,.007))
   const across=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion)
-  const elapsed=chopDuration-chopTime
-  const settle=T.MathUtils.smoothstep(elapsed,.035,.32)
-  const release=T.MathUtils.smoothstep(chopTime,0,.145)
+  const index=chopQueue[0],food=chopSpots[index]
+  const {profile,settle,feed,release}=vegetableCutPose(chopping[index]!.variant,chopDuration-chopTime,chopDuration)
   const brace=settle*release
-  const food=chopSpots[chopQueue[0]]
-  // Keep the curled fingertips to the left of the blade and lift between boards.
-  const guide=food.clone().add(new T.Vector3(.058,.132,-.099))
-  guide.x=T.MathUtils.lerp(chopFromX+.09,food.x+.058,settle)
+  const guide=food.clone().add(new T.Vector3(profile.gripX+.024*feed,profile.gripY,profile.gripZ))
+  guide.x=T.MathUtils.lerp(chopFromX+.09,guide.x,settle)
   guide.y+=.091*(1-brace)
   guide.z-=.083*(1-brace)
-  poseActionArm(steadyArm,cam.position,across,guide,.28+.23*brace,.21,-.12)
+  poseActionArm(steadyArm,cam.position,across,guide,.31+.34*brace,.31,-.12-profile.tilt*.10)
   poseActionArm(choppingArm,cam.position,across,grip,.94,.97,.16*knife.rotation.z)
  }
  const current=equipped()

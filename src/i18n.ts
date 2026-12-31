@@ -22,7 +22,7 @@ const translations:Record<string,string>={
  'Öffne Lebensmittel':'Open Food Supplies','Finde Dürüm':'Find Dürüm','Finde Ayran':'Find Ayran','Finde Cola':'Find Cola','Cola nehmen':'Take cola','Cola zurückstellen':'Put cola back','Cola abstellen':'Place cola','Cola ausverkauft':'Cola out of stock','Cola fehlt':'Cola missing',
  'Öffne Getränke':'Open Drinks','Finde Wasser':'Find Water',
  'Food Supplies':'Food Supplies','Essen':'Food','Getränke':'Drinks','Zubehör':'Supplies',
- 'Ausrüstung':'Equipment','Kategorie wählen':'Choose a category','Produkt auswählen':'Select a product',
+ 'Laden-Upgrades':'Store upgrades','Produkt':'Product','Preis':'Price','Menge':'Qty','Demnächst':'Coming soon','Ausrüstung':'Equipment','Kategorie wählen':'Choose a category','Produkt auswählen':'Select a product',
 
 
  'Wasser':'Water','Wasser nehmen':'Take water','Wasser zurückstellen':'Return water','Wasser ausverkauft':'Water out of stock','Wasser abstellen':'Set down water','Wasser fehlt':'Water missing','Getränk zurücknehmen':'Remove the drink','Flaschen verfügbar':'Bottles available',
@@ -30,7 +30,7 @@ const translations:Record<string,string>={
  'Rezeptbuch öffnen':'Open recipe book',
  'Lieferung unterwegs':'Delivery on the way',
  'LKW wartet vor der Einfahrt':'Truck waiting at the driveway',
- 'Bestellung in Auftrag gegeben':'Order placed',
+ 'Bestellung in Auftrag gegeben':'Order placed','Bestellung bestätigt':'Order confirmed','Bestellung in der Warteschlange':'Order queued',
  'Trinkgeld':'Tip',
  'Mit dem Spatel schlagen':'Hit with spatula',
  'Streamermodus':'Streamer mode','VIP-Kunde':'VIP customer','Versionshinweise':'Patch Notes','H\u00e4ndesch\u00fctteln':'Handshake','R\u00fcckw\u00e4rtssalto':'Backflip','Twerken':'Twerk',

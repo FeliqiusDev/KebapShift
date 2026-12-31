@@ -6,10 +6,12 @@ import {chromium} from 'playwright-core'
 const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import './main'
  import {snapshot,apply} from './save'
- import {currentOrder,finishOrder} from './orders'
+ import {currentOrder,finishOrder,forceCurrentOrder,orderSnapshot} from './orders'
  import {expectedContents} from './rules'
  window.xpTest={snapshot,apply,serve(correct=true){
-  const order=currentOrder()
+  // Keep the award amounts fixed even when the game generates a different recipe on level-up.
+  const snapshot=orderSnapshot(),fixture=snapshot.recipes[snapshot.index]
+  const order=fixture?forceCurrentOrder(fixture):currentOrder()
   finishOrder(correct,expectedContents(order),order.ayran,true)
  }}
 `},bundle:true,write:false})
@@ -23,6 +25,12 @@ try{
  await page.addInitScript(()=>{
   const setValue=AudioParam.prototype.setValueAtTime
   window.rewardPings=[]
+  window.rewardImpacts=[]
+  const animate=Element.prototype.animate
+  Element.prototype.animate=function(...args){
+   if(this.id==='cashBillPulse'||this.id==='xpBadge')window.rewardImpacts.push(this.id)
+   return animate.apply(this,args)
+  }
   AudioParam.prototype.setValueAtTime=function(value,time){
    for(const base of [820,1120])if(value>=base&&value<base+7*43&&(value-base)%43===0)window.rewardPings.push(base)
    return setValue.call(this,value,time)
@@ -82,6 +90,7 @@ try{
  assert.equal(await page.locator('#xpAward').evaluate(el=>getComputedStyle(el).color),'rgb(182, 228, 255)')
  await waitProgress('Level 2 · 0 / 80 XP')
  assert.deepEqual(await page.evaluate(()=>[820,1120].map(base=>window.rewardPings.filter(pitch=>pitch===base).length)),[6,6])
+ assert.deepEqual(await page.evaluate(()=>['cashBillPulse','xpBadge'].map(id=>window.rewardImpacts.filter(hit=>hit===id).length)),[6,6])
  assert.deepEqual(await page.evaluate(()=>window.progressLog.filter(row=>row.fill==='100%'||row.pulse).slice(0,2)),[
   {progress:'Level 1 · 50 / 50 XP',fill:'100%',pulse:false},
   {progress:'Level 2 · 0 / 80 XP',fill:'0%',pulse:true}
@@ -124,7 +133,8 @@ try{
  await page.evaluate(()=>xpTest.serve())
  assert.equal(await progress(),'Level 3 · 64 / 130 XP')
  assert.ok(await page.locator('#saleParticles').isHidden())
- const [badge,money,number]=await Promise.all([page.locator('#xpBadge').boundingBox(),page.locator('#moneyTotal').boundingBox(),page.locator('#xpLevel').boundingBox()])
+ const [badge,money,number,bill,plate]=await Promise.all(['#xpBadge','#moneyTotal','#xpLevel','#cashBillAnchor','#moneyPlate'].map(id=>page.locator(id).boundingBox()))
+ assert.ok(badge.x+badge.width<plate.x&&plate.x<=money.x&&money.x+money.width<bill.x&&bill.x+bill.width<=plate.x+plate.width)
  assert.ok(badge.x>=0&&badge.x+badge.width<money.x&&money.x+money.width<=390)
  assert.ok(number.x>=badge.x&&number.x+number.width<=badge.x+badge.width&&
   Math.abs(number.y+number.height/2-badge.y-badge.height/2)<1)
@@ -132,11 +142,11 @@ try{
   state.orders.index=index
   state.orders.timeLeft=timeLeft
   xpTest.apply(state)
-  window.rewardPings.length=0
+  window.rewardPings.length=0;window.rewardImpacts.length=0
   xpTest.serve()
   return xpTest.snapshot().orders.cents-state.orders.cents
  },{state:saved,index,timeLeft})
- assert.equal(await serveTimed(1,119.99),750)
+ assert.equal(await serveTimed(1,.1),750)
  assert.ok(await page.locator('#tipAward').isHidden())
  await page.emulateMedia({reducedMotion:'no-preference'})
  for(const [index,timeLeft,total,tip,n] of [[1,120,825,'+$0.75',7],[7,60,1650,'+$1.50',8]]){
@@ -153,6 +163,7 @@ try{
   if(process.env.KEBAP_SALE_REVIEW)await page.screenshot({path:process.env.KEBAP_SALE_REVIEW+'/kebap-tip-'+n+'.png'})
   await page.locator('#saleParticles').waitFor({state:'hidden'})
   assert.equal(await page.evaluate(()=>window.rewardPings.filter(pitch=>pitch===820).length),n)
+  assert.deepEqual(await page.evaluate(()=>['cashBillPulse','xpBadge'].map(id=>window.rewardImpacts.filter(hit=>hit===id).length)),[n,6])
  }
  assert.deepEqual(errors,[])
  console.log('Cash, XP, timed tips, gold bills, staged level-ups and restored saves passed')

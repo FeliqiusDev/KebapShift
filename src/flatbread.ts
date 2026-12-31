@@ -6,7 +6,7 @@ const slices=48
 export function flatbreadRim(angle:number){
  return flatbreadRadius*(1+.022*Math.sin(3*angle+.7)+.012*Math.cos(7*angle-.4)+.007*Math.sin(11*angle))
 }
-function crustHeight(x:number,z:number,whole:boolean){
+export function crustHeight(x:number,z:number,whole:boolean){
  const distance=Math.hypot(x,z)/flatbreadRim(Math.atan2(z,x))
  const crown=Math.max(0,1-distance*distance)
  const bubbles=crown*(.0011*Math.sin(x*63+z*24)*Math.cos(z*56-x*10)+.00065*Math.sin(x*118-z*37))

@@ -91,7 +91,9 @@ try{
  if(desktop)await page.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas'))
  await page.locator('#shopStatus').waitFor({state:'visible'})
  const status=await page.locator('#shopStatus').boundingBox()
- assert.ok(status.height<50&&status.y>750&&status.x>=10)
+ const clock=await page.locator('#dayClock').boundingBox()
+ assert.ok(status.height<=20&&status.y<90&&status.x>page.viewportSize().width/2)
+ assert.ok(status.x+status.width<=clock.x&&Math.abs(status.y+status.height/2-clock.y-clock.height/2)<2)
  await page.evaluate(()=>{
   const raf=window.requestAnimationFrame.bind(window),time=performance.now()
   window.requestAnimationFrame=callback=>raf(()=>callback(time))

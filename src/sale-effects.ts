@@ -12,11 +12,27 @@ const cashText=document.getElementById('cashAward')!
 const xpText=document.getElementById('xpAward')!
 const tipAward=document.getElementById('tipAward')!
 const tipText=document.getElementById('tipAmount')!
-const cashTarget=document.getElementById('moneyTotal')!
+const cashTarget=document.getElementById('cashBillAnchor')!
+const billPulse=document.getElementById('cashBillPulse')!
 const xpTarget=document.getElementById('xpBadge')!
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const particles:Particle[]=[]
 let collect:Collect|undefined,noticeTime=0
+let cashPulse:Animation|undefined,xpPulse:Animation|undefined
+function pulseTarget(kind:RewardKind){
+ const xp=kind==='xp',target=xp?xpTarget:billPulse
+ const previous=xp?xpPulse:cashPulse
+ previous?.cancel()
+ const glow=xp?'#83cfff':kind==='tip'?'#ffdd83':'#baff8c'
+ const pulse=target.animate([
+  {scale:xp?'1.11':'1.16',filter:'brightness(1.7) drop-shadow(0 0 6px '+glow+')'},
+  {scale:xp?'1.17':'1.23',filter:'brightness(1.42) drop-shadow(0 0 5px '+glow+')',offset:.19},
+  {scale:'1',filter:'brightness(1) drop-shadow(0 0 0 transparent)'}
+ ],{duration:190,easing:'ease-out'})
+ pulse.id=xp?'xp-orb-impact':'cash-bill-impact'
+ if(xp)xpPulse=pulse
+ else cashPulse=pulse
+}
 
 const bill=[
  '11111111111','12222222221','12324442321','12245542221','12245542221','12324442321','12222222221','11111111111'
@@ -74,6 +90,7 @@ export function showSaleReward(cents:number,xp:number,tip:number,moneyText:(amou
 
 export function resetSaleRewards(){
  particles.length=0;collect=undefined;noticeTime=0
+ cashPulse?.cancel();xpPulse?.cancel();cashPulse=xpPulse=undefined
  layer.hidden=message.hidden=true
 }
 
@@ -98,7 +115,7 @@ export function updateSaleRewards(dt:number){
   if(particle.ping!==undefined||age>=burst+flight||!visible){
    if(particle.ping===undefined){
     particle.ping=0;collect?.(kind,particle.amount)
-    if(visible)rewardPing(kind==='xp',Math.round(flight*100))
+    if(visible){pulseTarget(kind);rewardPing(kind==='xp',Math.round(flight*100))}
    }
    particle.ping+=dt
    if(visible&&particle.ping<.21){

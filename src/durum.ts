@@ -188,13 +188,13 @@ const ingredientGeometry=[
 const ingredientColors=[0xcf452d,0x709a3c,0xe3c7db,0x8e4164,0x75a04d,0x985e3b,0xf6e6c1,0xc34029,0x92a559,0xe8a832,0xe5bb35]
 function durumFilling(contents:readonly number[]){
  const filling=new T.Group();filling.name='durumFilling'
- // Preserve the actual application order so the exposed end reads as a stack.
+ // Keep the actual recipe order while mixing pieces across the cut face.
  const parts=contents.filter(id=>ingredientGeometry[id])
  const solids=parts.filter(id=>id<6||id===9)
  if(!parts.length)return filling
  const dominant=solids.includes(5)?5:solids[0]??parts[0]
  // The recessed cut face adds depth and closes dark gaps behind overlapping pieces.
- const core=new T.Mesh(new T.CylinderGeometry(.050,.041,.271,15),new T.MeshLambertMaterial({
+ const core=new T.Mesh(new T.CylinderGeometry(.045,.039,.271,15),new T.MeshLambertMaterial({
   color:new T.Color(ingredientColors[dominant]).multiplyScalar(.50),flatShading:true
  }))
  core.rotation.z=-Math.PI/2;core.position.x=-.009;filling.add(core)
@@ -213,8 +213,8 @@ function durumFilling(contents:readonly number[]){
   for(let i=0;i<total;i++){
    const front=i<visible
    const angle=front?frontIndex++*goldenAngle:random()*fullTurn
-   const spread=front?.016+.025*Math.sqrt(random()):.030*Math.sqrt(random())
-   transform.position.set(front?.138+random()*.008:-.123+random()*.247,Math.cos(angle)*spread,Math.sin(angle)*spread)
+   const spread=front?.010+.029*Math.sqrt(random()):.030*Math.sqrt(random())
+   transform.position.set(front?.133+random()*.013:-.123+random()*.247,Math.cos(angle)*spread,Math.sin(angle)*spread)
    transform.rotation.set(random()*fullTurn,.23+random()*.6,.72+random()*.8)
    const size=.84+random()*.33
    transform.scale.set(size*(sauce?1.35:1),size*(sauce?.60:1),size)

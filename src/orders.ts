@@ -48,6 +48,11 @@ export function boostLevel(){
  if(previousLevel<10&&experienceProgress(xp).level>=10)aliDue=true
  showExperience(xp)
  recipeBookLevelUp(before,xp)
+ announceShopLevel(previousLevel)
+}
+function announceShopLevel(previousLevel:number){
+ const level=shopLevel()
+ if(level>previousLevel)document.dispatchEvent(new CustomEvent('shop-level-up',{detail:{previousLevel,level}}))
 }
 let vipIndex=-1
 export const isVipOrder=(i=index)=>i===vipIndex
@@ -117,12 +122,7 @@ export const moneyText=(value:number)=>'$'+(value/100).toLocaleString('en-US',{m
 function collectReward(kind:'cash'|'xp'|'tip',amount:number){
  if(kind==='xp'){
   pendingXp-=amount;showExperience(xp-pendingXp,true)
- }else{
-  pendingCash-=amount
-  if(pendingCash===0){
-   money.parentElement!.classList.remove('cash-pulse');void money.offsetWidth;money.parentElement!.classList.add('cash-pulse')
-  }
- }
+ }else pendingCash-=amount
 }
 export const price=(order:OrderRecipe)=>isVipOrder()?orderPrice(order.ayran,false,true,!!order.water,!!order.cola,order.fries):orderPrice(order.ayran,courierRecipe(order),false,!!order.water,!!order.cola,order.fries)
 let last=''
@@ -368,6 +368,7 @@ export function finishOrder(correct=true,contents:number[]=[],ayran=false,wrappe
  const previousXp=xp,previousLevel=experienceProgress(xp).level
  xp+=earned;if(!vip&&previousLevel<10&&experienceProgress(xp).level>=10)aliDue=true;pendingCash+=total;pendingXp+=earned
  recipeBookLevelUp(previousXp,xp)
+ announceShopLevel(previousLevel)
  showSaleReward(base,earned,tip,moneyText,collectReward)
  }
  syncOrderClock()
