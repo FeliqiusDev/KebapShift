@@ -1,3 +1,6 @@
+import {guestFryerEffects} from './frying'
+import {clearShelfFocus,orderArrowFrame,stockHoverFrame} from './cooking'
+import {orderArrowsEnabled,rememberGameSettings,savedGameSettings,setOrderArrowsEnabled} from './game-settings'
 import {bindActionArms,poseHeldArm,resetHeldShoulder} from './held-arm'
 import {recordThrowLook,resetThrowMotion} from './throw-motion'
 import {boostLevel} from './orders'
@@ -9,7 +12,8 @@ import {menuDocumentOpen,setupMenuDocuments} from './legal'
 import {doorHandleFrame} from './door-handles'
 import {guestAction,hasRoom,isGuest,joinRoom,multiplayerFrame,stopMultiplayer} from './multiplayer'
 import {electrical,mains,spitPowered} from './electricity'
-import {tr,localized,currentLanguage,setLanguage,refreshLanguage,isLanguageRemembered,setLanguageRemembered,type Language} from './i18n'
+import {updatePaymentDisplay} from './payment-display'
+import {tr,localized,currentLanguage,setLanguage,refreshLanguage,type Language} from './i18n'
 import {touchMode,mobileMovement,setupMobile,mobileFrame,clearMobile} from './mobile'
 import {servingFrame,servingActive} from './serving-animation'
 import {tutorialFrame} from './tutorial'
@@ -85,35 +89,65 @@ const avatar=setupAvatarEditor(editor,$('#avatarDrag'),(category,id)=>avatarIcon
  ownedOutfits.push(id);recordAction({type:'outfit',id})
  return true
 })
-function rememberRow(id:string,description:string,checked:boolean,change:(remember:boolean)=>void){
- const row=document.createElement('label'),caption=document.createElement('b'),checkbox=document.createElement('input')
+const settingsStatus=document.createElement('p')
+settingsStatus.id='settings-status';settingsStatus.setAttribute('role','status')
+function settingsChanged(){localized(settingsStatus,'')}
+function toggleRow(id:string,description:string,enabled:boolean,change:(enabled:boolean)=>void){
+ const row=document.createElement('label'),caption=document.createElement('b'),button=document.createElement('button')
  localized(caption,description);caption.style.fontWeight='inherit'
- checkbox.id=id;checkbox.type='checkbox';checkbox.checked=checked
- checkbox.onchange=()=>change(checkbox.checked)
- row.append(caption,checkbox)
+ button.id=id;button.type='button';button.className='setting-toggle'
+ button.dataset.translationLabel=description;button.setAttribute('aria-label',tr(description))
+ function present(){
+  button.setAttribute('aria-pressed',String(enabled))
+  localized(button,enabled?'An':'Aus')
+ }
+ present()
+ button.onclick=()=>{enabled=!enabled;change(enabled);present();settingsChanged()}
+ row.append(caption,button)
  return row
 }
 function tab(character:boolean){
  game.hidden=character;editor.hidden=!character
  $('#gameTab').setAttribute('aria-pressed',String(!character))
  $('#editTab').setAttribute('aria-pressed',String(character))
- avatar.show(character&&!settings.hidden)
+ avatar.show(!settings.hidden,character)
 }
 $('#gameTab').onclick=()=>tab(false)
 $('#editTab').onclick=()=>tab(true)
 tab(false)
-for(const [key,min,max,value] of [['Sensitivity',1,30,touchMode?30:15],['FOV',55,105,90],['Volume',0,100,100],['Resolution',30,100,100],['High quality',0,1,1],['Head bob',0,1,1],['Retro FX',0,1,1]] as const){
- const l=document.createElement('label'),i=document.createElement('input'),s=document.createElement('output')
- i.type=max===1?'checkbox':'range';i.min=String(min);i.max=String(max);i.value=String(value);i.checked=true;i.dataset.setting=key
- const caption=document.createElement('b');caption.style.fontWeight='inherit';localized(caption,({Sensitivity:'Empfindlichkeit',FOV:'Sichtfeld',Volume:'Lautstärke',Resolution:'Auflösung','High quality':'Hohe Qualität','Head bob':'Kopfbewegung','Retro FX':'Retro-Effekte'})[key]);l.append(caption,s,i);game.append(l)
- opts[key]=value
- i.oninput=()=>{opts[key]=max===1?+i.checked:+i.value;s.value=max===1?'':i.value;resize()}
- s.value=max===1?'':i.value
-}
 const languageRow=document.createElement('label'),languageLabel=document.createElement('b'),languageSelect=document.createElement('select')
- languageLabel.style.fontWeight='inherit';localized(languageLabel,'Sprache');languageSelect.id='language';languageSelect.add(new Option('English','en'));languageSelect.add(new Option('Deutsch','de'));languageSelect.value=currentLanguage();languageSelect.onchange=()=>setLanguage(languageSelect.value as Language);languageRow.append(languageLabel,languageSelect)
-game.prepend(languageRow,rememberRow('remember-language','Sprache auf diesem Gerät 30 Tage merken',isLanguageRemembered(),setLanguageRemembered))
-game.append(rememberRow('streamer-mode','Streamermodus',streamerModeEnabled(),setStreamerMode))
+ languageLabel.style.fontWeight='inherit';localized(languageLabel,'Sprache');languageSelect.id='language';languageSelect.add(new Option('English','en'));languageSelect.add(new Option('Deutsch','de'));languageSelect.value=currentLanguage()
+ languageSelect.onchange=()=>{setLanguage(languageSelect.value as Language);settingsChanged()}
+ languageRow.append(languageLabel,languageSelect);game.append(languageRow)
+
+for(const [key,label,min,max,defaultValue] of [
+ ['Sensitivity','Empfindlichkeit',1,30,touchMode?30:15],['FOV','Sichtfeld',55,105,90],
+ ['Volume','Lautstärke',0,100,100],['Resolution','Auflösung',30,100,100]
+] as const){
+ const saved=savedGameSettings?.options?.[key]
+ const value=typeof saved==='number'&&Number.isFinite(saved)?T.MathUtils.clamp(Math.round(saved),min,max):defaultValue
+ const row=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output')
+ input.type='range';input.min=String(min);input.max=String(max);input.value=String(value);input.dataset.setting=key
+ const caption=document.createElement('b');caption.style.fontWeight='inherit';localized(caption,label);row.append(caption,output,input);game.append(row)
+ opts[key]=value;output.value=input.value
+ input.oninput=()=>{opts[key]=input.valueAsNumber;output.value=input.value;resize();settingsChanged()}
+}
+for(const [key,id,label] of [['High quality','high-quality','Hohe Qualität'],['Head bob','head-bob','Kopfbewegung'],['Retro FX','retro-fx','Retro-Effekte']] as const){
+ opts[key]=Number(savedGameSettings?.options?.[key]!==0)
+ game.append(toggleRow(id,label,opts[key]===1,enabled=>{opts[key]=Number(enabled);resize()}))
+}
+game.append(
+ toggleRow('streamer-mode','Streamermodus',streamerModeEnabled(),setStreamerMode),
+ toggleRow('order-arrows','Zutatenpfeile anzeigen',orderArrowsEnabled(),setOrderArrowsEnabled)
+)
+const rememberSettings=document.createElement('button')
+rememberSettings.id='remember-settings';rememberSettings.type='button'
+localized(rememberSettings,'Einstellungen 30 Tage auf diesem Gerät merken')
+rememberSettings.onclick=()=>{
+ const saved=rememberGameSettings({options:opts,language:currentLanguage(),streamerMode:streamerModeEnabled(),orderArrows:orderArrowsEnabled()})
+ localized(settingsStatus,saved?'Einstellungen gemerkt':'Einstellungen konnten nicht gemerkt werden')
+}
+game.append(rememberSettings,settingsStatus)
 const back=document.createElement('button');localized(back,'← Zurück');settings.append(back)
 function options(show:boolean){
  document.body.classList.toggle('portrait',show)
@@ -121,7 +155,7 @@ function options(show:boolean){
  else usta.root.removeFromParent()
  settings.hidden=!show;menuActions.hidden=show;$('h1').hidden=show
  if(!show)avatarZoom=0
- avatar.show(show&&!editor.hidden)
+ avatar.show(show,!editor.hidden)
 }
 function backFromOptions(){if(!avatar.back())options(false)}
 back.onclick=backFromOptions;$('#options').onclick=()=>options(true)
@@ -594,6 +628,8 @@ function draw(now:number){
   if(developerContent)yardRegularFrame(dt,isGuest())
  }
  if(!paused)multiplayerFrame(dt,now)
+ updatePaymentDisplay(dt)
+ orderArrowFrame(worldTime)
  recipeBookFrame(Math.min(.09,elapsed),cam,touchMode)
  if(!paused&&developerContent)guestOilFrame(dt)
  if(playing||menu){
@@ -610,6 +646,7 @@ function draw(now:number){
  const busy=kitchenBusy()
  if(busy){if(!fryerApproaching())p.vx=p.vz=0;cancelThrow();clearMobile()}
  if(!isGuest()&&!recipeBookActive())tick(dt)
+ else if(isGuest())guestFryerEffects(dt,mains())
  updateAnimation(dt)
  if(spectator){
   if(spectator.returning){
@@ -687,6 +724,8 @@ function draw(now:number){
  const blocked=!!spectator||introActive()||entranceActive()||computerFocused()||recipeBookActive()||emoteWheelOpen()||emotePlaying()||washActive()||kitchenBusy()
  if(blocked)hideFurniturePreviews()
  const action=blocked?'':aim(cam),icon=interactionIcon(action),hint=blocked?'':choosingDish()?'Döner auswählen':action==='Abgeschlossen'||action==='E/LMB · Aufschließen'?action:action?'':notice()||deliveryHint()
+ if(blocked)clearShelfFocus()
+ stockHoverFrame(dt)
  if(previousIcon!==icon){previousIcon=icon;$('#hud').dataset.action=icon;iconImage.hidden=!icon;if(icon)iconImage.src=icons[icon]}
  const info=blocked?'':hoverInfo()
  if(itemInfo.textContent!==info)itemInfo.textContent=info
@@ -742,7 +781,7 @@ function draw(now:number){
  animateCharacter(usta)
  if(!emotePlaying())idlePose()
  root.position.set(0,0,0);root.scale.setScalar(1)
- const rotation=editor.hidden?{angle:Math.sin(now*.00052)*.33,manual:false}:avatar.rotation(now,elapsed)
+ const rotation=avatar.rotation(now,elapsed)
  root.rotation.y=rotation.angle
  head.rotation.y=rotation.manual?0:-root.rotation.y*.53
  head.rotation.z=.045

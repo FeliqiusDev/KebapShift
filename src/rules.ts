@@ -1,3 +1,4 @@
+export const fryDuration=8,burnAt=fryDuration+6
 export const kitchenFurniture=[
  {id:'sink',name:'Spüle',price:25000},
  {id:'prep',name:'Belegstation',price:25000},

@@ -1,3 +1,5 @@
+import {refillBottle} from './sauce-models'
+import {potatoBag,friesPrint,foilReady} from './potatoes'
 import {retryDelivery} from './tutorial-state'
 import {returnFurniture} from './progression'
 import {refundDelivery,shopLevel} from './orders'
@@ -24,7 +26,10 @@ const packageIcons=new Map<string,T.Texture>()
 function packageIcon(id:ProductId|FurnitureId){
  let map=packageIcons.get(id)
  if(map)return new T.Mesh(new T.PlaneGeometry(.14,.14),new T.MeshBasicMaterial({map}))
- map=canvas(48,48,c=>{
+ const print=id==='fries'?friesPrint():undefined
+ const size=print?192:48
+ map=canvas(size,size,c=>{
+ c.scale(size/48,size/48)
  const rect=(x:number,y:number,w:number,h:number,color:string)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
  const oval=(x:number,y:number,rx:number,ry:number,color:string)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill()}
  rect(0,0,48,48,'#ede2c5');rect(2,2,44,44,'#423c32');rect(4,4,40,40,'#e4d7b4')
@@ -42,10 +47,7 @@ function packageIcon(id:ProductId|FurnitureId){
  else if(id==='bread'){oval(24,25,17,12,'#bc7a3a');oval(24,21,15,9,'#dba05d');for(let i=0;i<5;i++)rect(13+i*5,18+(i%2)*5,3,2,'#f3d9a2')}
  else if(id==='plates'){oval(24,26,17,12,'#a5a79a');oval(24,23,17,12,'#f5f0d9');oval(24,23,12,8,'#ded9c8')}
  else if(id==='paper'){rect(12,10,24,30,'#ae966d');rect(9,8,24,30,'#fff0cf');for(let i=0;i<4;i++)rect(13,15+i*5,15,2,'#c37f66')}
- else if(id==='fries'){
-  rect(10,25,28,16,'#ba3524')
-  for(let n=0;n<6;n++)rect(12+n*4,9+n%3*3,3,18,'#ffcb52')
- }
+ else if(id==='fries')friesPrint()
  else if(id==='fryer'){rect(11,17,26,23,'#9ca5a1');rect(14,9,20,11,'#303836');rect(16,12,6,7,'#c38d45');rect(26,12,6,7,'#c38d45');rect(16,25,16,7,'#363d3a');rect(16,34,4,6,'#303431');rect(29,34,4,6,'#303431')}
  else if(id==='spit'){rect(22,7,4,35,'#757773');for(let i=0;i<6;i++)rect(12+i,10+i*4,24-i*2,4,i%2?'#a96735':'#c48c4e')}
  else if(id==='sink'){rect(10,18,28,18,'#939d99');rect(14,21,20,11,'#3b4544');rect(23,9,4,14,'#697c79');rect(23,9,10,4,'#697c79')}
@@ -55,8 +57,16 @@ function packageIcon(id:ProductId|FurnitureId){
  else if(id.startsWith('planter')){rect(13,25,22,14,'#ad7547');rect(17,11,7,15,'#527f52');rect(24,7,8,19,'#729853')}
  else if(id.startsWith('poster')){rect(12,6,24,36,'#a67447');rect(15,9,18,30,'#482b20');rect(18,16,12,6,'#ffd27a');rect(18,27,12,6,'#d49132')}
  else if(id==='grill'){rect(9,16,30,20,'#67736c');rect(11,10,26,9,'#aeb6a7');for(let i=0;i<5;i++)rect(13+i*5,22,3,10,'#343c37')}
- else {rect(8,15,32,8,'#a4a9a0');rect(11,23,26,15,'#92663f');for(let i=0;i<3;i++)rect(13+i*8,26,5,2,'#e3d8bd');if(id==='veg')rect(15,11,18,5,'#689352')}
+ else if(!print){rect(8,15,32,8,'#a4a9a0');rect(11,23,26,15,'#92663f');for(let i=0;i<3;i++)rect(13+i*8,26,5,2,'#e3d8bd');if(id==='veg')rect(15,11,18,5,'#689352')}
  })
+ if(print){
+  const label=map
+  foilReady(()=>{
+   const c=label.image.getContext('2d') as CanvasRenderingContext2D
+   c.drawImage(print.image,9,5,30,38)
+   label.needsUpdate=true
+  })
+ }
  packageIcons.set(id,map)
  return new T.Mesh(new T.PlaneGeometry(.14,.14),new T.MeshBasicMaterial({map}))
 }
@@ -273,10 +283,16 @@ export class SupplyBox extends Item{
  else if(this.productId==='spit'){cy(0,.13,0,.118,.21,'#ad693c');cy(0,.25,0,.012,.05,'#b3b6ad')}
  else if(this.productId==='plates')cy(0,.035+i*.028,0,.142,.024,'#eee8d7')
  else if(this.productId==='paper')b(0,.025+i*.027,0,.32,.024,.25,'#eee3c5')
+ else if(this.productId.startsWith('sauce')){
+  const bottle=refillBottle(Number(this.productId.slice(5)))
+  bottle.position.set(x,.03,z)
+  unit.add(bottle)
+ }
  else if(this.productId==='fries'){
-  b(x,.123,z,.104,.172,.074,'#bf3328')
-  b(x,.13,z+.038,.102,.056,.003,'#fff2cd')
-  for(let n=0;n<5;n++)b(x-.03+n*.015,.13,z+.041,.01,.04,.003,'#efaa33')
+  const pack=potatoBag()
+  pack.scale.set(.7,.94,1)
+  pack.position.set(x,.03,z)
+  unit.add(pack)
  }
  else if(this.productId==='fryer'){
   b(x,.12,z,.15,.19,.15,'#aeb5b1');b(x,.22,z,.17,.025,.17,'#292e2d')

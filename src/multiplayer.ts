@@ -7,9 +7,11 @@ import {gameRequest,serverRunId} from './server-game'
 import {player,doors,insideShop,blocked} from './world'
 import {aim,use,washUse,restoreLight} from './service'
 import {canDropHeld,drop,emptyLoadout,getLoadout,hotkey,loose,setLoadout} from './inventory'
-import {guestMealModels,kitchenBusy,restoreKitchen,syncGrillTimers,washActive,washGuestPlate} from './cooking'
+import {restoreFrying} from './frying'
+import {guestMealModels,kitchenBusy,refreshOrderStation,restoreKitchen,syncGrillTimers,washActive,washGuestPlate} from './cooking'
 import {crowdSnapshot,showCrowd,animateMirroredGuests,guestsInside} from './customer'
-import {animateMirroredOrderClock,orderDisplay,restoreOrders,syncOrderClock} from './orders'
+import {animateMirroredOrderClock,restoreOrders,syncOrderClock} from './orders'
+import {mirrorPaymentResult,paymentEvent} from './payment-display'
 import {frontDoor,frontDoorMotion} from './restaurant'
 import {restoreDelivery,deliverySnapshot,movingDelivery,mirrorMovingDelivery} from './supply'
 import {stream} from './environment'
@@ -21,7 +23,7 @@ import {arrivalSnapshot,mirrorArrival} from './arrival-notice'
 import {yardOilSnapshot,mirrorYardOil} from './yard-regular'
 import type {GuestAction,GuestCommand,GuestPresence,Pose} from './room-protocol'
 
-type RoomState={game:GameSave,crowd:ReturnType<typeof crowdSnapshot>,door:number,frontDoorOpen?:boolean,host:Pose,member:string|null,
+type RoomState={game:GameSave,crowd:ReturnType<typeof crowdSnapshot>,door:number,frontDoorOpen?:boolean,host:Pose,member:string|null,payment?:ReturnType<typeof paymentEvent>,
  ack:string|null,washing:boolean,sleeping?:boolean,recap?:ReturnType<typeof recapPhase>,occupied?:boolean,arrival?:ReturnType<typeof arrivalSnapshot>,yardOil?:ReturnType<typeof yardOilSnapshot>,truckMotion?:ReturnType<typeof movingDelivery>}
 type Hosting={id:string,code:string}
 type Visiting={id:string,code:string,command?:GuestCommand}
@@ -87,7 +89,7 @@ export function multiplayerFrame(dt:number,now:number){
 }
 function roomState():RoomState{
  return {
-  game:withGuest(snapshot),crowd:crowdSnapshot(),door:frontDoor.rotation.y,frontDoorOpen:frontDoorMotion.open,host:playerPose(),sleeping:sleepActive(),truckMotion:movingDelivery(),
+  game:withGuest(snapshot),crowd:crowdSnapshot(),door:frontDoor.rotation.y,frontDoorOpen:frontDoorMotion.open,host:playerPose(),sleeping:sleepActive(),truckMotion:movingDelivery(),payment:paymentEvent(),
   member,ack,washing:washActive()||guestWashing>0,arrival:arrivalSnapshot(),recap:recapPhase(),occupied:guestsInside(),...(developerContent?{yardOil:yardOilSnapshot()}:{})
  }
 }
@@ -107,11 +109,14 @@ function applyMirror(state:RoomState,first=false){
  const kitchen=structuredClone(game.kitchen)
  if(visiting?.id!==state.member)kitchen.inventory.slots=[null,null,null]
  const kitchenKey=JSON.stringify({
-  ...kitchen,chopTime:Number(kitchen.chopTime>0),grills:kitchen.grills.map(g=>({...g,time:0})),
+  ...kitchen,fryTimes:undefined,fryBaskets:undefined,chopTime:Number(kitchen.chopTime>0),grills:kitchen.grills.map(g=>({...g,time:0})),
   diners:kitchen.diners.map(d=>({...d,remaining:0}))
  })
  if(incoming!==kitchenKey){incoming=kitchenKey;restoreKitchen(kitchen)}
- else syncGrillTimers(kitchen.grills)
+ else{
+  syncGrillTimers(kitchen.grills)
+  restoreFrying(kitchen.fryTimes,kitchen.fryBaskets,true)
+ }
  const delivery=JSON.stringify(game.delivery)
  if(delivery!==deliveryKey||deliverySnapshot().visible!==game.delivery.visible){deliveryKey=delivery;restoreDelivery(game.delivery)}
  mirrorMovingDelivery(state.truckMotion)
@@ -125,7 +130,8 @@ function applyMirror(state:RoomState,first=false){
  frontDoor.rotation.y=state.door
  frontDoorMotion.open=state.frontDoorOpen??state.door>.001
  stream.visible=state.washing
- orderDisplay(game.kitchen.pass?.recipe?.contents,!!game.kitchen.drinkPass,game.kitchen.submitted,state.crowd.some(guest=>guest.ordering),game.kitchen.drinkPass?.kind==='water',game.kitchen.drinkPass?.kind==='cola',!!game.kitchen.friesPass)
+ mirrorPaymentResult(state.payment??null)
+ refreshOrderStation(state.crowd.some(guest=>guest.ordering))
  showCrowd(state.crowd,recipe=>guestMealModels(recipe,true),state.occupied)
  mirrorArrival(state.arrival)
  if(developerContent)mirrorYardOil(state.yardOil)

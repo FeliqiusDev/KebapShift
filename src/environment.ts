@@ -1,23 +1,27 @@
+import {dispenser,squeezeBottle} from './sauce-models'
 import {vegetablePan} from './vegetable-models'
-import {buildDeskComputer} from './desk-computer'
+import {buildComputerDesk,buildDeskComputer} from './desk-computer'
 import {buildSink} from './sink'
-import {potatoBag} from './frying'
+import {potatoBag} from './potatoes'
 import {wells} from './frying'
+import {fryerCabinet,wireBasket,fryerColliders,basketColliders} from './fryer-model'
 import {ayranShelfIds,ayranShelfSize,type CaptureFurniture} from './rules'
 import {buildRecipeBook} from './recipe-book'
 import {durumBread} from './durum'
 ﻿import {developerContent} from './developer-content'
 import {attachLever} from './door-handles'
+import {buildStaffDoor} from './staff-door'
 import {panelZ,breakerY} from './electricity'
 import {diningRoom,surroundings} from './restaurant'
 import {mountWallPosters} from './wall-posters'
 import {mountRadio} from './radio'
 import {flatbread,flatbreadRadius} from './flatbread'
-import {panX,sauceX,passX,drinkX,friesX,handoff} from './layout'
+import {panX,vegetableTray,sauceX,passX,drinkX,friesX,handoff} from './layout'
 import * as T from 'three'
 import {box as b,cyl as cy,fixture as f,light,downlight,sign,shade,rand,lump,finish,group,scene,shape,canvas,surfaces,collisionGroups} from './art'
 import {attachOrderBoard} from './orders'
-import {doors,solid,addPanel,walls,doorLockX,doorLockY,doorLockDepth} from './world'
+import {mountPaymentReceipt,paymentScreen} from './payment-display'
+import {doors,solid,addPanel,walls} from './world'
 import {owned,entered,type FurnitureId} from './progression'
 const furnishings=new Map<FurnitureId,T.Group[]>()
 let capture:{id:FurnitureId,objects:Set<T.Object3D>,walls:number,surfaces:number}|null=null
@@ -184,26 +188,11 @@ function building(){
  diningRoom(tubes,ceiling,captureFurniture)
 
  for(const o of doors){
- const g=new T.Group();panels.push(g);group(g)
- const w=o.w,h=o.h
- if(o.hinge){
- b(0,0,0,w,h,.066,'#577971','wood')
- for(const side of [-1,1]){
- const u=doorLockX(o)
- b(0,-.86,side*.037,w-.06,.34,.014,steel)
- b(0,.37,side*.04,.75,.26,.018,dark)
- sign(0,.37,side*.055,.7,.21,[o.label.toUpperCase()],side<0?Math.PI:0)
- b(u,-.11,side*.044,.09,.24,.028,steel)
- cy(u,doorLockY,side*(doorLockDepth-.004),.025,.014,'#adada0').rotation.x=Math.PI/2
- b(u,doorLockY,side*doorLockDepth,.008,.024,.004,'#343731')
- b(u,-.055,side*.085,.042,.042,.11,dark)
- attachLever(g,u,-.055,side*.134,o.hinge,steel,()=>o.open)
- group(g)
- for(let i=0;i<5;i++)b(0,-.43-i*.049,side*.043,.53,.024,.021,dark)
- }
- for(const y of [-.88,0,.88])cy(o.hinge*(w/2-.018),y,0,.039,.155,steel)
- }
- group(null)
+ const g=new T.Group()
+ panels.push(g)
+ scene.add(g)
+ const {w,h}=o
+ buildStaffDoor(o,g)
  const target=new T.Mesh(new T.BoxGeometry(w+.04,h,o.d+.04),new T.MeshBasicMaterial({visible:false}))
  target.userData.id=o.id;g.add(target);targets.push(target)
  }
@@ -347,93 +336,64 @@ function register(){
   cy(x,1.06,.04,r,.008,'#214037')
   target(id,x,1.142,.04,r*2.15,.22,r*2.15)
  }
- const tillX=5.16,tillZ=.185,caseColor='#555d58',bezel='#222b28',trim='#a4875f'
- b(tillX,1.105,tillZ,1.10,.09,.63,dark)
- b(tillX,1.184,tillZ,1.13,.124,.65,caseColor,'wood')
- b(tillX,1.168,.52,1.05,.081,.017,bezel)
- b(tillX,1.181,.533,.98,.054,.013,'#55655e')
- b(tillX,1.194,.543,.26,.014,.021,dark)
- cy(5.57,1.171,.544,.018,.014,trim).rotation.x=half
- b(5.57,1.171,.552,.019,.004,.004,dark)
- for(const side of [-1,1]){
-  b(tillX+side*.48,1.244,tillZ,.055,.018,.57,'#6b7369')
-  b(tillX+side*.42,1.095,.405,.16,.044,.12,'#2d3430')
+ const tillX=5.025,tillZ=.185,counterTop=1.058
+ const graphite=new T.MeshLambertMaterial({color:'#29302f'})
+ const bezel=new T.MeshLambertMaterial({color:'#131a19'})
+ const till=new T.Group();till.name='register';group(till)
+ b(0,.022,0,.57,.035,.33,'#202625')
+ for(const x of [-.23,.23])for(const z of [-.123,.123])b(x,.005,z,.067,.01,.062,'#151817')
+ b(0,.115,0,.42,.165,.22,'#202827')
+ b(0,.093,.121,.34,.075,.016,'#303a37')
+ b(0,.116,.131,.205,.007,.004,'#131816')
+ const profile=new T.Shape()
+ profile.moveTo(-.154,.025);profile.lineTo(.154,.025);profile.lineTo(.063,.401)
+ profile.lineTo(.035,.436);profile.lineTo(-.035,.436);profile.lineTo(-.063,.401);profile.closePath()
+ const sideGeometry=new T.ExtrudeGeometry(profile,{depth:.038,bevelEnabled:false})
+ sideGeometry.rotateY(-half)
+ for(const x of [-.229,.267]){
+  const side=shape(sideGeometry,0,0,0,1,1,1,'#946842','wood')
+  side.position.x=x;till.add(side)
  }
-
- b(tillX-.16,1.28,.074,.46,.066,.30,bezel)
- b(tillX-.16,1.357,.075,.28,.14,.123,caseColor)
- cy(tillX-.16,1.417,.075,.094,.035,trim).rotation.z=half
- const terminal=new T.Group();group(terminal)
- const grain=canvas(128,128,c=>{
-  c.fillStyle='#c2c1b6';c.fillRect(0,0,128,128)
-  let wear=71
-  for(let i=0;i<3200;i++){
-   wear=(Math.imul(wear,1664525)+1013904223)>>>0
-   c.fillStyle=i%3?'#3e42353b':'#ffecd03e'
-   c.fillRect(wear&127,(wear>>>16)&127,i%9===0?2:1,1)
+ const screenWidth=.845,screenHeight=.515
+ for(const clerk of [true,false]){
+  const panel=new T.Group()
+  panel.position.set(0,.402,clerk?.113:-.113)
+  panel.rotation.set(-.32,clerk?0:Math.PI,0,'YXZ')
+  till.add(panel)
+  const shell=terminalHousing(.895,.559,.034,graphite,.027,.007)
+  const frame=terminalHousing(.884,.548,.010,bezel,.023,.004)
+  frame.position.z=.021;panel.add(shell,frame)
+  const screen=new T.Mesh(new T.PlaneGeometry(screenWidth,screenHeight),new T.MeshBasicMaterial({color:'#122321'}))
+  screen.position.set(0,.005,.032)
+  panel.add(screen)
+  if(clerk)attachOrderBoard(screen,screenHeight/screenWidth)
+  else{
+   const brand=ksDecal('registerLogo',.195)
+   brand.rotation.y=0;brand.position.set(0,.005,.034)
+   panel.add(brand);electricLoads.push(brand)
   }
-  for(let i=0;i<17;i++){c.fillStyle='#41382920';c.fillRect(i*67%124,i*41%128,4+i%6,1)}
- })
- const housing=terminalHousing(1.105,.705,.128,new T.MeshLambertMaterial({color:'#666e65',map:grain}))
- housing.position.z=-.043;terminal.add(housing)
- const frame=terminalHousing(1.095,.695,.032,new T.MeshLambertMaterial({color:bezel,map:grain}))
- frame.position.z=.044;terminal.add(frame)
- b(0,.01,.078,1.052,.647,.028,'#464d43')
- const screenWidth=1.025,screenHeight=.620
- const screen=new T.Mesh(new T.PlaneGeometry(screenWidth,screenHeight))
- screen.position.set(0,.012,.0955);terminal.add(screen)
- attachOrderBoard(screen,screenHeight/screenWidth)
- b(0,-.325,.079,.97,.009,.021,'#6f7569')
- b(.489,-.328,.093,.016,.008,.010,'#242b27')
- const indicator=new T.Mesh(new T.BoxGeometry(.016,.008,.002),new T.MeshBasicMaterial({color:'#94d59d'}))
- indicator.position.set(.489,-.328,.099)
- terminal.add(indicator)
- electricLoads.push(indicator)
- for(const side of [-1,1])for(const y of [-.276,.276]){
-  cy(side*.485,y,-.119,.011,.014,steel).rotation.x=half
-  b(side*.485,y,-.127,.014,.002,.003,dark).rotation.z=side*.51
+  const led=new T.Mesh(new T.BoxGeometry(.012,.004,.002),new T.MeshBasicMaterial({color:'#9bc9ac'}))
+  led.position.set(.366,-.263,.032);panel.add(led);electricLoads.push(led)
  }
- const logo=ksDecal('registerLogo',.43)
- logo.position.set(0,.011,-.126)
- terminal.add(logo)
- for(let i=0;i<11;i++)b((i-5)*.063,-.233,-.115,.039,.011,.010,dark)
- const cable=new T.CatmullRomCurve3([
-  new T.Vector3(.26,-.252,-.117),new T.Vector3(.28,-.35,-.179),
-  new T.Vector3(.23,-.44,-.165),new T.Vector3(.11,-.48,-.10)
- ])
- terminal.add(new T.Mesh(new T.TubeGeometry(cable,8,.009,5,false),new T.MeshLambertMaterial({color:'#252824'})))
- group(null)
- terminal.position.set(tillX-.075,1.735,.02);terminal.rotation.x=-.19;terminal.rotation.y=-.095
+ group(null);till.position.set(tillX,counterTop,tillZ)
 
- // Raised keys and the thermal printer are separate modules on the operator's side.
- b(4.995,1.262,.366,.49,.038,.234,bezel)
- for(let i=0;i<6;i++)for(let j=0;j<3;j++)
-  b(4.816+i*.072,1.291,.292+j*.067,.057,.024,.048,i===5?(j===2?'#b4854a':'#5d886d'):'#c8c0a3')
- const keyPrint=canvas(192,96,c=>{
-  c.font='bold 14px monospace';c.textAlign='center';c.textBaseline='middle'
-  const keys=['7','8','9','–','×','↶','4','5','6','+','÷','□','1','2','3','0','.','↵']
-  keys.forEach((key,i)=>{c.fillStyle=i%6===5?'#eee8cd':'#45483f';c.fillText(key,16+i%6*32,16+Math.floor(i/6)*32)})
- })
- const legends=new T.Mesh(new T.PlaneGeometry(.432,.201),new T.MeshLambertMaterial({map:keyPrint,transparent:true,depthWrite:false}))
- legends.position.set(4.996,1.304,.359);legends.rotation.x=-half;scene.add(legends)
- b(5.57,1.27,.316,.25,.08,.28,caseColor)
- b(5.57,1.315,.286,.185,.009,.093,bezel)
- const receiptMap=canvas(64,96,c=>{
-  c.fillStyle='#e2d9be';c.fillRect(0,0,64,96)
-  c.fillStyle='#6b695e';c.fillRect(9,12,35,3)
-  for(let i=0;i<5;i++){c.fillRect(9,24+i*9,19+(i%3)*5,2);c.fillRect(46,24+i*9,9,2)}
-  for(let i=0;i<8;i++)c.fillRect(12+i*5,74,2+i%2,11)
- })
- const paper=new T.PlaneGeometry(.15,.16,1,7)
- paper.rotateX(-half)
- const vertices=paper.attributes.position
- for(let i=0;i<vertices.count;i++){
-  const t=(vertices.getZ(i)+.08)/.16
-  vertices.setY(i,Math.sin(t*2.35)*.051+t*.019)
- }
- paper.computeVertexNormals()
- const receipt=new T.Mesh(paper,new T.MeshLambertMaterial({map:receiptMap,side:T.DoubleSide}))
- receipt.position.set(5.57,1.32,.342);scene.add(receipt)
+ const reader=new T.Group();reader.name='paymentTerminal';group(reader)
+ b(0,.022,0,.204,.044,.249,'#353b3c')
+ const face=new T.Group();face.position.set(0,.086,0);face.rotation.x=-1.33
+ reader.add(face)
+ const base=terminalHousing(.176,.296,.050,new T.MeshLambertMaterial({color:'#bbbfc0'}),.027,.007)
+ const cover=terminalHousing(.174,.290,.013,new T.MeshLambertMaterial({color:'#e4e6e1'}),.024,.005)
+ cover.position.z=.025;face.add(base,cover)
+ const display=new T.Mesh(new T.PlaneGeometry(.138,.192),paymentScreen)
+ display.name='paymentDisplay';display.position.set(0,-.007,.038);face.add(display)
+ const brand=ksDecal('paymentLogo',.044)
+ brand.rotation.y=0;brand.position.set(0,.067,.04);face.add(brand);electricLoads.push(brand)
+ const slot=new T.Mesh(new T.BoxGeometry(.107,.008,.003),bezel)
+ slot.position.set(0,-.124,.039);face.add(slot)
+ const printerSlot=new T.Mesh(new T.BoxGeometry(.107,.008,.003),bezel)
+ printerSlot.position.set(0,.122,.039);face.add(printerSlot)
+ mountPaymentReceipt(face,.122,.041)
+ group(null);reader.position.set(5.655,counterTop,.355);reader.rotation.y=-.12
 
  cy(4.34,1.083,.35,.105,.032,'#343630')
  cy(4.34,1.104,.35,.094,.014,steel)
@@ -510,8 +470,6 @@ export const loaves:T.Group[][]=[[],[]]
 export const vegetables:T.Group[]=[]
 export const ingredientMarkers:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
 export const freshMarkers:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
-export const sauceMarkers:T.Mesh[]=[]
-export const meatOrderKnobs:T.Mesh[]=[]
 function kitchen(){
  beginFurniture('grill')
  const grillSurface=surfaces.length,grillWall=walls.length
@@ -560,15 +518,8 @@ function kitchen(){
  b(-3.84,2.122,z,.215,.133,.216,dark)
  function knob(a:number,color:string){
   cy(-3.475,.778,a,.044,.08,dark).rotation.z=half
-  const button=new T.Group()
-  if(a===z||a===z-.24)group(button)
-  const face=cy(-3.427,.778,a,.037,.018,color)
-  face.rotation.z=half
-  if(a===z)meatOrderKnobs.unshift(face)
-  else if(a===z-.24)meatOrderKnobs.push(face)
-  if(a===z){props.meatOrderKnob=button;group(null)}
+  cy(-3.427,.778,a,.037,.018,color).rotation.z=half
   b(-3.416,.798,a,.008,.025,.008,cream)
-  if(a===z-.24)group(null)
  }
  for(const offset of [-.24,0,.24])knob(z+offset,dark)
  grillCenters.forEach((center,i)=>{
@@ -680,8 +631,7 @@ function kitchen(){
  indoorBin(-5.57,2.98,1)
  buildFryerStation()
  beginFurniture('drinks');fridge(3.21,3,-1);mountRadio(3.21,2.1,2.95,-1);target('radio',3.21,2.25,2.95,.60,.29,.34);endFurniture()
- f(4.67,7.07,2.12,.755,.765,wood,'wood')
- b(4.67,.78,7.07,2.19,.065,.8,'#be8854','wood')
+ buildComputerDesk()
  pcScreen=buildDeskComputer(target,poweredStrip)
  // Left of the monitor when facing the desk, clear of the mouse and keyboard.
  b(5.41,.832,6.85,.265,.039,.235,dark)
@@ -766,7 +716,7 @@ function fridge(x:number,z:number,front:1|-1){
   const bag=potatoBag()
   bag.position.set(x+(j%3-1)*.192,y+.014,z+.16-Math.floor(j/3)*.135)
   bag.visible=false
-  bags.push(bag)
+  scene.add(bag);bags.push(bag)
  }
  frozenShelves.push(bags)
  target('coldShelf'+i,x,y+.17,z,.76,.32,.55)
@@ -855,13 +805,19 @@ function ingredientMarker(x:number,index:number,raw=false){
  })
  const plaque=new T.Mesh(new T.PlaneGeometry(.112,.112),new T.MeshBasicMaterial({map}))
  if(raw){plaque.position.set(x,1.151,2.733);plaque.rotation.set(Math.PI*.27,Math.PI,0);freshMarkers.push(plaque)}
- else{plaque.position.set(x,1.073,.241);plaque.rotation.x=-Math.PI*.27;ingredientMarkers.push(plaque)}
+ else{plaque.position.set(x,vegetableTray.rim+.04,.241);plaque.rotation.x=-Math.PI*.27;ingredientMarkers.push(plaque)}
  scene.add(plaque)
 }
 function island(){
  const center=.87,length=9.98
  solid(center,.2,length,.96);shade(center,.2,length,.96)
- b(center,.915,.2,length,.075,.96,steel)
+ const {z,depth,floor,rim}=vegetableTray
+ const left=panX(0)-.375,right=panX(5)+.375
+ const slab=(x0:number,x1:number,z0:number,z1:number)=>b((x0+x1)/2,.915,(z0+z1)/2,x1-x0,.075,z1-z0,steel)
+ slab(center-length/2,left,-.28,.68)
+ slab(right,center+length/2,-.28,.68)
+ slab(left,right,-.28,z-depth/2)
+ slab(left,right,z+depth/2,.68)
  b(center,.46,-.25,length,.92,.07,'#234940','wood')
  for(let j=0;j<54;j++)b(-4+j*.184,.46,-.296,.096,.78,.045,wood,'wood')
  for(const y of [.08,.87])b(center,y,-.315,length,.044,.052,gold)
@@ -878,16 +834,19 @@ function island(){
  logo.position.z=-.014
  badge.add(logo)
 
- const ingredients=['#ba281b','#83a542','#eee3d7','#742352','#519543','#ffc32a','#93a75a','#f2d89e','#ed6132']
- ingredients.forEach((c,i)=>{
- const x=i<6?panX(i):sauceX(i-6)
- b(x,.97,.04,i<6?.711:.35,.065,.37,dark)
- if(i<6){
- b(x,.986,.04,.67,.023,.345,'#717a76')
- const portion=vegetablePan(i,x);scene.add(portion);vegetables.push(portion)
- ingredientMarker(x,i)
+ for(let i=0;i<6;i++){
+  const x=panX(i),sideHeight=rim-floor
+  b(x,floor-.008,z,.716,.016,.369,'#5c6562')
+  for(const sign of [-1,1]){
+   b(x+sign*.354,floor+sideHeight/2,z,.014,sideHeight,.363,steel)
+   b(x,floor+sideHeight/2,z+sign*.178,.718,sideHeight,.014,steel)
+   b(x+sign*.357,rim-.005,z,.025,.01,.394,'#87928e')
+   b(x,rim-.005,z+sign*.184,.689,.01,.026,'#87928e')
+  }
+  const portion=vegetablePan(i,x);scene.add(portion);vegetables.push(portion)
+  ingredientMarker(x,i)
  }
- })
+ for(let i=0;i<3;i++)b(sauceX(i),.97,.04,.35,.065,.37,dark)
  b(.27,.973,.48,.69,.031,.29,'#e1ba7e','wood')
  target('toolBoard',.27,1.035,.48,.69,.13,.29)
  group(props.tool=new T.Group())
@@ -895,30 +854,20 @@ function island(){
  b(.148,0,0,.155,.032,.048,dark)
  for(let i=0;i<3;i++)b(-.095,.007,-.03+i*.03,.119,.002,.009,'#535352')
  group(null);props.tool.position.set(.27,1.012,.48)
- for(let i=0;i<6;i++)target('food'+i,panX(i),1.065,.06,.71,.157,.41)
+ for(let i=0;i<6;i++)target('food'+i,panX(i),rim+.033,.06,.72,.16,.41)
  for(let i=0;i<3;i++)target('food'+(i+6),sauceX(i),1.13,.065,.35,.27,.39)
- for(let i=0;i<=6;i++)b(panX(i)-.375,1.018,.04,.021,.034,.39,steel)
- for(const z of [-.16,.235])b(-.42,1.018,z,4.52,.034,.018,steel)
+ for(let i=0;i<=6;i++)b(panX(i)-.375,.966,z,.026,.027,depth,steel)
  for(const x of [-2.67,-.42,1.83])cy(x,1.214,-.18,.019,.505,steel)
  b(-.42,1.44,.004,4.54,.02,.43,'#c7edf0','glass')
  b(-.42,1.22,-.197,4.54,.46,.018,'#c7edf0','glass')
  b(-.42,1.46,-.197,4.58,.04,.04,steel)
  for(let i=0;i<3;i++){
  const x=sauceX(i)
- group(props['sauce'+i]=new T.Group())
- props['sauce'+i].position.y=-.014
- const shell=new T.Mesh(new T.CylinderGeometry(.047,.047,.165,12),new T.MeshLambertMaterial({color:0xe9eddd,transparent:true,opacity:.32,depthWrite:false}))
- shell.name='shell'
- shell.position.set(x,1.098,.065);props['sauce'+i].add(shell)
- cy(x,1.195,.065,.037,.028,cream).name='cap'
- cy(x,1.222,.065,.012,.042,[cream,red,'#66854a'][i]).name='nozzle'
- const fill=cy(x,1.016,.065,.042,.16,[cream,'#d0441c','#93a75a'][i])
- fill.name='fill'
+ const bottle=props['sauce'+i]=new T.Group()
+ bottle.position.set(x,1.002,.065)
+ scene.add(bottle)
+ const {fill}=squeezeBottle(bottle,i)
  sauceLevels.push(fill)
- const label=sign(x,1.119,.114,.08,.039,[['KNOBI','SCHARF','KRÄUTER'][i]])
- label.name='sauceLabel';sauceMarkers.push(label)
- group(null)
-
  }
  closedCabinet(.87,.703,9.98,.91,.878,1)
 }
@@ -927,15 +876,15 @@ function bulkSauceStation(){
  for(let i=0;i<3;i++){
  // Bulk sauce tubes on the wall over the vegetable station.
  const sx=(handoff.left+handoff.right)/2+(i-1)*.41
- b(sx,1.82,3.35,.27,.39,.22,steel)
- b(sx,1.82,3.436,.35,.035,.095,steel)
- group(props['bulkSauce'+i]=new T.Group())
- const tank=new T.Mesh(new T.CylinderGeometry(.126,.126,.39,12),new T.MeshLambertMaterial({color:0xd9e4dc,transparent:true,opacity:.23,depthWrite:false}))
- props['bulkSauce'+i].add(tank)
- const bulk=cy(0,0,0,.119,.37,[cream,'#d0441c','#93a75a'][i]);bulkSauceLevels.push(bulk)
- cy(0,.20,0,.128,.024,steel);cy(0,-.20,0,.128,.024,steel)
- cy(0,-.23,0,.038,.09,steel)
- sign(0,.02,-.125,.20,.10,[['KNOBI','SCHARF','KRÄUTER'][i]],Math.PI,'#25463b')
+ // A slim mounting rail behind the tank leaves a clear sightline through the plastic.
+ b(sx,1.82,3.407,.077,.39,.066,steel)
+ for(const y of [1.625,2.015]){
+  b(sx,y,3.363,.144,.032,.127,steel)
+  b(sx,y,3.433,.198,.064,.019,dark)
+ }
+ const tank=props['bulkSauce'+i]=new T.Group()
+ group(tank)
+ bulkSauceLevels.push(dispenser(tank,i))
  group(null);props['bulkSauce'+i].position.set(sx,1.82,3.20)
  target('sauceRefill'+i,sx,1.75,3.20,.30,.48,.32)
  }
@@ -1053,61 +1002,26 @@ export const fryerX=-.73,fryerZ=3.10
 function buildFryerStation(){
  finish()
  beginFurniture('fryer')
- const x=fryerX,z=fryerZ,metal='#b9c5c6',rim='#eef5ee',dark='#30393c'
+ const x=fryerX,z=fryerZ
  solid(x,z,.70,.70)
  // Controls face the kitchen aisle.
  const body=new T.Group()
- group(body)
- for(const a of [-.26,.26])for(const d of [-.26,.26]){
-  cy(a,.064,d,.062,.047,dark).rotation.z=half
-  b(a,.13,d,.043,.095,.044,metal)
- }
- b(0,.47,0,.65,.65,.66,'#838f95')
- b(0,.45,.335,.61,.55,.026,metal)
- b(0,.66,.365,.255,.03,.045,dark)
- for(let i=0;i<5;i++)b(0,.21+i*.024,.351,.32,.011,.008,dark)
- b(0,.835,.355,.68,.174,.07,metal)
- b(0,.835,.394,.57,.125,.014,dark)
- b(0,.82,0,.70,.05,.70,metal)
- for(const k of [-1,1]){
-  b(k*.335,.93,0,.03,.20,.70,metal)
-  b(0,.93,k*.335,.66,.20,.03,metal)
- }
+ group(null)
+ scene.add(body)
+ fryerCabinet(body)
  for(const side of [-1,1]){
-  b(side*.332,1.04,0,.04,.055,.72,rim)
-  b(0,1.04,side*.33,.67,.055,.04,rim)
- }
- b(0,1.04,0,.018,.055,.64,rim)
- b(0,1.15,-.34,.69,.34,.06,metal)
- for(const side of [-1,1]){
-  const a=side*.16
-  b(a,.856,.404,.12,.051,.01,'#902e21')
-  for(let i=0;i<4;i++)b(a-.045+i*.03,.803,.404,.019,.016,.01,i===0?'#64ee91':rim)
-  b(a, .981,0,.296,.009,.61,'#b57617')
-  for(let n=0;n<4;n++)b(a-.095+n*.06,.987,.14*Math.cos(n*4),.038,.002,.095,'#ecc351')
-  // The rear rack stays fixed while each basket moves in its own local frame.
-  for(const height of [1.32,1.52])b(a,height,-.33,.16,.026,.037,rim)
-  for(const k of [-1,1])b(a+k*.076,1.37,-.33,.026,.33,.037,metal)
-  const basket=wells[side===1?0:1].basket
-  group(basket)
-  for(const k of [-1,1]){
-   for(let i=0;i<9;i++)b(k*.128,.05,-.2+i*.05,.009,.118,.008,metal)
-   for(let i=0;i<6;i++)b(0,i*.021,k*.20,.26,.007,.008,rim)
-   b(k*.024,.138,.27,.012,.22,.012,metal).rotation.x=.65
-   for(const h of [0,.11])b(k*.128,h,0,.012,.012,.41,rim)
-   for(let i=0;i<5;i++)b(k*.128,.004+i*.023,0,.006,.006,.40,metal)
-  }
-  b(0,.222,.455,.055,.045,.26,dark)
-  for(let i=0;i<8;i++)b(-.112+i*.032,-.004,0,.008,.007,.40,rim)
-  group(body)
+  const a=side*.16,index=side===1?0:1
+  const basket=wells[index].basket
+  wireBasket(basket,index)
+  collisionGroups.push(basketColliders(basket))
   body.add(basket)
   basket.position.set(a,1.022,0)
-  target(side===1?'fry0':'fry1',x-a,1.14,z-.066,.316,.39,.79)
+  target(side===1?'fry0':'fry1',x-a,1.08,z-.066,.316,.45,.79)
  }
  group(null)
  body.position.set(x,0,z)
  body.rotation.y=Math.PI
- collisionGroups.push(body)
+ collisionGroups.push(fryerColliders(body))
  endFurniture()
  // Only the station belongs to this footprint, including its raised handles.
  furnitureAreas.set('fryer',new T.Box3().setFromObject(body))

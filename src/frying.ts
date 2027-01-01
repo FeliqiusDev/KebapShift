@@ -1,29 +1,14 @@
-import {oilDrop} from './audio'
-﻿import * as T from 'three'
-import {group,box,scene} from './art'
+import {oilDrop,grillClick,toastReady} from './audio'
+import * as T from 'three'
+import {group,box,scene,worldHud,canvas} from './art'
+import {tr} from './i18n'
+import {fryerOil} from './fryer-oil'
+import {fryDuration as duration,burnAt} from './rules'
 import {actionArm,poseActionArm,supportPlate} from './held-arm'
 
-export function potatoSticks(raw=false){
- const pile=new T.Group()
- group(pile)
- for(let i=0;i<32;i++){
-  const stick=box((i%8-3.5)*.021,.012+Math.floor(i/8)*.017,Math.sin(i*7)*.048,
-   .015,.015,.096+.032*Math.sin(i*3),raw?'#f8e0a4':['#ffa932','#ffce53','#e79928','#ffd369'][i%4])
-  stick.rotation.set(.15*Math.sin(i),.84*Math.sin(i*2),.08*Math.cos(i))
- }
- group(null)
- return pile
-}
-export function potatoBag(){
- const bag=new T.Group()
- group(bag)
- box(0,.098,0,.142,.174,.076,'#b52f24')
- for(const y of [.01,.188])box(0,y,0,.155,.018,.02,'#f3dbac')
- box(0,.106,.039,.127,.057,.003,'#fff3d2')
- for(let i=0;i<6;i++)box((i-2.5)*.015,.108,.042,.011,.036+.016*Math.sin(i),.004,'#ef9824').rotation.z=.22*Math.sin(i)
- group(null)
- return bag
-}
+import {openPacket,potatoSticks,servingLayoutData} from './potatoes'
+export {duration,burnAt}
+export {potatoSticks,potatoBag} from './potatoes'
 
 let arm:ReturnType<typeof actionArm>
 const rig=new T.Group()
@@ -33,11 +18,19 @@ const dishTarget=new T.Vector3()
 const fryPosition=new T.Vector3()
 const plateHand= new T.Group()
 let support:ReturnType<typeof actionArm>
-export const duration=8
-export const wells=[0,1].map(()=>({
- basket:new T.Group(),food:potatoSticks(true),foam:new T.Group(),time:0
-}))
-let motion:{index:number,age:number,bag:T.Group|null,plate?:T.Group}|undefined
+const homeHeight=1.022,oilHeight=.895
+const smooth=T.MathUtils.smoothstep
+const moveDuration=.48,gripDuration=.74
+type BasketState={loaded:boolean,down:boolean,depth:number}
+export const wells=[0,1].map(()=>{
+ const foam=new T.Group()
+ return {
+  basket:new T.Group(),food:potatoSticks(true),foam,oil:fryerOil(foam),time:0,loaded:false,down:false,depth:0,
+  clock:new T.Sprite(new T.SpriteMaterial()),lastLabel:'',drips:new T.Group(),drain:0
+ }
+})
+type Motion={index:number,age:number,bag:T.Group|null,plate?:T.Group,foil?:number[],handle?:boolean}
+let motion:Motion|undefined
 export const fryingBusy=()=>!!motion
 export function setupFrying(){
  arm=actionArm(0)
@@ -54,38 +47,94 @@ export function setupFrying(){
  scene.add(rig)
  rig.visible=false
  for(const well of wells){
+  well.clock.name='fryerTimer'
+  well.clock.position.copy(well.basket.localToWorld(new T.Vector3(0,.425,0)))
+  well.clock.scale.set(.294,.096,1)
+  well.clock.visible=false
+  worldHud.add(well.clock)
+  group(well.drips)
+  for(let i=0;i<12;i++)box(.103*Math.sin(i*13),0,.166*Math.cos(i*7),.005,.012,.005,'#ffcb59')
+  group(null)
+  well.basket.parent!.add(well.drips)
+  well.drips.position.x=well.basket.position.x
+  well.drips.visible=false
   well.basket.add(well.food)
   well.food.visible=false
-  group(well.foam)
-  for(let i=0;i<32;i++){
-   const bubble=box(Math.sin(i*17)*.112,0,Math.cos(i*13)*.177,.011,.011,.011,'#fff0ae')
-   bubble.userData.size=bubble.scale.x
-  }
-  group(null)
-  well.basket.parent!.add(well.foam)
-  well.foam.position.set(well.basket.position.x,.981,0)
-  well.foam.visible=false
+  well.oil.mount(well.basket.parent as T.Group,well.basket.position.x)
  }
 }
 export function startBasket(index:number,bag:T.Group|null,plate?:T.Group){
  const well=wells[index]
+ well.drips.visible=false
+ well.drain=0
  if(bag){
-  well.time=.001
+  well.time=0
+  well.loaded=true
+  shadeFries(well)
+  well.food.visible=false
+  well.food.children.forEach(stick=>stick.visible=false)
   bag.visible=true
   bag.scale.setScalar(1)
   rig.add(bag)
- }else well.time=0
- plateHand.visible=!!plate
+ }else{well.time=0;well.loaded=false}
+ plateHand.visible=!!plate||!!bag
  // Keep the inventory model intact for thumbnails and first-person visibility.
  if(plate){
   plate=plate.clone()
   plate.children[1].visible=false
   rig.add(plate)
  }
- motion={index,age:0,bag,plate}
+ motion={index,age:0,bag,plate,foil:bag?openPacket(bag):undefined}
  rig.visible=true
 }
-export function restoreFrying(times:number[]=[]){
+export function toggleBasket(index:number){
+ const well=wells[index]
+ if(!well.loaded||motion)return
+ well.down=!well.down
+ well.foam.visible=false
+ well.drips.visible=false
+ well.drain=0
+ motion={index,age:0,bag:null,handle:true}
+ plateHand.visible=false
+ rig.visible=true
+}
+export function emptyBurntBasket(index:number){
+ const well=wells[index]
+ if(!well.down&&well.time>=burnAt){
+  well.loaded=false
+  well.time=0
+  well.food.visible=well.clock.visible=false
+ }
+}
+
+function positionBasket(well:typeof wells[number]){
+ const t=smooth(well.depth,0,1)
+ well.basket.position.y=T.MathUtils.lerp(homeHeight,oilHeight,t)+.025*Math.sin(Math.PI*t)
+ well.basket.position.z=.044*Math.sin(Math.PI*t)
+ well.basket.rotation.x=-.065*Math.sin(Math.PI*t)
+}
+const raw=new T.Color('#f8e0a4'),gold=new T.Color('#ffbb35'),char=new T.Color('#170f0b')
+export function burntPortion(){
+ const pile=potatoSticks()
+ // The golden portions share materials. Only darken the discarded portion.
+ for(const stick of pile.children){
+  const mesh=stick as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+  mesh.material=mesh.material.clone()
+  mesh.material.color.copy(char)
+ }
+ return pile
+}
+function shadeFries(well:typeof wells[number]){
+ const browning=smooth(well.time,0,duration)
+ const burnt=well.time>=burnAt
+ for(const stick of well.food.children){
+  const mat=(stick as T.Mesh).material as T.MeshLambertMaterial
+  if(burnt)mat.color.copy(char)
+  else mat.color.copy(raw).lerp(gold,browning)
+ }
+}
+
+export function restoreFrying(times:number[]=[],states?:BasketState[],preserveEffects=false){
  motion?.plate?.removeFromParent()
  motion?.bag?.removeFromParent()
  if(motion)wells[motion.index].basket.rotation.x=0
@@ -93,18 +142,23 @@ export function restoreFrying(times:number[]=[]){
  motion=undefined
  rig.visible=false
  wells.forEach((well,i)=>{
-  well.time=T.MathUtils.clamp(times[i]||0,0,duration)
-  well.basket.position.z=0
+  const state=states?.[i]
+  well.time=T.MathUtils.clamp(times[i]||0,0,burnAt)
+  // Older saves automatically submerged unfinished portions and raised cooked ones.
+  well.loaded=well.time>0||!!state?.loaded
+  well.down=well.loaded&&(state?.down??well.time<duration)
+  well.depth=well.loaded?T.MathUtils.clamp(state?.depth??Number(well.down),0,1):0
+  well.drain=0
+  well.drips.visible=well.clock.visible=false
   well.basket.rotation.set(0,0,0)
-  well.basket.position.y=well.time&&well.time<duration ? .895 : 1.022
-  well.food.visible=!!well.time
+  positionBasket(well)
+  well.food.visible=well.loaded
+  shadeFries(well)
   well.food.scale.setScalar(1)
   well.food.children.forEach((stick,j)=>{stick.visible=true;stick.position.x=(j%8-3.5)*.021;stick.position.z=Math.sin(j*7)*.048;stick.position.y=.012+Math.floor(j/8)*.017;stick.rotation.x=.15*Math.sin(j)})
-  well.foam.visible=false
+  if(!preserveEffects)well.oil.reset(well.depth)
  })
 }
-const smooth=T.MathUtils.smoothstep
-const homeHeight=1.022
 function servePose(index:number,age:number,dt:number){
  const {basket,food}=wells[index]
  const lift=smooth(age,.22,.62)-smooth(age,2.88,3.24)
@@ -137,32 +191,60 @@ function servePose(index:number,age:number,dt:number){
   })
  }
 }
+const loadDuration=2.48,firstRelease=1.23
+const mouth=new T.Vector3(),outlet=new T.Vector3()
+const packetRotation=new T.Quaternion(),packetAngles=new T.Euler()
+// All coordinates here are basket-local. The stream and the hand follow the same
+// seam, including on slow frames where several fries leave in one tick.
+function packetPose(age:number,basketX:number){
+ const turn=smooth(age,.71,1.32)-smooth(age,1.94,2.34)
+ const shake=Math.sin((age-1.39)*25)*(smooth(age,1.39,1.53)-smooth(age,1.83,1.98))
+ const reach=smooth(age,.62,1.25)
+ packetAngles.set(.2-.49*turn,.08*(1-turn),2.95*turn+.075*shake,'YXZ')
+ packetRotation.setFromEuler(packetAngles)
+ mouth.set((.022-basketX)*(1-reach)+.012*shake,.438-.213*reach+.013*shake+.054*Math.sin(turn*Math.PI),.268-.26*reach)
+}
+function pour(age:number,well:typeof wells[number],foil:number[]){
+ const pull=smooth(age,.31,.52)
+ foil[0]=pull+.08*Math.sin(18*(age-.52))*(pull-smooth(age,.52,.73))
+ foil[1]=smooth(age,1.25,1.98)
+ well.food.visible=age>=firstRelease
+ well.food.children.forEach((stick,j)=>{
+  const release=firstRelease+j*.014+.033*Math.sin(j*2.7)
+  const seconds=age-release
+  stick.visible=seconds>=0
+  if(!stick.visible)return
+  const x=(j%8-3.5)*.021,y=.012+Math.floor(j/8)*.017,z=Math.sin(j*7)*.048
+  const t=Math.min(1,seconds/.211)
+  if(t<1){
+   packetPose(release,well.basket.position.x)
+   outlet.set(x*.62,0,z*.32).applyQuaternion(packetRotation).add(mouth)
+   stick.position.set(T.MathUtils.lerp(outlet.x,x,t),T.MathUtils.lerp(outlet.y,y,t*t),T.MathUtils.lerp(outlet.z,z,t))
+  }else stick.position.set(x,y,z)
+  stick.rotation.x=.15*Math.sin(j)+(1.48+.38*Math.sin(j*5))*(1-t)
+  stick.rotation.y=.84*Math.sin(j*2)*t
+ })
+
+}
+
 export function fryTick(dt:number,power:boolean){
  if(motion){
   motion.age+=dt
   const {age,index,bag}=motion,well=wells[index]
-  if(bag){
-   well.food.scale.setScalar(1)
-   well.food.visible=age>.37
-   well.food.children.forEach((stick,j)=>{
-    const fall=smooth(age,.37+j*.012,.63+j*.012)
-    stick.visible=fall>0
-    stick.position.x=(j%8-3.5)*.021
-    stick.position.z=Math.sin(j*7)*.048
-    stick.position.y=.012+Math.floor(j/8)*.017+.22*(1-fall*fall)
-    stick.rotation.x=.15*Math.sin(j)+1.4*(1-fall)
-   })
-   well.basket.position.y=homeHeight-.127*smooth(age,.98,1.53)
+  if(motion.handle){
+   if(age>=gripDuration){rig.visible=false;motion=undefined}
+  }else if(bag){
+   pour(age,well,motion.foil!)
   }else{
    servePose(index,age,dt)
   }
-  if(age>=(bag?1.55:serveDuration)){
+  if(motion&&age>=(bag?loadDuration:serveDuration)){
    if(motion.plate){
     motion.plate.visible=true
     motion.plate.children[1].visible=true
     motion.plate.children[1].children.forEach((stick,j)=>{
      stick.visible=true
-     stick.position.set((j%8-3.5)*.021,.012+Math.floor(j/8)*.017,Math.sin(j*7)*.048)
+     stick.position.copy(servingLayoutData[j].center)
     })
    }
    motion.plate?.removeFromParent()
@@ -172,25 +254,72 @@ export function fryTick(dt:number,power:boolean){
   }
  }
  wells.forEach((well,i)=>{
-  if(motion?.index===i)return
-  const cooking=power&&well.time>0&&well.time<duration
-  well.foam.visible=cooking
-  if(!cooking)return
-  well.time=Math.min(duration,well.time+dt)
-  well.basket.position.y=.895+.127*smooth(well.time,7.15,duration)
-  const gold=smooth(well.time,1,duration)
-  for(const stick of well.food.children){
-   const mat=(stick as T.Mesh).material as T.MeshLambertMaterial
-   mat.color.setRGB(.95,.74-.24*gold,.37-.31*gold)
+  if(motion?.index===i&&!motion.handle){updateOil(well,dt,power);return}
+  const remaining=well.down?(1-well.depth)*moveDuration:0
+  if(well.depth!==Number(well.down)){
+   const before=well.depth
+   well.depth=T.MathUtils.clamp(well.depth+(well.down?1:-1)*dt/moveDuration,0,1)
+   positionBasket(well)
+   if(before<=.31&&well.depth>.31&&well.loaded)oilDrop(-.73-well.basket.position.x)
+   if(well.depth===Number(well.down)){
+    grillClick(-.73-well.basket.position.x,well.down)
+    if(!well.down){well.drain=.55;oilDrop(-.73-well.basket.position.x)}
+   }
   }
-  well.foam.children.forEach((bubble,j)=>{
-   const t=(well.time*3+j*.317)%1
-   bubble.position.y=t*t*(.04+j%5*.017)
-   bubble.scale.setScalar(bubble.userData.size*Math.sin(Math.PI*t)*1.24)
-  })
-  if(well.time===duration)well.foam.visible=false
+  if(well.drain>0){
+   well.drain=Math.max(0,well.drain-dt)
+   well.drips.visible=well.drain>0
+   well.drips.children.forEach((drop,j)=>{
+    const t=(.55-well.drain-.032*j)/.095
+    drop.visible=t>=0&&t<1
+    drop.position.y=homeHeight-.041*t*t
+   })
+  }
+  const heating=power&&well.loaded&&well.down&&well.depth===1&&well.time<burnAt
+  if(heating){
+   const before=well.time
+   well.time=Math.min(burnAt,before+Math.max(0,dt-remaining))
+   if(before<duration&&well.time>=duration)toastReady(-.73-well.basket.position.x)
+   shadeFries(well)
+  }
+  updateOil(well,dt,power)
  })
 }
+function updateOil(well:typeof wells[number],dt:number,power:boolean){
+ const active=power&&well.loaded&&well.down&&well.depth===1&&well.time<burnAt
+ well.oil.update(dt,well.depth,power,active,well.time)
+}
+export function guestFryerEffects(dt:number,power:boolean){
+ for(const well of wells)updateOil(well,dt,power)
+}
+// Small world-space displays share the grill palette and hide during capture.
+export function basketTimers(power:boolean){
+ wells.forEach((w,i)=>{
+  const {clock,time}=w
+  clock.visible=w.loaded&&!(motion?.index===i&&motion.bag)
+  if(!clock.visible)return
+  const burnt=time>=burnAt,ready=time>=duration,active=power&&w.down&&w.depth===1
+  const fraction=ready?(burnAt-time)/(burnAt-duration):time/duration
+  const width=Math.round(144*fraction)
+  const seconds=Math.ceil((ready?burnAt:duration)-time)
+  const paused=!active&&!burnt
+  const label=burnt?tr('VERBRANNT'):(ready?tr('FERTIG')+' ':'')+seconds+'s'
+  const ink=burnt?'#ff7051':ready?(seconds<=2?'#ff9955':'#b0ff8c'):'#ffcd70'
+  const key=label+':'+width+':'+paused
+  if(w.lastLabel===key)return
+  w.lastLabel=key
+  const map=clock.material.map??canvas(160,52,()=>{})
+  const c=map.image.getContext('2d')
+  c.fillStyle='#192820';c.fillRect(0,0,160,52)
+  c.fillStyle=ink;c.font='bold 21px monospace';c.textAlign='center';c.fillText(label,paused?90:80,27,paused?120:148)
+  if(paused){c.fillRect(10,11,5,16);c.fillRect(19,11,5,16)}
+  c.fillStyle='#523c32';c.fillRect(8,35,144,10)
+  c.fillStyle=ink;c.fillRect(8,35,width,10)
+  map.needsUpdate=true
+  if(!clock.material.map){clock.material.map=map;clock.material.needsUpdate=true}
+ })
+}
+
 export function fryingFrame(cam:T.Camera){
  if(!motion)return
  const {age,index,bag}=motion
@@ -198,14 +327,30 @@ export function fryingFrame(cam:T.Camera){
 
  const right=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion)
  const hand=basket.localToWorld(new T.Vector3(0,.222,.45))
+ if(motion.handle){
+  const grip=smooth(age,0,.13)-smooth(age,moveDuration,gripDuration)
+  const rest=new T.Vector3(.2,-.31,-.42).applyQuaternion(cam.quaternion).add(cam.position)
+  hand.lerp(rest,1-grip)
+  poseActionArm(arm,cam.position,right,hand,.32+.61*grip,.31,-.12-.12*wells[index].depth)
+  return
+ }
  if(bag){
-  const tilt=smooth(age,.09,.38)-smooth(age,.98,1.32)
-  const reach=smooth(age,0,.35)-smooth(age,1.02,1.38)
-  hand.set(.18,-.21,-.5).applyQuaternion(cam.quaternion).add(cam.position)
-  hand.lerp(basket.localToWorld(new T.Vector3(0,.37,.03)),reach)
-  bag.rotation.set(2.85*tilt,Math.PI,.05*Math.sin(age*27)*tilt,'YXZ')
-  bag.scale.setScalar(1-.94*smooth(age,1.24,1.51))
-  bag.position.copy(hand).sub(new T.Vector3(0,.1*bag.scale.y,0).applyQuaternion(bag.quaternion))
+  packetPose(age,basket.position.x)
+  const enter=smooth(age,0,.24),exit=smooth(age,2.08,loadDuration)
+  const pinch=smooth(age,.04,.27)-smooth(age,.52,.79)
+  const pull=smooth(age,.31,.52)
+  bag.quaternion.copy(basket.getWorldQuaternion(new T.Quaternion())).multiply(packetRotation)
+  bag.position.copy(mouth)
+  basket.localToWorld(bag.position)
+  bag.position.sub(new T.Vector3(0,.202,0).applyQuaternion(bag.quaternion))
+  bag.position.addScaledVector(right,.15*(1-enter)+.32*exit)
+  bag.position.y-=.14*(1-enter)+.45*exit
+  // One hand holds the body while the other pulls the front lip towards the player.
+  hand.set(.061-.108*smooth(age,.76,1.31),.064,.004).applyQuaternion(bag.quaternion).add(bag.position)
+  const fingers=new T.Vector3(-.049+.031*pull,.199,.037*pull).applyQuaternion(bag.quaternion).add(bag.position)
+  const rest=new T.Vector3(-.29,-.45,-.32).applyQuaternion(cam.quaternion).add(cam.position)
+  plateHand.visible=pinch>0
+  if(plateHand.visible)poseActionArm(support,cam.position,right,rest.lerp(fingers,pinch),.22+.6*pinch,-.25,.25)
  }
  if(motion.plate){
   const dish=motion.plate
@@ -224,16 +369,16 @@ export function fryingFrame(cam:T.Camera){
    const t=T.MathUtils.clamp((age-release)/.185,0,1)
    stick.visible=age>=release
    if(!stick.visible)return
-   fryPosition.set((j%8-3.5)*.021,.012+Math.floor(j/8)*.017,Math.sin(j*7)*.048)
+   fryPosition.copy(servingLayoutData[j].center)
    if(t<1){
     const lip=basket.localToWorld(new T.Vector3(-.13,.1,Math.sin(j*7)*.048))
-    dish.worldToLocal(lip)
+    pile.worldToLocal(lip)
     const height=fryPosition.y
     fryPosition.lerpVectors(lip,fryPosition.clone(),t)
     fryPosition.y=T.MathUtils.lerp(lip.y,height,t*t)
    }
    stick.position.copy(fryPosition)
-   stick.rotation.z=.08*Math.cos(j)+1.85*(1-t)*Math.sin(j*4)
+   stick.rotation.z=.45*Math.cos(j)+1.85*(1-t)*Math.sin(j*4)
   })
  }
  if(!bag){

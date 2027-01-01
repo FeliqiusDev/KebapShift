@@ -182,7 +182,10 @@ export function surroundings(){
  for(const x of [-2.08,1.6,5])exteriorLamp(x,2.48,7.78,1.23,'yardDownlight')
  const mesh=canvasFence()
  function fence(x:number,z:number,w:number,angle=0){
+  // The wire texture spans 12 metres on the rear fence. Crop shorter panels at the posts.
   const panel=new T.Mesh(new T.PlaneGeometry(w,2.05),mesh)
+  const uv=panel.geometry.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*w/12)
   panel.position.set(x,1.04,z);panel.rotation.y=angle;scene.add(panel)
   for(const y of [.12,2.07])b(x,y,z,w,.049,.05,'#646961').rotation.y=angle
   for(let i=0;i<=Math.ceil(w/2);i++){

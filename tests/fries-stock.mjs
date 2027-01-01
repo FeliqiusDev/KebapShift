@@ -15,11 +15,12 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import {furniturePreview} from "./environment"
  import {fryingFrame,wells,startBasket,fryTick,restoreFrying,potatoBag,potatoSticks} from "./frying"
  import * as T from "three"
+ import {stockHoverFrame,clearShelfFocus,aimShelf} from './cooking'
  import {aim,use} from './service'
  import {give,take,equipped} from './inventory'
  import {SupplyBox} from './supply'
- import {frozenShelves} from './environment'
- window.test={aim,use,give,take,equipped,SupplyBox,frozenShelves,T,fryingFrame,wells,startBasket,fryTick,restoreFrying,potatoBag,potatoSticks,furniturePreview,removeLoose,looseId,trafficFrame,player,scene,startTestShift,snapshot,apply,orderSupplies,deliveryTick,deliveryVisible,movingDelivery,deliverySnapshot,looseItems}
+ import {loaves,wraps,freshStock,frozenShelves} from './environment'
+ window.test={loaves,wraps,freshStock,aimShelf,stockHoverFrame,clearShelfFocus,aim,use,give,take,equipped,SupplyBox,frozenShelves,T,fryingFrame,wells,startBasket,fryTick,restoreFrying,potatoBag,potatoSticks,furniturePreview,removeLoose,looseId,trafficFrame,player,scene,startTestShift,snapshot,apply,orderSupplies,deliveryTick,deliveryVisible,movingDelivery,deliverySnapshot,looseItems}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -58,14 +59,55 @@ try{
  cam.lookAt(chosen.position.x,home+.1,chosen.position.z)
  cam.updateMatrixWorld()
  const hint=t.aim(cam)
- if(chosen.position.y<=home)throw Error('wrong lifted bag')
+ if(chosen.position.y!==home)throw Error('instant lift')
+ t.stockHoverFrame(.08)
+ const mid=chosen.position.y
+ t.stockHoverFrame(.15)
+ const high=chosen.position.y
+ t.stockHoverFrame(.35)
+ if(!(home<mid&&mid<high&&high!==chosen.position.y))throw Error('lift or bob')
+ t.clearShelfFocus()
+ t.stockHoverFrame(.1)
+ if(chosen.position.y<=home||chosen.position.y>=high)throw Error('descent')
+ t.stockHoverFrame(.15)
+ if(chosen.position.y!==home)throw Error('return')
+ t.aim(cam)
  t.use()
  if(chosen.visible||!row[5].visible)throw Error('wrong bag taken')
  if(t.equipped()?.kind!=='frozenFries')throw Error('take '+hint)
  const saved=t.snapshot()
  t.apply(saved)
  if(t.frozenShelves[2].filter(b=>b.visible).length!==5)throw Error('restore')
+ const bag=t.equipped()
+ const returned=interact()
+ if(t.snapshot().kitchen.frozenStock[2]!==6||t.equipped()===bag||bag.model.parent)throw Error('return to partially filled shelf '+returned)
+ t.aim(cam);t.use()
+ if(t.equipped()?.kind!=='frozenFries')throw Error('take again')
+ cam.lookAt(-3.85,.44,4);cam.updateMatrixWorld()
+ const moved=interact()
+ if(t.snapshot().kitchen.frozenStock.join()!=='1,0,5,0')throw Error('empty shelf '+moved+' '+t.snapshot().kitchen.frozenStock)
  console.log(stored,hint,saved.kitchen.frozenStock)
+ })
+ await page.evaluate(()=>{
+  const t=test,T=t.T
+  t.startTestShift()
+  const state=t.snapshot()
+  state.kitchen.stock=[3,3];state.kitchen.wrapStock=[5,5];state.kitchen.freshCounts.fill(6);state.kitchen.freshTypes=[0,1,2,3,4,5]
+  t.apply(state)
+  t.scene.updateMatrixWorld(true)
+  for(const [id,stack] of [...t.loaves,...t.wraps,...t.freshStock].entries()){
+   const unit=stack.filter(o=>o.visible).at(-1)
+   if(!unit)throw Error('empty stack '+id)
+   const pos=unit.getWorldPosition(new T.Vector3())
+   const ray=new T.Ray(pos.clone().add(new T.Vector3(0,1,0)),new T.Vector3(0,-1,0))
+   const base=stack.map(o=>o.position.y)
+   t.clearShelfFocus()
+   const target=t.aimShelf(id<4?'bread'+id:'fresh'+(id-4),ray)
+   t.stockHoverFrame(.2)
+   if(target!==unit||stack.filter((o,i)=>o.position.y!==base[i]).length!==1)throw Error('selection '+id)
+   t.clearShelfFocus();t.stockHoverFrame(.3)
+   if(stack.some((o,i)=>o.position.y!==base[i]))throw Error('reset '+id)
+  }
  })
  assert.deepEqual(failures,[])
 }finally{await browser.close()}

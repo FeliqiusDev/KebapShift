@@ -497,3 +497,35 @@ Build und gezielter Browsercheck f�r Koffer, Zufahrt, Gehweg und Despawn besta
 - 31.12.2026 – Lokaler Entwickler-Order-Editor per K: Bestand begrenzt Zutatenauswahl, Getränke, Dürüm und Pommes; Apply setzt das Rezept am aktuellen Orderindex. `npm run build` und `node tests/force-order-test.mjs` in Edge bestanden, inklusive Stock-Limits, Fries-Beilage, Zutaten-Extras, Sauce, Ayran, Escape und mobilem Scrolllayout.
 - [x] Spüle geprüft mit npm run build, npm run test:saves und node tests/sink-test.mjs in Edge (Zielen, beide Türen, Entnahme, Rückgabe, Waschen und Altbestand). Gemeinsames Spülen im Multiplayer noch offen für einen manuellen Test.
 - Gemüsesorten und Laden-PC: Vollbuild, veg-placement-test.mjs und vegetable-desk-test.mjs in Edge bestanden. Geprüft wurden sechs Sorten in gemischten Schneidesequenzen, die Weitergabe an die Thekenfächer sowie Anvisieren, Öffnen und Bedienen von Kebab OS am neuen Monitor. Nahansichten von Arbeitsplatz und Fächern in Edge gesichtet. Der ältere computer-test.mjs zielt noch auf den früheren PC-Standort. Gerätespezifische Touch- und Mehrspielerprüfung offen.
+
+- Pommes und Vorräte: Vollbuild sowie fries-stock, drink-shelves-test, check-preview, fries-orders und customer-food-animation in Edge bestanden. Tüte, Teller und Pixelbild gerendert und gesichtet.
+
+## Interner Änderungsverlauf bis 1.0.4
+
+Die öffentlichen Versionshinweise zu 1.0.4 bündeln die Änderungen seit 1.0.3.
+
+- Neue goldene Pommes mit unterschiedlichen Formen und Bräunungsgraden, locker auf dem Teller verteilt. Gäste essen von oben. Das Rezeptbuch zeigt den fertigen Teller als Pixelbild.
+- Neue 3D-Tüte mit beidseitigem, randlosem KS-Print und FRIES-Schriftzug. Einheitliche Darstellung in Lieferung, Kühlschrank, Hand und Laden-PC.
+- Beim Befüllen öffnet die zweite Hand die Naht. Die Tüte dreht sich über dem gewählten Korb, die Pommes fallen aus der Öffnung und die leere Tüte fällt zusammen.
+- Sanftes Anheben, Schweben und Absenken für Tiefkühlpommes, alle Getränke, einzelne Stücke in den Gemüsekörben sowie jeweils das oberste Fladenbrot und Dürüm.
+- Deckel und Front der Lieferkiste zeigen jetzt die neue KS-Friestüte.
+- Beide Frittierkörbe nach dem Befüllen per Klick absenken und anheben. Garzeit pausiert außerhalb des Öls. Eigene Anzeigen, abgestufte Bräunung, Verbrennen und Entsorgen, neue Griff- und Abtropfanimationen.
+- Kurzanleitung im Pommes-Rezept. Verbrannte Pommes als eigenen Gegenstand entnehmen und selbst in den Abfall werfen.
+- Einzelne ungeöffnete Pommes-Tüten lassen sich ins gewählte Fach des Lagerkühlschranks zurücklegen.
+- Pommes bleiben bis zum Verbrennen goldgelb und werden erst dann schwarz.
+- Gleichmäßige Maschen auf beiden Seiten der LKW-Einfahrt.
+- Transparente Soßentanks, Dosierflaschen und Nachfüllflaschen mit gebogenen KS-Etiketten, Sortenfarben und Füllskalen an Tank und Dosierflasche.
+- Einheitliche Soßenfarben in Tanks und Flaschen, weiße Dosierspitzen mit angebundener Schutzkappe.
+- Beim Nachfüllen und Belegen passen Soßenstrahl und abgerundete Soßenstreifen zu Auslass und Füllfarbe.
+- Edelstahl-Fritteuse mit Drahtkörben, bewegter Öloberfläche, Wellen, Blasen, Spritzern und auslaufendem Dampf.
+- Mitarbeitertür als verzinkte Stahltür mit heller Zarge, schwarzen Griffen und beidseitigem Stopphand-Schild.
+- Schwarzer Schreibtisch mit Stahlgestell und T-Füßen für das komplette Kebab-OS-Setup.
+- Kassenlayout mit größerer Produktvorschau für umfangreiche Bons. Großer Bon mit Pommes und Cola in Edge auf Deutsch und Englisch gesichtet. tutorial-order-display-test, fries-orders und Vollbuild bestanden.
+- Neue Doppeldisplay-Kasse und KS-Kartenterminal. Kasse und Logo in Edge von beiden Seiten gesichtet. fries-orders prüft Ablehnung, Annahme, Auszahlung, Abschalten und Rückkehr zur neutralen Anzeige. tutorial-order-display-test und Vollbuild bestanden.
+- Kartenterminal im Mehrspieleraufbau offen. Der reguläre Mehrspielertest stoppt am deaktivierten Modus. Ein Versuch mit Freischaltung im Testbundle stoppte vor dem Kassentest beim Erstellen des Raumcodes.
+- Animierter KS-Bon und eingelassene Gemüseschalen mit dichterer Füllung. Volle, teilweise gefüllte und leere Schalen sowie den Bon in Edge gesichtet. fries-orders, vegetable-desk-test und Vollbuild bestanden.
+- Fleischtransfer und Papierlabels in Edge gesichtet. durum-wrap-test prüft das gemeinsame Fleischmaterial und die Form. sauce-models-test und Vollbuild bestanden.
+- Temporärer Fehlerhinweis auf der Kasse und schwebende Zutatenpfeile. In Edge gesichtet. fries-orders und tutorial-order-display-test prüfen fehlende Pommes, das Ende der Anzeige bei Annahme sowie Pfeile für zusätzliche und bereits belegte Portionen.
+- Zutatenpfeil-Einstellungen in Haupt- und Pausenmenü. fries-orders prüft Standardwerte, die optional gespeicherte Auswahl nach Neuladen, die Größe und Deckkraft im Spielstapel. Vollbuild bestanden.
+- 1.0.4 gebaut. Edge-Vorschau zeigt den mittig ausgerichteten Fleischpfeil. fries-orders prüft Übergang, Puls und Ausblenden sowie die feste Position bei rotierendem Spieß. legal-test und seo-test prüfen Versionsanzeige und öffentliche Versionshinweise.
+- Feste Pfeilgröße und Deckkraft, An/Aus-Schaltflächen und gemeinsamer 30-Tage-Speicherbutton in den Spiel-Einstellungen. fries-orders prüft Haupt- und Pausenmenü, Wiederherstellung von Pfeilen, Lautstärke und Grafikqualität nach Neuladen sowie den Haken bei konstanter Deckkraft. Vollbuild bestanden.

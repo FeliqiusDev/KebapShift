@@ -1,12 +1,12 @@
-type OutfitDesign={name:[string,string],shirt:number,apron:number,trim:number,pants:number,cut:string,price?:number,milestone?:'tutorial'|'day3'}
+type OutfitDesign={name:[string,string],shirt:number,apron:number,trim:number,pants:number,cut:string,longSleeves?:boolean,price?:number,milestone?:'tutorial'|'day3'}
 export const outfits:OutfitDesign[]=[
  {name:['Klassik','Classic'],shirt:0x952429,apron:0x202e38,trim:0x526372,pants:0x303641,cut:'bib'},
  {name:['Olive & Leinen','Olive & Linen'],shirt:0x3e5443,apron:0xb79567,trim:0x77583e,pants:0x493a30,cut:'crossback'},
- {name:['Nachtblau','Midnight Blue'],shirt:0x324766,apron:0x15191e,trim:0x829bad,pants:0x252e43,cut:'waist'},
- {name:['Bordeaux','Burgundy'],shirt:0xd1bb93,apron:0x721d25,trim:0xb05d52,pants:0x3c3037,cut:'vest'},
+ {name:['Nachtblau','Midnight Blue'],shirt:0x324766,apron:0x192638,trim:0x829bad,pants:0x252e43,cut:'bib'},
+ {name:['Bordeaux','Burgundy'],shirt:0xd1bb93,apron:0x721d25,trim:0xb05d52,pants:0x3c3037,cut:'bib'},
  {name:['Grillmeister','Grillmaster'],shirt:0x353639,apron:0x805038,trim:0xd2a571,pants:0x39312c,cut:'leather',price:2500},
  {name:['Marktschicht','Market Shift'],shirt:0x587c75,apron:0xdbc38d,trim:0xa65838,pants:0x3e5757,cut:'stripe',price:3500},
- {name:['Küchenchef','Head Chef'],shirt:0xe6ded0,apron:0xe1dfd4,trim:0x833233,pants:0x343b47,cut:'chef',price:4500},
+ {name:['Küchenchef','Head Chef'],shirt:0xe6ded0,apron:0xe1dfd4,trim:0x833233,pants:0x343b47,cut:'bib',longSleeves:true,price:4500},
  {name:['Spätschicht','Late Shift'],shirt:0x463c62,apron:0x292d42,trim:0xbb91ce,pants:0x332c48,cut:'hoodie',price:5500},
  {name:['Erste Schicht','First Shift'],shirt:0xd8a337,apron:0x2d5554,trim:0x96bac3,pants:0x2d3e40,cut:'patch',milestone:'tutorial'},
  {name:['Stammkraft','House Regular'],shirt:0x643a36,apron:0x383728,trim:0xcfaf6e,pants:0x323834,cut:'heritage',milestone:'day3'}

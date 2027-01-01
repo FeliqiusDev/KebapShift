@@ -421,32 +421,9 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
  }
  if(vip)vipHoodie(chestBody)
  if(!yard)flush(chestBody)
- }else if(cut==='waist'||cut==='chef'){
- const bib=new T.Group(),chef=cut==='chef'
- bib.name='apronBib';chestBody.add(bib)
- for(const side of [-1,1]){
-  box(edge,side*.056,1.379,.19,.081,.027,.063,side*-.53,-.25)
-  if(chef)oval(edge,side*.063,1.347,.202,.009,.012,.008)
- }
+ }else{
  flush(chestBody)
- apronPanel(apron,1.152,.221,.401,.267,.073,-.16)
- box(apron,0,1.029,.224,.440,.064,.071)
- apronPanel(edge,1.282,.261,.37,.010,.008,0)
- for(const side of [-1,1]){
-  box(apron,side*.133,1.335,.165,.040,.035,.224,0,.50)
-  box(edge,side*.133,1.289,.269,.040,.030,.009)
-  box(edge,side*.187,1.170,.211,.008,.221,.008)
- }
- apronPanel(edge,1.039,.264,.431,.017,.012,0)
- if(chef){
-  box(edge,.105,1.214,.264,.101,.017,.012)
-  box(0xc0ad87,.105,1.214,.272,.076,.006,.003)
- }else{
-  box(edge,0,1.142,.265,.133,.082,.009)
-  box(apron,0,1.139,.272,.120,.066,.007)
- }
- flush(bib)
- }else{
+ const bib=new T.Group();bib.name='apronBib';chestBody.add(bib)
  tailored(apron,[[.986,.245,.21],[1.046,.241,.205],[1.18,.255,.221],[1.308,.264,.198]])
  apronPanel(apron,1.17,.232,.404,.287,.063,-.14)
  apronPanel(edge,1.309,.262,.375,.009,.007,0)
@@ -460,7 +437,6 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
  box(apron,s*.155,1.325,.274,.047,.027,.005)
  box(edge,s*.18,.85,.24,.008,.31,.009,s*.09)
  if(cut==='crossback'||cut==='heritage')box(apron,s*.08,1.206,-.184,.042,.376,.026,s*.53,.12)
- if(cut==='vest')box(edge,s*.167,1.23,.272,.039,.159,.02,s*.35)
  if(cut==='leather')for(const y of [1.04,1.286])oval(brass,s*.18,y,.272,.013,.013,.007)
  }
  if(cut==='stripe')for(let i=-3;i<=3;i++)box(edge,i*.05,1.151,.263,.004,.279,.003)
@@ -469,14 +445,16 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
   oval(edge,0,1.427,-.116,.143,.086,.119)
   for(const side of [-1,1])box(edge,side*.067,1.307,.28,.009,.104,.009,side*.15)
  }
- flush(chestBody)
+ flush(bib)
  const logo=canvas(144,44,c=>{
- c.textAlign='center';c.font='italic 900 25px Arial';if(look.outfit===1){c.fillStyle='#302622';c.fillRect(0,0,144,44)}c.fillStyle='#ffecc2';c.fillText('KEBAP',39,28,67)
+ c.textAlign='center';c.font='italic 900 25px Arial'
+ if(look.outfit===1||look.outfit===6){c.fillStyle=look.outfit===6?'#522b2e':'#302622';c.fillRect(0,0,144,44)}
+ c.fillStyle='#ffecc2';c.fillText('KEBAP',39,28,67)
  c.fillStyle='#ffae44';c.fillText('SHIFT',110,28,56)
  c.fillRect(6,33,133,2)
  })
  const print=new T.Mesh(new T.PlaneGeometry(.373,.114),new T.MeshBasicMaterial({map:logo,transparent:true}))
- print.position.set(0,1.22,.266);chestBody.add(print)
+ print.position.set(0,1.22,.266);bib.add(print)
  }
  if(courier)courierGear(head,chestBody)
  // Separate pelvis and apron skirt, allowing independent hip movement.
@@ -491,8 +469,8 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
   box(edge,s*.076,.881,-.249,.033,.011,.014,s*.38)
  }
  apronPanel(edge,.635,.255,.486,.009,.006,0)
- if(cut==='waist'||cut==='leather'||cut==='chef'){
-  const width=cut==='leather'?.125:.16
+ if(cut==='leather'){
+  const width=.125
   for(const side of [-1,1]){
    box(edge,side*.116,.841,.263,width,.123,.012)
    box(apron,side*.116,.837,.27,width-.016,.093,.012)
@@ -512,7 +490,7 @@ export function createUsta(look:Look,guest=false,female=0,courier=false,develope
  oval(courier?courierTrim:red,s*.012,-.056,0,.091,.132,.104,s*.2)
  tube(courier?courierTrim:red,s*.031,-.132,0,.091,.077,.148,s*.18)
  tube(edge,s*.048,-.208,0,.091,.09,.04,s*.18)
- const longSleeve=vip||!guest&&(cut==='chef'||cut==='hoodie')
+ const longSleeve=vip||!guest&&(design.longSleeves||cut==='hoodie')
  tube(longSleeve?red:skin,s*.059,-.279,.012,.066,.054,.157,s*.12,-.17)
  oval(skin,s*.065,-.348,.027,.059,.063,.058)
  if(!longSleeve){

@@ -330,3 +330,30 @@ Neues Spiel mit Schwarz- und Tonblende. Investor laeuft ueber Zufahrt und Gehweg
 - Patch Notes 1.0.3 in Deutsch und Englisch um die öffentlichen Änderungen seit 1.0.2 ergänzt. Build und Browsertest für die Patch-Historie im Haupt- und Pausenmenü bestanden.
 - Der Menübutton für die Patch-Historie heißt auf Deutsch Versionshinweise. Die Historie fasst 1.0.3 in acht Einträgen zusammen und führt den Spectator Mode unter 1.0.2 in keiner Sprache mehr auf.
 - Die Aufnahmeansicht blendet beim Pausieren das Menü sofort ein. Beim Fortsetzen bleiben Position und Blickrichtung der freien Kamera sowie die HUD-Einstellung erhalten. Der Desktop-Browsertest prüft Escape, simulierten Fokusverlust und das Lösen der Mausbindung.
+
+- Pommes haben ein gewölbtes KS-Paket und einen geschichteten Teller aus 32 einzelnen Stücken. Buch und Bestellung teilen sich das Tellerbild. Kühlware, oberste Brote und einzelne Korbinhalte schweben beim Anvisieren weich auf und ab.
+
+- Die KS-Friestüte nutzt zwei unabhängige Verformungen für Öffnung und Entleerung. Beide Körbe in check-preview und Vorrat in fries-stock in Edge geprüft. Druck von vorn und hinten sowie Griff, Öffnung und Ausschütten gerendert und gesichtet.
+- Pommes-Karton nutzt den gemeinsamen Tütendruck auf beiden Etiketten. Nahansicht der Kiste in Edge geprüft, Build und fries-stock bestanden.
+- Fritteuse: 8 s vollständig im heißen Öl bis goldgelb, nach weiteren 6 s verbrannt. Angehoben mit sauberem Teller abholen oder verbrannte Portion per Klick entsorgen. Build, check-preview, fries-orders und test:saves bestanden. Beide Körbe in Edge gesichtet. Mehrspieler nicht mit zwei Clients geprüft.
+- Verbrannte Pommes belegen einen Inventarplatz ohne Teller. check-preview prüft Entnahme, Wiederherstellung, gesperrte Ausgabe und Entsorgung. Buchtext DE/EN in Edge gesichtet, Vollbuild und test:saves bestanden.
+- Pommes-Tüten einzeln zurücklegen: Vollbuild und fries-stock in Edge bestanden, inklusive teilweise gefülltem und leerem Fach sowie erneuter Entnahme.
+- Pommesfarbe bei 8 s, 13,99 s und beim Wechsel zu verbrannt in check-preview geprüft. Vollbuild bestanden.
+- Hofzaun: Texturmaßstab aller vier Felder vereinheitlicht, in Edge gemessen und an der Einfahrt gesichtet. Vollbuild bestanden.
+- Soßenmodelle in sauce-models.ts. Vollbuild und sauce-models-test in Edge bestanden, Tank, Flaschen, Nachfüllen und Lieferkarton visuell geprüft.
+
+- Einheitliche Soßenfarben ohne aufgedruckte Reflexstreifen. Milchige Dosierflaschen mit weißem Riffeldeckel, konischer Spitze und angebundenem Stopfen. Nahansicht in Edge, sauce-models-test und Vollbuild bestanden.
+- Soßenanimationen folgen sauceOutlet am Tank und an der Flaschenspitze. Build und sauce-models-test in Edge bestanden, Nachfüllen und Belegen in Nahaufnahme geprüft.
+- Fritteusenmodell in fryer-model.ts, Öl und Effekte in fryer-oil.ts. Edge-Nahansicht, check-preview, fryer-auto-position, fries-orders und Vollbuild bestanden. Effekt-Synchronisierung nicht in einer Live-Mehrspielerrunde geprüft.
+- Mitarbeitertür in staff-door.ts. Schild DE/EN, Türbewegung von beiden Seiten, Griff und Schließen in Edge geprüft. Vollbuild bestanden.
+- Das Kebab-OS-Setup steht auf einem offenen schwarzen Schreibtisch mit T-Füßen. Aufbau in Edge visuell geprüft. PC-Interaktion und Kebab OS mit vegetable-desk-test geprüft.
+- Kassenbon mit separater Produktvorschau rechts. Zutaten, Soßen und Extras stehen links. Pommes und Getränke zeigen ihren Haken direkt unter dem Bild.
+- Kompakte Kasse mit zwei geneigten Displays auf Holzseiten. Das separate KS-Kartenterminal zeigt beim Abgeben der Bestellung kurz einen grünen Haken oder ein rotes X mit Puls und Partikeln.
+- Auf dem Kassenbon für einen normalen Döner steht oben nur der Gastname. Dürüm und reine Pommes-Bestellungen behalten ihre Kennzeichnung.
+- Das Kartenterminal gibt bei einer angenommenen Bestellung einen KS-Bon aus dem oberen Schlitz aus und blendet ihn danach aus. Die Gemüseschalen sind leicht in die Theke eingelassen. Beim Entnehmen sinkt der Füllstand schichtweise und legt die Ränder frei.
+- Spatel, Ablegeanimation, Döner und Dürüm verwenden dasselbe Fleischmodell mit derselben Textur. Dosier- und Nachfüllflaschen tragen helle Papieretiketten mit großem Sortennamen.
+- Soßencontainer zeigen den großen Sortennamen direkt auf der durchsichtigen Wand. Flaschen tragen helle Papieretiketten.
+- Bei einer abgelehnten Bestellung zeigt die Kasse die Gründe für einige Sekunden auf dem Bon. Gelb-orange Zutatenpfeile über Gemüsefächern, Soßenflaschen und Fleisch zeigen fehlende Portionen. Hintere Vorratskisten werden dafür nicht markiert.
+- Der Fleischpfeil ist über der Vorderkante des tatsächlichen Spießmodells positioniert und folgt dessen gedrehter Station.
+- Zutatenpfeile sind standardmäßig aus. Aktivierte Pfeile haben 50 Prozent der ursprünglichen Größe und 20 Prozent Deckkraft. Die Spiel-Einstellungen verwenden An/Aus-Schaltflächen und einen gemeinsamen Button, der die aktuellen Einstellungen 30 Tage lokal speichert.
+- Version 1.0.4 „Heißes Öl und frische Bons“ mit fünf öffentlichen Einträgen in Deutsch und Englisch. Aktivierte Zutatenmarkierungen wechseln nach der letzten benötigten Portion zu einem grünen Haken, der kurz pulsiert und bei gleichbleibender Deckkraft schrumpft. Der Fleischpfeil ist am festen Grillrahmen verankert.

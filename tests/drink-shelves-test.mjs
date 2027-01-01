@@ -6,13 +6,14 @@ import assert from 'node:assert/strict'
 const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import './main'
  import {PerspectiveCamera} from 'three'
+ import {stockHoverFrame} from './cooking'
  import {aim,use,hoverInfo} from './service'
  import {player,doors} from './world'
  import {snapshot,apply} from './save'
  import {give,take,equipped} from './inventory'
  import {SupplyBox} from './supply'
  import {ayranStock,waterStock,colaStock} from './environment'
- window.test={PerspectiveCamera,aim,use,hoverInfo,player,doors,snapshot,apply,give,take,equipped,SupplyBox,ayranStock,waterStock,colaStock}
+ window.test={stockHoverFrame,PerspectiveCamera,aim,use,hoverInfo,player,doors,snapshot,apply,give,take,equipped,SupplyBox,ayranStock,waterStock,colaStock}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -84,6 +85,7 @@ try{
    camera.lookAt(last.position.x,y+.085,last.position.z)
    camera.updateMatrixWorld()
    t.aim(camera)
+   t.stockHoverFrame(.1)
    verify(last.position.y>y,'wrong raised unit '+last.position.toArray())
    t.use()
    verify(!last.visible&&stock[0].visible,'wrong picked unit')

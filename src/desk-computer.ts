@@ -1,8 +1,41 @@
 import * as T from 'three'
-import {box as b,cyl,shape,scene,sign,canvas} from './art'
+import {solid} from './world'
+import {box as b,cyl,shape,scene,sign,canvas,shade} from './art'
 
 export const deskDisplay={x:4.87,y:1.168,z:6.922,width:.58,height:.363}
 const charcoal='#22262b',edge='#3c4248',black='#14181d'
+const deskTop=.8125
+export function buildComputerDesk(){
+ const x=4.67,z=7.07,width=1.86,depth=.89,top=deskTop
+ const coating='#272a2b',trim='#383c3d',steel='#282d30'
+ solid(x,z,width,depth)
+ shade(x,z,width,depth)
+ // Matte laminate with a narrow edge band above the steel underframe.
+ b(x,top-.021,z,width-.01,.036,depth-.01,coating)
+ b(x,top-.004,z,width,.008,depth,'#303335')
+ for(const side of [-1,1]){
+  b(x,top-.023,z+side*(depth/2-.005),width-.008,.035,.01,trim)
+  b(x+side*(width/2-.005),top-.023,z,.01,.035,depth-.018,coating)
+ }
+ for(const offset of [-.745,.745]){
+  const leg=x+offset
+  b(leg,.063,z,.10,.043,.762,steel)
+  b(leg,.087,z,.092,.012,.728,trim)
+  for(const direction of [-1,1]){
+   const end=z+direction*.337
+   b(leg,.057,end,.105,.044,.074,'#202426')
+   cyl(leg,.023,end,.036,.034,'#131617')
+   cyl(leg,.044,end,.017,.016,'#485053')
+  }
+  b(leg,.419,z+.069,.093,.66,.073,steel)
+  b(leg+.044,.424,z+.068,.008,.648,.058,trim)
+  b(leg,.739,z,.116,.032,.638,steel)
+  b(leg,.756,z+.07,.142,.014,.254,trim)
+ }
+ b(x,.744,z+.181,1.52,.045,.055,steel)
+ b(x,.765,z+.181,1.52,.009,.05,trim)
+}
+
 function cable(points:number[][]){
  const path=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)))
  scene.add(new T.Mesh(new T.TubeGeometry(path,15,.0035,5,false),new T.MeshLambertMaterial({color:0x171719})))
@@ -21,6 +54,7 @@ export function buildDeskComputer(target:(id:string,...args:number[])=>void,powe
  const screen=sign(x,y,z,width,height,['Kebab OS'],Math.PI,'#102921','#92efa1')
  target('computer',x,y-.009,z+.025,width+.033,height+.051,.077)
  // Desktop tower with drive bay, ports, embossed side panel and lower grille.
+ for(const x of [3.97,4.15])for(const z of [6.95,7.33])b(x,deskTop+.004,z,.033,.008,.035,black)
  b(4.06,1.072,7.14,.254,.504,.482,charcoal)
  b(4.06,1.072,6.901,.24,.498,.017,edge)
  b(4.06,1.065,6.888,.204,.466,.016,black)

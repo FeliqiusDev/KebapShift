@@ -1,5 +1,5 @@
 import {aliSpawnAllowed} from '../../../src/rules'
-import {supplyUnlockLevel,deliveryLimit} from '../../../src/rules'
+import {supplyUnlockLevel,deliveryLimit,burnAt} from '../../../src/rules'
 import {shiftRecipe,experienceProgress} from '../../../src/rules'
 import {multiplayerEnabled} from '../../../src/feature-flags'
 import type {Pose,GuestCommand} from '../../../src/room-protocol'
@@ -323,11 +323,19 @@ function validateState(s:Json,l:Ledger){
   if(portions.some(Boolean))assert(l.installed.includes('cold'))
   for(const n of portions)add('fries',n)
  }
- if(k.fryTimes!==undefined){
+ if(k.fryTimes!==undefined||k.fryBaskets!==undefined){
   assert(Array.isArray(k.fryTimes)&&k.fryTimes.length===2)
-  for(const time of k.fryTimes){
-   assert(Number.isFinite(time)&&time>=0&&time<=8)
-   if(time){assert(l.installed.includes('fryer'));add('fries',1)}
+  const baskets=k.fryBaskets
+  if(baskets!==undefined)assert(Array.isArray(baskets)&&baskets.length===2)
+  for(const [index,time] of k.fryTimes.entries()){
+   assert(Number.isFinite(time)&&time>=0&&time<=burnAt)
+   const basket=baskets?.[index]
+   if(baskets!==undefined){
+    assert(basket&&typeof basket.loaded==='boolean'&&typeof basket.down==='boolean')
+    assert(Number.isFinite(basket.depth)&&basket.depth>=0&&basket.depth<=1)
+    assert(basket.loaded||(!time&&!basket.down&&!basket.depth))
+   }
+   if(time||basket?.loaded){assert(l.installed.includes('fryer'));add('fries',1)}
   }
  }
  add('plates',k.plates);add('plates',k.dirtyPlates);add('spit',k.meatRemaining);add('paper',k.papers)
@@ -363,7 +371,7 @@ function validateState(s:Json,l:Ledger){
    case 'tongs': assert(integer(v.tongSlot,0,4)&&integer(v.variant,0,4));if(v.tongLoaded)add('fresh'+v.variant,1);break
    case 'meat': add('spit',1);break
    case 'replacementSpit': add('spit',58);break
-   case 'frozenFries':add('fries',1);break
+   case 'frozenFries':case 'burntFries':add('fries',1);break
    case 'friesPlate':add('fries',1);add('plates',1);break
    case 'plate':case 'dirtyPlate': add('plates',1);break
    case 'paper': add('paper',1);break

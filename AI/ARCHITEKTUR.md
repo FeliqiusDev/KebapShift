@@ -123,7 +123,7 @@ Wichtig: `cook(id)` und `useLoose(id)` ohne zweiten Parameter liefern nur einen 
 
 - fryer ist ein optionales M?bel au?erhalb der Startausstattung. M?belvorschauen nutzen zw?lf Au?enkanten.
 
-- frying.ts steuert zwei K?rbe, Arm, ?lpartikel und ?bergaben. kitchen.fryTimes speichert die beiden Garzeiten in Sekunden. cooking.ts bringt den Spieler vor dem Einlegen mittig vor die Fritteuse und zur Telleraufnahme in die L?cke an der Prep-Seite; erst nach dem Ausrichten beginnt die Korbanimation.
+- frying.ts steuert zwei manuelle Körbe, Garzeit, HUD und Übergaben. kitchen.fryTimes speichert die Sekunden, kitchen.fryBaskets zusätzlich Befüllung, Ziel und Eintauchtiefe. Alte Spielstände leiten die Korbstellung aus der Zeit ab. Grenzwerte in rules.ts gelten für Spiel und Speicherprüfung.
 
 - supply.ts speichert in furnitureAhead pro Warenauftrag die Anzahl vorheriger Moebelkartons. Der wartende Wagen reserviert die Spur in traffic.ts und uebernimmt den Auftrag erst bei freier Zufahrt.
 

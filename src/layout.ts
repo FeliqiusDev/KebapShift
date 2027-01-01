@@ -4,6 +4,7 @@ export const seats=tables.flatMap((x,table)=>[-1,1].flatMap(side=>[-6.33,-5.27].
  table,side,z,x:x+side*1.04,approach:z<-5.8?-7.39:-4.03,plateX:x+side*.37
 }))))
 export const panX=(i:number)=>-2.295+i*.75
+export const vegetableTray={z:.04,depth:.39,floor:.941,rim:.997,tongRest:1.021}
 export const sauceX=(i:number)=>-3.87+i*.4
 export const entranceX=4.75
 export const street={halfLength:48,fogStart:32,fogEnd:43,sidewalkZ:-9.61}

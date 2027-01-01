@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {meatPortion} from './dish-filling'
 
 export function durumBread(){
  const geometry=new T.CylinderGeometry(.185,.185,.006,40,1,false)
@@ -178,7 +179,7 @@ const ingredientGeometry=[
  new T.TorusGeometry(.012,.0027,5,10,Math.PI*1.24),
  leafGeometry,
  new T.CylinderGeometry(.011,.013,.006,8),
- new T.BoxGeometry(.012,.009,.034,1,1,2),
+ null, // Meat uses the same mesh and material as the spatula.
  new T.SphereGeometry(.009,7,5),
  new T.SphereGeometry(.008,7,5),
  new T.SphereGeometry(.009,7,5),
@@ -189,7 +190,7 @@ const ingredientColors=[0xcf452d,0x709a3c,0xe3c7db,0x8e4164,0x75a04d,0x985e3b,0x
 function durumFilling(contents:readonly number[]){
  const filling=new T.Group();filling.name='durumFilling'
  // Keep the actual recipe order while mixing pieces across the cut face.
- const parts=contents.filter(id=>ingredientGeometry[id])
+ const parts=contents.filter(id=>id===5||ingredientGeometry[id])
  const solids=parts.filter(id=>id<6||id===9)
  if(!parts.length)return filling
  const dominant=solids.includes(5)?5:solids[0]??parts[0]
@@ -208,7 +209,8 @@ function durumFilling(contents:readonly number[]){
   const sauce=id>=6&&id!==9
   const visible=(sauce?2:Math.max(4,Math.min(11,Math.floor(28/Math.max(1,solids.length)))))*portions
   const total=visible+(sauce?2:6)*portions
-  const pieces=new T.InstancedMesh(ingredientGeometry[id],roughFilling,total)
+  const meat=id===5?meatPortion().children[0] as T.Mesh:undefined
+  const pieces=new T.InstancedMesh(meat?.geometry??ingredientGeometry[id]!,meat?.material??roughFilling,total)
   pieces.name='durumIngredient'+id
   for(let i=0;i<total;i++){
    const front=i<visible
@@ -218,9 +220,11 @@ function durumFilling(contents:readonly number[]){
    transform.rotation.set(random()*fullTurn,.23+random()*.6,.72+random()*.8)
    const size=.84+random()*.33
    transform.scale.set(size*(sauce?1.35:1),size*(sauce?.60:1),size)
+   if(meat)transform.scale.multiply(meat.scale).multiplyScalar(.32)
    transform.updateMatrix()
    pieces.setMatrixAt(i,transform.matrix)
-   pieces.setColorAt(i,color.setHex(ingredientColors[id]).multiplyScalar(.83+.24*random()))
+   const variation=.83+.24*random()
+   if(!meat)pieces.setColorAt(i,color.setHex(ingredientColors[id]).multiplyScalar(variation))
   }
   filling.add(pieces)
  }

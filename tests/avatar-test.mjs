@@ -19,7 +19,13 @@ const app=await build({entryPoints:['src/main.ts'],bundle:true,write:false,plugi
      get angle(){return usta.root.rotation.y},
      get zoom(){return avatarZoom},
      get avatarLayer(){return usta.root.parent===portrait?'preview':usta.root.parent===scene?'world':'detached'},
-     get apron(){return !!usta.root.getObjectByName('apronBib')},
+     get apron(){
+      const mesh=usta.root.getObjectByName('apronBib')?.children[0]
+      return mesh?{
+       shape:Array.from(mesh.geometry.attributes.position.array),
+       color:Array.from(mesh.geometry.attributes.color.array.slice(0,3))
+      }:null
+     },
      get outfit(){return renderedOutfit},
      get frames(){return usta.root.getObjectByName('glasses')?.children.length??0},
      get balance(){return balance()}
@@ -71,7 +77,19 @@ try{
  for(const [name,value] of [['Sensitivity','15'],['FOV','90'],['Volume','100'],['Resolution','100']]){
   assert.equal(await page.locator('[data-setting="'+name+'"]').inputValue(),value)
  }
+ const drag=page.locator('#avatarDrag')
+ assert.ok(await drag.isVisible())
+ assert.equal(await drag.getAttribute('data-hint'),'Drag to rotate')
+ await page.mouse.move(840,230)
+ await page.mouse.down()
+ await page.mouse.move(955,230,{steps:4})
+ await page.mouse.up()
+ await page.waitForFunction(()=>avatarTest.angle>1)
+ const gameTabAngle=await page.evaluate(()=>avatarTest.angle)
  await page.locator('#editTab').click()
+ assert.equal(await page.evaluate(()=>avatarTest.angle),gameTabAngle)
+ await page.locator('aside > button').click()
+ await page.locator('#options').click()
  let savedEyeColor
  for(const category of ['outfit','skin','hair','facial','glasses','eyes']){
   await page.locator('[data-category="'+category+'"]').click()
@@ -87,10 +105,14 @@ try{
   }
   if(category==='glasses')await page.waitForFunction(()=>avatarTest.frames===2)
   if(category==='outfit'){
-   await page.locator('#editor [data-option="2"]').click()
-   await page.waitForFunction(()=>avatarTest.outfit===2&&avatarTest.apron)
-   await page.locator('#editor [data-option="6"]').click()
-   await page.waitForFunction(()=>avatarTest.outfit===6&&avatarTest.apron)
+   const classic=await page.evaluate(()=>avatarTest.apron)
+   for(const id of [2,3,6]){
+    await page.locator('#editor [data-option="'+id+'"]').click()
+    await page.waitForFunction(id=>avatarTest.outfit===id&&avatarTest.apron,id)
+    const apron=await page.evaluate(()=>avatarTest.apron)
+    assert.deepEqual(apron.shape,classic.shape)
+    assert.notDeepEqual(apron.color,classic.color)
+   }
    await page.screenshot({path:'avatar-chef-apron-review.jpg'})
    await page.locator('#editor [data-option="0"]').click()
   }
@@ -140,6 +162,14 @@ try{
  await page.waitForFunction(()=>document.pointerLockElement)
  await page.evaluate(()=>avatarTest.claim())
  await page.keyboard.press('Escape')
+ await page.locator('#options').click()
+ await page.locator('#gameTab').click()
+ assert.ok(await drag.isVisible())
+ await drag.focus()
+ const angleBeforeKey=await page.evaluate(()=>avatarTest.angle)
+ await page.keyboard.press('ArrowRight')
+ await page.waitForFunction(before=>avatarTest.angle>before+.1,angleBeforeKey)
+ await page.locator('aside > button').click()
  await openEditor(page,'outfit')
  assert.equal(await page.locator('#editor canvas').count(),10)
  await page.locator('[data-option="4"]').click()

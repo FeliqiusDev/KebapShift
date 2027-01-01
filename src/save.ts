@@ -6,6 +6,7 @@ import {player,doors} from './world'
 import {progressionSnapshot,restoreProgression} from './progression'
 import {introSnapshot,restoreIntro} from './intro'
 import {orderSnapshot,restoreOrders} from './orders'
+import {resetPaymentDisplay} from './payment-display'
 import {kitchenSnapshot,restoreKitchen,saveItem} from './cooking'
 import {deliverySnapshot,restoreDelivery} from './supply'
 import {lightingSnapshot,lightSnapshot,restoreLight,resetKitchen} from './service'
@@ -62,6 +63,7 @@ function migrateRemovedCabinetDrawers(state:GameSave){
 }
 export function apply(state:GameSave){
  resetKitchen()
+ resetPaymentDisplay()
  restoreDay(state.day)
  migrateRemovedCabinetDrawers(state)
  // Older starter deliveries had no pepper crate. Don't block their stocking task.

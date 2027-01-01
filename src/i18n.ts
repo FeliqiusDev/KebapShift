@@ -1,18 +1,12 @@
 import {developerContent} from './developer-content'
-import {readPreference,rememberPreference} from './preferences'
+import {readPreference} from './preferences'
+import {savedGameSettings} from './game-settings'
 
 export type Language='en'|'de'
-const languageKey='kebap.language'
-const storedLanguage=readPreference<Language>(languageKey)
-let rememberLanguage=storedLanguage==='de'||storedLanguage==='en'
+const storedLanguage=savedGameSettings?.language??readPreference<Language>('kebap.language')
 let language:Language=storedLanguage==='de'?'de':'en'
 document.documentElement.lang=language
 export const currentLanguage=()=>language
-export const isLanguageRemembered=()=>rememberLanguage
-export function setLanguageRemembered(remember:boolean){
- rememberLanguage=remember
- rememberPreference(languageKey,remember?language:undefined)
-}
 const translations:Record<string,string>={
  'Kaufe Ayran':'Order some ayran','Hole die Ayranlieferung ab':'Collect your ayran delivery','Räume Ayran in den Kühlschrank':'Stock ayran in the drinks fridge',
  'Öffnungscheckliste':'Opening Checklist','Feierabend-Checkliste':'Closing Checklist',
@@ -91,7 +85,8 @@ const translations:Record<string,string>={
  'Bestand':'Inventory','Einkauf':'Order supplies','Lebensmittel':'Food Supplies','Möbel':'Equipment','Vorräte bestellen':'Order supplies','Zuerst alle Möbel kaufen':'Install all equipment first','Laden ausstatten':'Fit out the shop','Installiert':'Installed','Bestellt':'Ordered','Der LKW liefert die Ausrüstung im Hinterhof.':'Equipment is delivered to the rear yard.','Erst die Einführung abschließen':'Finish the tutorial first','Je Produkt ein Paket bestellen':'Order one of each product','Guthaben reicht nicht':'Insufficient funds','Alle benötigten Produkte je einmal auswählen':'Select one of each required product','Bestellt · LKW kommt hinten an':'Order placed · delivery at the rear','Erst die aktuelle Lieferung abholen':'Collect the current delivery first','Warenkorb leer oder Guthaben zu gering':'Cart empty or insufficient funds','PC wird geöffnet …':'Opening PC…','PC wird bereits benutzt':'PC is in use','PC benutzen':'Use computer','Lieferung frei':'Ready for orders','LKW wird abgeholt':'Truck departing','Für die Lieferung in den Laden gehen':'Go inside for delivery','BESTELLEN':'PLACE ORDER','Bestellen':'Order supplies','1 Karton':'1 box','E / KLICK ZUM ÖFFNEN':'INTERACT TO OPEN','↑/↓ AUSWAHL   ENTER ÖFFNEN   ESC ENDE':'↑/↓ SELECT   ENTER OPEN   ESC EXIT','ESC ZURÜCK':'ESC BACK',
  'Order erzwingen':'Force order','Die aktuelle Bestellung wird ersetzt. Der Gast bleibt derselbe; ohne Gast gilt die Order für den nächsten.':'The current order is replaced. The customer stays the same; if no customer is present, this order applies to the next one.','Hauptgericht':'Main item','Nur Pommes':'Fries only','Pommes dazu':'Add fries','Getränk':'Drink','Ohne Getränk':'No drink','Keine':'None','Abbrechen':'Cancel','Bestellung':'Order',
  'Pommes':'Fries','Pommes fehlen':'Fries missing','Pommes wieder nehmen':'Take fries back','Pommes abstellen':'Place fries','Pommes zurücknehmen':'Remove fries','Döner zurücknehmen':'Remove kebab',
- 'Pommes-Tüte nehmen':'Take a bag of fries','Fertig-Pommes einräumen':'Stock frozen fries','Fertig-Pommes':'Frozen fries','Teller mit Pommes':'Plate of fries','Fertig-Pommes benötigt':'Frozen fries needed','Pommes in den Korb geben':'Pour fries into basket','Pommes auf Teller geben':'Serve fries on plate','Sauberen Teller nehmen':'Get a clean plate','Im Lagerkühlschrank lagern':'Store in the back fridge',
+ 'Fritteuse':'Deep fryer','Korb absenken':'Lower basket','Korb anheben':'Raise basket','Verbrannte Pommes':'Burnt fries',
+ 'Pommes-Tüte zurücklegen':'Put back the bag of fries','Pommes-Tüte nehmen':'Take a bag of fries','Fertig-Pommes einräumen':'Stock frozen fries','Fertig-Pommes':'Frozen fries','Teller mit Pommes':'Plate of fries','Fertig-Pommes benötigt':'Frozen fries needed','Pommes in den Korb geben':'Pour fries into basket','Pommes auf Teller geben':'Serve fries on plate','Sauberen Teller nehmen':'Get a clean plate','Im Lagerkühlschrank lagern':'Store in the back fridge',
  'Spüle':'Sink','Belegstation':'Prep counter','Doppelgrill + Brot':'Double grill & bread station','Gemüsestation':'Vegetable prep','Getränkekühlschrank':'Drinks fridge','Lagerkühlung +4°C':'Cold storage +4°C','Fladenbrot':'Flatbread','Tomaten':'Tomatoes','Tomate':'Tomato','Salat':'Lettuce','Zwiebeln':'Onions','Rotkohl':'Red cabbage','Gelbe Paprika':'Yellow pepper','Gurken':'Cucumbers','Gurke':'Cucumber','Fleisch':'Meat','Knoblauchsoße':'Garlic sauce','Scharfe Soße':'Hot sauce','Kräutersoße':'Herb sauce','Dönerspieß':'Kebab spit','Dönerspieße':'Kebab spits','Dönerpapier':'Wrapping paper','Teller':'Plate','Leerer Karton':'Empty box','Papier':'Paper','Lagerkühlschrank':'Storage fridge','Stück verfügbar':'Units available','Eingelagerte Gegenstände':'Items in storage','Unbenutzte Blätter':'Unused sheets','Becher verfügbar':'Cups available','Portionen verfügbar':'Portions available',
  'Küchenmesser':'Kitchen knife','Müllsack':'Trash bag','Dreckiger Teller':'Dirty plate','Spatel':'Carving spatula','Spatel mit Fleisch':'Spatula with meat','Geröstetes Brot':'Toasted bread','Verbranntes Brot':'Burnt bread','Döner':'Kebab','Gewürzdose':'Spice jar','Schlüssel':'Key','Zange · leer':'Empty tongs','Döner · eingewickelt':'Wrapped kebab','Lager':'Storage','Personal':'Staff only','Ausgabe':'Pickup counter',
  'Koffer · Linksklick':'Collect the briefcase','Personaleingang · Schlüssel + E/LMB':'Staff door · use the key','Schlüssel aufnehmen':'Pick up the key','Abgeschlossen':'Locked','E/LMB · Aufschließen':'Interact · Unlock',
@@ -111,6 +106,11 @@ const translations:Record<string,string>={
  'Kiste ins Regal stellen':'Place box on shelf',
  'Spieß noch nicht leer':'Spit still has meat',
  'Soße fehlt':'Sauce missing',
+ 'Bestellung prüfen':'Check order','Weitere Hinweise verfügbar':'More items to check',
+ 'Zutatenpfeile anzeigen':'Show ingredient arrows',
+ 'Einstellungen 30 Tage auf diesem Gerät merken':'Remember settings on this device for 30 days',
+ 'Einstellungen gemerkt':'Settings remembered','Einstellungen konnten nicht gemerkt werden':'Settings could not be remembered',
+ 'Bestellt: Dürüm':'Ordered: wrap','Bestellt: Döner':'Ordered: kebab','Dürüm fehlt':'Wrap missing',
  'Ayran zurückstellen':'Put back the ayran',
  'Ayran ausverkauft':'Out of ayran',
  'Schicht fertig':'Shift complete',
@@ -180,7 +180,6 @@ export function tr(value:string):string{
 export function setLanguage(next:Language){
  if(next!=='en'&&next!=='de')return
  language=next;document.documentElement.lang=next
- if(rememberLanguage)rememberPreference(languageKey,next)
  document.dispatchEvent(new Event('language-change'))
 }
 export function localized(node:HTMLElement,text:string){

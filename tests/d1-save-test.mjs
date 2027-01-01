@@ -40,6 +40,18 @@ const fakeStock=structuredClone(request);fakeStock.state.kitchen.plates=5
 assert.equal((await post('save',fakeStock,cookie)).status,422)
 const fakePurchase=structuredClone(request);fakePurchase.actions=[{type:'furniture',id:'grill'}]
 assert.equal((await post('save',fakePurchase,cookie)).status,422)
+const basketSave=structuredClone(request)
+basketSave.state.kitchen.fryTimes=[0,0]
+basketSave.state.kitchen.fryBaskets=Array.from({length:2},()=>({loaded:false,down:false,depth:0}))
+const invalidBasket=async(time,loaded,depth)=>{
+ const payload=structuredClone(basketSave)
+ payload.state.kitchen.fryTimes[0]=time
+ Object.assign(payload.state.kitchen.fryBaskets[0],{loaded,depth})
+ assert.equal((await post('save',payload,cookie,origin,origin,'192.0.2.77')).status,422)
+}
+await invalidBasket(0,true,0) // A full basket above the oil still costs one bag.
+await invalidBasket(0,false,2)
+await invalidBasket(15,true,1)
 const first=await post('save',request,cookie)
 assert.equal(first.status,200);assert.match(first.data.code,/^[a-f0-9]{32}$/)
 assert.deepEqual((await post('save',request,cookie)).data,first.data)

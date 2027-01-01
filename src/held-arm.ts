@@ -131,7 +131,7 @@ export function poseActionArm(parts:ActionArm,eye:T.Vector3,right:T.Vector3,poin
  connectLimb(lower,joint,hinge,normal)
  connectLimb(upper,shoulder,joint,back)
 }
-const supportedItems=new Set(['friesPlate','plate','dirtyPlate','paper','raw','toast','burnt','meal','sliced','portion'])
+const supportedItems=new Set(['friesPlate','burntFries','plate','dirtyPlate','paper','raw','toast','burnt','meal','sliced','portion'])
 const handles=new Set(['knife','tool','meat','tongs','spatula','shopKey'])
 const contact=new T.Vector3(),palm=new T.Vector3(),target=new T.Vector3()
 const direction=new T.Vector3(),bend=new T.Vector3(),elbowPoint=new T.Vector3()

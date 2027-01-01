@@ -545,6 +545,8 @@ function seated(g:Guest,t:number,setDown:number){
  }
  const friesGroup=side?.children[1]??(friesOnly?g.meal.children[1]:null)
  const sticks=friesGroup?.children.filter((child):child is T.Mesh=>child instanceof T.Mesh)??[]
+ // Take the top fries first so the rest stay supported.
+ sticks.reverse()
  const nextStick=sticks[eaten]
  if(nextStick&&snackReach>0){
   g.root.updateMatrixWorld(true)

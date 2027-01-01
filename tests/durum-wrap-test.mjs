@@ -69,8 +69,19 @@ try{
  const result=await page.evaluate(()=>{
   const t=window.test,saved=t.snapshot()
   const recipe=saved.kitchen.inventory.world.find(it=>it.item.recipe?.durum).item.recipe
+  saved.kitchen.inventory.slots[0]={kind:'meat',variant:0}
+  saved.kitchen.inventory.active=0
   t.apply(saved)
   const roll=t.scene.getObjectByName('durumRoll')
+  const scoop=t.equipped().model.getObjectByName('spatulaMeat')
+  const rollMeat=roll.getObjectByName('durumIngredient5')
+  if(rollMeat.geometry!==scoop.children[0].geometry||rollMeat.material!==scoop.children[0].material)throw Error('rolled meat uses a different model')
+  for(const durum of [false,true]){
+   const layer=t.buildDish('plate',true,false,[5],false,durum).model.getObjectByName('layer5')
+   if(layer.children.length!==scoop.children.length||layer.children.some((piece,i)=>
+    piece.material!==scoop.children[i].material||piece.geometry!==scoop.children[i].geometry
+   ))throw Error('meat changed when transferred to bread')
+  }
   const ids=model=>model.getObjectByName('durumFilling').children.filter(piece=>piece.isInstancedMesh).map(piece=>Number(piece.name.slice('durumIngredient'.length)))
   roll.updateWorldMatrix(true,true)
   const hit=(origin,direction)=>new t.Raycaster(

@@ -75,7 +75,7 @@ const stationNames:Record<string,string>={
  trash:'Mülleimer',outdoorTrash:'Müllcontainer',tap:'Spülbecken',...(developerContent?{yardRegular:'T'}:{}),
  cold:'Kühlschrank',drinks:'Getränkekühlschrank',recall:'Rückholknopf',computer:'Kebab OS',radio:'Radio',
  spitRack:'Spießhalter',supplyShelf:'Trockenlager',coldShelf:'Kühlschrank',woodShelf:'Holzregal',dirtyStack:'Schmutzige Teller',
- chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',friesPass:'Pommes',drinkPass:'Ayran',grill:'Grill'
+ chop:'Schneidebrett',board:'Belegbrett',pass:'Döner',friesPass:'Pommes',fry:'Fritteuse',drinkPass:'Ayran',grill:'Grill'
 }
 const stationName=(id:string)=>stationNames[id.replace(/_\d+$/,'').replace(/\d+$/,'')]
 const names:Record<string,string>={tap:'Spülbecken',light:'Licht'}

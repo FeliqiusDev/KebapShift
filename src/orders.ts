@@ -10,6 +10,7 @@ import {shopReady} from './progression'
 import {showExperience,updateExperience} from './experience-hud'
 import {showSaleReward,updateSaleRewards,resetSaleRewards} from './sale-effects'
 import {recipeBookLevelUp,syncRecipeBookExperience} from './recipe-book'
+import {orderFeedback,resetPaymentDisplay} from './payment-display'
 
 export const ingredients=['Tomate','Salat','Zwiebeln','Rotkohl','Gurke','Fleisch','Knoblauchsoße','Scharfe Soße','Kräutersoße','Gelbe Paprika']
 import {generateOrders,normalizeOrders,expectedContents,matchesOrder,courierRecipe,orderPrice,orderExperience,orderTip,recipeTime,aliVipOrder,type OrderRecipe} from './rules'
@@ -170,6 +171,7 @@ const cardWidth=640,boardHeight=378,headerHeight=70,footerHeight=55,countdownSiz
 const headerColor=(courier:boolean)=>courier?'#52372a':'#29463b'
 const accent=(courier:boolean)=>courier?'#f7b578':'#e4be78'
 type TicketRow={label:string;done:boolean}
+type TicketProduct={image:ProductImage|undefined;row:TicketRow}
 function drawProduct(c:CanvasRenderingContext2D,image:ProductImage|undefined,x:number,y:number,width:number,height:number){
  if(!image?.bounds)return
  const [sx,sy,sw,sh]=image.bounds,k=Math.min(width/sw,height/sh)
@@ -177,12 +179,54 @@ function drawProduct(c:CanvasRenderingContext2D,image:ProductImage|undefined,x:n
  c.imageSmoothingEnabled=false
  c.drawImage(image.img,sx,sy,sw,sh,Math.round(x+(width-w)/2),Math.round(y+(height-h)/2),Math.round(w),Math.round(h))
 }
+function drawTicketRow(c:CanvasRenderingContext2D,row:TicketRow,x:number,y:number,width:number,flash=false){
+ const ink=row.done?'#b9ffcf':flash?'#ffde49':'#f1e4c4'
+ c.strokeStyle=row.done?ink:'#c3a773';c.lineWidth=2;c.strokeRect(x,y-7,14,14)
+ if(row.done){
+  c.beginPath();c.moveTo(x+2,y);c.lineTo(x+6,y+4);c.lineTo(x+12,y-5);c.stroke()
+ }
+ c.font='bold 24px monospace';c.fillStyle=ink
+ c.fillText(row.label,x+21,y,width-21)
+}
+function drawTicketGroup(c:CanvasRenderingContext2D,label:string,rows:TicketRow[],x:number,y:number,width:number,flash:boolean){
+ c.fillStyle='#30473a';c.fillRect(x,y,width,25)
+ c.fillStyle='#e8cd93';c.font='bold 21px monospace';c.fillText(tr(label),x+7,y+13,width-14)
+ for(const [i,row] of rows.entries())drawTicketRow(c,row,x+5,y+39+i*25,width-10,flash)
+ return y+30+rows.length*25
+}
+function drawProductTile(c:CanvasRenderingContext2D,image:ProductImage|undefined,x:number,y:number,width:number,height:number,row?:TicketRow){
+ c.fillStyle='#233d32';c.fillRect(x,y,width,height)
+ drawProduct(c,image,x+9,y+7,width-18,height-(row?38:14))
+ if(row)drawTicketRow(c,row,x+9,y+height-16,width-18)
+}
+function drawOrderFeedback(c:CanvasRenderingContext2D,messages:readonly string[]){
+ const lines:string[]=[]
+ c.font='bold 22px monospace'
+ for(const message of messages){
+  let line=''
+  for(const word of tr(message).split(' ')){
+   const next=line?line+' '+word:word
+   if(line&&c.measureText(next).width>548){lines.push(line);line=word}
+   else line=next
+  }
+  if(line)lines.push(line)
+ }
+ if(lines.length>5)lines.splice(4,lines.length-4,tr('Weitere Hinweise verfügbar'))
+ const height=52+lines.length*27,x=20,y=boardHeight-footerHeight-height-10,width=cardWidth-2*x
+ c.fillStyle='#382521';c.fillRect(x,y,width,height)
+ c.fillStyle='#ff9473';c.fillRect(x,y,5,height)
+ c.font='bold 24px monospace';c.fillText(tr('Bestellung prüfen'),x+18,y+23)
+ c.fillStyle='#ffe2c9';c.font='bold 22px monospace'
+ lines.forEach((line,i)=>c.fillText(line,x+18,y+54+i*27,width-36))
+}
 function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readonly number[],hasDrink:boolean,courier:boolean,flash:boolean,vip:boolean,water=false,cola=false,friesReady=false){
  const footer=boardHeight-footerHeight
  c.fillStyle='#182f28';c.fillRect(0,0,cardWidth,boardHeight)
  c.fillStyle=vip?'#62502a':headerColor(courier);c.fillRect(0,0,cardWidth,headerHeight)
  c.fillStyle='#fff0cd';c.font='bold 44px monospace';c.textBaseline='middle'
- c.fillText((vip?'Ali':order.name)+' / '+(order.fries==='only'?tr('Pommes').toUpperCase():order.durum?'D\u00dcR\u00dcM':currentLanguage()==='de'?'D\u00d6NER':'KEBAB'),16,35,470)
+ const name=vip?'Ali':order.name
+ const dishLabel=order.fries==='only'?tr('Pommes').toUpperCase():order.durum?'DÜRÜM':''
+ c.fillText(dishLabel?name+' / '+dishLabel:name,16,35,470)
  if(vip){c.fillStyle='#d5ad4e';c.fillRect(532,15,91,40);c.fillStyle='#2d2618';c.font='bold 25px monospace';c.textAlign='center';c.fillText('VIP',577,35);c.textAlign='left'}
  const counts=new Map<number,number>()
  for(const id of contents)counts.set(id,(counts.get(id)??0)+1)
@@ -191,43 +235,32 @@ function drawTicket(c:CanvasRenderingContext2D,order:OrderRecipe,contents:readon
  const extras:TicketRow[]=order.extras.map(({ingredient,quantity})=>({
   label:'+'+quantity+' '+tr(ingredients[ingredient]),done:(counts.get(ingredient)??0)>=1+quantity
  }))
- if(order.fries)extras.unshift({label:tr('Pommes'),done:friesReady})
- if(order.ayran)extras.push({label:'Ayran',done:hasDrink&&!water&&!cola})
- if(order.cola)extras.push({label:'Cola',done:hasDrink&&cola})
- if(order.water)extras.push({label:tr('Wasser'),done:hasDrink&&water})
- const groups=[
-  {label:'Zutaten',x:16,width:202,rows:items(ingredientsFirst)},
-  {label:'Soßen',x:227,width:195,rows:items(order.sauces)},
-  {label:'Extras / Beilagen',x:432,width:192,rows:extras}
- ]
- for(const {label,x,width,rows} of groups){
-  c.fillStyle='#30473a';c.fillRect(x,80,width,30)
-  c.fillStyle=label==='Extras / Beilagen'?'#ffce87':'#e8cd93'
-  c.font='bold 23px monospace';c.fillText(tr(label),x+8,95,width-16)
-  if(!rows.length){c.fillStyle='#92aa96';c.fillText('–',x+8,131)}
-  for(const [i,row] of rows.entries()){
-   const y=130+i*27
-   c.strokeStyle=row.done?'#b9ffcf':'#c3a773';c.lineWidth=2;c.strokeRect(x+4,y-8,16,16)
-   if(row.done){
-    c.beginPath();c.moveTo(x+7,y);c.lineTo(x+11,y+4);c.lineTo(x+18,y-5);c.stroke()
-   }
-   c.font='bold 27px monospace'
-   c.fillStyle=row.done?'#b9ffcf':flash?'#ffde49':label==='Extras / Beilagen'?'#ffdeaa':'#f1e4c4'
-   c.fillText(row.label,x+27,y,width-29)
-  }
- }
+ const friesOnly=order.fries==='only'
+ const friesRow={label:tr('Pommes'),done:friesReady}
+ const sides:TicketProduct[]=[]
+ if(order.fries==='side')sides.push({image:friesImage,row:friesRow})
+ if(order.ayran)sides.push({image:drinkImage,row:{label:'Ayran',done:hasDrink&&!water&&!cola}})
+ if(order.cola)sides.push({image:colaImage,row:{label:'Cola',done:hasDrink&&cola}})
+ if(order.water)sides.push({image:waterImage,row:{label:tr('Wasser'),done:hasDrink&&water}})
+ const top=80,bottom=footer-10,gap=8
+ if(friesOnly){
+  const width=220,count=1+sides.length
+  const start=(cardWidth-count*width-(count-1)*gap)/2
+  drawProductTile(c,friesImage,start,top,width,bottom-top,friesRow)
+  sides.forEach(({image,row},i)=>drawProductTile(c,image,start+(i+1)*(width+gap),top,width,bottom-top,row))
+ }else{
+  if(ingredientsFirst.length)drawTicketGroup(c,'Zutaten',items(ingredientsFirst),16,top,160,flash)
+  const saucesBottom=order.sauces.length?drawTicketGroup(c,'Soßen',items(order.sauces),184,top,177,flash):top
+  if(extras.length)drawTicketGroup(c,'Extras',extras,184,saucesBottom+gap,177,flash)
 
- const productTop=141+Math.max(1,order.sauces.length,extras.length)*27
- const productHeight=footer-productTop-3
- const meal=order.fries==='only'?friesImage:mealImage(expectedContents(order),!!order.durum)
- if(order.fries==='side'){
-  drawProduct(c,meal,245,productTop,184,productHeight)
-  drawProduct(c,friesImage,427,productTop,110,productHeight)
-  if(order.ayran||order.water||order.cola)drawProduct(c,order.cola?colaImage:order.water?waterImage:drinkImage,539,productTop,77,productHeight)
- }else if(order.ayran||order.water||order.cola){
-  drawProduct(c,meal,290,productTop,228,productHeight)
-  drawProduct(c,order.cola?colaImage:order.water?waterImage:drinkImage,524,productTop-4,86,productHeight+4)
- }else drawProduct(c,meal,340,productTop-5,238,productHeight+5)
+  const x=372,width=252
+  const sideHeight=104,mealBottom=sides.length?bottom-sideHeight-gap:bottom
+  drawProductTile(c,mealImage(expectedContents(order),!!order.durum),x,top,width,mealBottom-top)
+  const sideWidth=(width-(sides.length-1)*gap)/Math.max(1,sides.length)
+  sides.forEach(({image,row},i)=>drawProductTile(c,image,x+i*(sideWidth+gap),bottom-sideHeight,sideWidth,sideHeight,row))
+ }
+ const feedback=orderFeedback(index)
+ if(feedback.length)drawOrderFeedback(c,feedback)
 
  c.fillStyle='#243b31';c.fillRect(0,footer,cardWidth,footerHeight)
  c.fillStyle=accent(courier);c.fillRect(16,footer+11,3,32)
@@ -244,7 +277,7 @@ export function orderDisplay(contents:readonly number[]|undefined=undefined,hasD
  const stage=tutorialStage(),emphasize=learning&&['bread','plate','placePlate','placeBread','meat','cut','sauce','top','wrap','serve','bell'].includes(stage)
  const flash=emphasize&&Math.floor(performance.now()/450)%2===0
  const vip=isVipOrder()
- const key=ready?[index,contents?.join(','),hasDrink,water,cola,friesReady,order?.fries,submitted,!!order,order?.durum,acceptingGuests(),finishingTutorial,blank,flash,vip,currentLanguage()].join('|'):'off'
+ const key=ready?[index,contents?.join(','),hasDrink,water,cola,friesReady,order?.fries,submitted,!!order,order?.durum,acceptingGuests(),finishingTutorial,blank,flash,vip,currentLanguage(),orderFeedback(index).join('|')].join('|'):'off'
  if(last===key){drawOrderClock();return}
  last=key
  clockKey=''
@@ -326,6 +359,7 @@ export function speechAt(p?:T.Vector3,height=1.87){
 let orderBoardAspect=.565/.902
 export function attachOrderBoard(mesh:T.Mesh,aspect:number){mesh.name='orderBoard';orderBoard=mesh;orderBoardAspect=aspect;orderDisplay()}
 export function resetOrders(){
+ resetPaymentDisplay()
  orders.splice(0,orders.length,...generateOrders(true));seed=Math.floor(Math.random()*4294967296);cachedIndex=-1;forcedOrders.clear();productImages.clear()
  index=0;vipIndex=-1;xp=0;aliDue=false;syncOrderClock();cents=shown=startingBalance;cancelled.clear();paymentAge=2;last=''
  pendingCash=pendingXp=0;resetSaleRewards()

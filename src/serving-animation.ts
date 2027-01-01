@@ -8,7 +8,14 @@ const rig=new T.Group()
 const primary=actionArm(0),secondary=actionArm(1)
 const {upper:sleeve,lower:arm,hand}=primary
 const {upper:leftSleeve,lower:leftArm,hand:leftPalm}=secondary
-const stream=new T.Mesh(new T.CylinderGeometry(1,1,1,9),new T.MeshLambertMaterial())
+const stream=new T.Mesh(new T.CylinderGeometry(1,.75,1,12),new T.MeshLambertMaterial())
+stream.name='sauceStream'
+function pourStream(source:T.Vector3,target:T.Vector3,radius:number,flow:number){
+ stream.visible=flow>0
+ if(!stream.visible)return
+ stream.scale.x=stream.scale.z=radius*flow
+ connect(stream,target,source)
+}
 rig.name='servingHand'
 rig.add(arm,sleeve,hand,stream)
 function connect(mesh:T.Object3D,from:T.Vector3,to:T.Vector3){
@@ -82,9 +89,10 @@ export function animateRefill(model:T.Group,tank:T.Group,initial:number,filled:n
  const bottle=model.clone()
  bottle.visible=true
  const fill=bottle.getObjectByName('fill') as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
- const outlet=tank.localToWorld(new V(0,-.275,0))
+ const valve=tank.getObjectByName('sauceOutlet')!
+ const outlet=valve.getWorldPosition(new V())
  const base=outlet.clone().add(new V(0,-.285,0))
- stream.material.color.copy(fill.material.color)
+ stream.material.color.copy((reservoir.material as T.MeshLambertMaterial).color)
  rig.add(bottle);scene.add(rig)
  motion={time:0,duration:1.32,finish:()=>{drain(1);rig.remove(bottle)},draw(t,cam){
   focus(cam,outlet.clone().add(new V(.11,.055,-.59)),outlet.clone().add(new V(0,-.043,0)),t)
@@ -96,13 +104,14 @@ export function animateRefill(model:T.Group,tank:T.Group,initial:number,filled:n
   bottle.quaternion.slerp(new T.Quaternion().setFromAxisAngle(new V(0,1,0),Math.PI),extend)
   // Swing the lid away from the liquid around the left rim.
   swingBottleCap(bottle,open)
-  const flow=smooth(t,.30,.36)*(1-smooth(t,.68,.74))
-  const level=lerp(initial,filled,smooth(t,.33,.74))
-  drain(smooth(t,.30,.74))
-  const length=outlet.y-base.y-.16*level
-  stream.visible=flow>0
-  stream.scale.set(.011*flow,length,.011*flow)
-  stream.position.copy(outlet);stream.position.y-=length*.5
+  // A short falling column reaches the open neck before the liquid rises.
+  const progress=smooth(t,.33,.74)
+  const level=lerp(initial,filled,progress)
+  drain(smooth(t,.30,.71))
+  const surface=bottle.localToWorld(new V(0,.16*level,0))
+  const front=smooth(t,.30,.33),tail=smooth(t,.71,.74)
+  const flow=smooth(t,.30,.35)*(1-smooth(t,.69,.74))
+  pourStream(outlet.clone().lerp(surface,tail),outlet.clone().lerp(surface,front),valve.scale.x*.66,flow)
   fill.visible=level>0;fill.scale.y=.16*level;fill.position.y=.08*level
   reach(cam,bottle,new V(),true)
  }}
@@ -301,6 +310,8 @@ export function animateSauce(dish:T.Group,layer:T.Object3D,model:T.Group,capacit
  const bottle=model.clone(),liftLid=breadLid(dish)
  const fill=bottle.getObjectByName('fill') as T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
  const initial=fill.scale.y
+ const tip=bottle.getObjectByName('sauceOutlet')!
+ const tipLocal=bottle.worldToLocal(tip.getWorldPosition(new V()))
  bottle.visible=true
  stream.material.color.copy(fill.material.color)
  const stripes=layer.children.map((mesh,i)=>{
@@ -333,32 +344,39 @@ export function animateSauce(dish:T.Group,layer:T.Object3D,model:T.Group,capacit
    }
   })
   layer.localToWorld(impact)
-  const nozzle=impact.clone().add(new V(.008,.102+.008*Math.cos(progress*Math.PI),.012))
-  const pour=dish.getWorldQuaternion(new T.Quaternion()).multiply(new T.Quaternion().setFromEuler(new T.Euler(.34,0,2.48)))
-  const base=nozzle.clone().sub(new V(0,.227,0).applyQuaternion(pour))
+  const flow=smooth(t,.31,.34)*(1-smooth(t,.72,.75))
+  const nozzle=impact.clone().add(new V(.008,.057+.005*Math.cos(progress*Math.PI),.007))
+  const pour=dish.getWorldQuaternion(new T.Quaternion()).multiply(new T.Quaternion().setFromEuler(new T.Euler(.20,0,2.77)))
+  const base=nozzle.clone().sub(tipLocal.clone().applyQuaternion(pour))
   bottle.position.set(.177,-.192,-.52).applyQuaternion(cam.quaternion).add(cam.position).lerp(base,tilt)
   bottle.position.y+=.105*Math.sin(Math.PI*tilt)
   bottle.quaternion.copy(cam.quaternion);bottle.rotateX(.29);bottle.quaternion.slerp(pour,tilt)
-  const flow=smooth(t,.29,.32)*(1-smooth(t,.745,.77))
-  stream.visible=flow>0
-  stream.scale.x=stream.scale.z=.007*flow
-  connect(stream,impact,nozzle)
+  bottle.scale.set(1-.07*flow,1,1-.045*flow)
+  // Follow the physical opening, including wrist rotation and bottle compression.
+  pourStream(tip.getWorldPosition(nozzle),impact,.002,flow)
   fill.scale.y=Math.max(0,initial-.16*progress/(capacity*stripes.length))
   fill.position.y=fill.scale.y/2+(.16-fill.scale.y)*smooth(tilt,.45,.90)
   fill.visible=fill.scale.y>.0001
-  bottle.scale.x=1-.065*flow
   reach(cam,bottle,new V(),true)
  }}
 }
 
-export function animateTopping(dish:T.Group,layer:T.Object3D,tool:T.Group,meat:boolean,fromRack:boolean){
+export function animateTopping(dish:T.Group,layer:T.Object3D,tool:T.Group,fromRack:boolean,scoop?:T.Object3D){
+ const meat=!!scoop
  const utensil=tool.clone(),liftLid=breadLid(dish)
  utensil.visible=true
+ scoop?.updateMatrix()
  // Each slice has a separate fall time. Keep both faces of sliced tomatoes,
  // onions and cucumbers together as they leave the tongs.
- const pieces=layer.children.map(source=>{
+ const pieces=layer.children.map((source,i)=>{
   const piece=source.clone()
-  return {source,piece,position:new V(),rotation:new T.Quaternion(),scale:new V()}
+  const loaded=scoop?.children[i]
+  return {
+   source,piece,position:new V(),rotation:new T.Quaternion(),scale:new V(),
+   loadedPosition:loaded&&scoop?loaded.position.clone().applyMatrix4(scoop.matrix):undefined,
+   loadedRotation:loaded&&scoop?scoop.quaternion.clone().multiply(loaded.quaternion):undefined,
+   loadedScale:loaded&&scoop?loaded.scale.clone().multiply(scoop.scale):undefined
+  }
  })
  layer.visible=false
  const origin=tool.getWorldPosition(new V()),orientation=tool.getWorldQuaternion(new T.Quaternion())
@@ -393,19 +411,26 @@ export function animateTopping(dish:T.Group,layer:T.Object3D,tool:T.Group,meat:b
   if(!meat)utensil.scale.z=1-.39*smooth(t,.09,.19)+.65*smooth(t,.47,.56)-.26*smooth(t,.76,.9)
   const tip=new V(meat?-.092:-.13,meat?.024:-.012,0).applyQuaternion(utensil.quaternion).add(utensil.position)
   layer.visible=t>=.72
-  pieces.forEach(({source,piece,position,rotation,scale},i)=>{
+  pieces.forEach(({source,piece,position,rotation,scale,loadedPosition,loadedRotation,loadedScale},i)=>{
    piece.visible=(!fromPan||t>.13)&&!layer.visible
    if(!piece.visible)return
    const drop=T.MathUtils.clamp((t-.48-(i*3%7)*.011)/.16,0,1)
    source.getWorldPosition(position)
    source.getWorldQuaternion(rotation)
    source.getWorldScale(scale)
-   piece.position.lerpVectors(tip,position,drop*drop)
-   piece.position.x+=.011*Math.sin(i*2.4)*(1-drop)
-   piece.position.z+=.012*Math.cos(i*2.4)*(1-drop)
-   piece.quaternion.copy(utensil.quaternion).slerp(rotation,drop)
+   if(loadedPosition){
+    piece.position.copy(loadedPosition).applyQuaternion(utensil.quaternion).add(utensil.position).lerp(position,drop*drop)
+   }else{
+    piece.position.lerpVectors(tip,position,drop*drop)
+    piece.position.x+=.011*Math.sin(i*2.4)*(1-drop)
+    piece.position.z+=.012*Math.cos(i*2.4)*(1-drop)
+   }
+   piece.quaternion.copy(utensil.quaternion)
+   if(loadedRotation)piece.quaternion.multiply(loadedRotation)
+   piece.quaternion.slerp(rotation,drop)
    piece.rotateZ(.24*Math.sin(drop*Math.PI)*(i%2?1:-1))
-   piece.scale.copy(scale).multiplyScalar(lerp(meat?.71:.48,1,drop))
+   if(loadedScale)piece.scale.copy(loadedScale).lerp(scale,drop)
+   else piece.scale.copy(scale).multiplyScalar(lerp(.48,1,drop))
   })
   const grab=fromPan?smooth(t,0,.14)*(1-smooth(t,.90,1)):1
   reach(cam,utensil,new V(meat?.144:.075,0,0),false,grab)

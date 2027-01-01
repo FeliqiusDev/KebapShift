@@ -9,8 +9,8 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
  import {startTestShift} from './save'
  import {player} from './world'
  import {Item,give,equipped} from './inventory'
- import {duration,restoreFrying,wells,fryingBusy} from './frying'
- window.check={cook,tick,kitchenBusy,startTestShift,player,Item,give,equipped,duration,restoreFrying,wells,fryingBusy}
+ import {duration,restoreFrying,wells,fryingBusy,potatoBag} from './frying'
+ window.check={cook,tick,kitchenBusy,startTestShift,player,Item,give,equipped,potatoBag,duration,restoreFrying,wells,fryingBusy}
 `},bundle:true,write:false})
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
@@ -23,7 +23,9 @@ try{
  await page.evaluate(()=>{
   check.startTestShift()
   Object.assign(check.player,{x:-2,z:2.38,yaw:1.6,vx:0,vz:0})
-  check.give(new check.Item('frozenFries','Fertig-Pommes'))
+  const bag=new check.Item('frozenFries','Frozen fries')
+  bag.model.add(check.potatoBag())
+  check.give(bag)
   check.cook('fry0',true)
  })
  const heldDuringApproach=await page.evaluate(()=>check.equipped()?.kind)

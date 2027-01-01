@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {vegetableTray} from './layout'
 import {canvas} from './art'
 
 const skins=[0xcd3d27,0x699a34,0xa65782,0x672849,0x3c743d,0xf6ba28]
@@ -172,37 +173,45 @@ export function vegetablePortion(type:number){
  }
  return portions[type].clone()
 }
-// Matrices are stored from bottom to top. Each stock unit covers the tray
-// with a complete layer so reducing the instance count always lowers the pile.
+// Each stock unit is one irregular layer. The bottom layers leave more
+// of the sides visible, while the top layers spread out to the rim.
 const panLayers=6
 export const vegetableLayerHeight=.013
 export function vegetablePan(type:number,x:number){
  const group=new T.Group()
  const piece=cutVegetable(type)
  piece.updateMatrixWorld(true)
+ const bounds=new T.Box3().setFromObject(piece)
+ const footprint=new T.Box3()
  const pose=new T.Object3D()
  const ribbons=type===1||type===3||type===5
  const smallSlices=type===4
- const columns=ribbons?16:smallSlices?12:9
- const rows=ribbons?8:smallSlices?6:5
- const perLayer=columns*rows
+ const columns=ribbons?19:smallSlices?14:11
+ const rows=ribbons?9:smallSlices?7:6
  const matrices:T.Matrix4[]=[]
  const tones:number[]=[]
  const random=scattered(1621+type*7109)
- const width=.53/columns,depth=.224/rows
+ const width=.644/columns,depth=.304/rows
  for(let layer=0;layer<panLayers;layer++){
+  const spread=Math.min(1,.79+layer*.072)
+  const offsetX=(random()-.5)*.032*(1-spread)
+  const offsetZ=(random()-.5)*.056
   for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
-   const spread=1-layer*.025
-   const dx=((col+.5-columns/2)+(random()-.5)*1.13)*width
-   const dz=((row+.5-rows/2)+(random()-.5)*1.23)*depth
-   const mound=Math.max(0,1-Math.hypot(dx/.33,dz/.176))
-   const tilt=(.17+.59*random())*(layer===0?.73:1)
+   const dx=((col+.5-columns/2)+(random()-.5)*.87)*width*spread+offsetX
+   const dz=((row+.5-rows/2)+(random()-.5)*.89)*depth*spread+offsetZ*(1-spread)
+   const mound=Math.max(0,1-Math.hypot(dx/.33,dz/.17))
+   const tilt=(.12+.40*random())*(layer===0?.7:1)
    const size=(ribbons?1.18:1.04)+random()*.24
-   pose.position.set(x+dx*spread,
-    1.007+layer*(vegetableLayerHeight+mound*.005)+(random()-.5)*.012,
-    .04+dz*spread)
+   pose.position.set(0,0,0)
    pose.rotation.set(Math.sin(tilt*7)*tilt,random()*2*Math.PI,(random()*2-1)*tilt,'YXZ')
    pose.scale.set(size,.82+random()*.36,size*(.85+random()*.25))
+   pose.updateMatrix()
+   footprint.copy(bounds).applyMatrix4(pose.matrix)
+   pose.position.set(
+    x+T.MathUtils.clamp(dx,-.344-footprint.min.x,.344-footprint.max.x),
+    vegetableTray.floor-footprint.min.y+layer*(vegetableLayerHeight+mound*.004)+random()*.007,
+    vegetableTray.z+T.MathUtils.clamp(dz,-.165-footprint.min.z,.165-footprint.max.z)
+   )
    pose.updateMatrix()
    matrices.push(pose.matrix.clone())
    tones.push(.79+random()*.21)

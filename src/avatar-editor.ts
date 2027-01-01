@@ -89,10 +89,15 @@ export function setupAvatarEditor(editor:HTMLElement,drag:HTMLElement,headIcon:(
   editor.querySelector<HTMLElement>('[data-category="'+previous+'"]')?.focus()
   return true
  }
- function show(visible:boolean){
+ function show(visible:boolean,editing:boolean){
   drag.hidden=!visible
-  if(visible){labelDrag();render()}
-  else{category=null;preview=null;lastMove=-Infinity;angle=0;editor.closest('aside')?.removeAttribute('data-avatar-detail')}
+  if(visible)labelDrag()
+  if(visible&&editing){render();return}
+  category=null;preview=null;editor.closest('aside')?.removeAttribute('data-avatar-detail')
+  if(!visible){
+   if(pointer!==null&&drag.hasPointerCapture(pointer))drag.releasePointerCapture(pointer)
+   pointer=null;lastMove=-Infinity;angle=0
+  }
  }
  function rotation(now:number,dt:number){
   const idle=now-lastMove

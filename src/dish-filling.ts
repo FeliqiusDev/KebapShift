@@ -1,34 +1,19 @@
 import * as T from 'three'
-import {canvas} from './art'
+import {group,lump} from './art'
 import {crustHeight} from './flatbread'
 
-let shavedMeat:T.Group|undefined
-export function kebabMeat(){
- if(!shavedMeat){
-  shavedMeat=new T.Group()
-  const map=canvas(48,48,c=>{
-   c.fillStyle='#aa622d';c.fillRect(0,0,48,48)
-   for(let i=0;i<240;i++){
-    c.fillStyle=['#ce874455','#74381566','#e9a96350','#4b24194d'][i%4]
-    c.fillRect((i*73)%48,(i*i*31+17*i)%48,2+i%8,1+i%3)
-   }
-  })
-  const material=new T.MeshPhongMaterial({map,shininess:12,specular:0x372514,flatShading:true})
-  for(let i=0;i<8;i++){
-   const geo=new T.BoxGeometry(.061,.014,.046,3,1,3)
-   const pos=geo.attributes.position
-   for(let j=0;j<pos.count;j++){
-    const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j)
-    pos.setXYZ(j,x*(1+.17*Math.sin(z*115+i)),y+.009*Math.sin(x*65+z*46+i),z*(1+.16*Math.cos(x*120+i)))
-   }
-   geo.computeVertexNormals()
-   const strip=new T.Mesh(geo,material)
-   strip.position.set((i%4-1.5)*.043+.008*Math.cos(i*3),.007*(i%3),.033*Math.sin(i*2.35))
-   strip.rotation.set(.16*Math.sin(i*3.1),i*1.35,.20*Math.cos(i*4.3),'YXZ')
-   shavedMeat.add(strip)
+let meatModel:T.Group|undefined
+export function meatPortion(){
+ if(!meatModel){
+  meatModel=new T.Group()
+  group(meatModel)
+  for(let i=0;i<7;i++){
+   lump((i-3)*.033,0,.034*Math.sin(i*4+5),.036,.016,.051,'#97421b').rotation.y=i*1.41
   }
+  group(null)
+  meatModel.removeFromParent()
  }
- return shavedMeat.clone()
+ return meatModel.clone()
 }
 // Seat the ingredients in the pocket before the dish is moved into the world.
 export function seatFilling(layers:T.Object3D[],durum:boolean){

@@ -10,11 +10,11 @@ const recipes=([
  {key:'ayran',level:3,price:'$2.00',en:'Ayran',de:'Ayran',descriptionEn:'A cold, salty yogurt drink. The classic cooler alongside a kebab.',descriptionDe:'Ein kaltes, leicht salziges Joghurtgetränk. Der Klassiker zum Döner.',icon:'ayran'},
  {key:'durum',level:10,price:'$8.00',en:'Dürüm',de:'Dürüm',descriptionEn:'Thin, round flatbread. Warm it briefly before rolling it around the filling.',descriptionDe:'Dünnes, rundes Fladenbrot. Kurz erwärmen und um die Füllung rollen.',icon:'durum'},
  {key:'water',level:5,price:'$1.50',en:'Water',de:'Wasser',descriptionEn:'A chilled bottle of water for a clean, simple refresh.',descriptionDe:'Eine gekühlte Flasche Wasser für eine schlichte Erfrischung.',icon:'water'},
- {key:'fries',level:25,price:'$3.00',en:'Fries',de:'Pommes',descriptionEn:'Order frozen fries, stock the back fridge and empty one bag into a basket. Take a plate when it rises.',descriptionDe:'Fertig-Pommes bestellen und hinten im Lager kühlen. Eine Tüte pro Korb einfüllen. Sobald er oben ist, mit einem Teller abholen.',icon:'fries'},
+ {key:'fries',level:25,price:'$3.00',en:'Fries',de:'Pommes',descriptionEn:'Fill the basket. Fry for 8 s. Lift and serve on a plate.',descriptionDe:'Korb füllen. 8 s frittieren. Anheben und auf einem Teller servieren.',icon:'fries'},
  {key:'cola',level:20,price:'$2.50',en:'Cola',de:'Cola',descriptionEn:'An ice-cold can of SHIFT Cola. A fizzy companion for a loaded kebab.',descriptionDe:'Eine eiskalte Dose SHIFT Cola. Spritzige Erfrischung zum vollgepackten Döner.',icon:'cola'}
 ] satisfies Recipe[]).sort((a,b)=>a.level-b.level)
 let xp=0,page=0
-let gameImages:{doner:string;ayran:string;durum:string;water:string;cola:string}={doner:'',ayran:'',durum:'',water:'',cola:''}
+let gameImages:{doner:string;ayran:string;durum:string;water:string;cola:string;fries:string}={fries:'',doner:'',ayran:'',durum:'',water:'',cola:''}
 const level=()=>experienceProgress(xp).level
 const unlocked=(recipe:Recipe)=>level()>=recipe.level
 const modal=document.getElementById('recipeBook')!

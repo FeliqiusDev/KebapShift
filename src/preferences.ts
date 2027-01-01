@@ -18,5 +18,6 @@ export function rememberPreference<T>(key:string,value?:T){
  try{
   if(value===undefined)localStorage.removeItem(key)
   else localStorage.setItem(key,JSON.stringify({value,expiresAt:Date.now()+duration}))
- }catch{}
+  return true
+ }catch{return false}
 }

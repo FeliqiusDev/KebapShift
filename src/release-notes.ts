@@ -95,6 +95,26 @@ const releases:readonly Release[]=[
     ['HUD and menus','The shop status sits beside the clock. Bills and XP orbs trigger separate pulses. The menu buttons now hide correctly when settings are open.']
    ]
   }
+ },
+ {
+  version:'1.0.4',
+  title:{de:'Heißes Öl und frische Bons',en:'Hot Oil and Fresh Receipts'},
+  notes:{
+   de:[
+    ['Frittieren','Beide Körbe lassen sich getrennt absenken und anheben. Die Garzeit läuft nur im Öl. Eigene Anzeigen zeigen den Fortschritt, und beim Frittieren steigen Blasen und Dampf auf. Verbrannte Pommes kannst du entnehmen und wegwerfen.'],
+    ['Pommes und Vorräte','Neue Modelle für Pommes und KS-Tüte. Beim Befüllen wird die Tüte geöffnet und in den Korb geleert. Ungeöffnete Tüten lassen sich zurück in die Kühlung legen. Das Rezeptbuch zeigt das neue Gericht mit einer kurzen Anleitung.'],
+    ['Kasse und Kartenterminal','Neue Doppeldisplay-Kasse mit größeren Gerichtsbildern. Die Kasse nennt bei einer abgelehnten Bestellung den Grund. Bei Annahme druckt das Kartenterminal einen KS-Bon.'],
+    ['Belegstation','Tiefer eingelassene Gemüsefächer mit dichterer Füllung. Fleisch behält beim Ablegen seine Textur. Soßenbehälter und Flaschen sind durchsichtig, und die Nachfüll- und Dosieranimationen passen zu den neuen Modellen.'],
+    ['Laden und Lieferhof','Neuer Schreibtisch für den Laden-PC, eine überarbeitete Mitarbeitertür und gleichmäßige Zaunmaschen an der Hofzufahrt. Vorräte heben sich beim Anvisieren sanft an.']
+   ],
+   en:[
+    ['Frying','Lower and lift each basket independently. The timers run only while the baskets are in the oil. Each basket shows its own progress, with bubbles and steam as the fries cook. Burnt fries can be picked up and thrown away.'],
+    ['Fries and stock','New fries and KS bag models. Open and empty the bag into the basket when loading it. Unopened bags can go back into cold storage. The recipe book shows the new dish and brief cooking instructions.'],
+    ['Register and card terminal','A new dual-screen register shows larger meal previews. When an order is rejected, the register explains why. The card terminal prints a KS receipt when an order is accepted.'],
+    ['Prep counter','Recessed vegetable trays hold denser layers of ingredients. Meat keeps its texture when it goes onto the bread. Clear sauce dispensers and bottles have matching refill and pouring animations.'],
+    ['Shop and delivery yard','A new desk for the shop computer, an updated staff door and even mesh along the delivery entrance. Stock gently lifts when you aim at it.']
+   ]
+  }
  }
 ]
 

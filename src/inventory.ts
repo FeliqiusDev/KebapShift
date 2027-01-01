@@ -85,7 +85,7 @@ export function thumbnail(renderer:T.WebGLRenderer,item:Item,front=false){
  const box=new T.Box3().setFromObject(model)
  model.position.sub(box.getCenter(new T.Vector3()))
  iconScene.add(model)
- lens.position.set(front?0:.66,front?.66:item.kind==='friesPlate'?3.2:item.kind==='meal'?2.45:1.23,1.8);lens.lookAt(0,0,0)
+ lens.position.set(front?0:.66,front?.66:(item.kind==='friesPlate'||item.kind==='burntFries')?3.2:item.kind==='meal'?2.45:1.23,1.8);lens.lookAt(0,0,0)
  lens.zoom=1.86/Math.max(.1,box.getSize(new T.Vector3()).length())
  lens.updateProjectionMatrix()
  const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),color=renderer.getClearColor(new T.Color())
@@ -261,7 +261,7 @@ function measure(item:Item){
  if(box.isEmpty())box.setFromCenterAndSize(new T.Vector3(),new T.Vector3(item.radius*2,.05,item.radius*2))
  bodyShapes.set(item,box);return box
 }
-const discs=new Set(['plate','dirtyPlate','raw','toast','burnt'])
+const discs=new Set(['plate','dirtyPlate','raw','toast','burnt','burntFries'])
 const cylinders=new Set([...discs,'ayran','water','cola','replacementSpit'])
 const profileCenter=new T.Vector3(),halfSize=new T.Vector3(),extent=new T.Vector3()
 const profileMatrix=new T.Matrix4(),origin=new T.Vector3()
