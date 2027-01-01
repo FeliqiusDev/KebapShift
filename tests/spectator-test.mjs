@@ -15,6 +15,50 @@ const app=await build({stdin:{resolveDir:process.cwd()+'/src',contents:`
 const html=readFileSync('index.html','utf8').replace(/<script type="module".*<\/script>/,'')
 const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
 try{
+ const desktop=await browser.newPage({viewport:{width:960,height:620}})
+ const desktopErrors=[]
+ desktop.on('pageerror',error=>desktopErrors.push(error.message))
+ const devUrl='http://localhost:5173/'
+ await desktop.route(devUrl,route=>route.fulfill({contentType:'text/html',body:html}))
+ await desktop.goto(devUrl)
+ await desktop.addScriptTag({content:app.outputFiles[0].text})
+ await desktop.locator('#skip').click()
+ const waitForPlay=()=>desktop.waitForFunction(()=>document.pointerLockElement===document.querySelector('canvas')&&document.querySelector('main').hidden)
+ await waitForPlay()
+ await desktop.keyboard.press('o')
+ await desktop.keyboard.press('u')
+ await desktop.keyboard.down('Space')
+ await desktop.waitForFunction(()=>check.camera.position.y>3&&document.body.classList.contains('capture-view'))
+ await desktop.keyboard.up('Space')
+ const cameraPose=()=>desktop.evaluate(()=>[...check.camera.position.toArray(),...check.camera.quaternion.toArray()])
+ for(const pause of [
+  ()=>desktop.keyboard.press('Escape'),
+  ()=>desktop.evaluate(()=>window.dispatchEvent(new Event('blur'))),
+  ()=>desktop.evaluate(()=>document.exitPointerLock())
+ ]){
+  await pause()
+  await desktop.waitForFunction(()=>!document.pointerLockElement&&!document.querySelector('main').hidden)
+  assert.ok(await desktop.locator('#start').isVisible())
+  assert.ok(!await desktop.evaluate(()=>document.body.classList.contains('capture-view')))
+  const pose=await cameraPose()
+  await desktop.locator('#start').click()
+  await waitForPlay()
+  await desktop.waitForFunction(()=>document.body.classList.contains('capture-view'))
+  const resumed=await cameraPose()
+  assert.deepEqual(resumed.slice(0,3),pose.slice(0,3))
+  // The mouse can move a few pixels as the browser restores pointer lock.
+  assert.ok(Math.abs(resumed.slice(3).reduce((sum,value,i)=>sum+value*pose[i+3],0))>.9998)
+ }
+ const flightHeight=(await cameraPose())[1]
+ await desktop.keyboard.down('Space')
+ await desktop.waitForFunction(y=>check.camera.position.y>y+.3,flightHeight)
+ await desktop.keyboard.up('Space')
+ await desktop.keyboard.press('u')
+ await desktop.keyboard.press('o')
+ await desktop.waitForFunction(()=>!document.querySelector('#hud').hidden)
+ assert.deepEqual(desktopErrors,[])
+ await desktop.close()
+
  const page=await browser.newPage({viewport:{width:800,height:540},hasTouch:true})
  const errors=[]
  page.on('pageerror',error=>errors.push(error.message))

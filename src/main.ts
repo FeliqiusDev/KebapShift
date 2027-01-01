@@ -222,7 +222,10 @@ function showMenu(){
  if(recipeBookActive())return
  resetThrowMotion()
  playing=false
- spectator=null;flightNotice.style.display='none'
+ // The paused draw path skips HUD updates, so make the menu visible immediately.
+ document.body.classList.remove('capture-view')
+ spectator?.velocity.set(0,0,0)
+ flightNotice.style.display='none'
  closeComputer(false)
  keys.clear();clearMobile()
  cancelEmoteWheel();cancelAnimation();cancelWash();cancelThrow();cancelPanSelection();hideFurniturePreviews()
@@ -464,7 +467,7 @@ document.onpointerlockchange=()=>{
   beginPlay()
  }else if(!sleepActive())releaseMouse()
 }
-$('#return').onclick=()=>{stopMultiplayer();menu=true;sessionStarted=testShift=captureView=false;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
+$('#return').onclick=()=>{stopMultiplayer();menu=true;sessionStarted=testShift=captureView=false;spectator=null;stopAutosave();clearServerGame();$('#error').textContent='';closeSavePanel()
  cancelAnimation();resetKitchen();restoreAvatar()
  doors.forEach(o=>{o.open=false;o.t=0;o.swingSide=-1});menuButtons()}
 document.addEventListener('multiplayer-ended',()=>{

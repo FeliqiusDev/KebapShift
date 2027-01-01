@@ -58,6 +58,7 @@ function close(){
 
 export function setupMenuDocuments(canOpen:()=>boolean){
  menu.querySelector('.menu-version')!.textContent='Version '+currentVersion
+ localized(patchNotes,'Versionshinweise')
  patchNotes.setAttribute('aria-haspopup','dialog')
  patchNotes.addEventListener('click',()=>{if(canOpen())open('patchNotes')})
  updateLegalLinks()
