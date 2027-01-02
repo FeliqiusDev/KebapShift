@@ -109,7 +109,8 @@ function applyMirror(state:RoomState,first=false){
  const kitchen=structuredClone(game.kitchen)
  if(visiting?.id!==state.member)kitchen.inventory.slots=[null,null,null]
  const kitchenKey=JSON.stringify({
-  ...kitchen,fryTimes:undefined,fryBaskets:undefined,chopTime:Number(kitchen.chopTime>0),grills:kitchen.grills.map(g=>({...g,time:0})),
+  ...kitchen,mixer:kitchen.mixer&&{...kitchen.mixer,remaining:undefined},
+  fryTimes:undefined,fryBaskets:undefined,chopTime:Number(kitchen.chopTime>0),grills:kitchen.grills.map(g=>({...g,time:0})),
   diners:kitchen.diners.map(d=>({...d,remaining:0}))
  })
  if(incoming!==kitchenKey){incoming=kitchenKey;restoreKitchen(kitchen)}

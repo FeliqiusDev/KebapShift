@@ -115,6 +115,22 @@ const releases:readonly Release[]=[
     ['Shop and delivery yard','A new desk for the shop computer, an updated staff door and even mesh along the delivery entrance. Stock gently lifts when you aim at it.']
    ]
   }
+ },
+ {
+  version:'1.0.5',
+  title:{de:'Spülmaschine und Mixer',en:'Dishwasher and Blender'},
+  notes:{
+   de:[
+    ['Laden-Upgrades ab Level 15','Bestelle die neuen Geräte in Kebab OS am Laden-PC. Der LKW bringt die Pakete in den Hof. Der Umriss zeigt dir, wo du sie aufstellen kannst.'],
+    ['Spülmaschine für 1.000 $','Räume bis zu zehn schmutzige Teller ein und schließe die Klappe. Der Spülgang dauert bei jeder Beladung 20 Sekunden. Ein Balken zeigt den Fortschritt. Der Fertigton wiederholt sich, bis du die Tür öffnest.'],
+    ['Mixer für 500 $','Der Mixer steht links auf dem Schneidebrett. Gib rohes Gemüse hinein und nimm es rechts unter der Rutsche wieder vom Brett. Jede Zutat braucht 1,6 Sekunden. Vorne bleiben alle drei Schneideplätze frei.']
+   ],
+   en:[
+    ['Shop upgrades at level 15','Order the new appliances in Kebab OS on the shop computer. The truck delivers the packages to the yard. Follow the outlines to install each appliance.'],
+    ['Dishwasher for $1,000','Load up to ten dirty plates and close the door. Every cycle takes 20 seconds, regardless of the load. A progress bar shows how much time is left. The chime repeats until you open the door.'],
+    ['Blender for $500','The blender sits on the left edge of the cutting board. Feed in raw vegetables and pick up the slices from the board under the chute on the right. Each vegetable takes 1.6 seconds. All three cutting spots stay free at the front.']
+   ]
+  }
  }
 ]
 

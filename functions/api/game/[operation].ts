@@ -1,3 +1,4 @@
+import {equipment,dishwasher,upgrades,mixer,chopDuration} from '../../../src/rules'
 import {aliSpawnAllowed} from '../../../src/rules'
 import {supplyUnlockLevel,deliveryLimit,burnAt} from '../../../src/rules'
 import {shiftRecipe,experienceProgress} from '../../../src/rules'
@@ -141,13 +142,14 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
    case 'key': assert(!l.key);l.key=true;break
    case 'unlock': assert(l.key&&!l.unlocked);l.unlocked=true;break
    case 'furniture':{
+    if(upgrades.some(entry=>entry.id===a.id))assert(experienceProgress(l.xp).level>=15)
     if(a.id==='fryer'){
      assert(experienceProgress(l.xp).level>=25&&!l.bought.includes(a.id))
      l.bought.push(a.id)
      ordered(a.id)
      break
     }
-    const f=furniture.find(f=>f.id===a.id);assert(f&&l.unlocked&&!l.bought.includes(a.id));spend(l,f!.price);l.bought.push(a.id);ordered(a.id);break
+    const f=equipment.find(f=>f.id===a.id);assert(f&&l.unlocked&&!l.bought.includes(a.id));spend(l,f!.price);l.bought.push(a.id);ordered(a.id);break
    }
    case 'install': assert(l.bought.includes(a.id)&&!l.installed.includes(a.id));l.installed.push(a.id);break
    case 'language': assert(a.language==='en'||a.language==='de');l.language=a.language;break
@@ -170,7 +172,7 @@ function replay(l:Ledger,actions:unknown,hasSave:boolean,previousUpdate:number,d
    }
    case 'collectCargo':
    case 'returnCargo':{
-    const p=products.find(p=>p.id===a.id),f=furniture.find(f=>f.id===a.id)
+    const p=products.find(p=>p.id===a.id),f=equipment.find(f=>f.id===a.id)
     assert(p||f)
     const stamp=l.pendingCargo[a.id]?.shift()
     if(a.type==='collectCargo')break
@@ -337,6 +339,23 @@ function validateState(s:Json,l:Ledger){
    }
    if(time||basket?.loaded){assert(l.installed.includes('fryer'));add('fries',1)}
   }
+ }
+ if(k.mixer){
+  const {input,output,remaining}=k.mixer
+  assert(Array.isArray(input)&&Array.isArray(output)&&input.length+output.length<=mixer.capacity)
+  assert(Number.isFinite(remaining)&&remaining>=0&&remaining<=chopDuration&&!!input.length===!!remaining)
+  if(input.length||output.length)assert(l.installed.includes('mixer'))
+  for(const type of [...input,...output]){
+   assert(integer(type,0,5))
+   add('fresh'+type,2)
+  }
+ }
+ if(k.washer){
+  const {count,open,remaining,clean}=k.washer
+  assert(integer(count,0,10)&&typeof open==='boolean'&&typeof clean==='boolean'&&Number.isFinite(remaining)&&remaining>=0&&remaining<=dishwasher.seconds)
+  if(count||open)assert(l.installed.includes('dishwasher'))
+  if(remaining)assert(count&&!open&&!clean)
+  add('plates',count)
  }
  add('plates',k.plates);add('plates',k.dirtyPlates);add('spit',k.meatRemaining);add('paper',k.papers)
  if(k.plateReserves!==undefined){
@@ -561,7 +580,7 @@ export async function onRequest({request,env,params}:Context){
        if(box.kind!=='supplyBox'&&box.kind!=='furniturePackage')continue
        const id=box.furnitureId??box.productId
        const p=products.find(p=>p.id===id)
-       if(!p&&!furniture.some(f=>f.id===id))continue
+       if(!p&&!equipment.some(f=>f.id===id))continue
        if(p&&box.quantity!==p.units&&!(p.id==='ayran'&&box.quantity===legacyAyranCartonSize))continue
        const [x,,z]=entry.p
        if(Math.abs(x-.2)>2||Math.abs(z-13.1)>=1.1)continue

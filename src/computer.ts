@@ -1,4 +1,4 @@
-import {supplyUnlockLevel,kitchenFurniture,diningFurnitureOrders} from './rules'
+import {upgrades,chopDuration,supplyUnlockLevel,kitchenFurniture,diningFurnitureOrders} from './rules'
 import {shopLevel} from './orders'
 import {multiplayerEnabled} from './feature-flags'
 import {canHost,inviteCode,toggleHosting} from './multiplayer'
@@ -290,10 +290,26 @@ function drawHome(c:CanvasRenderingContext2D){
   placeControl(buttons[i],28,y,712,92)
  })
 }
+const upgradeViewKey=()=>orderViewKey()+upgrades.map(entry=>ordered(entry.id)).join()
 function drawUpgrades(c:CanvasRenderingContext2D){
- panel(c,116,132,536,254)
- glyph(c,'upgrades',352,178,7)
- ink(c,tr('Demnächst'),384,306,30,green.foreground,'center')
+ shopKey=upgradeViewKey()
+ upgrades.forEach((entry,index)=>{
+  const y=98+index*152
+  const bought=ordered(entry.id),disabled=bought||balance()<entry.price
+  panel(c,28,y,712,133)
+  ink(c,tr(entry.name),52,y+54,29,green.foreground,'left',302)
+  const detail=entry.id==='dishwasher'?'10 '+tr('Teller')+' / '+entry.seconds+' s':chopDuration+' s / '+tr('Gemüse')
+  ink(c,detail,52,y+95,21,green.muted)
+  const label=bought?tr(owned(entry.id)?'Installiert':'Bestellt'):tr('Kaufen')+'  '+moneyText(entry.price)
+  panel(c,370,y+34,344,65,!disabled)
+  ink(c,label,542,y+67,23,disabled?green.muted:green.accent,'center')
+  const button=control(label,370,y+34,344,65,()=>{
+   const queued=deliveryBusy()
+   if(orderFurniture(entry.id)){confirmOrder(queued);render()}
+  },disabled)
+  button.id=entry.id==='mixer'?'buyMixer':'buyDishwasher'
+ })
+ if(confirmation)drawOrderStatus(c)
 }
 function drawSettings(c:CanvasRenderingContext2D){
  const icons=['sun','warmth','sound','music'] as const
@@ -417,11 +433,11 @@ function render(){
  c.fillStyle=green.edge;c.fillRect(28,72,712,2)
  c.textBaseline='alphabetic'
  ink(c,page==='upgrades'?'Upgrades':tr(labels[page]),384,53,page==='shop'?34:39,green.accent,'center',605)
- if(page==='shop'||page==='furniture')ink(c,moneyText(balance()),touchMode?640:734,52,19,green.accent,'right',120)
+ if(page==='shop'||page==='furniture'||page==='upgrades')ink(c,moneyText(balance()),touchMode?640:734,52,19,green.accent,'right',120)
  room.hidden=page!=='multiplayer'
  sliders.forEach(input=>input.hidden=page!=='settings')
  stockTable.hidden=page!=='stock'
- shop.hidden=!['shop','categories','furniture'].includes(page)
+ shop.hidden=!['shop','categories','furniture','upgrades'].includes(page)
  shop.replaceChildren()
  if(page==='home')drawHome(c)
  if(page==='upgrades')drawUpgrades(c)
@@ -432,7 +448,7 @@ function render(){
  if(page==='stock')drawStock(c)
  if(page==='multiplayer')drawRoom(c)
  // Keep the full page area available for multiplayer content; controls stay in the app UI/accessibility text.
- const status=confirmation&&(page==='shop'||page==='furniture')
+ const status=confirmation&&(page==='shop'||page==='furniture'||page==='upgrades')
   ?tr(confirmation.queued?'Bestellung in der Warteschlange':'Bestellung bestätigt'):''
  if(orderStatus.textContent!==status)orderStatus.textContent=status
  texture.needsUpdate=true
@@ -619,7 +635,8 @@ export function computerView(camera:T.PerspectiveCamera,blend:number){
  }
  const expired=!!confirmation&&performance.now()>=confirmation.until
  if(expired)confirmation=null
- if(expired||((page==='shop'||page==='furniture')&&shopKey!==orderViewKey()))render()
+ const upgradeChanged=page==='upgrades'&&shopKey!==upgradeViewKey()
+ if(expired||upgradeChanged||((page==='shop'||page==='furniture')&&shopKey!==orderViewKey()))render()
  if(page==='stock'&&performance.now()-stockCheck>=100){
  stockCheck=performance.now()
  if(stockSignature(stockSource())!==stockKey)render()

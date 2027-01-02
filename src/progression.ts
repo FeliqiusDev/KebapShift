@@ -1,3 +1,4 @@
+import {equipment,upgrades} from './rules'
 import {developerContent} from './developer-content'
 import {recordAction} from './server-game'
 import {furniture,type FurnitureId} from './rules'
@@ -14,7 +15,7 @@ export function grantKey(){if(!key)recordAction({type:'key'});key=true}
 export function unlockShop(){if(!key)return false;if(!unlocked)recordAction({type:'unlock'});unlocked=true;return true}
 export function buyFurniture(ids:readonly FurnitureId[],spend:(amount:number)=>boolean){
  if(!unlocked||!ids.length||new Set(ids).size!==ids.length)return false
- const items=ids.map(id=>furniture.find(f=>f.id===id&&!ordered(id)))
+ const items=ids.map(id=>equipment.find(f=>f.id===id&&!ordered(id)))
  if(items.some(item=>!item)||!spend(items.reduce((cost,item)=>cost+(item?.price??0),0)))return false
  for(const id of ids){bought.add(id);recordAction({type:'furniture',id})}
  return true
@@ -39,6 +40,8 @@ export function restoreProgression(state:ReturnType<typeof progressionSnapshot>)
 export function stationFor(id:string):FurnitureId|undefined{
  if(/^(sink|tap$|plate$|dirtyStack$)/.test(id))return 'sink'
  if(/^(prep|food|board$|paper$|toolBoard)/.test(id))return 'prep'
+ if(id==='mixerOutput')return 'mixer'
+ if(upgrades.some(entry=>entry.id===id))return id as FurnitureId
  if(id==='fryer')return 'fryer'
  if(/^(spit$|bread|grill)/.test(id))return 'grill'
  if(/^(veg|fresh|chop|knifeRack$|sauceRefill|tool$|tool2$|recipeBook$)/.test(id))return 'veg'

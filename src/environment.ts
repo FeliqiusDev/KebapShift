@@ -1,3 +1,4 @@
+import {buildMixer,mixerModel} from './mixer'
 import {dispenser,squeezeBottle} from './sauce-models'
 import {vegetablePan} from './vegetable-models'
 import {buildComputerDesk,buildDeskComputer} from './desk-computer'
@@ -52,7 +53,19 @@ function endFurniture(offsetX=0){
 const captureFurniture:CaptureFurniture=(id,build)=>{
  beginFurniture(id);build();endFurniture()
 }
-export function updateFurniture(){for(const [id,groups] of furnishings)groups.forEach(g=>g.visible=owned(id));entranceBoards.visible=!entered()}
+// Keep the three manual cutting slots along the front when the mixer occupies the back.
+export const chopSpots=[.58,.32,.06].map(x=>new T.Vector3(x,1.005,2.97))
+const chopTargets:T.Mesh[]=[]
+export function updateFurniture(){
+ for(const [id,groups] of furnishings)groups.forEach(g=>g.visible=owned(id))
+ entranceBoards.visible=!entered()
+ const compact=owned('mixer')
+ chopTargets.forEach((hit,i)=>{
+  chopSpots[i].z=compact?2.825:2.97
+  hit.position.set(chopSpots[i].x,compact?1.046:1.10,chopSpots[i].z)
+  hit.scale.set(1,compact?.42:1,compact?.41:1)
+ })
+}
 export const entranceBoards=new T.Group()
 type FurniturePreview={root:T.Group,bounds:T.Box3,placeholder:T.LineSegments}
 const previews=new Map<FurnitureId,FurniturePreview>()
@@ -74,7 +87,15 @@ export function furniturePreview(id:FurnitureId){
  if(preview)return preview
  const root=new T.Group();root.name='preview:'+id
  const bounds=furnitureBounds(id),vertices:number[]=[]
- if(id==='fryer'){
+ if(id==='mixer'){
+  const profile=[[-.11,0],[.11,0],[.085,.24],[.107,.54],[-.107,.54],[-.08,.24],[-.10,.18],[-.232,.076],[-.215,.045],[-.107,.12]]
+  for(let i=0;i<profile.length;i++){
+   const [x,y]=profile[i],[nx,ny]=profile[(i+1)%profile.length]
+   const point=(x:number,y:number,side:number)=>vertices.push(x+mixerModel.position.x,y+mixerModel.position.y,mixerModel.position.z+side*.104)
+   for(const side of [-1,1]){point(x,y,side);point(nx,ny,side)}
+   point(x,y,-1);point(x,y,1)
+  }
+ }else if(id==='fryer'){
   // Front and rear handles extend beyond the cabinet only at basket height.
   const profile=[
    [-.35,.02],[.35,.02],[.35,1.07],[.22,1.07],
@@ -116,6 +137,55 @@ export function hideFurniturePreviews(){for(const p of previews.values())p.root.
 export function resetEntranceBoards(){entranceBoards.children.forEach((board,i)=>{board.position.set(-4.3,.6+i*.48,7.69);board.rotation.set(0,0,i%2?.13:-.13);board.visible=true})}
 const steel='#b6b9b2',red='#942c20',dark='#343630',cream='#f7eaca',wood='#a66b42',gold='#ffd27a',white='#fff9de',half=Math.PI/2
 const sideWallX=6,backWallZ=7.6,wallThickness=.16
+export const washerDoor=new T.Group(),washerRack=new T.Group(),washerBar=new T.Group()
+export const washerFill=new T.Group()
+function buildDishwasher(){
+ const x=-.76,z=4,white='#e5e6e2',metal='#98a5ac'
+ solid(x,z,.88,.72)
+ shade(x,z,.88,.72)
+ b(x,.08,z,.79,.16,.63,metal)
+ for(const side of [-1,1])b(x+side*.416,.55,z,.048,.83,.72,white)
+ b(x,.55,z-.335,.79,.8,.05,'#495259')
+ for(const y of [.16,.945])b(x,y,z,.80,.045,.72,white)
+ b(x,.98,z,.89,.035,.74,white)
+ group(washerDoor)
+ b(0,.39,0,.865,.78,.065,white)
+ b(0,.39,.036,.75,.66,.017,metal)
+ b(0,.743,-.035,.85,.07,.009,'#586167')
+ for(let i=0;i<6;i++)b(-.34+i*.064,.74,-.043,.04,.021,.01,i?'#adb5b8':'#87ebaf')
+ b(.29,.74,-.043,.16,.032,.01,'#20272a')
+ for(const side of [-1,1])b(side*.27,.636,-.073,.04,.045,.09,metal)
+ b(0,.636,-.12,.58,.045,.04,'#c7ced0')
+ group(null)
+ washerDoor.position.set(x,.15,z+.335)
+ washerDoor.rotation.y=Math.PI
+ group(washerRack)
+ for(const y of [.29,.74]){
+  for(const side of [-1,1]){
+   b(0,y+.045,side*.235,.73,.015,.015,metal)
+   b(side*.36,y+.045,0,.015,.015,.48,metal)
+   b(0,y,side*.082,.73,.014,.014,metal)
+  }
+  for(let i=-5;i<=5;i++){
+   const slot=i*.06
+   b(slot,y,0,.009,.009,.48,metal)
+   for(const side of [-1,1])b(slot,y+.07,side*.15,.009,.14,.009,metal)
+  }
+ }
+ group(null)
+ washerRack.position.set(x,0,z)
+ group(washerBar)
+ b(0,0,0,.79,.085,.025,'#283034')
+ group(washerFill)
+ b(.375,0,0,.75,.048,.01,'#48dcaa')
+ group(null)
+ washerBar.add(washerFill)
+ washerFill.position.set(-.375,0,-.02)
+ washerBar.position.set(x,1.18,z+.33)
+ washerBar.rotation.y=Math.PI
+ washerBar.visible=false
+ target('dishwasher',x,.55,z+.03,.88,.9,.76)
+}
 export const sinkOffsetX=-.24
 export const spareSpitRackX=-4.85
 export const panels:T.Group[]=[]
@@ -642,7 +712,7 @@ function kitchen(){
  group(null);props.recallButton.position.set(5.41,.874,6.85)
  target('recall',5.41,.896,6.85,.25,.18,.24)
  beginFurniture('veg')
- for(let i=0;i<3;i++)target('chop'+i,.58-i*.26,1.10,2.97,.26,.24,.49)
+ chopSpots.forEach((spot,i)=>chopTargets.push(target('chop'+i,spot.x,1.10,spot.z,.26,.24,.49)))
  // Cold prep under the strip windows
  solid(1,3,2.6,.76);shade(1,3,2.6,.76)
  b(1,.93,3,2.64,.067,.79,steel)
@@ -652,7 +722,16 @@ function kitchen(){
  props.recipeBook=buildRecipeBook()
 
  target('recipeBook',1.54,1.095,2.91,.78,.24,.60)
- endFurniture();beginFurniture('sink')
+ endFurniture()
+ captureFurniture('mixer',()=>{
+  buildMixer();scene.add(mixerModel)
+  const {x,y,z}=mixerModel.position
+  target('mixer',x,y+.28,z,.225,.56,.25)
+  target('mixerOutput',x-.255,y+.095,z,.13,.19,.15)
+  target('mixerOutput',x-.37,y+.038,z,.45,.076,.20)
+ })
+ captureFurniture('dishwasher',buildDishwasher)
+ beginFurniture('sink')
  wash()
  endFurniture(sinkOffsetX);makeClock(.51+sinkOffsetX,1);makeClock(-1.92,-1)
  beginFurniture('veg')
@@ -1030,6 +1109,7 @@ export let pcScreen:T.Mesh
 function target(id:string,x:number,y:number,z:number,w:number,h:number,d:number){
  const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({visible:false}))
  m.position.set(x,y,z);m.userData.id=id;scene.add(m);controls.push(m)
+ return m
 }
 function movable(o:typeof doors[number],make:()=>void){
  const g=new T.Group();group(g);make();group(null)

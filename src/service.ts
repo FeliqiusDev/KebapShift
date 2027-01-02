@@ -147,6 +147,7 @@ function aimTarget(cam:T.PerspectiveCamera){
  const preview=furniturePreview(held.furnitureId);preview.root.visible=true
  const point=ray.ray.intersectBox(preview.bounds,new T.Vector3())
  if(entered()&&point&&(point.z-3.5)*(player.z-3.5)>=0&&point.distanceTo(ray.ray.origin)<3.0&&insideShop(player.x,player.z)){
+ if(held.furnitureId==='mixer'&&!owned('veg'))return 'Schneidebrett fehlt'
  const near=preview.bounds.clone().expandByScalar(.20);if(!near.containsPoint(new T.Vector3(player.x,.9,player.z))){focus='installFurniture';return 'Möbel ablegen'}
  }
   const object=trace(ray)
@@ -230,7 +231,7 @@ function aimTarget(cam:T.PerspectiveCamera){
   if(!insideShop(player.x,player.z))continue
   focus=id;return 'Licht'}
  if(/^(tap|plate|sink|dirtyStack|cold|supplyShelf|spitRack|fresh|computer|recall|trash$)/.test(id)&&player.z<3.5)continue
- if(/^(veg|chop|knifeRack|sauceRefill|tool|grill|spit$|trash[12]|bread|paper|drinks|ayran|water|cola)/.test(id)&&player.z>3.5)continue
+ if(/^(mixer|veg|chop|knifeRack|sauceRefill|tool|grill|spit$|trash[12]|bread|paper|drinks|ayran|water|cola)/.test(id)&&player.z>3.5)continue
  if(id!=='back'&&!id.startsWith('outdoorTrash')&&!insideShop(player.x,player.z))continue
  if(!mains()&&['computer','recall','bell'].includes(id)){focus='noPower';return 'Kein Strom'}
  if(id==='computer'){focus=id;hint='Öffnen';return computerHint()}

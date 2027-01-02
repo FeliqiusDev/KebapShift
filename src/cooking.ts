@@ -1,3 +1,7 @@
+import {animateMixer} from './mixer'
+import {mixerAudio} from './audio'
+import {dishwasher,mixer,chopDuration} from './rules'
+import {washerDoor,washerRack,washerBar,washerFill} from './environment'
 import {refillBottle,sauceRibbon} from './sauce-models'
 import {foilReady} from './potatoes'
 import {duration as fryDuration,burnAt,toggleBasket,emptyBurntBasket,burntPortion,basketTimers,potatoBag,potatoSticks,wells,setupFrying,fryingBusy,startBasket,fryTick,fryingFrame,restoreFrying} from './frying'
@@ -21,7 +25,7 @@ import {tr,localized,currentLanguage} from './i18n'
 import {developerContent} from './developer-content'
 import * as T from 'three'
 import {scene,worldHud,canvas,box as b,cyl as cy,lump,group,collisionGroups} from './art'
-import {frozenShelves,stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,waterBottle,waterStock,colaCan,colaStock,spitPortions,setSpitPortions,spit,spitBody,spitRadius,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot,fryerX,fryerZ} from './environment'
+import {chopSpots,frozenShelves,stream,props,grillCenters,loaves,vegetables,ayranCup,ayranStock,waterBottle,waterStock,colaCan,colaStock,spitPortions,setSpitPortions,spit,spitBody,spitRadius,sauceLevels,bulkSauceLevels,paperStack,freshStock,ingredientMarkers,freshMarkers,wasteLayers,outsideBin,outsideBinLid,furnitureBounds,hideFurniturePreviews,updateFurniture,sinkOffsetX,spareSpitRackX,mysteryBottleSpot,fryerX,fryerZ} from './environment'
 import {giveInFreeSlot,Item,equipped,space,give,take,loose,emptyContainer,clearItems,inventorySnapshot,restoreInventory,type SavedPosition,recallLoose,returnToDrawer,indexSurfaces,physics,looseItem,removeLoose,replaceLoose,pickup,thumbnail,inventoryItems,looseItems} from './inventory'
 export {hotkey,drawBelt} from './inventory'
 import {doors,insideShop,player,step as stepPlayer} from './world'
@@ -35,7 +39,7 @@ import {SupplyBox,FurniturePackage,supplyBox,product,type ProductId,setupDeliver
 import {tutorialActive,tutorialStage,tutorialMarkStocked,completeTutorial,tutorialServed} from './tutorial-state'
 import {introActive,makeShopKey} from './intro'
 import {cartonFrame} from './supply'
-import {grillClick,toastReady,kitchenAmbience,registerSound,bellSound,recallSound,angrySound,transformSound} from './audio'
+import {dishwasherAudio,grillClick,toastReady,kitchenAmbience,registerSound,bellSound,recallSound,angrySound,transformSound} from './audio'
 import {takeYardOil,yardOilSnapshot} from './yard-regular'
 import {resetGuestOil} from './guest-oil'
 
@@ -381,7 +385,7 @@ export function tick(dt:number,fastClock=false){
  refreshOrderStation(guestOrdering())
  const stationModels=[...tools,...chopping,...spareSpits,knifeHome,pass,drinkPass,friesPass,dirtyPass].flatMap(it=>it?[it.model]:[])
  disposalFrame(dt)
- physics(dt,projectileImpact,[...stationModels,tongRack,...utensils.slice(6),...grills.map(g=>g.bread),...preparedVisuals.filter((g):g is T.Group=>!!g)]);updateCut(dt);tickWash(dt);tickServing(dt)
+ physics(dt,projectileImpact,[...stationModels,tongRack,...utensils.slice(6),...grills.map(g=>g.bread),...preparedVisuals.filter((g):g is T.Group=>!!g)]);updateCut(dt);tickWash(dt);tickDishwasher(dt);tickMixer(dt);tickServing(dt)
  stabTime=Math.max(0,stabTime-dt);spatulaTime=Math.max(0,spatulaTime-dt);cut=Math.max(0,cut-dt)
  if(carvingTool&&(!cut||equipped()!==carvingTool)){
   carvingTool=undefined;cut=0
@@ -436,6 +440,43 @@ let dirtyPass:Item|null=null
 const stack:T.Group[]=[]
 const paper=new T.Group(),plate=new T.Group(),knife=new T.Group(),stains=new T.Group()
 const washRig=new T.Group(),washArms=[actionArm(1),actionArm(0)]
+const emptyWasher=()=>({open:false,count:0,remaining:0,clean:false})
+let washer=emptyWasher()
+let washerMotion=0
+const washerTravel=.8
+function positionDishwasher(){
+ // The rack moves only while the door is fully down.
+ const door=T.MathUtils.smoothstep(washerMotion,0,.55)
+ const rack=T.MathUtils.smoothstep(washerMotion,.55,washerTravel)
+ washerDoor.rotation.x=door*Math.PI/2
+ washerRack.position.z=4+.44*rack
+}
+const washerSlots:T.Group[]=[]
+function tickDishwasher(dt:number){
+ if(!owned('dishwasher'))return
+ const target=washer.open?washerTravel:0
+ if(washerMotion!==target){
+  washerMotion=T.MathUtils.clamp(washerMotion+(washer.open?dt:-dt),0,washerTravel)
+  positionDishwasher()
+  if(washerMotion!==target)return
+ }
+ if(washer.remaining>0&&mains()){
+  washer.remaining=Math.max(0,washer.remaining-dt)
+  if(!washer.remaining)washer.clean=true
+ }
+}
+function drawDishwasher(){
+ const closed=owned('dishwasher')&&!washer.open&&washerMotion===0
+ const running=closed&&washer.remaining>0&&mains()
+ dishwasherAudio(running?'washing':closed&&washer.clean?'finished':'off')
+ if(!owned('dishwasher'))return
+ washerBar.visible=washer.remaining>0
+ washerFill.scale.x=1-washer.remaining/dishwasher.seconds
+ washerSlots.forEach((slot,i)=>{
+  slot.visible=i<washer.count
+  slot.children[1].visible=!washer.clean
+ })
+}
 const washDuration=4
 export const washCameraPosition=new T.Vector3(.48+sinkOffsetX,1.71,4.62)
 export const washCameraTarget=new T.Vector3(.44+sinkOffsetX,1.12,3.985)
@@ -659,6 +700,8 @@ export function stockEntries():StockEntry[]{
  let sheets=wrapStock[0]+wrapStock[1]+grills.filter(g=>g.durum&&g.occupied&&g.time> -grace).length
  let cola=colaStock.filter(c=>c.visible).length,ayran=ayranStock.filter(c=>c.visible).length,water=waterStock.filter(c=>c.visible).length,replacements=0
  const raw=Array<number>(6).fill(0),prepared=Array<number>(6).fill(0),bulk=[0,0,0]
+ for(const type of blender.input)raw[type]++
+ for(const type of blender.output)prepared[type]+=2
  freshTypes.forEach((type,i)=>{if(type>=0)raw[type]+=freshCounts[i]})
  panTypes.forEach((type,i)=>{if(type>=0)prepared[type]+=veg[i]})
  for(const it of items){
@@ -790,9 +833,21 @@ function station(it:Item,p:T.Vector3){
  scene.add(it.model);it.model.position.copy(p);it.model.rotation.set(0,0,0)
  return it
 }
-// Facing the counter, left-to-right runs from positive X towards negative X.
-const chopSpots=[.58,.32,.06].map(x=>new T.Vector3(x,1.005,2.97))
-const chopDuration=1.6
+type MixerState={input:number[],output:number[],remaining:number}
+const emptyMixer=():MixerState=>({input:[],output:[],remaining:0})
+let blender=emptyMixer()
+const mixing=()=>owned('mixer')&&blender.input.length>0&&mains()
+function tickMixer(dt:number){
+ if(!mixing())return
+ blender.remaining-=dt
+ while(blender.remaining<=0&&blender.input.length){
+  blender.output.push(blender.input.shift()!)
+  if(!blender.input.length){blender.remaining=0;break}
+  blender.remaining+=chopDuration
+ }
+ animateMixer(blender.input,blender.output,dt,blender.input.length>0)
+}
+
 const cutPieces=new T.Group()
 let cuttingItem:Item|null=null
 function clearCutPieces(){
@@ -1312,6 +1367,13 @@ function initItems(){
  for(const {upper,lower,hand} of [choppingArm,steadyArm])cutRig.add(upper,lower,hand)
  scene.add(cutRig,cutPieces);knife.visible=cutRig.visible=false
 
+ for(let i=0;i<rackCapacity;i++){
+  const slot=item('dirtyPlate').model
+  slot.rotation.z=Math.PI/2
+  slot.position.set((i-4.5)*.06+.009,.44,0)
+  washerRack.add(slot)
+  washerSlots.push(slot)
+ }
  for(const g of [plate,paper,props.tool ])g.removeFromParent()
  for(let i=0;i<cleanLimit;i++){
   for(const [side,row] of [dirtyStack,stack].entries()){
@@ -1407,7 +1469,9 @@ export function resetMeal(){
  clearCutPieces()
  chopping.forEach(it=>it?.model.removeFromParent());chopping.fill(null);chopQueue.length=0;chopTime=0;knife.visible=cutRig.visible=false
  dirtyPass?.model.removeFromParent();dirtyPass=null
- cancelWash();carvingTool=undefined;blink=cut=stabTime=spatulaTime=0;plates=0;dirtyPlates=0;reserves.fill(0)
+ washerMotion=0;positionDishwasher()
+ blender=emptyMixer();mixerAudio(false)
+ washer=emptyWasher();cancelWash();carvingTool=undefined;blink=cut=stabTime=spatulaTime=0;plates=0;dirtyPlates=0;reserves.fill(0)
  grills.forEach((grill,i)=>{
  grill.placement=0;grill.sheet.position.set(grill.z-4.05,1.103,3);grill.sheet.rotation.x=0;grill.durum=grill.occupied=grill.closed=false;grill.time=breadTime;grill.heat=9;showHeat(i)
  props['lid'+i].rotation.z=1.36;timer(grill)
@@ -1984,6 +2048,43 @@ export function cook(id:string,act=false):string{
  if(onBoard)return receive(onBoard.label+' nehmen',()=>{chopping[index]=null;onBoard.model.scale.setScalar(1);return onBoard})
  return ''
  }
+ if(id==='mixer'||id==='mixerOutput'){
+  const {input,output}=blender
+  if(id==='mixer'&&held==='fresh'){
+   if(input.length+output.length>=mixer.capacity)return 'Mixer voll'
+   if(act){
+    input.push(take()!.variant)
+    if(input.length===1)blender.remaining=chopDuration
+   }
+   return 'In den Mixer geben'
+  }
+  if(output.length)return receive(vegName(output[0])+' nehmen',()=>item('sliced',output.shift()!))
+  if(input.length)return mains()?'Mixer läuft':'Kein Strom'
+  return 'Mixer'
+ }
+ if(id==='dishwasher'){
+  if(washerMotion!==(washer.open?washerTravel:0))return ''
+  if(washer.remaining)return mains()?'Spülgang läuft':'Kein Strom'
+  if(!washer.open){
+   if(act){washer.open=true;dishwasherAudio('off')}
+   return 'Spülmaschine öffnen'
+  }
+  if(held==='dirtyPlate'){
+   if(washer.clean)return 'Erst saubere Teller entnehmen'
+   if(washer.count>=rackCapacity)return 'Spülmaschine voll'
+   if(act){take();washer.count++}
+   return 'Teller einräumen'
+  }
+  if(washer.clean&&washer.count)return receive('Teller nehmen',()=>{
+   if(!--washer.count)washer.clean=false
+   return item('plate')
+  })
+  if(act){
+   washer.open=false
+   if(washer.count)washer.remaining=dishwasher.seconds
+  }
+  return 'Spülmaschine schließen'
+ }
  if(id==='dirtyStack'){
  if(held==='dirtyPlate'){
  if(dirtyPlates>=dirtyStack.length)return 'Ablage voll'
@@ -2243,7 +2344,8 @@ export function tutorialKitchen(){
 }
 export function kitchenSnapshot(){
  return {
- fryerInstalled:owned('fryer'),fryTimes:wells.map(w=>w.time),
+ mixer:{input:[...blender.input],output:[...blender.output],remaining:blender.remaining},
+ washer:{...washer},fryerInstalled:owned('fryer'),fryTimes:wells.map(w=>w.time),
  fryBaskets:wells.map(({loaded,down,depth})=>({loaded,down,depth})),
  wrapStock:[...wrapStock],stock:[...stock],veg:[...veg],saucePortions:true,sauces:[...sauces],bulkSauces:[...bulkSauces],freshCounts:[...freshCounts],...(developerContent?{mysteryBottleTaken}:{}),
  freshTypes:[...freshTypes],panTypes:[...panTypes],wasteVolumeVersion:1,wasteCounts:[...wasteCounts],papers,meatRemaining,plates,dirtyPlates,plateReserves:[...reserves],
@@ -2285,6 +2387,10 @@ export function restoreKitchen(state:ReturnType<typeof kitchenSnapshot>){
  const values=[state.stock,state.veg,state.sauces,tankPortions,state.freshCounts,state.freshTypes,state.panTypes]
  arrays.forEach((arr,i)=>arr.splice(0,arr.length,...values[i]))
  wasteCounts.forEach((_,i)=>wasteCounts[i]=Math.min(wasteCapacity,(state.wasteCounts[i]??0)*(state.wasteVolumeVersion===1?1:4)))
+ blender=state.mixer?{input:[...state.mixer.input],output:[...state.mixer.output],remaining:state.mixer.remaining}:emptyMixer()
+ washer={...emptyWasher(),...state.washer}
+ washerMotion=washer.open?washerTravel:0
+ positionDishwasher()
  ;({papers,meatRemaining,plates,dirtyPlates,submitted,submittedCorrect,review,chopTime,chopFromX}=state)
  reserves.forEach((_,i)=>{
   reserves[i]=state.plateReserves?.[i]??Math.min(cleanLimit,Math.max(0,plates-cleanLimit*(i+1)))
@@ -2403,6 +2509,9 @@ export function itemInfo(id:string):string{
   case 'paper':return count('Dönerpapier',papers,paperStack.length)
   case 'sinkSlot0':case 'sinkSlot1':return count(labels.plate,reserves[slotIndex(id)],cleanLimit)
   case 'plate':return count(labels.plate,plates,cleanLimit)
+  case 'mixer':return blender.input.map(vegName).join(' + ')
+  case 'mixerOutput':return blender.output.map(vegName).join(' + ')
+  case 'dishwasher':return count(tr(dishwasher.name),washer.count,rackCapacity)
   case 'dirtyStack':return dirtyPlates?count(labels.dirtyPlate,dirtyPlates,dirtyStack.length):''
   case 'cola':return count('Cola',colaStock.filter(c=>c.visible).length,colaStock.length)
   case 'water':return count('Wasser',waterStock.filter(c=>c.visible).length,waterStock.length)
@@ -2428,6 +2537,13 @@ export function mealFrame(cam:T.Camera,seconds:number){
  grillVapor(heating,seconds)
  reserveModels.forEach((row,j)=>row.forEach((g,i)=>g.visible=owned('sink')&&i<reserves[j]))
  stack.forEach((g,i)=>g.visible=owned('sink')&&i<plates)
+ drawDishwasher()
+ for(const [index,it] of chopping.entries()){
+  if(it)it.model.position.z=chopSpots[index].z
+ }
+ const motor=mixing()
+ mixerAudio(motor)
+ if(!motor&&owned('mixer'))animateMixer(blender.input,blender.output,0,false)
  dirtyStack.forEach((g,i)=>g.visible=owned('sink')&&i<dirtyPlates)
  const slots=boardItems()
  slots.forEach((id,i)=>{

@@ -101,7 +101,6 @@ export function startTestShift(){
  state.tutorial={stage:'done',purchased:true,roastSeconds:5,stocked:starterProducts.map(p=>p.id),seenUnlocks:[],guideStep:0}
  state.orders.index=1
  delete state.orders.timeLeft
- state.orders.cents=10000
  state.orders.xp=0
  state.day.open=true;state.day.openingWait=0
  state.light=true;state.lighting.power.fill(true);state.lighting.positions.fill(true)

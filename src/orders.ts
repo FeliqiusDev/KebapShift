@@ -32,8 +32,9 @@ function recipe(i:number){
  return cachedRecipe
 }
 export type OrderSnapshot={index:number;cents:number;cancelled:number[];recipes:OrderRecipe[];timeLeft?:number;seed?:number;xp?:number;aliDue?:boolean;vipIndex?:number}
-const startingBalance=0
+const startingBalance=developerContent?300000:0
 export function grantStartingFunds(){
+ if(developerContent)return
  recordAction({type:'claim'});cents=startingFunds
  payment.textContent='+'+moneyText(cents)
  payment.hidden=false;paymentAge=0

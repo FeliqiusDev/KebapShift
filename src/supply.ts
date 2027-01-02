@@ -1,3 +1,4 @@
+import {equipment,upgrades} from './rules'
 import {refillBottle} from './sauce-models'
 import {potatoBag,friesPrint,foilReady} from './potatoes'
 import {retryDelivery} from './tutorial-state'
@@ -48,6 +49,12 @@ function packageIcon(id:ProductId|FurnitureId){
  else if(id==='plates'){oval(24,26,17,12,'#a5a79a');oval(24,23,17,12,'#f5f0d9');oval(24,23,12,8,'#ded9c8')}
  else if(id==='paper'){rect(12,10,24,30,'#ae966d');rect(9,8,24,30,'#fff0cf');for(let i=0;i<4;i++)rect(13,15+i*5,15,2,'#c37f66')}
  else if(id==='fries')friesPrint()
+ else if(id==='mixer'){
+  rect(13,25,22,17,'#232828');rect(14,24,20,5,'#c7cdcc')
+  rect(15,9,18,15,'#c9e6e5');rect(13,6,22,4,'#232828')
+  rect(33,12,5,9,'#667575');rect(21,32,6,6,'#ced2cc')
+ }
+ else if(id==='dishwasher'){rect(9,5,30,38,'#eee');rect(10,6,28,5,'#687477');rect(14,14,20,3,'#93999a')}
  else if(id==='fryer'){rect(11,17,26,23,'#9ca5a1');rect(14,9,20,11,'#303836');rect(16,12,6,7,'#c38d45');rect(26,12,6,7,'#c38d45');rect(16,25,16,7,'#363d3a');rect(16,34,4,6,'#303431');rect(29,34,4,6,'#303431')}
  else if(id==='spit'){rect(22,7,4,35,'#757773');for(let i=0;i<6;i++)rect(12+i,10+i*4,24-i*2,4,i%2?'#a96735':'#c48c4e')}
  else if(id==='sink'){rect(10,18,28,18,'#939d99');rect(14,21,20,11,'#3b4544');rect(23,9,4,14,'#697c79');rect(23,9,10,4,'#697c79')}
@@ -97,7 +104,7 @@ const diningPackagePitch=.72*diningPackageScale+.005
 const cargoRoof=2.71
 function packageLabel(id:FurnitureId){
  if(id==='fryer')return 'Fritteuse'
- const furnitureItem=furniture.find(f=>f.id===id)!
+ const furnitureItem=equipment.find(f=>f.id===id)!
  return 'number' in furnitureItem?furnitureItem.name+' '+furnitureItem.number:furnitureItem.name
 }
 export class FurniturePackage extends Item{
@@ -110,8 +117,10 @@ export class FurniturePackage extends Item{
  if(isDiningFurniture(furnitureId)){this.model.scale.setScalar(diningPackageScale);this.radius*=diningPackageScale}
  }
 }
-export function orderFurniture(section:'kitchen'|'dining'){
- const items=section==='kitchen'?kitchenFurniture:diningFurniture
+export function orderFurniture(section:'kitchen'|'dining'|typeof upgrades[number]['id']){
+ const upgrade=upgrades.find(entry=>entry.id===section)
+ if(upgrade&&shopLevel()<15)return false
+ const items=upgrade?[upgrade]:section==='kitchen'?kitchenFurniture:diningFurniture
  const ids=items.filter(item=>!ordered(item.id)).map(item=>item.id)
  if(!buyFurniture(ids,spend))return false
  furnitureQueue.push(...ids)
@@ -141,7 +150,7 @@ function expireCargo(){
   if(item instanceof FurniturePackage){
    returnFurniture(item.furnitureId)
    if(item.furnitureId==='fryer')fryerScheduled=false
-   if(item.furnitureId!=='fryer')refund+=furniture.find(f=>f.id===item.furnitureId)!.price
+   if(item.furnitureId!=='fryer')refund+=equipment.find(f=>f.id===item.furnitureId)!.price
    retryDelivery(true)
   }else if(item instanceof SupplyBox){
    refund+=product(item.productId).price

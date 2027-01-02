@@ -16,7 +16,7 @@ const translations:Record<string,string>={
  'Öffne Lebensmittel':'Open Food Supplies','Finde Dürüm':'Find Dürüm','Finde Ayran':'Find Ayran','Finde Cola':'Find Cola','Cola nehmen':'Take cola','Cola zurückstellen':'Put cola back','Cola abstellen':'Place cola','Cola ausverkauft':'Cola out of stock','Cola fehlt':'Cola missing',
  'Öffne Getränke':'Open Drinks','Finde Wasser':'Find Water',
  'Food Supplies':'Food Supplies','Essen':'Food','Getränke':'Drinks','Zubehör':'Supplies',
- 'Laden-Upgrades':'Store upgrades','Produkt':'Product','Preis':'Price','Menge':'Qty','Demnächst':'Coming soon','Ausrüstung':'Equipment','Kategorie wählen':'Choose a category','Produkt auswählen':'Select a product',
+ 'Erst saubere Teller entnehmen':'Unload clean plates first','Gemüse':'Vegetable','Mixer':'Blender','Mixer voll':'Blender full','Mixer läuft':'Blending','In den Mixer geben':'Add to blender','Schneidebrett fehlt':'Install cutting board first','Spülmaschine':'Dishwasher','Kaufen':'Buy','Spülmaschine öffnen':'Open dishwasher','Spülmaschine schließen':'Close dishwasher','Spülmaschine voll':'Dishwasher full','Teller einräumen':'Load plate','Spülgang läuft':'Washing dishes','Laden-Upgrades':'Store upgrades','Produkt':'Product','Preis':'Price','Menge':'Qty','Demnächst':'Coming soon','Ausrüstung':'Equipment','Kategorie wählen':'Choose a category','Produkt auswählen':'Select a product',
 
 
  'Wasser':'Water','Wasser nehmen':'Take water','Wasser zurückstellen':'Return water','Wasser ausverkauft':'Water out of stock','Wasser abstellen':'Set down water','Wasser fehlt':'Water missing','Getränk zurücknehmen':'Remove the drink','Flaschen verfügbar':'Bottles available',

@@ -220,6 +220,26 @@ Empfohlener Mindesttest je Änderung: TypeScript + Build, relevante Datenzustän
 
 ## Zuletzt abgeschlossen
 
+- Version 1.0.5: DE/EN-Patch-Notes zu Laden-Upgrades, Spülmaschine und Mixer. Build, legal-test und seo-test in Edge erfolgreich, sechs Versionen im Menü.
+
+- Mixer auf dem Originalbrett links hinten, Rutsche am Sockel, Ausgabe direkt auf Holz. Build und Edge-Test erfolgreich: Aufbau, Salat und Zwiebeln entnommen, drei manuelle Brettplätze gleichzeitig belegt.
+
+- Mixer ab Level 15, 500 $, Brett links, drei Plätze inklusive Rutsche. Build und Edge-Test erfolgreich: Shopklick, LKW mit Paket, Aufbau, Salat und Zwiebel, JSON-Rundlauf, Entnahme nach 1,6/3,2 s und MP3-Start/Stopp. Modell in Edge gerendert. Online-Speicherung und Mehrspieler offen.
+
+- Spülgeräusch um 25 % gesenkt. Build erfolgreich, in Spielen.html geprüft: Spülgang 0,36 und Fertigton 0,42.
+
+- 02.01.2027: Spülmaschine mit Wasser- und Pumpenton, danach Nutzer-MP3 in Schleife bis zum Öffnen. Build erfolgreich, Edge-Test mit eingebetteter MP3 (59,70 s): Wechsel und Stopp per cook geprüft.
+
+- 02.01.2027: Spülmaschine um 180 Grad gedreht. Edge-Test: Klappe schwenkt nach außen (0,55 s), dann Korb (0,25 s), beim Schließen umgekehrt. Build erfolgreich.
+
+- 02.01.2027: Klickbereich im Upgrade-Shop aktiviert. Build erfolgreich. Edge-Test mit echtem Klick auf Level 15: 3000 auf 2000 Dollar, Bestellung bestätigt, dishwasher einmal in der Lieferwarteschlange.
+
+- 02.01.2027: Testschicht nutzt jetzt dasselbe Startguthaben wie Neues Spiel. Build erfolgreich, Edge zeigt in Spielen.html bei #skip und #start jeweils $3,000.00.
+
+- 02.01.2027: Developer-Modus startet direkt mit 3.000 $, Koffer ohne weitere Auszahlung. Build erfolgreich, Edge zeigt in Spielen.html direkt nach Spielstart $3,000.00.
+
+- 02.01.2027: KebabOS ab Level 15, Spülmaschine für 1.000 $, Truck und Aufbau links der Spüle. Linksklick zum Öffnen, Beladen und Schließen. 1 bis 10 Teller, feste 20 s mit Strom. Build erfolgreich, isolierter Logiktest mit 1/10 Tellern, Kapazität, Strompause und JSON-Rundlauf bestanden. Starttest Zeile 70 scheitert beim Geldkoffer (0 statt 150000, startingFunds 180000). Kauf, Lieferung und Optik im Browser offen.
+
 - Entwickleruhr auf 25× bei gehaltener P-Taste erhöht. Beide Builds und Edge-Uhrtest bestanden.
 
 - 27.12.2026 – P beschleunigt während des Haltens nur die Tagesminute. Beide Builds erstellt. Edge-Test für 5×, Loslassen, normale Öffnungswartezeit, Sonne, Wolken und Sperre auf der offiziellen Domain bestanden.

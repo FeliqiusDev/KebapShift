@@ -19,7 +19,12 @@ export const diningFurnitureOrders=diningFurnitureGroups.map(group=>({
 }))
 export const diningFurniture=diningFurnitureOrders.flatMap(order=>order.items)
 export const furniture=[...kitchenFurniture,...diningFurniture]
-export type FurnitureId=typeof furniture[number]['id']|'fryer'
+export const dishwasher={id:'dishwasher',name:'Spülmaschine',price:100000,seconds:20} as const
+export const mixer={id:'mixer',name:'Mixer',price:50000,capacity:3} as const
+export const chopDuration=1.6
+export const upgrades=[dishwasher,mixer]
+export const equipment=[...furniture,...upgrades]
+export type FurnitureId=typeof equipment[number]['id']|'fryer'
 export type CaptureFurniture=(id:FurnitureId,build:()=>void)=>void
 export const startingFunds=180000
 

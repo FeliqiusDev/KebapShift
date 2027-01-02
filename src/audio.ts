@@ -83,18 +83,92 @@ export function listen(x:number,z:number,yaw:number,phase:number|undefined,volum
  ctx.listener.setPosition(x,1.5,z);ctx.listener.setOrientation(-Math.sin(yaw),0,-Math.cos(yaw),0,1,0)
  if(phase!==undefined&&phase-last>2*Math.PI){last=phase;sound(x,z,insideShop(x,z)?1850:700,.145,.16,true);sound(x,z,85,.045,.13,false)}
 }
+// One full rotation of the spray jets, with a low pump rumble beneath the water.
+let washBuffer:AudioBuffer|undefined
+function washSound(){
+ if(washBuffer)return washBuffer
+ const rate=ctx.sampleRate
+ washBuffer=ctx.createBuffer(1,rate*6,rate)
+ const samples=washBuffer.getChannelData(0)
+ let body=0,spray=0,splash=0
+ for(let i=0;i<samples.length;i++){
+  const t=i/rate,phase=2*Math.PI*t,noise=Math.random()*2-1
+  const sweep=.5+.5*Math.sin(phase*2/3+.6*Math.sin(phase/2))
+  body+=.035*(noise-body)
+  spray+=(.09+.18*sweep)*(noise-spray)
+  splash*=.9992
+  if(Math.random()<14/rate)splash=Math.random()*.24
+  const pump=.065*Math.sin(phase*58)+.028*Math.sin(phase*116)
+  samples[i]=pump+body*.5+(spray-body)*(.18+.42*sweep+splash)
+ }
+ return washBuffer
+}
+type WasherSound='off'|'washing'|'finished'
+let washerSound:WasherSound='off'
+let washerTrack:Promise<AudioBuffer>|undefined
+let washerVoice:{source:AudioBufferSourceNode,gain:GainNode}|undefined
+function machineLoop(buffer:AudioBuffer,volume:number,x=-.76,y=.7,z=4.33){
+ const source=ctx.createBufferSource(),gain=ctx.createGain(),position=ctx.createPanner()
+ position.setPosition(x,y,z);position.rolloffFactor=.67
+ source.buffer=buffer;source.loop=true
+ gain.gain.value=0;gain.gain.linearRampToValueAtTime(volume,ctx.currentTime+.12)
+ source.connect(gain).connect(position).connect(master)
+ source.onended=()=>{source.disconnect();gain.disconnect();position.disconnect()}
+ source.start()
+ return {source,gain}
+}
+function stopMachine({source,gain}:ReturnType<typeof machineLoop>){
+ const now=ctx.currentTime,level=gain.gain.value
+ gain.gain.cancelScheduledValues(now)
+ gain.gain.setValueAtTime(level,now)
+ gain.gain.linearRampToValueAtTime(0,now+.04)
+ source.stop(now+.04)
+}
+let mixerTrack:Promise<AudioBuffer>|undefined
+let mixerVoice:ReturnType<typeof machineLoop>|undefined
+let motorOn=false
+export function mixerAudio(active:boolean){
+ if(!ctx||active===motorOn)return
+ motorOn=active
+ if(!active){
+  if(mixerVoice)stopMachine(mixerVoice)
+  mixerVoice=undefined
+  return
+ }
+ mixerTrack??=loadAudio('mixerTrack','mixer.mp3')
+ mixerTrack.then(buffer=>{
+  if(motorOn&&!mixerVoice)mixerVoice=machineLoop(buffer,.29,.928,1.24,2.97)
+ }).catch(error=>{mixerTrack=undefined;console.warn(error)})
+}
+export function dishwasherAudio(next:WasherSound){
+ if(!ctx||next===washerSound)return
+ washerSound=next
+ if(washerVoice){
+  stopMachine(washerVoice)
+  washerVoice=undefined
+ }
+ if(next==='off')return
+ if(next==='washing')washerVoice=machineLoop(washSound(),.36)
+ // Decode during washing so the completion signal can start immediately.
+ washerTrack??=loadAudio('dishwasherTrack','dishwasher-finished.mp3')
+ const track=washerTrack
+ track.then(buffer=>{
+  if(next==='finished'&&washerSound==='finished'&&!washerVoice)washerVoice=machineLoop(buffer,.42)
+ }).catch(error=>{
+  if(washerTrack===track){washerTrack=undefined;console.warn(error)}
+ })
+}
+async function loadAudio(id:string,file:string){
+ const embedded=document.getElementById(id)?.textContent
+ const response=await fetch(embedded||'./audio/'+file)
+ if(!response.ok)throw Error('Audio unavailable: '+file)
+ return ctx.decodeAudioData(await response.arrayBuffer())
+}
 let radioBuffer:Promise<AudioBuffer>|undefined
 export async function playRadioTrack(x:number,y:number,z:number,isCurrent:()=>boolean){
  await audio()
  if(!isCurrent())return
- const embedded=document.getElementById('radioTrack')?.textContent
- const url=embedded||(location.protocol==='file:'?'':'./audio/kitchen-jazz.wav')
- if(!url)throw Error('Radio audio unavailable')
- radioBuffer??=(async()=>{
-  const response=await fetch(url)
-  if(!response.ok)throw Error('Radio audio unavailable')
-  return ctx.decodeAudioData(await response.arrayBuffer())
- })().catch(error=>{radioBuffer=undefined;throw error})
+ radioBuffer??=loadAudio('radioTrack','kitchen-jazz.wav').catch(error=>{radioBuffer=undefined;throw error})
  const buffer=await radioBuffer
  if(!isCurrent())return
  const source=ctx.createBufferSource(),speaker=ctx.createBiquadFilter(),meter=ctx.createAnalyser(),panner=ctx.createPanner()
